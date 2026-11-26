@@ -6,6 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt, QTranslator
 from PyQt6.QtGui import QPixmap, QWheelEvent
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QComboBox,
     QDialog,
@@ -13,6 +14,7 @@ from PyQt6.QtWidgets import (
     QGroupBox,
     QMessageBox,
     QPushButton,
+    QTableWidgetSelectionRange,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -758,6 +760,100 @@ def test_task_type_moved_to_the_config_tab(tmp_path, monkeypatch):
         # the data file widget no longer lives in the config tab
         assert "data" in dialog.config_widgets
         assert "dataset_ratio" in dialog.config_widgets
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_class_mapping_buttons_merge_exclude_and_reset(tmp_path, monkeypatch):
+    """The class mapping must have explicit entries, not only editable cells."""
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        data_yaml = build_dataset(tmp_path)
+        dialog.set_dataset_path(str(data_yaml))
+        dialog.dataset_tabs.setCurrentIndex(1)
+        app.processEvents()
+
+        # geometry: both editing columns stay reachable at the default width
+        assert dialog.classes_table.columnWidth(5) >= 150
+        assert dialog.classes_table.columnWidth(6) >= 96
+        assert (
+            dialog.classes_table.selectionMode()
+            == QAbstractItemView.SelectionMode.ExtendedSelection
+        )
+        # the status line must not be squeezed into a clipped fragment
+        assert (
+            dialog.dataset_status_label.minimumHeight()
+            >= dialog.fontMetrics().lineSpacing()
+        )
+
+        # merge the first two classes into one training class
+        dialog.classes_table.clearSelection()
+        dialog.classes_table.setRangeSelected(
+            QTableWidgetSelectionRange(0, 0, 1, 6), True
+        )
+        monkeypatch.setattr(
+            "anylabeling.views.training.ultralytics_dialog.QInputDialog.getText",
+            lambda *_args, **_kwargs: ("fastener", True),
+        )
+        dialog.merge_selected_classes()
+        app.processEvents()
+        mapping = dialog.get_current_class_mapping()
+        assert mapping["bolt"] == {"target": "fastener", "enabled": True}
+        assert mapping["nut"] == {"target": "fastener", "enabled": True}
+
+        # exclude the third class
+        dialog.classes_table.clearSelection()
+        dialog.classes_table.setRangeSelected(
+            QTableWidgetSelectionRange(2, 0, 2, 6), True
+        )
+        dialog.exclude_selected_classes()
+        app.processEvents()
+        assert dialog.get_current_class_mapping()["scratch"]["enabled"] is False
+
+        # reset restores the identity mapping
+        dialog.reset_class_mapping()
+        app.processEvents()
+        mapping = dialog.get_current_class_mapping()
+        assert mapping == {
+            name: {"target": name, "enabled": True}
+            for name in ("bolt", "nut", "scratch")
+        }
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_class_mapping_merge_requires_two_selected_rows(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    messages = []
+    try:
+        dialog.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.classes_table.clearSelection()
+        dialog.classes_table.setRangeSelected(
+            QTableWidgetSelectionRange(0, 0, 0, 6), True
+        )
+        monkeypatch.setattr(
+            "anylabeling.views.training.ultralytics_dialog.QMessageBox.information",
+            lambda _parent, _title, message: messages.append(message),
+        )
+
+        dialog.merge_selected_classes()
+
+        assert messages == ["Select at least two classes to merge."]
     finally:
         dialog.close()
         host.close()

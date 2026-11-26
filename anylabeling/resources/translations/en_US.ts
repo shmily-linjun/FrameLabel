@@ -12722,735 +12722,776 @@ You can download the models again in the new directory.</translation>
 </context><context>
     <name>UltralyticsDialog</name>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="241" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="243" />
         <source>Data</source>
         <translation>Data</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="242" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="244" />
         <source>Config</source>
         <translation>Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="594" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="243" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="589" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="245" />
         <source>Train</source>
         <translation>Train</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="340" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="342" />
         <source>Background Task Running</source>
         <translation>Background Task Running</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="341" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="343" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>A training or export task is still running. Stop it and exit?</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="451" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
         <source>Task Type:</source>
         <translation>Task Type:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="473" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="475" />
         <source>No dataset selected. Export the project first, then pick the generated data.yaml or folder here.</source>
         <translation>No dataset selected. Export the project first, then pick the generated data.yaml or folder here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="489" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="491" />
         <source>Dataset error: %s</source>
         <translation>Dataset error: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="512" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="513" />
         <source>YOLO dataset</source>
         <translation>YOLO dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="514" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="515" />
         <source>Classification folder</source>
         <translation>Classification folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="516" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="517" />
         <source>%s: %d images, %d objects, %d classes</source>
         <translation>%s: %d images, %d objects, %d classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="524" />
-        <source>No train/val split: the ratio below partitions the images.</source>
-        <translation>No train/val split: the ratio below partitions the images.</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="572" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="567" />
         <source>The dataset already has %d train and %d val images, so the ratio is not used.</source>
         <translation>The dataset already has %d train and %d val images, so the ratio is not used.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="584" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="579" />
         <source>No train/val split: images are partitioned by this ratio.</source>
         <translation>No train/val split: images are partitioned by this ratio.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="712" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="637" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="592" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="724" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="632" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="587" />
         <source>Images</source>
         <translation>Images</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="599" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="594" />
         <source>Val</source>
         <translation>Val</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="604" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="599" />
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1335" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="609" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1476" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="604" />
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="638" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="613" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="633" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="608" />
         <source>Objects</source>
         <translation>Objects</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="905" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="614" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1046" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="609" />
         <source>Classes</source>
         <translation>Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="616" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="611" />
         <source>Labeled images</source>
         <translation>Labeled images</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="620" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="615" />
         <source>Empty label files</source>
         <translation>Empty label files</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="621" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="616" />
         <source>Missing label files</source>
         <translation>Missing label files</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="621" />
         <source>Objects with an unknown class id</source>
         <translation>Objects with an unknown class id</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="631" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
         <source>Item</source>
         <translation>Item</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="631" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
         <source>Count</source>
         <translation>Count</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="631" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
         <source>Share</source>
         <translation>Share</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="636" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="631" />
         <source>Class</source>
         <translation>Class</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="712" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="639" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="724" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="634" />
         <source>Image share</source>
         <translation>Image share</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="640" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="635" />
         <source>Object share</source>
         <translation>Object share</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="641" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="636" />
         <source>Training class</source>
         <translation>Training class</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="642" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="637" />
         <source>Included</source>
         <translation>Included</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="712" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="724" />
         <source>Tag</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="716" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="728" />
         <source>Image tags come from the dataset database, which is not open in this window.</source>
         <translation>Image tags come from the dataset database, which is not open in this window.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1117" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="722" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1258" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="734" />
         <source>Unavailable</source>
         <translation>Unavailable</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="731" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="743" />
         <source>Tags belong to the dataset open in the labeling window, not to the file on disk.</source>
         <translation>Tags belong to the dataset open in the labeling window, not to the file on disk.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="740" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="752" />
         <source>No image tag in the current dataset.</source>
         <translation>No image tag in the current dataset.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="782" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="813" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="806" />
+        <source>Merge Classes</source>
+        <translation>Merge Classes</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="807" />
+        <source>Select at least two classes to merge.</source>
+        <translation>Select at least two classes to merge.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="814" />
+        <source>Training class name:</source>
+        <translation>Training class name:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="840" />
+        <source>Exclude Classes</source>
+        <translation>Exclude Classes</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="841" />
+        <source>Select at least one class.</source>
+        <translation>Select at least one class.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="870" />
+        <source>No Dataset</source>
+        <translation>No Dataset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="871" />
+        <source>Select a usable dataset first.</source>
+        <translation>Select a usable dataset first.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="883" />
         <source>Training reads an exported dataset. Export this project first with the Export menu (YOLO HBB / OBB / Seg), then select the generated data.yaml or folder here.</source>
         <translation>Training reads an exported dataset. Export this project first with the Export menu (YOLO HBB / OBB / Seg), then select the generated data.yaml or folder here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="802" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="903" />
         <source>Dataset</source>
         <translation>Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="816" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="922" />
         <source>Select YAML…</source>
         <translation>Select YAML…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="820" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="926" />
         <source>Select Folder…</source>
         <translation>Select Folder…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="824" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="930" />
         <source>Open Folder</source>
         <translation>Open Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="828" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="934" />
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="831" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="937" />
         <source>Dataset:</source>
         <translation>Dataset:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="847" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="953" />
         <source>Dataset Ratio:</source>
         <translation>Dataset Ratio:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="861" />
-        <source>Status:</source>
-        <translation>Status:</translation>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="991" />
+        <source>Map annotation classes to training classes here: select rows and merge or exclude them, or edit the “Training class” cell directly. The mapping is written to class_map.yaml next to the training view.</source>
+        <translation>Map annotation classes to training classes here: select rows and merge or exclude them, or edit the “Training class” cell directly. The mapping is written to class_map.yaml next to the training view.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="877" />
-        <source>Give several classes the same training class name to merge them; clear “Included” to drop a class. The mapping is written to class_map.yaml next to the training view.</source>
-        <translation>Give several classes the same training class name to merge them; clear “Included” to drop a class. The mapping is written to class_map.yaml next to the training view.</translation>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1007" />
+        <source>Merge Selected…</source>
+        <translation>Merge Selected…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="904" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1014" />
+        <source>Exclude Selected</source>
+        <translation>Exclude Selected</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1020" />
+        <source>Reset Mapping</source>
+        <translation>Reset Mapping</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1045" />
         <source>Overview</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="906" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1047" />
         <source>Tags</source>
         <translation>Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="912" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1053" />
         <source>Select Dataset YAML</source>
         <translation>Select Dataset YAML</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="914" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1055" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML Files (*.yaml *.yml);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="922" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1063" />
         <source>Select Dataset Folder</source>
         <translation>Select Dataset Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1998" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1916" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="946" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2139" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2057" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1087" />
         <source>Validation Error</source>
         <translation>Validation Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1855" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="947" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1996" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1088" />
         <source>Select the training dataset first: export the project with the Export menu, then pick data.yaml here.</source>
         <translation>Select the training dataset first: export the project with the Export menu, then pick data.yaml here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2050" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="960" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2191" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1101" />
         <source>Next</source>
         <translation>Next</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="987" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1128" />
         <source>Select Model File</source>
         <translation>Select Model File</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="997" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1138" />
         <source>Select Pose Config File</source>
         <translation>Select Pose Config File</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1008" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1149" />
         <source>Select Python Executable</source>
         <translation>Select Python Executable</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1010" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1151" />
         <source>All Files (*)</source>
         <translation>All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1051" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1192" />
         <source>GPU %d: %s</source>
         <translation>GPU %d: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1119" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1260" />
         <source>Detecting...</source>
         <translation>Detecting...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1160" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1301" />
         <source>Basic Settings</source>
         <translation>Basic Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1180" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1321" />
         <source>Project:</source>
         <translation>Project:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1184" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1325" />
         <source>Name:</source>
         <translation>Name:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1210" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1202" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1194" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1351" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1343" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1335" />
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1198" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1339" />
         <source>Env:</source>
         <translation>Env:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1206" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1347" />
         <source>Model:</source>
         <translation>Model:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1215" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1356" />
         <source>Pose Config:</source>
         <translation>Pose Config:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1232" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1373" />
         <source>Device:</source>
         <translation>Device:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1256" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1397" />
         <source>Train Settings</source>
         <translation>Train Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1260" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1401" />
         <source>Basic</source>
         <translation>Basic</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1262" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1403" />
         <source>Epochs:</source>
         <translation>Epochs:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1270" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1411" />
         <source>Batch:</source>
         <translation>Batch:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1276" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1417" />
         <source>Image Size:</source>
         <translation>Image Size:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1282" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1423" />
         <source>Workers:</source>
         <translation>Workers:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1291" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1432" />
         <source>Single Class</source>
         <translation>Single Class</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1311" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1452" />
         <source>Advanced Settings</source>
         <translation>Advanced Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1330" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1471" />
         <source>Training Strategy</source>
         <translation>Training Strategy</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1332" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1473" />
         <source>Time (h):</source>
         <translation>Time (h):</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1338" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1479" />
         <source>Patience:</source>
         <translation>Patience:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1346" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1487" />
         <source>Close Mosaic:</source>
         <translation>Close Mosaic:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1354" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1495" />
         <source>Optimizer:</source>
         <translation>Optimizer:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1359" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1500" />
         <source>Cosine LR</source>
         <translation>Cosine LR</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1364" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1505" />
         <source>AMP</source>
         <translation>AMP</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1368" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1509" />
         <source>Multi Scale</source>
         <translation>Multi Scale</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1378" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1519" />
         <source>Learning Rate</source>
         <translation>Learning Rate</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1380" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1521" />
         <source>LR0:</source>
         <translation>LR0:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1386" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1527" />
         <source>LRF:</source>
         <translation>LRF:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1392" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1533" />
         <source>Momentum:</source>
         <translation>Momentum:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1400" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1541" />
         <source>Weight Decay:</source>
         <translation>Weight Decay:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1411" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1552" />
         <source>Warmup Parameters</source>
         <translation>Warmup Parameters</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1413" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1554" />
         <source>Warmup Epochs:</source>
         <translation>Warmup Epochs:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1421" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1562" />
         <source>Warmup Momentum:</source>
         <translation>Warmup Momentum:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1429" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1570" />
         <source>Warmup Bias LR:</source>
         <translation>Warmup Bias LR:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1440" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1581" />
         <source>Augmentation Settings</source>
         <translation>Augmentation Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1445" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1586" />
         <source>HSV Hue:</source>
         <translation>HSV Hue:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1594" />
         <source>HSV Saturation:</source>
         <translation>HSV Saturation:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1461" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1602" />
         <source>HSV Value:</source>
         <translation>HSV Value:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1469" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1610" />
         <source>Rotation Degrees:</source>
         <translation>Rotation Degrees:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1477" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1618" />
         <source>Translate:</source>
         <translation>Translate:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1485" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1626" />
         <source>Scale:</source>
         <translation>Scale:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1493" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1634" />
         <source>Shear:</source>
         <translation>Shear:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1501" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1642" />
         <source>Perspective:</source>
         <translation>Perspective:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1541" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1682" />
         <source>Regularization</source>
         <translation>Regularization</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1543" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1684" />
         <source>Dropout:</source>
         <translation>Dropout:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1551" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1692" />
         <source>Fraction:</source>
         <translation>Fraction:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1559" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1700" />
         <source>Rectangular</source>
         <translation>Rectangular</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1566" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1707" />
         <source>Loss Weights</source>
         <translation>Loss Weights</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1568" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1709" />
         <source>Box:</source>
         <translation>Box:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1574" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1715" />
         <source>Cls:</source>
         <translation>Cls:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1580" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1721" />
         <source>DFL:</source>
         <translation>DFL:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1586" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1727" />
         <source>Pose:</source>
         <translation>Pose:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1592" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1733" />
         <source>Kobj:</source>
         <translation>Kobj:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1601" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1742" />
         <source>Checkpoint and Validation</source>
         <translation>Checkpoint and Validation</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1603" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1744" />
         <source>Save Period:</source>
         <translation>Save Period:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1610" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1751" />
         <source>Disabled</source>
         <translation>Disabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1614" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1755" />
         <source>Validation</source>
         <translation>Validation</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1617" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1758" />
         <source>Plots</source>
         <translation>Plots</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1622" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1763" />
         <source>Save</source>
         <translation>Save</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1625" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1766" />
         <source>Resume</source>
         <translation>Resume</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1630" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1771" />
         <source>Cache</source>
         <translation>Cache</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2037" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1723" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2178" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1864" />
         <source>Import Config</source>
         <translation>Import Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1843" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1733" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1984" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1874" />
         <source>Success</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1734" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1875" />
         <source>Config imported successfully</source>
         <translation>Config imported successfully</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2790" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2008" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1846" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1738" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2931" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2149" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1987" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1879" />
         <source>Error</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1738" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1879" />
         <source>Failed to import config</source>
         <translation>Failed to import config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1841" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1982" />
         <source>Configuration saved successfully to %s</source>
         <translation>Configuration saved successfully to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1853" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1994" />
         <source>Please select a task type first</source>
         <translation>Please select a task type first</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1864" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2005" />
         <source>The selected dataset is not usable.</source>
         <translation>The selected dataset is not usable.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1868" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2009" />
         <source>The dataset defines no class name.</source>
         <translation>The dataset defines no class name.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1870" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2011" />
         <source>The dataset contains no image.</source>
         <translation>The dataset contains no image.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1874" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2015" />
         <source>A classification task needs a folder whose sub folders are the classes.</source>
         <translation>A classification task needs a folder whose sub folders are the classes.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1881" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2022" />
         <source>This dataset is a classification folder; pick a data.yaml for detection, segmentation, OBB or pose.</source>
         <translation>This dataset is a classification folder; pick a data.yaml for detection, segmentation, OBB or pose.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1886" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2027" />
         <source>The dataset has no train/val split and only one image, so it cannot be partitioned.</source>
         <translation>The dataset has no train/val split and only one image, so it cannot be partitioned.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1896" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2037" />
         <source>Training in Progress</source>
         <translation>Training in Progress</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1897" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2038" />
         <source>Training is currently in progress. Please stop the training first if you need to reconfigure.</source>
         <translation>Training is currently in progress. Please stop the training first if you need to reconfigure.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2640" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1906" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2781" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2047" />
         <source>Training environment detection is still in progress</source>
         <translation>Training environment detection is still in progress</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2643" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1909" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2784" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2050" />
         <source>Environment Error</source>
         <translation>Environment Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1925" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2066" />
         <source>Training data directory is not writable: {path}
 {error}</source>
         <translation>Training data directory is not writable: {path}
 {error}</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1929" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2070" />
         <source>Training Directory Error</source>
         <translation>Training Directory Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1945" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2086" />
         <source>Existing Model Detected</source>
         <translation>Existing Model Detected</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1946" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2087" />
         <source>A trained model already exists at this location.
 
 Do you want to:
@@ -13463,272 +13504,272 @@ Yes - Export the existing model directly
 No - Continue to retrain (will overwrite)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1976" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2117" />
         <source>Directory Exists</source>
         <translation>Directory Exists</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1977" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2118" />
         <source>Project directory already exists! Do you want to overwrite it?
 If not, please manually modify the `Name` field value.</source>
         <translation>Project directory already exists! Do you want to overwrite it?
 If not, please manually modify the `Name` field value.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2009" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2150" />
         <source>Please select a valid pose configuration file for pose detection tasks</source>
         <translation>Please select a valid pose configuration file for pose detection tasks</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2018" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2159" />
         <source>Reset Training</source>
         <translation>Reset Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2019" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2160" />
         <source>Training traces detected. Do you want to reset the training tab?</source>
         <translation>Training traces detected. Do you want to reset the training tab?</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2041" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2182" />
         <source>Save Config</source>
         <translation>Save Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2690" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2046" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2831" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2187" />
         <source>Previous</source>
         <translation>Previous</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2908" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2225" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2212" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2207" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2201" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3049" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2366" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2353" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2348" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2342" />
         <source>No image</source>
         <translation>No image</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2292" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2433" />
         <source>Training is about to start...</source>
         <translation>Training is about to start...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2305" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2446" />
         <source>Training completed successfully!</source>
         <translation>Training completed successfully!</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2327" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2468" />
         <source>Training stopped by user</source>
         <translation>Training stopped by user</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2343" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2484" />
         <source>Training Status</source>
         <translation>Training Status</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2346" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2487" />
         <source>Ready to train</source>
         <translation>Ready to train</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2351" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2492" />
         <source>Progress:</source>
         <translation>Progress:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2365" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2506" />
         <source>Clear Logs</source>
         <translation>Clear Logs</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2366" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2507" />
         <source>Are you sure you want to clear all training logs?</source>
         <translation>Are you sure you want to clear all training logs?</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2386" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2527" />
         <source>Training Logs</source>
         <translation>Training Logs</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2408" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2549" />
         <source>Copy</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2416" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2557" />
         <source>Clear</source>
         <translation>Clear</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2429" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2570" />
         <source>Training Images</source>
         <translation>Training Images</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2540" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2534" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2681" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2675" />
         <source>Info</source>
         <translation>Info</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2541" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2682" />
         <source>No training directory available</source>
         <translation>No training directory available</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2883" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2547" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3024" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2688" />
         <source>Confirm Stop</source>
         <translation>Confirm Stop</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2548" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2689" />
         <source>Are you sure you want to stop the training?</source>
         <translation>Are you sure you want to stop the training?</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2556" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2697" />
         <source>Stopping training...</source>
         <translation>Stopping training...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2558" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2699" />
         <source>Cancel to stop training</source>
         <translation>Cancel to stop training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2662" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2803" />
         <source>Preparing training...</source>
         <translation>Preparing training...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2675" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2669" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2816" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2810" />
         <source>Training Error</source>
         <translation>Training Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2680" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2821" />
         <source>Open Directory</source>
         <translation>Open Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2685" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2826" />
         <source>Stop Training</source>
         <translation>Stop Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2697" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2838" />
         <source>Start Training</source>
         <translation>Start Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2877" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2704" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3018" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2845" />
         <source>Export</source>
         <translation>Export</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2735" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2876" />
         <source>Export started...</source>
         <translation>Export started...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2740" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2881" />
         <source>Stop Export</source>
         <translation>Stop Export</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2748" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2889" />
         <source>Export completed successfully! File saved to: %s</source>
         <translation>Export completed successfully! File saved to: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2758" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2899" />
         <source>Export Successful</source>
         <translation>Export Successful</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2759" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2900" />
         <source>Model successfully exported to %s format:
 %s</source>
         <translation>Model successfully exported to %s format:
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2824" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2770" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2965" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2911" />
         <source>Export Error</source>
         <translation>Export Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2776" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2917" />
         <source>Export stopped by user</source>
         <translation>Export stopped by user</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2791" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2932" />
         <source>No training project available for export</source>
         <translation>No training project available for export</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2801" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2942" />
         <source>Model Not Found</source>
         <translation>Model Not Found</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2802" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2943" />
         <source>Model weights not found at: %s</source>
         <translation>Model weights not found at: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2858" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2841" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2999" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2982" />
         <source>Apply Error</source>
         <translation>Apply Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2859" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3000" />
         <source>Failed to load the exported model</source>
         <translation>Failed to load the exported model</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2884" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3025" />
         <source>Are you sure you want to stop the export?</source>
         <translation>Are you sure you want to stop the export?</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2891" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3032" />
         <source>No export is in progress</source>
         <translation>No export is in progress</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
         <source>Classify</source>
         <translation>Classify</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
         <source>Detect</source>
         <translation>Detect</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
         <source>OBB</source>
         <translation>OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
         <source>Pose</source>
         <translation>Pose</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
         <source>Segment</source>
         <translation>Segment</translation>
     </message>

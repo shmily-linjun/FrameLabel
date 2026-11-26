@@ -6,6 +6,57 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.64 — 2026-11-26
+
+### 1. 背景与需求
+
+用户反馈 fork.63 落地后的两个可用性问题：
+
+1. “训练窗口 → 数据 → 数据集 → 状态”的内容被严重压缩成一条碎片，无法阅读；
+2. 窗口里找不到“类别扩展/合并”的映射设置入口（映射只能在单元格里改，看不出可编辑）。
+
+### 2. 主要实现
+
+- **状态行不再被压缩**：状态标签从 `QFormLayout` 的表单字段改为 group 内独占一行的整宽控件，
+  并设 `minimumHeight = 行高 + 4`、`PlainText`、`Preferred/Minimum` 尺寸策略；同时把
+  “模式 + 图片数 + 对象数 + 类别数”压成一行摘要，完整路径保留在上一行的 `数据集` 输入框
+  （可选中复制），不再重复显示，也就不会再因为长路径换行而被裁掉。
+- **类别映射显式入口**：`类别` 页新增工具条 `[合并所选…] [排除所选] [恢复默认映射]`，
+  表格改为多选（`ExtendedSelection`），“训练类别”仍可直接双击编辑、“参与训练”仍可勾选；
+  合并时用 `QInputDialog` 询问目标训练类别名，默认取第一个选中类别的当前映射。
+- **列宽不再被挤掉**：类别表关闭 `stretchLastSection`，让“类别”列吃掉剩余宽度，
+  前 5 列 `ResizeToContents`，而“训练类别/参与训练”固定为 `Interactive` 且不小于
+  150/96 px——窄窗口下也不会被压成看不见的零宽列（必要时出现横向滚动条）。
+- 新增 11 条中文译文（3 个按钮、2 个对话框标题、2 条提示、1 条说明、1 条空状态等）。
+
+### 3. 行为与兼容性
+
+- 纯 UI 修正与入口补充，训练输入契约、`settings.json` 键名、`class_map.yaml` 内容均不变；
+- 合并/排除/恢复只改内存中的映射，训练开始时才物化，行为与 fork.63 一致。
+
+### 4. 涉及文件
+
+- `anylabeling/views/training/ultralytics_dialog.py`、
+  `tests/test_auto_training/test_dialog.py`（新增 2 例：三个按钮的合并/排除/恢复、
+  少于两行时的提示；并断言两列最小宽度与状态行最小高度）
+- 版本/翻译/文档：`anylabeling/app_info.py`、`CHANGELOG-fork.md`、
+  `docs/dev/CODE_STRUCTURE_REPORT.md`、设计书、`docs/user/zh_cn/user_guide.md`、四语言 `.ts/.qm`
+
+### 5. 验证
+
+- `tests/test_auto_training`：**107 passed / 3 failed**（仍为既有 3 条基线）
+- `tests/test_i18n`：**18 passed**（zh/en 0 未翻译，`.ts` 2883 条）
+- 生成器幂等：连续两次 `generate_languages.py --no-resources` 后 `.ts/.qm` 哈希完全一致
+- 离屏渲染（`temporary/fork63/shot_data_tab.py`）：1200×800 下状态为完整一行、
+  三个映射按钮可见、类别表 7 列（`Training class` 212 px、`Included` 137 px）全部可读
+- **未执行**：真实桌面点击三个按钮与合并对话框（本机无 GUI 会话）
+
+### 6. 已知限制
+
+- “扩展”当前只支持“改名/合并/排除”；把**一个源类别拆成多个训练类别**（需要复制对象）
+  和“新增没有源对象的训练类别”都没有实现，需要先明确语义；
+- 窗口最小尺寸仍是 `DEFAULT_WINDOW_SIZE = 1200×800`，窄屏用户只能滚动，无法真正缩窄。
+
 ## 4.3.2+fork.63 — 2026-11-26
 
 ### 1. 背景与需求

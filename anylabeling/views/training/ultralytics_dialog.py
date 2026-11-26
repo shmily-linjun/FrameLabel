@@ -21,6 +21,8 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QScrollArea,
     QGroupBox,
+    QHeaderView,
+    QInputDialog,
     QFormLayout,
     QGridLayout,
     QProgressBar,
@@ -507,24 +509,17 @@ class UltralyticsDialog(QDialog):
         return resolved or path
 
     def describe_dataset(self, snapshot):
-        source = snapshot.data_yaml or snapshot.root
         mode = (
             self.tr("YOLO dataset")
             if snapshot.mode == "yaml"
             else self.tr("Classification folder")
         )
-        summary = self.tr("%s: %d images, %d objects, %d classes") % (
+        return self.tr("%s: %d images, %d objects, %d classes") % (
             mode,
             snapshot.total_images,
             snapshot.total_objects,
             len(snapshot.names),
         )
-        text = "%s · %s" % (summary, source)
-        if not snapshot.prepared:
-            text += " · " + self.tr(
-                "No train/val split: the ratio below partitions the images."
-            )
-        return text
 
     def sync_class_mapping(self, snapshot):
         """Keep the per class mapping while the same dataset stays selected."""
@@ -701,10 +696,27 @@ class UltralyticsDialog(QDialog):
                 QAbstractItemView.EditTrigger.DoubleClicked
                 | QAbstractItemView.EditTrigger.SelectedClicked
             )
-            table.setSelectionMode(
-                QAbstractItemView.SelectionMode.SingleSelection
-            )
             table.resizeColumnsToContents()
+            header = table.horizontalHeader()
+            # Let the class name take the spare width and keep the two editing
+            # columns at a readable, fixed size on the right: a stretched last
+            # section collapses to nothing (or to a huge empty box) otherwise.
+            header.setStretchLastSection(False)
+            header.setMinimumSectionSize(80)
+            header.setSectionResizeMode(
+                0, QHeaderView.ResizeMode.Stretch
+            )
+            for column in (1, 2, 3, 4):
+                header.setSectionResizeMode(
+                    column, QHeaderView.ResizeMode.ResizeToContents
+                )
+            for column, minimum in ((5, 150), (6, 96)):
+                header.setSectionResizeMode(
+                    column, QHeaderView.ResizeMode.Interactive
+                )
+                table.setColumnWidth(
+                    column, max(table.columnWidth(column), minimum)
+                )
         finally:
             self._populating_classes = False
 
@@ -771,6 +783,95 @@ class UltralyticsDialog(QDialog):
         elif item.column() == 6:
             entry["enabled"] = item.checkState() == Qt.CheckState.Checked
 
+    def selected_class_names(self):
+        rows = sorted(
+            {index.row() for index in self.classes_table.selectedIndexes()}
+        )
+        names = []
+        for row in rows:
+            item = self.classes_table.item(row, 0)
+            if item is not None:
+                names.append(item.text())
+        return names
+
+    def merge_selected_classes(self):
+        """Point every selected class at one shared training class name."""
+
+        if not self._require_dataset():
+            return
+        names = self.selected_class_names()
+        if len(names) < 2:
+            QMessageBox.information(
+                self,
+                self.tr("Merge Classes"),
+                self.tr("Select at least two classes to merge."),
+            )
+            return
+        default = self.class_mapping.get(names[0], {}).get("target", "")
+        target, accepted = QInputDialog.getText(
+            self,
+            self.tr("Merge Classes"),
+            self.tr("Training class name:"),
+            text=default or names[0],
+        )
+        target = target.strip()
+        if not accepted or not target:
+            return
+        for name in names:
+            entry = self.class_mapping.setdefault(
+                name, {"target": name, "enabled": True}
+            )
+            entry["target"] = target
+            entry["enabled"] = True
+        self.load_class_rows(self.dataset_snapshot)
+        self.append_training_log(
+            "Class mapping: %s -> %s" % (", ".join(names), target)
+        )
+
+    def exclude_selected_classes(self):
+        """Drop the selected classes from the training view."""
+
+        if not self._require_dataset():
+            return
+        names = self.selected_class_names()
+        if not names:
+            QMessageBox.information(
+                self,
+                self.tr("Exclude Classes"),
+                self.tr("Select at least one class."),
+            )
+            return
+        for name in names:
+            entry = self.class_mapping.setdefault(
+                name, {"target": name, "enabled": True}
+            )
+            entry["enabled"] = False
+        self.load_class_rows(self.dataset_snapshot)
+        self.append_training_log(
+            "Excluded classes: " + ", ".join(names)
+        )
+
+    def reset_class_mapping(self):
+        """Restore the identity mapping (every class keeps its own name)."""
+
+        if not self._require_dataset():
+            return
+        self.class_mapping = {
+            name: {"target": name, "enabled": True}
+            for name in self.dataset_snapshot.names
+        }
+        self.load_class_rows(self.dataset_snapshot)
+
+    def _require_dataset(self):
+        if self.dataset_snapshot is not None and self.dataset_snapshot.ok:
+            return True
+        QMessageBox.information(
+            self,
+            self.tr("No Dataset"),
+            self.tr("Select a usable dataset first."),
+        )
+        return False
+
     def clear_cache(self):
         clear_dataset_cache()
         self.dataset_snapshot = None
@@ -800,7 +901,12 @@ class UltralyticsDialog(QDialog):
 
     def init_dataset_source(self, parent_layout):
         group = QGroupBox(self.tr("Dataset"))
-        layout = QFormLayout(group)
+        group_layout = QVBoxLayout(group)
+        group_layout.setSpacing(6)
+
+        form_widget = QWidget()
+        layout = QFormLayout(form_widget)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setFieldGrowthPolicy(
             QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow
         )
@@ -845,20 +951,28 @@ class UltralyticsDialog(QDialog):
         ratio_layout.addWidget(self.config_widgets["dataset_ratio"])
         ratio_layout.addWidget(self.dataset_ratio_label)
         layout.addRow(self.tr("Dataset Ratio:"), ratio_layout)
+        group_layout.addWidget(form_widget)
 
+        # The status block is a full-width widget instead of a form field: a
+        # wrapped QLabel inside QFormLayout collapses to one clipped line.
+        line_height = self.fontMetrics().lineSpacing() + 4
         self.dataset_ratio_hint = QLabel()
         self.dataset_ratio_hint.setWordWrap(True)
+        self.dataset_ratio_hint.setTextFormat(Qt.TextFormat.PlainText)
+        self.dataset_ratio_hint.setMinimumHeight(line_height)
         self.dataset_ratio_hint.setStyleSheet(
             f"color: {get_theme()['text_secondary']}; font-size: 11px;"
         )
-        layout.addRow("", self.dataset_ratio_hint)
+        group_layout.addWidget(self.dataset_ratio_hint)
 
         self.dataset_status_label = QLabel()
         self.dataset_status_label.setWordWrap(True)
-        self.dataset_status_label.setStyleSheet(
-            f"color: {get_theme()['text_secondary']};"
+        self.dataset_status_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.dataset_status_label.setMinimumHeight(line_height)
+        self.dataset_status_label.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum
         )
-        layout.addRow(self.tr("Status:"), self.dataset_status_label)
+        group_layout.addWidget(self.dataset_status_label)
         parent_layout.addWidget(group)
 
     def init_dataset_tables(self, parent_layout):
@@ -875,9 +989,10 @@ class UltralyticsDialog(QDialog):
         classes_layout.setContentsMargins(0, 4, 0, 0)
         mapping_hint = QLabel(
             self.tr(
-                "Give several classes the same training class name to merge "
-                "them; clear “Included” to drop a class. The mapping is "
-                "written to class_map.yaml next to the training view."
+                "Map annotation classes to training classes here: select rows "
+                "and merge or exclude them, or edit the “Training class” cell "
+                "directly. The mapping is written to class_map.yaml next to "
+                "the training view."
             )
         )
         mapping_hint.setWordWrap(True)
@@ -885,7 +1000,33 @@ class UltralyticsDialog(QDialog):
             f"color: {get_theme()['text_secondary']}; font-size: 11px;"
         )
         classes_layout.addWidget(mapping_hint)
+
+        mapping_toolbar = QHBoxLayout()
+        mapping_toolbar.setSpacing(6)
+        self.merge_classes_button = SecondaryButton(
+            self.tr("Merge Selected…")
+        )
+        self.merge_classes_button.clicked.connect(
+            self.merge_selected_classes
+        )
+        mapping_toolbar.addWidget(self.merge_classes_button)
+        self.exclude_classes_button = SecondaryButton(
+            self.tr("Exclude Selected")
+        )
+        self.exclude_classes_button.clicked.connect(
+            self.exclude_selected_classes
+        )
+        mapping_toolbar.addWidget(self.exclude_classes_button)
+        self.reset_mapping_button = SecondaryButton(self.tr("Reset Mapping"))
+        self.reset_mapping_button.clicked.connect(self.reset_class_mapping)
+        mapping_toolbar.addWidget(self.reset_mapping_button)
+        mapping_toolbar.addStretch()
+        classes_layout.addLayout(mapping_toolbar)
+
         self.classes_table = CustomTable()
+        self.classes_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.ExtendedSelection
+        )
         self.classes_table.itemChanged.connect(self.on_class_item_changed)
         classes_layout.addWidget(self.classes_table)
 
