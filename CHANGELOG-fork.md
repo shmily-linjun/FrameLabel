@@ -6,6 +6,69 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.66 — 2026-11-26
+
+### 1. 背景与需求
+
+用户指出：数据集导入只能“打开文件夹”，本软件导出的 YOLO 数据集（`images/<split>` +
+`labels/<split>` + `data.yaml`）无法二次导入，导出后等于单向操作。确认方案：入口放
+主窗口新菜单项，数据库**就地**建在数据集根目录。
+
+### 2. 主要实现
+
+- 新增 `services/dataset/yolo_dataset.py`（Qt-free）：
+  - `read_yolo_dataset()`：解析 `data.yaml` 的 `path`/`train`/`val`/`test`/`names`，
+    并把 `images/<dir>` 下未在 yaml 中声明的目录（如 `none`）也纳入；`kpt_shape`
+    存在时明确拒绝（Pose 导出布局不同）。
+  - `import_yolo_dataset()`：在 `data.yaml` 同目录建/开 `xanylabeling.db`（已存在则
+    先备份），建 `yolo-dataset` 导入会话，类别按 `names` 顺序 `ensure_category()` +
+    `set_category_order()`，逐图按目录写 `split`、读同结构 `labels/<split>/<stem>.txt`
+    经 `LabelConverter(..., write=False)` 转成对象写入 `save_annotation()`；已存在的
+    图片行跳过（幂等）；缺标签的文件只计数不报错；单文件异常进 `report.errors`。
+- 主窗口新增 `File → Open YOLO Dataset…`（`FileSession.open_yolo_dataset()`）：
+  选 `data.yaml` → 选任务类型（Detect / Segment / OBB，`ask_yolo_task()`）→ 带进度
+  对话框就地导入 → 打开该数据集。导入结果写入状态栏（图片/对象/类别/跳过数），
+  失败与逐文件告警进日志。
+- 新增 7 条中文译文（菜单项、提示、任务类型、结果与错误文案）。
+
+### 3. 行为与兼容性
+
+- 只在数据集根目录新增 `xanylabeling.db`（以及已存在时的 `*.backup-*.db`），
+  不改动、不移动任何图片或标签文件；
+- 重复导入幂等：已登记的 `rel_path` 直接跳过，不会覆盖已有标注；
+- 类别顺序 = `names` 顺序，后续导出读取同一顺序；
+- Pose（关键点）数据集暂不支持，会明确提示而不是猜格式；
+- 训练窗口无需改动：导入后的数据集可被训练窗口直接选中。
+
+### 4. 涉及文件
+
+- 新增 `anylabeling/services/dataset/yolo_dataset.py`、
+  `tests/test_dataset_db/test_yolo_dataset.py`
+- 修改 `anylabeling/views/labeling/file_session.py`（`open_yolo_dataset()`、
+  `ask_yolo_task()`）、`label_widget.py`、`actions/builder.py`、`actions/menus.py`
+- 版本/翻译/文档：`anylabeling/app_info.py`、`CHANGELOG-fork.md`、
+  `docs/dev/CODE_STRUCTURE_REPORT.md`、设计书、`docs/user/zh_cn/user_guide.md`、
+  四语言 `.ts/.qm`
+
+### 5. 验证
+
+- `tests/test_dataset_db/test_yolo_dataset.py`：**11 passed**（根/名称/划分解析、
+  缺 names、Pose 拒绝、就地建库与计数、幂等、`none` 划分、缺标签文件、非法 task、
+  菜单动作落到 `import_image_folder`、不可用数据集报错）
+- `tests/test_dataset_db + tests/test_i18n + tests/test_auto_training`：
+  **195 passed / 3 failed**（3 条为既有基线）
+- 合成数据集冒烟：3 图 / 5 对象 / 2 类、`splits={train:2,val:1}`、
+  `{bolt:2,nut:3}`、重复导入 `images=0/skipped=3`
+- `.ts` 2904 条，`zh_CN`/`en_US` 0 未翻译
+- **未执行**：真实桌面点击菜单与任务类型对话框（本机无 GUI 会话）
+
+### 6. 已知限制
+
+- Pose 数据集未支持（需要关键点配置与不同目录布局）；
+- 只识别 `images/<split>` 结构；旧版“平铺 labels 与图片同级”的导出需先自行整理；
+- 导入是同步操作：超大数据集会阻塞界面（已挂进度对话框，可取消）；
+- 类别颜色由 `ensure_category()` 默认生成，不读取 `data.yaml`（没有颜色信息）。
+
 ## 4.3.2+fork.65 — 2026-11-26
 
 ### 1. 背景与需求

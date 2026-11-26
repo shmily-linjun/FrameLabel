@@ -54,6 +54,15 @@ def build_actions(host):  # noqa: C901
         "open",
         host.tr("Open Dir"),
     )
+    open_yolo_dataset = action(
+        host.tr("Open YOLO Dataset…"),
+        host.open_yolo_dataset,
+        None,
+        None,
+        host.tr(
+            "Import a YOLO dataset (data.yaml) in place and open it"
+        ),
+    )
     import_project = action(
         host.tr("Import Project (X-AnyLabeling)…"),
         host.import_project_dialog,
@@ -1407,6 +1416,7 @@ def build_actions(host):  # noqa: C901
         open=open_,
         open_video=openvideo,
         open_dir=opendir,
+        open_yolo_dataset=open_yolo_dataset,
         import_project=import_project,
         dataset_center=dataset_center,
         show_trash=show_trash,

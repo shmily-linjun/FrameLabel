@@ -49,6 +49,7 @@ def build_menus(host):
             host.actions.open_next_unchecked_image,
             host.actions.open_prev_unchecked_image,
             host.actions.open_dir,
+            host.actions.open_yolo_dataset,
             host.actions.open_video,
             host.actions.import_project,
             host.actions.dataset_center,

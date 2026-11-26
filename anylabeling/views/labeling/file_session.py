@@ -21,7 +21,7 @@ from pathlib import Path
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from ...app_info import __appname__
+from ...app_info import __appname__, __version__
 from . import utils
 from .label_file import LabelFile, LabelFileError
 from .logger import logger
@@ -1378,6 +1378,126 @@ class FileSession:
             )
         )
         self.host.import_image_folder(target_dir_path)
+
+    def open_yolo_dataset(self):
+        """Import a YOLO dataset (``data.yaml``) in place and open it.
+
+        The YOLO export contract writes ``images/<split>`` + ``labels/<split>``
+        + ``data.yaml``; without this entry the only way back was "open the
+        images folder, then upload the labels folder", which lost the split and
+        the class source (fork.66).
+        """
+
+        from ...services.dataset.yolo_dataset import (
+            import_yolo_dataset,
+            read_yolo_dataset,
+        )
+
+        if not self.host.may_continue():
+            return
+        from .widgets.upload_dialogs import UploadProgressDialog
+
+        default_dir = (
+            self.host.last_open_dir
+            if self.host.last_open_dir and osp.exists(self.host.last_open_dir)
+            else ""
+        )
+        file_path = choose_open_file(
+            self.host,
+            self.host.tr("Open YOLO Dataset…"),
+            default_dir,
+            self.host.tr("YAML Files (*.yaml *.yml);;All Files (*)"),
+        )
+        if not file_path:
+            return
+        info = read_yolo_dataset(file_path)
+        if not info.ok:
+            self.host.error_message(
+                self.host.tr("Open YOLO Dataset…"), info.error
+            )
+            return
+
+        task = self.ask_yolo_task()
+        if task is None:
+            return
+
+        progress = UploadProgressDialog(
+            self.host,
+            maximum=0,
+            label_text=self.host.tr("Importing the YOLO dataset…"),
+        )
+        progress.setWindowTitle(self.host.tr("Open YOLO Dataset…"))
+
+        def update(index, total):
+            if total:
+                progress.setMaximum(total)
+                progress.setValue(index)
+            if not progress.isVisible():
+                progress.show()
+            QtWidgets.QApplication.processEvents()
+            return progress.wasCanceled()
+
+        try:
+            report = import_yolo_dataset(
+                file_path,
+                task=task,
+                app_version=__version__,
+                progress=update,
+            )
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("YOLO dataset import failed")
+            self.host.error_message(
+                self.host.tr("Open YOLO Dataset…"),
+                self.host.tr("Failed to import the YOLO dataset: %s") % exc,
+            )
+            return
+        finally:
+            progress.close()
+
+        for message in report.errors[:20]:
+            logger.warning("YOLO dataset import: %s", message)
+        self.host.status(
+            self.host.tr(
+                "YOLO dataset imported: %d images, %d objects, %d classes "
+                "(skipped %d already in the dataset)."
+            )
+            % (
+                report.images,
+                report.objects,
+                report.categories,
+                report.skipped,
+            )
+        )
+        if report.errors:
+            self.host.status(
+                self.host.tr(
+                    "%d files could not be imported; see the log."
+                )
+                % len(report.errors)
+            )
+        self.host.last_open_dir = str(info.root)
+        self.import_image_folder(str(info.root))
+
+    def ask_yolo_task(self):
+        """Ask which YOLO task the dataset holds; ``None`` means cancelled."""
+
+        task_names = ["Detect", "Segment", "OBB"]
+        task_labels = [
+            self.host.tr("Detect"),
+            self.host.tr("Segment"),
+            self.host.tr("OBB"),
+        ]
+        choice, accepted = QtWidgets.QInputDialog.getItem(
+            self.host,
+            self.host.tr("Open YOLO Dataset…"),
+            self.host.tr("Task type:"),
+            task_labels,
+            0,
+            False,
+        )
+        if not accepted:
+            return None
+        return task_names[task_labels.index(choice)]
 
     def open_dataset_center(self):
         """Show the dataset center window (one instance per labeling window)."""

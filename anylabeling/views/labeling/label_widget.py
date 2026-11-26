@@ -1800,6 +1800,9 @@ class LabelingWidget(LabelDialog):
     def open_folder_dialog(self, _value=False, dirpath=None):
         return FileSession(self).open_folder_dialog(_value, dirpath)
 
+    def open_yolo_dataset(self):
+        return FileSession(self).open_yolo_dataset()
+
     def open_dataset_center(self):
         return FileSession(self).open_dataset_center()
 
