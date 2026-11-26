@@ -6,6 +6,59 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.65 — 2026-11-26
+
+### 1. 背景与需求
+
+用户反馈 fork.64 的“训练类别”单元格在编辑时编辑框高度过小（截图显示编辑区被压成一条），
+无法正常输入。
+
+### 2. 根因
+
+`get_custom_table_style()` 给 `QTableWidget::item` 设了 `padding: 12px 16px`。
+Qt 的样式感知项代理（`QStyledItemDelegate`）在 `updateEditorGeometry()` 里会把这段内边距
+从编辑器矩形中扣除，而表格默认行高只有 30 px，于是 30 − 12 − 12 − 1 = **5 px** 的
+`QLineEdit`；同一原因也让单元格文字在 30 px 行里被裁。离屏实测：行高 30、单元格矩形
+`(781,0,212,30)`、编辑器 `(797,12,180,5)`。
+
+### 3. 主要实现
+
+- 新增 `FullCellEditorDelegate`：`updateEditorGeometry()` 直接使用 `option.rect`，
+  让行内编辑器占满整个单元格。
+- 新增 `EditableTable(CustomTable)`：安装上述代理、开启双击/选中编辑、可获焦点；
+  “类别”表改用它（原来临时设置编辑触发器的方式移除）。
+- `CustomTable.setup_table()` 把默认行高从 30 提到 **38**（= 12 + 13 文字 + 12 + 边框），
+  与前 12 px 内边距匹配，单元格文字不再被裁。
+- 修复后离屏实测：行高 38、单元格 `(781,0,212,38)`、编辑器 `(781,0,212,38)`。
+
+### 4. 行为与兼容性
+
+- 纯 UI 缺陷修复：训练契约、映射语义、配置文件均不变；三个表格的行略高，
+  可视行数相应减少（表格本身可滚动）。
+- 无新增用户可见文案，`.ts/.qm` 不变。
+
+### 5. 涉及文件
+
+- `anylabeling/views/training/widgets/ultralytics_widgets/custom_widgets.py`、
+  `anylabeling/views/training/widgets/ultralytics_widgets/__init__.py`、
+  `anylabeling/views/training/ultralytics_dialog.py`、
+  `tests/test_auto_training/test_dialog.py`
+- 版本/文档：`anylabeling/app_info.py`、`CHANGELOG-fork.md`、
+  `docs/dev/CODE_STRUCTURE_REPORT.md`
+
+### 6. 验证
+
+- `tests/test_auto_training + tests/test_i18n`：**126 passed / 3 failed**（新增
+  `test_training_class_cell_editor_fills_the_cell`：断言行高 ≥34、编辑器宽高等于单元格；
+  3 条失败仍为既有基线）
+- 离屏渲染 `temporary/fork63/shots/classes-editor.png`：编辑框覆盖整格、文字完整
+- **未执行**：真实桌面双击编辑（本机无 GUI 会话）
+
+### 7. 已知限制
+
+- 行高 38 仍按 13 px 字号设计；若用户在系统里放大字体，文字可能再次贴边，需要跟随
+  `fontMetrics()` 计算行高（当前未做）。
+
 ## 4.3.2+fork.64 — 2026-11-26
 
 ### 1. 背景与需求

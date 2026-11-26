@@ -8,6 +8,8 @@ from .custom_widgets import (
     CustomSlider,
     CustomSpinBox,
     CustomTable,
+    EditableTable,
+    FullCellEditorDelegate,
     PrimaryButton,
     SecondaryButton,
     TrainingConfirmDialog,

@@ -692,10 +692,6 @@ class UltralyticsDialog(QDialog):
                     else Qt.CheckState.Unchecked
                 )
                 table.setItem(row, 6, included_item)
-            table.setEditTriggers(
-                QAbstractItemView.EditTrigger.DoubleClicked
-                | QAbstractItemView.EditTrigger.SelectedClicked
-            )
             table.resizeColumnsToContents()
             header = table.horizontalHeader()
             # Let the class name take the spare width and keep the two editing
@@ -1023,7 +1019,7 @@ class UltralyticsDialog(QDialog):
         mapping_toolbar.addStretch()
         classes_layout.addLayout(mapping_toolbar)
 
-        self.classes_table = CustomTable()
+        self.classes_table = EditableTable()
         self.classes_table.setSelectionMode(
             QAbstractItemView.SelectionMode.ExtendedSelection
         )

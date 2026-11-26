@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
     QDialog,
     QFrame,
     QGroupBox,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QTableWidgetSelectionRange,
@@ -825,6 +826,39 @@ def test_class_mapping_buttons_merge_exclude_and_reset(tmp_path, monkeypatch):
             name: {"target": name, "enabled": True}
             for name in ("bolt", "nut", "scratch")
         }
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_training_class_cell_editor_fills_the_cell(tmp_path, monkeypatch):
+    """Regression (fork.64 report): the inline editor was 5 px high.
+
+    The table item style has 12 px vertical padding; the style-aware delegate
+    subtracted it from the editor rectangle, leaving an unusable editor.
+    """
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        dialog.show()
+        app.processEvents()
+        dialog.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.dataset_tabs.setCurrentIndex(1)
+        app.processEvents()
+        table = dialog.classes_table
+        assert table.rowHeight(0) >= 34
+
+        table.editItem(table.item(0, 5))
+        app.processEvents()
+        editor = table.findChild(QLineEdit)
+        assert editor is not None
+        assert editor.height() >= table.rowHeight(0) - 2
+        assert editor.width() >= table.columnWidth(5) - 2
     finally:
         dialog.close()
         host.close()

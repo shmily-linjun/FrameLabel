@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QSlider,
     QSpinBox,
     QDialog,
+    QStyledItemDelegate,
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
@@ -403,6 +404,20 @@ class TrainingConfirmDialog(QDialog):
         return formatted_cmd
 
 
+class FullCellEditorDelegate(QStyledItemDelegate):
+    """Make the inline editor use the whole cell instead of the padded area.
+
+    ``get_custom_table_style()`` gives ``QTableWidget::item`` 12 px vertical
+    padding.  Qt's style-aware item delegate subtracts that padding from the
+    editor rectangle, so a 30 px row produced a 5 px-high ``QLineEdit``
+    (fork.64 regression report).  Setting the geometry to ``option.rect``
+    restores a full-height editor.
+    """
+
+    def updateEditorGeometry(self, editor, option, index):
+        editor.setGeometry(option.rect)
+
+
 class CustomTable(QTableWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -416,6 +431,9 @@ class CustomTable(QTableWidget):
         self.setAlternatingRowColors(True)
         self.setShowGrid(False)
         self.verticalHeader().setVisible(False)
+        # The item style below uses 12 px vertical padding; a default 30 px row
+        # would clip both the text and any inline editor.
+        self.verticalHeader().setDefaultSectionSize(38)
         self.setStyleSheet(get_custom_table_style())
 
         header = self.horizontalHeader()
@@ -453,3 +471,16 @@ class CustomTable(QTableWidget):
                     )
 
                 self.setItem(row, col, item)
+
+
+class EditableTable(CustomTable):
+    """``CustomTable`` whose cells can be edited with a usable editor."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setItemDelegate(FullCellEditorDelegate(self))
+        self.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.SelectedClicked
+        )
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
