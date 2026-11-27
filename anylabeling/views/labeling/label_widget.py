@@ -1133,6 +1133,24 @@ class LabelingWidget(LabelDialog):
     def load_labels(self, labels, clear_existing=True):
         return AnnotationEditor(self).load_labels(labels, clear_existing)
 
+    def refresh_label_dialog_categories(self):
+        """Mirror the dataset categories into the object-edit class list.
+
+        In database mode the dataset table is authoritative: the "Classes" tab
+        and the statistics read ``category``, while ``LabelDialog.label_list``
+        is a session list seeded from ``.xanylabelingrc``.  Without this sync
+        the dialog could show a stale list next to the real categories
+        (fork.67).
+        """
+
+        from .label_categories import refresh_from_repository
+
+        return refresh_from_repository(
+            self.label_dialog,
+            getattr(self, "dataset_repository", None),
+            logger=logger,
+        )
+
     def _update_shape_color(self, shape):
         return AnnotationEditor(self)._update_shape_color(shape)
 

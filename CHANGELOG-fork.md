@@ -6,6 +6,73 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.67 — 2026-11-27
+
+### 1. 现象与需求
+
+右侧栏“统计”“类别”两个 tab 各显示 3 个类别（`all_defect`、`三伤`、`不确定缺陷类别`），
+但对象编辑对话框的类别列表只有 **1 个**（`不确定缺陷类别`）。要求两处类别一致。
+
+### 2. 根因（已用代码路径确认）
+
+两条数据源不同，且没有同步：
+
+| 位置 | 数据来源 |
+|---|---|
+| “类别”页 | DB 模式读 `repository.category_counts()`（`category` 表，按 `sort_index`） |
+| “统计”页 | 读 DB 的类别统计 |
+| **对象编辑对话框** | `LabelDialog.label_list` 是**会话列表**：启动时用 `.xanylabelingrc` 的 `labels` 播种，之后只有 `add_label_history()`（新建/改名对象）和“上传 → 标签类别”会往里加 |
+
+DB 模式打开数据集时（`FileSession._load_database_folder`）从不把 `category` 表同步到
+该对话框，所以配置里遗留的 1 个标签一直显示，而数据集真正的 3 个类别只在表格里出现。
+JSON 模式下两边都来自配置/文件，所以问题只在 DB 模式暴露。
+
+### 3. 主要实现
+
+- 新增 `anylabeling/views/labeling/label_categories.py`（Qt-free）：
+  - `apply_categories(dialog, names)`：覆盖式替换 `label_list`（去空名、`blockSignals`、
+    尊重 `_sort_labels`、保留输入框里已输入的类别为选中项）；
+  - `refresh_from_repository(dialog, repository, logger=None)`：无库/库异常时安全降级。
+- `LabelDialog.set_dataset_labels()` 委托 `apply_categories()`；
+  `LabelingWidget.refresh_label_dialog_categories()` 委托 `refresh_from_repository()`。
+- 同步点两处：
+  1. `FileSession._load_database_folder()` 打开数据集后；
+  2. `LabelManagerPanel.rebuild()` 末尾——改名/删除/批量导入/排序等任何类别变化都会
+     经过重建，因此对话框随之更新。
+- 新增 9 个 Qt-free 用例（成员/空名/选中保持/排序/信号屏蔽/JSON 模式/库异常）。
+
+### 4. 行为与兼容性
+
+- DB 模式下对话框类别 = 数据集类别（含零对象类别，顺序 = `category.sort_index`，
+  若用户开启 `sort_labels` 则按名称排序）；
+- JSON 模式完全不变（无 `dataset_repository` 时直接返回）；
+- 库读取失败只记日志、不影响对话框打开；无新增用户可见文案，`.ts/.qm` 不变。
+
+### 5. 涉及文件
+
+- 新增 `anylabeling/views/labeling/label_categories.py`、
+  `tests/test_labeling/test_label_dialog_categories.py`
+- 修改 `widgets/label_dialog.py`、`label_widget.py`、
+  `widgets/label_manager.py`、`file_session.py`
+- 版本/文档：`anylabeling/app_info.py`、`CHANGELOG-fork.md`、
+  `docs/dev/CODE_STRUCTURE_REPORT.md`、设计书、`docs/user/zh_cn/user_guide.md`
+
+### 6. 验证
+
+- `tests/test_labeling/test_label_dialog_categories.py`：**9 passed**
+- `tests/test_labeling + tests/test_dataset_db`：**332 passed / 12 failed**，
+  失败集合 = 既有 10 条测试债 + 1 条既有计时抖动 + 2 条 `test_optional_qtmultimedia`
+  的 OpenBLAS 内存分配失败（同文件单独重跑 **2 passed**，属环境抖动）
+- `tests/test_i18n`：18 passed（无新增文案）
+- **未执行**：真实桌面打开 DB 数据集后双击对象核对类别列表（本机无 GUI 会话）
+
+### 7. 已知限制
+
+- 关闭数据集（回到 JSON 模式）后，对话框保留上次 DB 类别，直到下次启动或用
+  “上传 → 标签类别”替换；这是有意的保守处理，避免关闭时清空用户输入过的列表；
+- 左侧 `unique_label_list` 仍是“当前图类别 + 配置标签”的会话登记表（用于颜色/锁定/
+  过滤），未改为 DB 类别；它不出现在界面上，暂不影响一致性。
+
 ## 4.3.2+fork.66 — 2026-11-26
 
 ### 1. 背景与需求

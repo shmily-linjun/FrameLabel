@@ -417,6 +417,13 @@ class LabelManagerPanel(QtWidgets.QWidget):
             self._editing_enabled and bool(labels)
         )
         self._update_reorder_buttons()
+        # Whatever changed the categories (rename, delete, batch import,
+        # reorder), the object-edit dialog has to list the same set.
+        sync_categories = getattr(
+            self.host, "refresh_label_dialog_categories", None
+        )
+        if sync_categories is not None:
+            sync_categories()
 
     def _selected_category(self):
         """Category data of the current row (``None`` without a row)."""

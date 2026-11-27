@@ -1099,6 +1099,19 @@ class LabelDialog(QtWidgets.QDialog):
         self.label_list.clear()
         self.label_list.addItems(items)
 
+    def set_dataset_labels(self, labels):
+        """Replace the class list with the dataset categories (DB mode).
+
+        ``label_list`` is a session list only: it is seeded from the config
+        file and grows as objects are created, so a dataset whose categories
+        come from the database would otherwise show a stale, unrelated list
+        (fork.67 report: 3 categories in the "Classes" tab, 1 in this dialog).
+        """
+
+        from ..label_categories import apply_categories
+
+        return apply_categories(self, labels)
+
     def add_label_history(self, label, update_last_label=True):
         if update_last_label:
             self._last_label = label

@@ -519,6 +519,13 @@ class FileSession:
         self.host.actions.open_prev_unchecked_image.setEnabled(True)
         self.host.toggle_actions(select_first)
         self._apply_dataset_ui_state(True)
+        sync_categories = getattr(
+            self.host, "refresh_label_dialog_categories", None
+        )
+        if sync_categories is not None:
+            # The object-edit dialog must list the dataset categories, not the
+            # config file's leftover labels (fork.67).
+            sync_categories()
         self.host.status(self.host.tr("Dataset database: %s") % str(root))
         self.host._refresh_statistics_if_visible()
         invalidate_tags = getattr(
