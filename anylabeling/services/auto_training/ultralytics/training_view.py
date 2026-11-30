@@ -71,6 +71,7 @@ class TrainingView:
     skipped_objects: int = 0
     staged_images: int = 0
     dropped_images: int = 0
+    manifest_path: str = ""
 
 
 def plan_class_mapping(
@@ -213,9 +214,201 @@ def build_training_view(
     )
 
 
+def build_database_training_view(
+    repository,
+    dest_root: str,
+    *,
+    task_type: str = "Detect",
+    mapping=None,
+    ratio: float = 0.8,
+) -> TrainingView:
+    """Materialize a dataset from the database, in official YOLO format.
+
+    The output is a normal ``data.yaml`` + ``images/<split>`` +
+    ``labels/<split>`` tree, exactly like an export, so training never depends
+    on the database being readable and the run stays reproducible.  The folder
+    is keyed by the dataset uuid and reused until the database changes
+    (``dataset.updated_at``), which keeps repeated runs cheap (fork.69).
+    """
+
+    from .db_dataset import database_entries, snapshot_from_repository
+    from .db_dataset import write_manifest
+
+    snapshot = snapshot_from_repository(repository)
+    if not snapshot.names:
+        raise ValueError(
+            "The dataset database has no category; annotate at least one "
+            "object or declare the classes first"
+        )
+    entries, source_stats = database_entries(repository, task_type)
+    missing = source_stats["missing_images"]
+    if missing:
+        preview = ", ".join(missing[:3])
+        raise ValueError(
+            "The database references %d image(s) that are missing on disk "
+            "(for example %s); restore them or remove them from the dataset "
+            "before training" % (len(missing), preview)
+        )
+    if not entries:
+        raise ValueError("The dataset database contains no image")
+
+    plan = plan_class_mapping(snapshot, mapping)
+    if not plan.targets:
+        raise ValueError(
+            "Every class is excluded from training; keep at least one class"
+        )
+    try:
+        ratio = float(ratio)
+    except (TypeError, ValueError):
+        ratio = 0.8
+    ratio = min(max(ratio, 0.05), 0.95)
+    needs_split = not snapshot.prepared
+
+    view_dir, reused, fingerprint = _database_view_dir(
+        repository, snapshot, dest_root, task_type
+    )
+    if reused:
+        data_yaml = os.path.join(view_dir, "data.yaml")
+        return TrainingView(
+            data_yaml=data_yaml,
+            view_dir=view_dir,
+            names=plan.targets,
+            notes=(
+                "Reused the materialized dataset: the database did not change "
+                "since the last run",
+                f"Training view: {view_dir}",
+            ),
+            class_map_path=os.path.join(view_dir, "class_map.yaml"),
+            manifest_path=os.path.join(view_dir, "source.json"),
+        )
+
+    assignments = _assign_splits(entries, needs_split, ratio)
+    stats = _stage(snapshot, plan, assignments, view_dir)
+    for key in ("rendered_objects", "skipped_objects"):
+        stats[key] = stats.get(key, 0) + int(source_stats.get(key, 0))
+    data_yaml = _write_data_yaml(
+        view_dir=view_dir,
+        snapshot=snapshot,
+        plan=plan,
+        has_test=any(split == "test" for _, split in assignments),
+    )
+    class_map_path = _write_class_map(
+        view_dir=view_dir,
+        snapshot=snapshot,
+        plan=plan,
+        ratio=ratio,
+        needs_split=needs_split,
+        stats=stats,
+    )
+    manifest_path = write_manifest(
+        view_dir,
+        repository,
+        snapshot,
+        source_stats,
+        task_type,
+        fingerprint=fingerprint,
+    )
+
+    notes = list(describe_plan(plan))
+    notes.append(f"Materialized from the dataset database: {view_dir}")
+    if needs_split:
+        notes.append(
+            "Database had no train/val split; images were partitioned with "
+            f"ratio {ratio:.2f}"
+        )
+    if source_stats.get("skipped_objects"):
+        notes.append(
+            "%d object(s) could not be represented in the %s format and were "
+            "skipped" % (source_stats["skipped_objects"], task_type)
+        )
+    if source_stats.get("empty_label_images"):
+        notes.append(
+            "%d image(s) have no object and were written as empty labels"
+            % source_stats["empty_label_images"]
+        )
+    notes.append(f"Manifest: {manifest_path}")
+    return TrainingView(
+        data_yaml=data_yaml,
+        view_dir=view_dir,
+        names=plan.targets,
+        notes=tuple(notes),
+        class_map_path=class_map_path,
+        remapped_objects=stats.get("remapped_objects", 0),
+        skipped_objects=stats.get("skipped_objects", 0),
+        staged_images=stats.get("staged_images", 0),
+        dropped_images=stats.get("dropped_images", 0),
+        manifest_path=manifest_path,
+    )
+
+
+def _database_view_dir(
+    repository, snapshot: DatasetSnapshot, dest_root: str, task_type: str
+) -> tuple[str, bool, str]:
+    """Return ``(view_dir, reusable)`` for a database materialization."""
+
+    import hashlib
+    import json
+
+    row = repository.dataset()
+    token = hashlib.sha1(
+        ("%s|%s" % (row.get("uuid", ""), str(task_type).lower())).encode(
+            "utf-8"
+        )
+    ).hexdigest()[:10]
+    parent = os.path.join(dest_root, "views", str(task_type).lower())
+    os.makedirs(parent, exist_ok=True)
+    view_dir = os.path.join(parent, "db_%s" % token)
+    manifest = os.path.join(view_dir, "source.json")
+    fingerprint = _database_fingerprint(repository)
+    if os.path.isfile(manifest):
+        try:
+            with open(manifest, "r", encoding="utf-8") as handle:
+                previous = json.load(handle)
+        except (OSError, ValueError):
+            previous = {}
+        if (
+            previous.get("fingerprint") == fingerprint
+            and previous.get("task_type") == task_type
+        ):
+            return view_dir, True, fingerprint
+        shutil.rmtree(view_dir, ignore_errors=True)
+    os.makedirs(view_dir, exist_ok=True)
+    return view_dir, False, fingerprint
+
+
+def _database_fingerprint(repository) -> str:
+    """Cheap change detector for a dataset database.
+
+    ``dataset.updated_at`` alone misses annotation edits, so the newest
+    ``updated_at`` of images, objects and categories is folded in as well.
+    """
+
+    dataset_id = repository.dataset_id
+    row = repository.db.query_one(
+        "SELECT "
+        "(SELECT updated_at FROM dataset WHERE id = ?) AS dataset_updated, "
+        "(SELECT MAX(updated_at) FROM image_file WHERE dataset_id = ?) "
+        "  AS image_updated, "
+        "(SELECT MAX(o.updated_at) FROM annotation_object o "
+        "  JOIN image_file f ON f.id = o.image_id WHERE f.dataset_id = ?) "
+        "  AS object_updated, "
+        "(SELECT MAX(updated_at) FROM category WHERE dataset_id = ?) "
+        "  AS category_updated",
+        (dataset_id, dataset_id, dataset_id, dataset_id),
+    )
+    values = []
+    for key in (
+        "dataset_updated",
+        "image_updated",
+        "object_updated",
+        "category_updated",
+    ):
+        values.append(str(row[key] if row is not None else ""))
+    return "|".join(values)
+
+
 # -- staging -----------------------------------------------------------------
-def _assign_splits(
-    entries: list[DatasetEntry], needs_split: bool, ratio: float
+def _assign_splits(    entries: list[DatasetEntry], needs_split: bool, ratio: float
 ) -> list[tuple[DatasetEntry, str]]:
     if needs_split:
         shuffled = list(entries)
@@ -309,7 +502,6 @@ def _stage_yaml(
 ) -> None:
     used: dict[str, set] = {}
     for entry, split in assignments:
-        source_label = label_path_for(entry.image_path)
         images_dir = os.path.join(view_dir, "images", split)
         used_names = used.setdefault(split, set())
         filename = _unique_name(
@@ -323,7 +515,15 @@ def _stage_yaml(
         label_path = os.path.join(
             view_dir, "labels", split, os.path.splitext(filename)[0] + ".txt"
         )
-        _rewrite_label(source_label, label_path, plan, stats)
+        if entry.label_lines is not None:
+            # Database source (fork.69): the lines are already YOLO text.
+            output = _map_lines(list(entry.label_lines), plan, stats)
+            if not output:
+                stats["empty_label_images"] += 1
+            os.makedirs(os.path.dirname(label_path), exist_ok=True)
+            _write_lines(label_path, output)
+            continue
+        _rewrite_label(label_path_for(entry.image_path), label_path, plan, stats)
 
 
 def _unique_name(directory: str, filename: str, used: set) -> str:
@@ -381,6 +581,14 @@ def _rewrite_label(
         _write_lines(destination, [])
         return
 
+    _write_lines(destination, _map_lines(lines, plan, stats))
+
+
+def _map_lines(
+    lines: list[str], plan: ClassMappingPlan, stats: dict
+) -> list[str]:
+    """Map the class column of YOLO lines to the training classes."""
+
     output = []
     for line in lines:
         parts = line.split()
@@ -399,7 +607,7 @@ def _rewrite_label(
             stats["remapped_objects"] += 1
         parts[0] = str(target)
         output.append(" ".join(parts))
-    _write_lines(destination, output)
+    return output
 
 
 def _write_lines(destination: str, lines: list[str]) -> None:

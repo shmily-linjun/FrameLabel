@@ -60,11 +60,17 @@ class SplitRow:
 
 @dataclass(frozen=True)
 class DatasetEntry:
-    """One image plus the split (YAML) or class (folder) it came from."""
+    """One image plus the split (YAML) or class (folder) it came from.
+
+    ``label_lines`` is set by the database source (fork.69): the YOLO lines are
+    rendered from ``annotation_object`` rows, so the training view can be staged
+    without any label file on disk.
+    """
 
     image_path: str
     split: str = "none"
     class_index: int | None = None
+    label_lines: tuple | None = None
 
 
 @dataclass

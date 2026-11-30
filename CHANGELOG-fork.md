@@ -6,6 +6,85 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.69 — 2026-11-30
+
+### 1. 需求与结论
+
+用户提出：训练窗口“数据”页应支持**单一数据源切换**——文件（官方 `data.yaml`）或
+**数据集库**。库模式展示更细的统计（可多出“划分 × 标签”与“类别 × 标签”），
+但**训练时仍回归官方 YOLO 格式**（后台物化/导出），以保证训练输入统一、可复现。
+
+分析后的取舍（已与用户确认）：
+
+- 单一来源消除了“看 A 训 B”的风险；
+- 训练进程只认磁盘数据集，所以“选库”必须在训练前把库物化成标准目录；
+- 库模式的价值是统计与物化同源，不必再要求用户先去标注窗口导出。
+
+### 2. 主要实现
+
+**统计（两种数据源同一套渲染）**
+
+- 新增 `services/auto_training/ultralytics/db_dataset.py`（Qt-free、无翻译）：
+  `locate_dataset_database()`、`split_overview()`、`snapshot_from_repository()`
+  （把库聚合成与 YAML 同形的 `DatasetSnapshot`，`mode="database"`）、
+  `database_entries()`（每图 + 渲染好的 YOLO 行）、`render_yolo_lines()`
+  （bbox/seg/obb，规则与 `LabelConverter.custom_to_yolo` 一致）、`write_manifest()`。
+- `DatasetRepository` 新增 `category_tag_counts()`（类别 × 标签共现图片数）与
+  `export_rows()`（每图的对象/尺寸，供物化）。
+- “数据”页新增“数据源”下拉（`导出的数据集文件 / 数据集库`）+ 5 个 tab：
+  `概览 / 类别分布 / 标签分布 / 类别 × 标签 / 类别映射`。
+  库模式的“划分 × 标签”“类别 × 标签”均为**共现**口径，界面写明“不可加总”。
+
+**训练输入（库 → 官方格式）**
+
+- 新增 `build_database_training_view()`：物化到
+  `<训练数据目录>/views/<task>/db_<hash>/`，写 `images/<split>`、`labels/<split>`、
+  `data.yaml`、`class_map.yaml`、`source.json`（数据集 uuid、库路径、指纹、计数）。
+- 物化复用 `build_training_view()` 的链接/映射/写 YAML 机制；`DatasetEntry` 增加
+  `label_lines`，`_stage_yaml()` 对库来源直接写行（`_map_lines()` 复用于两条路径）。
+- 指纹 = dataset / image_file / annotation_object / category 的最大 `updated_at`；
+  未变化则复用上次目录（重复训练不重写标签）。
+- 库引用的图片缺失 → 中止并列出文件名；分类任务 → 明确提示暂不支持库模式。
+- 补 20 条中文译文。
+
+### 3. 行为与兼容性
+
+- yaml 模式行为不变（fork.68 的矩阵与映射原样保留），仅标签相关 tab 改为
+  “仅库模式可用”提示；
+- 库模式打开的是**只读**连接（`open_for_read`），关闭窗口/切换数据源时关闭；
+- 训练仍收到标准 `data.yaml`，训练 worker、`class_map.yaml` 契约不变；
+- `settings.json` 的 `basic` 段新增 `data_source` 键（默认 `yaml`），旧配置无需迁移。
+
+### 4. 涉及文件
+
+- 新增 `db_dataset.py`、`tests/test_auto_training/test_db_dataset.py`
+- 修改 `dataset_view.py`（`DatasetEntry.label_lines`）、`training_view.py`
+  （`build_database_training_view`、`_map_lines`、`TrainingView.manifest_path`）、
+  `repository.py`、`ultralytics_dialog.py`
+- 测试：`test_dialog.py`（库模式四表 + 物化两条新用例）
+- 版本/翻译/文档：`app_info.py`、`CHANGELOG-fork.md`、结构报告、设计书（v1.43）、
+  `docs/user/zh_cn/user_guide.md`
+
+### 5. 验证
+
+- `tests/test_auto_training/test_db_dataset.py`：**12 passed**
+- `tests/test_auto_training + test_dataset_db + test_i18n`：**222 passed / 3 failed**
+  （3 条为既有基线：非法 yaml 正则、环境 tilde、训练停止计时）
+- 真实对话框离屏：库模式 5 个 tab、类别矩阵 `bolt=[2,0,0,0]`、标签矩阵
+  `blur=[2,0,0,0]`、类别×标签 `bolt/blur=100.0%`；`get_training_args()` 产出
+  `views/detect/db_*/data.yaml`、`labels/train/{a,b}.txt`、`source.json`
+- `.ts` 2930 条，zh/en 0 未翻译
+- **未执行**：真实桌面点击训练按钮跑通一次 Ultralytics 训练（本机无 GPU/GUI 会话）
+
+### 6. 已知限制
+
+- 分类（imagefolder）任务不支持库模式，需用文件模式；
+- 库模式不写 polygon 的 holes（YOLO seg 无孔洞语法），holes 被忽略；
+- OBB 越界框按导出器的 `skip` 策略丢弃并计入“跳过对象”；
+- 物化目录按“数据集 + 任务”复用一份，切换类别映射会重建（映射不是指纹的一部分，
+  但映射变化会走到重建分支），历史视图不做自动清理；
+- 库模式不校验“库的标注是否比最后一次导出新”（不再需要：训练直接用库）。
+
 ## 4.3.2+fork.68 — 2026-11-30
 
 ### 1. 需求与判断

@@ -474,6 +474,79 @@ class DatasetRepository:
         )
         return [dict(row) for row in rows]
 
+    def category_tag_counts(self) -> list[dict[str, Any]]:
+        """Co-occurrence of categories and tags, counted in **images**.
+
+        One row per (category, tag): the number of active images that carry at
+        least one object of that category *and* that tag.  This table is not
+        additive: an image with three tags contributes to three rows, so the
+        dialog must label it as co-occurrence and never sum it (fork.69).
+        """
+
+        rows = self.db.query(
+            "SELECT c.name AS name, t.tag AS tag, "
+            " COUNT(DISTINCT f.id) AS image_count "
+            "FROM annotation_object o "
+            "JOIN category c ON c.id = o.category_id "
+            "JOIN image_file f ON f.id = o.image_id "
+            "JOIN image_tag t ON t.image_id = f.id "
+            "WHERE c.dataset_id = ? AND c.is_deleted = 0 "
+            "  AND o.is_deleted = 0 AND f.is_deleted = 0 "
+            "GROUP BY c.id, t.tag "
+            "ORDER BY c.sort_index, c.name COLLATE NOCASE, "
+            " t.tag COLLATE NOCASE",
+            (self.dataset_id,),
+        )
+        return [dict(row) for row in rows]
+
+    def export_rows(self) -> list[dict[str, Any]]:
+        """Per-image annotation contents for materializing a training view.
+
+        Returns one row per image with its objects nested under ``objects``;
+        images without objects are kept so background images still reach the
+        training view (fork.69).
+        """
+
+        rows = self.db.query(
+            "SELECT f.id AS image_id, f.rel_path AS rel_path, "
+            " f.split AS split, f.width AS width, f.height AS height, "
+            " o.id AS object_id, o.shape_type AS shape_type, "
+            " o.points_json AS points_json, o.group_id AS group_id, "
+            " o.difficult AS difficult, o.direction AS direction, "
+            " c.name AS label "
+            "FROM image_file f "
+            "LEFT JOIN annotation_object o "
+            "  ON o.image_id = f.id AND o.is_deleted = 0 "
+            "LEFT JOIN category c ON c.id = o.category_id "
+            "WHERE f.dataset_id = ? AND f.is_deleted = 0 "
+            "ORDER BY f.id, o.sort_index, o.id",
+            (self.dataset_id,),
+        )
+        by_image: dict[int, dict] = {}
+        for row in rows:
+            image = by_image.get(row["image_id"])
+            if image is None:
+                image = {
+                    "rel_path": row["rel_path"],
+                    "split": row["split"],
+                    "width": int(row["width"] or 0),
+                    "height": int(row["height"] or 0),
+                    "objects": [],
+                }
+                by_image[row["image_id"]] = image
+            if row["object_id"] is not None and row["label"] is not None:
+                image["objects"].append(
+                    {
+                        "shape_type": row["shape_type"],
+                        "points": json.loads(row["points_json"] or "[]"),
+                        "label": row["label"],
+                        "group_id": row["group_id"],
+                        "difficult": bool(row["difficult"]),
+                        "direction": row["direction"],
+                    }
+                )
+        return list(by_image.values())
+
     def tag_counts(
         self, rel_paths: Iterable[str] | None = None
     ) -> list[dict[str, Any]]:

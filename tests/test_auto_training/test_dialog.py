@@ -959,6 +959,7 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
             "Overview",
             "Class distribution",
             "Tag distribution",
+            "Class × tag",
             "Class mapping",
         ]
 
@@ -1000,16 +1001,143 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         assert table.item(bolt, 5).text() == "37.5%"
         assert table.item(total_row, 1).text() == "100.0%"
 
-        # no database in this window: the tag matrix degrades with a note
-        assert "database" in dialog.tags_source_label.text()
+        # yaml source: the tag tables are database-only and say so
+        assert "Dataset database" in dialog.tags_source_label.text()
         assert dialog.tag_matrix_table.rowCount() == 1
-        assert dialog.tag_matrix_table.item(0, 0).text() == "Unavailable"
+        assert (
+            dialog.tag_matrix_table.item(0, 0).text()
+            == "Available in database mode only."
+        )
+        assert "Dataset database" in dialog.category_tag_source_label.text()
+        assert dialog.category_tag_table.rowCount() == 1
     finally:
         dialog.close()
         host.close()
 
 
-def test_tag_matrix_reads_split_counts_from_the_dataset_repository(
+def build_database_dataset(root):
+    """A small dataset database on disk, plus its images (fork.69)."""
+
+    from anylabeling.services.dataset.codec import ImageAnnotation
+    from anylabeling.services.dataset.connection import DatasetDatabase
+    from anylabeling.services.dataset.repository import DatasetRepository
+
+    (root / "images").mkdir(parents=True, exist_ok=True)
+    database = DatasetDatabase.create(
+        str(root / "xanylabeling.db"), name="db-demo"
+    )
+    repository = DatasetRepository(database)
+
+    def shape(label, shape_id):
+        return {
+            "label": label,
+            "score": None,
+            "points": [[2.0, 2.0], [18.0, 2.0], [18.0, 12.0], [2.0, 12.0]],
+            "group_id": None,
+            "difficult": False,
+            "shape_type": "rectangle",
+            "flags": {},
+            "attributes": {},
+            "kie_linking": [],
+            "shape_id": shape_id,
+            "review_status": "pending",
+        }
+
+    payload = [
+        ("a.png", "train", ["bolt", "nut"], ["blur"]),
+        ("b.png", "train", ["bolt"], ["defect", "blur"]),
+        ("c.png", "val", ["nut"], []),
+    ]
+    for name, split, labels, tags in payload:
+        (root / "images" / name).write_bytes(b"\xff\xd8\xff")
+        image_id = repository.add_image(
+            "images/%s" % name, width=20, height=15, split=split
+        )
+        repository.save_annotation(
+            image_id,
+            ImageAnnotation(
+                shapes=[
+                    shape(label, "%s_%d" % (name, index))
+                    for index, label in enumerate(labels)
+                ],
+                tags=tags,
+            ),
+        )
+    return database, repository
+
+
+def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    database, _repository = build_database_dataset(tmp_path / "db")
+    try:
+        dialog.dataset_source_combo.setCurrentIndex(1)
+        dialog.set_dataset_path(str(tmp_path / "db"))
+        app.processEvents()
+
+        assert dialog.current_data_source() == "database"
+        assert dialog.dataset_snapshot.mode == "database"
+        assert dialog.dataset_snapshot.total_images == 3
+        assert dialog.dataset_snapshot.total_objects == 4
+        assert "Dataset database" in dialog.dataset_status_label.text()
+
+        # split × class matrix comes from the database
+        table = dialog.class_matrix_table
+        names = [
+            table.item(row, 0).text() for row in range(table.rowCount())
+        ]
+        assert names == ["bolt", "nut", "Total"]
+        bolt = names.index("bolt")
+        assert [
+            table.item(bolt, column).text() for column in range(1, 6)
+        ] == ["2", "0", "0", "0", "2"]
+
+        # split × tag (co-occurrence, no totals row)
+        tag_table = dialog.tag_matrix_table
+        tag_names = [
+            tag_table.item(row, 0).text()
+            for row in range(tag_table.rowCount())
+        ]
+        assert tag_names == ["blur", "defect"]
+        assert [
+            tag_table.item(0, column).text() for column in range(1, 6)
+        ] == ["2", "0", "0", "0", "2"]
+
+        # class × tag
+        class_tag = dialog.category_tag_table
+        headers = [
+            class_tag.horizontalHeaderItem(index).text()
+            for index in range(class_tag.columnCount())
+        ]
+        assert headers == [
+            "Class",
+            "Tag",
+            "Co-occurring images",
+            "Share of the class",
+        ]
+        rows = [
+            tuple(
+                class_tag.item(row, column).text()
+                for column in range(4)
+            )
+            for row in range(class_tag.rowCount())
+        ]
+        assert rows == [
+            ("bolt", "blur", "2", "100.0%"),
+            ("bolt", "defect", "1", "50.0%"),
+            ("nut", "blur", "1", "50.0%"),
+        ]
+    finally:
+        dialog.close()
+        host.close()
+        database.close()
+
+
+def test_database_source_materializes_the_training_dataset(
     tmp_path, monkeypatch
 ):
     app = QApplication.instance() or QApplication([])
@@ -1017,32 +1145,45 @@ def test_tag_matrix_reads_split_counts_from_the_dataset_repository(
         UltralyticsDialog, "detect_environment", lambda self: None
     )
     host = QWidget()
-    host.dataset_repository = SimpleNamespace(
-        tag_split_counts=lambda: [
-            {"tag": "blur", "split": "train", "image_count": 3},
-            {"tag": "blur", "split": "val", "image_count": 1},
-            {"tag": "defect", "split": "train", "image_count": 2},
-        ]
-    )
     dialog = UltralyticsDialog(host)
+    database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.dataset_source_combo.setCurrentIndex(1)
+        dialog.set_dataset_path(str(tmp_path / "db"))
+        dialog.ensure_config_tab_initialized()
+        dialog.selected_task_type = "Detect"
+        dialog.training_data_directory = str(tmp_path / "work")
         app.processEvents()
 
-        table = dialog.tag_matrix_table
-        names = [
-            table.item(row, 0).text() for row in range(table.rowCount())
-        ]
-        assert names == ["blur", "defect", "Total"]
-        blur = names.index("blur")
-        assert [
-            table.item(blur, column).text() for column in range(1, 6)
-        ] == ["3", "1", "0", "0", "4"]
-        assert table.item(names.index("defect"), 6).text() != ""
-        assert table.item(names.index("Total"), 1).text() == "5"
-        assert "YOLO export does not write image tags" in (
-            dialog.tags_source_label.text()
+        config = dialog.get_current_config()
+        config["basic"].update(
+            {
+                "model": "yolo11n.pt",
+                "project": str(tmp_path / "runs"),
+                "name": "exp",
+                "device": "cpu",
+            }
         )
+        args = dialog.get_training_args(config)
+
+        assert config["basic"]["data_source"] == "database"
+        assert os.path.isfile(args["data"])
+        assert os.path.basename(os.path.dirname(args["data"])).startswith(
+            "db_"
+        )
+        with open(args["data"], encoding="utf-8") as handle:
+            content = handle.read()
+        assert "nc: 2" in content
+        assert "train: images/train" in content
+        manifest = os.path.join(os.path.dirname(args["data"]), "source.json")
+        assert os.path.isfile(manifest)
+        labels = os.path.join(
+            os.path.dirname(args["data"]), "labels", "train"
+        )
+        assert sorted(os.listdir(labels)) == ["a.txt", "b.txt"]
+        with open(os.path.join(labels, "a.txt"), encoding="utf-8") as handle:
+            assert handle.read().strip().splitlines()[0].startswith("0 ")
     finally:
         dialog.close()
         host.close()
+        database.close()

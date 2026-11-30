@@ -44,7 +44,6 @@ from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
     SPLITS as BREAKDOWN_SPLITS,
     build_matrix,
     column_totals,
-    rows_from_category_split,
     rows_from_snapshot,
     rows_from_tag_split,
 )
@@ -76,6 +75,7 @@ from anylabeling.services.auto_training.ultralytics.trainer import (
     get_training_manager,
 )
 from anylabeling.services.auto_training.ultralytics.training_view import (
+    build_database_training_view,
     build_training_view,
 )
 from anylabeling.services.auto_training.ultralytics.validators import (
@@ -339,6 +339,9 @@ class UltralyticsDialog(QDialog):
             self.save_training_logs_to_file()
 
         self.clear_cache()
+        close_source = getattr(self, "_close_source_database", None)
+        if close_source is not None:
+            close_source()
         self.environment_manager.cancel()
         return True
 
@@ -471,10 +474,91 @@ class UltralyticsDialog(QDialog):
         parent_layout.addWidget(config_widget)
 
     # -- dataset tab -------------------------------------------------------
+    def current_data_source(self):
+        """``"yaml"`` (exported dataset) or ``"database"`` (dataset database)."""
+
+        combo = getattr(self, "dataset_source_combo", None)
+        if combo is None:
+            return "yaml"
+        return combo.currentData() or "yaml"
+
+    def on_dataset_source_changed(self, _index=None):
+        database = self.current_data_source() == "database"
+        button = getattr(self, "select_file_btn", None)
+        if button is not None:
+            button.setText(
+                self.tr("Select Database…")
+                if database
+                else self.tr("Select YAML…")
+            )
+        self.reload_dataset(force=True)
+
+    def _close_source_database(self):
+        database = getattr(self, "source_database", None)
+        self.source_database = None
+        self.source_repository = None
+        if database is not None:
+            try:
+                database.close()
+            except Exception:  # noqa: BLE001 - closing must never raise
+                logger.warning("Failed to close the dataset database")
+
+    def _load_database_source(self, path):
+        from anylabeling.services.auto_training.ultralytics.db_dataset import (
+            locate_dataset_database,
+            snapshot_from_repository,
+        )
+        from anylabeling.services.dataset.connection import DatasetDatabase
+        from anylabeling.services.dataset.repository import DatasetRepository
+
+        database_path = locate_dataset_database(path)
+        if database_path is None:
+            self.dataset_snapshot = None
+            self._clear_dataset_tables()
+            self.dataset_status_label.setText(
+                self.tr(
+                    "No dataset database found at %s; pick the dataset folder "
+                    "that contains xanylabeling.db or the .db file itself."
+                )
+                % (path or "")
+            )
+            self.update_ratio_state(None)
+            return
+        try:
+            database = DatasetDatabase.open_for_reading(database_path)
+            repository = DatasetRepository(database)
+            snapshot = snapshot_from_repository(repository)
+        except Exception as error:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("Failed to open the dataset database")
+            self.dataset_snapshot = None
+            self._clear_dataset_tables()
+            self.dataset_status_label.setText(
+                self.tr("Dataset error: %s") % error
+            )
+            self.update_ratio_state(None)
+            return
+        self.source_database = database
+        self.source_repository = repository
+        self.dataset_snapshot = snapshot
+        self.sync_class_mapping(snapshot)
+        self.load_overview_rows(snapshot)
+        self.load_mapping_rows(snapshot)
+        self.load_class_matrix(snapshot)
+        self.load_tag_matrix(snapshot)
+        self.load_category_tag_rows(snapshot)
+        self.dataset_status_label.setText(
+            self.describe_dataset(snapshot)
+        )
+        self.export_hint.setVisible(False)
+        self.update_ratio_state(snapshot)
+
     def reload_dataset(self, force=False):
-        """Inspect the selected dataset and refill the overview tables."""
+        """Inspect the selected data source and refill the overview tables."""
 
         path = self.config_widgets["data"].text().strip()
+        close_source = getattr(self, "_close_source_database", None)
+        if close_source is not None:
+            close_source()
         if not path:
             self.dataset_snapshot = None
             self.class_mapping = {}
@@ -488,6 +572,10 @@ class UltralyticsDialog(QDialog):
             )
             self.export_hint.setVisible(True)
             self.update_ratio_state(None)
+            return
+
+        if self.current_data_source() == "database":
+            self._load_database_source(path)
             return
 
         snapshot = inspect_dataset(
@@ -508,6 +596,7 @@ class UltralyticsDialog(QDialog):
         self.load_mapping_rows(snapshot)
         self.load_class_matrix(snapshot)
         self.load_tag_matrix(snapshot)
+        self.load_category_tag_rows(snapshot)
         self.dataset_status_label.setText(self.describe_dataset(snapshot))
         self.export_hint.setVisible(False)
         self.update_ratio_state(snapshot)
@@ -519,11 +608,12 @@ class UltralyticsDialog(QDialog):
         return resolved or path
 
     def describe_dataset(self, snapshot):
-        mode = (
-            self.tr("YOLO dataset")
-            if snapshot.mode == "yaml"
-            else self.tr("Classification folder")
-        )
+        if snapshot.mode == "database":
+            mode = self.tr("Dataset database")
+        elif snapshot.mode == "yaml":
+            mode = self.tr("YOLO dataset")
+        else:
+            mode = self.tr("Classification folder")
         return self.tr("%s: %d images, %d objects, %d classes") % (
             mode,
             snapshot.total_images,
@@ -551,12 +641,14 @@ class UltralyticsDialog(QDialog):
             self.classes_table,
             self.class_matrix_table,
             self.tag_matrix_table,
+            self.category_tag_table,
         ):
             table.clear()
             table.setRowCount(0)
             table.setColumnCount(0)
         self.tags_source_label.setText("")
         self.class_matrix_hint.setText("")
+        self.category_tag_source_label.setText("")
 
     def _share(self, count, total):
         if not total:
@@ -798,44 +890,42 @@ class UltralyticsDialog(QDialog):
         return ""
 
     def load_tag_matrix(self, snapshot):
-        """Split × tag matrix (database view, fork.68).
+        """Split × tag matrix (database source only, fork.68/fork.69).
 
         Tags are image-level metadata and are never written by the YOLO export,
-        so this matrix can only come from the dataset open in the labeling
-        window; it is a *library* view, not a property of the training files.
+        so this matrix only exists when the data source is a dataset database.
         """
 
-        headers_first = self.tr("Tag")
-        metric = "images"
-        repository = getattr(self.parent(), "dataset_repository", None)
+        headers = [
+            self.tr("Tag"),
+            self.tr("Train"),
+            self.tr("Val"),
+            self.tr("Test"),
+            self.tr("None"),
+            self.tr("Images"),
+            self.tr("Note"),
+        ]
+        repository = getattr(self, "source_repository", None)
         if repository is None:
             self.tags_source_label.setText(
                 self.tr(
-                    "Image tags come from the dataset database, which is not "
-                    "open in this window."
+                    "Image tags live in the dataset database. Switch the data "
+                    "source to “Dataset database” to see the split × tag table."
                 )
             )
             self.tag_matrix_table.load_data(
                 [
-                    [
-                        headers_first,
-                        self.tr("Train"),
-                        self.tr("Val"),
-                        self.tr("Test"),
-                        self.tr("None"),
-                        self.tr("Total"),
-                        self.tr("Notes"),
-                    ],
-                    [self.tr("Unavailable"), "", "", "", "", "", ""],
+                    headers,
+                    [self.tr("Available in database mode only."), "", "",
+                     "", "", "", ""],
                 ]
             )
             return
         self.tags_source_label.setText(
             self.tr(
-                "Tags belong to the dataset open in the labeling window, not "
-                "to the training files: the YOLO export does not write image "
-                "tags. Use this table to check whether a working condition "
-                "(a tag) is spread over train/val/test."
+                "Co-occurrence is not additive: an image with three tags "
+                "appears in three rows, so the column sums are not the number "
+                "of images."
             )
         )
         try:
@@ -847,30 +937,84 @@ class UltralyticsDialog(QDialog):
         if not rows:
             self.tag_matrix_table.load_data(
                 [
-                    [
-                        headers_first,
-                        self.tr("Train"),
-                        self.tr("Val"),
-                        self.tr("Test"),
-                        self.tr("None"),
-                        self.tr("Total"),
-                        self.tr("Notes"),
-                    ],
-                    [
-                        self.tr("No image tag in the current dataset."),
-                        "",
-                        "",
-                        "",
-                        "",
-                        "",
-                        "",
-                    ],
+                    headers,
+                    [self.tr("No image tag in this dataset."), "", "", "",
+                     "", "", ""],
                 ]
             )
             return
-        self._fill_matrix(
-            self.tag_matrix_table, rows, metric, headers_first
+        body = []
+        for row in rows:
+            values = [
+                str(row.value(split, "images")) for split in BREAKDOWN_SPLITS
+            ]
+            body.append(
+                [row.name] + values + [str(row.total("images")), ""]
+            )
+        self.tag_matrix_table.load_data([headers] + body)
+
+    def load_category_tag_rows(self, snapshot):
+        """Class × tag co-occurrence table (database source only, fork.69)."""
+
+        headers = [
+            self.tr("Class"),
+            self.tr("Tag"),
+            self.tr("Co-occurring images"),
+            self.tr("Share of the class"),
+        ]
+        repository = getattr(self, "source_repository", None)
+        if repository is None:
+            self.category_tag_source_label.setText(
+                self.tr(
+                    "Class × tag needs the dataset database: switch the data "
+                    "source to “Dataset database”."
+                )
+            )
+            self.category_tag_table.load_data(
+                [
+                    headers,
+                    [self.tr("Available in database mode only."), "", "", ""],
+                ]
+            )
+            return
+        self.category_tag_source_label.setText(
+            self.tr(
+                "Images that contain at least one object of the class and "
+                "carry the tag. Rows are co-occurrences, not parts of a whole: "
+                "an image with several tags is counted once per tag."
+            )
         )
+        try:
+            rows = repository.category_tag_counts()
+        except Exception as error:  # noqa: BLE001 - the table must not break
+            logger.warning(f"Failed to read class/tag counts: {error}")
+            rows = []
+        if not rows:
+            self.category_tag_table.load_data(
+                [
+                    headers,
+                    [self.tr("No class/tag combination in this dataset."),
+                     "", "", ""],
+                ]
+            )
+            return
+        class_images = {
+            category.name: category.image_count
+            for category in (snapshot.categories if snapshot else ())
+        }
+        body = []
+        for row in rows:
+            total = class_images.get(str(row["name"]), 0)
+            share = self._share(int(row["image_count"]), total)
+            body.append(
+                [
+                    str(row["name"]),
+                    str(row["tag"]),
+                    str(row["image_count"]),
+                    share,
+                ]
+            )
+        self.category_tag_table.load_data([headers] + body)
 
     def on_class_item_changed(self, item):
         if self._populating_classes:
@@ -1021,6 +1165,21 @@ class UltralyticsDialog(QDialog):
         )
         layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
 
+        source_layout = QHBoxLayout()
+        self.dataset_source_combo = QComboBox()
+        self.dataset_source_combo.addItem(
+            self.tr("Exported dataset file (data.yaml)"), "yaml"
+        )
+        self.dataset_source_combo.addItem(
+            self.tr("Dataset database (xanylabeling.db)"), "database"
+        )
+        self.dataset_source_combo.currentIndexChanged.connect(
+            self.on_dataset_source_changed
+        )
+        source_layout.addWidget(self.dataset_source_combo)
+        source_layout.addStretch()
+        layout.addRow(self.tr("Data source:"), source_layout)
+
         path_layout = QHBoxLayout()
         self.config_widgets["data"] = CustomLineEdit()
         self.config_widgets["data"].editingFinished.connect(
@@ -1028,13 +1187,13 @@ class UltralyticsDialog(QDialog):
         )
         path_layout.addWidget(self.config_widgets["data"])
 
-        file_btn = SecondaryButton(self.tr("Select YAML…"))
-        file_btn.clicked.connect(self.browse_dataset_file)
-        path_layout.addWidget(file_btn)
+        self.select_file_btn = SecondaryButton(self.tr("Select YAML…"))
+        self.select_file_btn.clicked.connect(self.browse_dataset_file)
+        path_layout.addWidget(self.select_file_btn)
 
-        folder_btn = SecondaryButton(self.tr("Select Folder…"))
-        folder_btn.clicked.connect(self.browse_dataset_folder)
-        path_layout.addWidget(folder_btn)
+        self.select_folder_btn = SecondaryButton(self.tr("Select Folder…"))
+        self.select_folder_btn.clicked.connect(self.browse_dataset_folder)
+        path_layout.addWidget(self.select_folder_btn)
 
         open_btn = SecondaryButton(self.tr("Open Folder"))
         open_btn.clicked.connect(self.open_dataset_folder)
@@ -1132,6 +1291,19 @@ class UltralyticsDialog(QDialog):
         self.tag_matrix_table = CustomTable()
         tags_layout.addWidget(self.tag_matrix_table)
 
+        # --- class x tag co-occurrence (fork.69, database only) -------
+        category_tag_page = QWidget()
+        category_tag_layout = QVBoxLayout(category_tag_page)
+        category_tag_layout.setContentsMargins(0, 4, 0, 0)
+        self.category_tag_source_label = QLabel()
+        self.category_tag_source_label.setWordWrap(True)
+        self.category_tag_source_label.setStyleSheet(
+            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+        )
+        category_tag_layout.addWidget(self.category_tag_source_label)
+        self.category_tag_table = CustomTable()
+        category_tag_layout.addWidget(self.category_tag_table)
+
         # --- class mapping -------------------------------------------
         mapping_page = QWidget()
         classes_layout = QVBoxLayout(mapping_page)
@@ -1186,16 +1358,27 @@ class UltralyticsDialog(QDialog):
             classes_page, self.tr("Class distribution")
         )
         self.dataset_tabs.addTab(tags_page, self.tr("Tag distribution"))
+        self.dataset_tabs.addTab(
+            category_tag_page, self.tr("Class × tag")
+        )
         self.dataset_tabs.addTab(mapping_page, self.tr("Class mapping"))
         parent_layout.addWidget(self.dataset_tabs, 1)
 
     def browse_dataset_file(self):
-        file_path = choose_open_file(
-            self,
-            self.tr("Select Dataset YAML"),
-            "",
-            self.tr("YAML Files (*.yaml *.yml);;All Files (*)"),
-        )
+        if self.current_data_source() == "database":
+            file_path = choose_open_file(
+                self,
+                self.tr("Select Dataset Database"),
+                self.config_widgets["data"].text().strip(),
+                self.tr("SQLite Database (*.db);;All Files (*)"),
+            )
+        else:
+            file_path = choose_open_file(
+                self,
+                self.tr("Select Dataset YAML"),
+                "",
+                self.tr("YAML Files (*.yaml *.yml);;All Files (*)"),
+            )
         if file_path:
             self.set_dataset_path(file_path)
 
@@ -1206,6 +1389,15 @@ class UltralyticsDialog(QDialog):
             self.config_widgets["data"].text().strip(),
         )
         if not folder:
+            return
+        if self.current_data_source() == "database":
+            from anylabeling.services.auto_training.ultralytics.db_dataset import (
+                locate_dataset_database,
+            )
+
+            self.set_dataset_path(
+                locate_dataset_database(folder) or folder
+            )
             return
         self.set_dataset_path(locate_dataset_yaml(folder) or folder)
 
@@ -1219,6 +1411,11 @@ class UltralyticsDialog(QDialog):
             return
         if os.path.isfile(path):
             path = os.path.dirname(path)
+        if self.current_data_source() == "database":
+            # Show the dataset root, not the .db file's directory guess.
+            snapshot = self.dataset_snapshot
+            if snapshot is not None and snapshot.mode == "database":
+                path = snapshot.root
         if os.path.isdir(path):
             QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
@@ -2049,6 +2246,7 @@ class UltralyticsDialog(QDialog):
                 "env": get_widget_value("env").strip(),
                 "model": get_widget_value("model").strip('"'),
                 "data": get_widget_value("data").strip('"'),
+                "data_source": self.current_data_source(),
                 "device": get_widget_value("device"),
                 "dataset_ratio": (
                     get_widget_value("dataset_ratio") / 100.0
@@ -2134,6 +2332,9 @@ class UltralyticsDialog(QDialog):
 
         if not self.selected_task_type:
             return None, self.tr("Please select a task type first")
+        source_getter = getattr(self, "current_data_source", None)
+        if callable(source_getter) and source_getter() == "database":
+            return self._validate_database_dataset()
         if not data_path:
             return None, self.tr(
                 "Select the training dataset first: export the project with "
@@ -2165,6 +2366,31 @@ class UltralyticsDialog(QDialog):
                 "This dataset is a classification folder; pick a data.yaml "
                 "for detection, segmentation, OBB or pose."
             )
+        if not snapshot.prepared and snapshot.total_images < 2:
+            return None, self.tr(
+                "The dataset has no train/val split and only one image, so it "
+                "cannot be partitioned."
+            )
+        return snapshot, ""
+
+    def _validate_database_dataset(self):
+        """Validation of the database source (fork.69)."""
+
+        if self.selected_task_type == "Classify":
+            return None, self.tr(
+                "The dataset database can be materialized for Detect, Segment "
+                "and OBB only; pick a classification folder for Classify."
+            )
+        repository = getattr(self, "source_repository", None)
+        snapshot = self.dataset_snapshot
+        if repository is None or snapshot is None:
+            return None, self.tr(
+                "Select a dataset database (xanylabeling.db) first."
+            )
+        if not snapshot.names:
+            return None, self.tr("The dataset defines no class name.")
+        if not snapshot.total_images:
+            return None, self.tr("The dataset contains no image.")
         if not snapshot.prepared and snapshot.total_images < 2:
             return None, self.tr(
                 "The dataset has no train/val split and only one image, so it "
@@ -2847,16 +3073,25 @@ class UltralyticsDialog(QDialog):
 
     def get_training_args(self, config):
         try:
-            snapshot = inspect_dataset(
-                self._dataset_path_for_inspection(config["basic"]["data"])
-            )
-            view = build_training_view(
-                snapshot=snapshot,
-                mapping=self.get_current_class_mapping(),
-                ratio=config["basic"].get("dataset_ratio", 0.8),
-                dest_root=self.training_data_directory,
-                task_type=self.selected_task_type or "Detect",
-            )
+            if config["basic"].get("data_source") == "database":
+                view = build_database_training_view(
+                    repository=self.source_repository,
+                    dest_root=self.training_data_directory,
+                    task_type=self.selected_task_type or "Detect",
+                    mapping=self.get_current_class_mapping(),
+                    ratio=config["basic"].get("dataset_ratio", 0.8),
+                )
+            else:
+                snapshot = inspect_dataset(
+                    self._dataset_path_for_inspection(config["basic"]["data"])
+                )
+                view = build_training_view(
+                    snapshot=snapshot,
+                    mapping=self.get_current_class_mapping(),
+                    ratio=config["basic"].get("dataset_ratio", 0.8),
+                    dest_root=self.training_data_directory,
+                    task_type=self.selected_task_type or "Detect",
+                )
             for note in view.notes:
                 self.append_training_log(note)
             data_path = view.data_yaml
