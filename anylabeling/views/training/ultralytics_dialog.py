@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt, QTimer, QSize, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QDialog,
     QVBoxLayout,
     QHBoxLayout,
@@ -39,6 +40,14 @@ from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.training.widgets.ultralytics_widgets import *
 from anylabeling.services.auto_training.ultralytics._io import *
 from anylabeling.services.auto_training.ultralytics.config import *
+from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
+    SPLITS as BREAKDOWN_SPLITS,
+    build_matrix,
+    column_totals,
+    rows_from_category_split,
+    rows_from_snapshot,
+    rows_from_tag_split,
+)
 from anylabeling.services.auto_training.ultralytics.dataset_view import (
     clear_cache as clear_dataset_cache,
     inspect_dataset,
@@ -496,8 +505,9 @@ class UltralyticsDialog(QDialog):
 
         self.sync_class_mapping(snapshot)
         self.load_overview_rows(snapshot)
-        self.load_class_rows(snapshot)
-        self.load_tag_rows(snapshot)
+        self.load_mapping_rows(snapshot)
+        self.load_class_matrix(snapshot)
+        self.load_tag_matrix(snapshot)
         self.dataset_status_label.setText(self.describe_dataset(snapshot))
         self.export_hint.setVisible(False)
         self.update_ratio_state(snapshot)
@@ -539,12 +549,14 @@ class UltralyticsDialog(QDialog):
         for table in (
             self.overview_table,
             self.classes_table,
-            self.tags_table,
+            self.class_matrix_table,
+            self.tag_matrix_table,
         ):
             table.clear()
             table.setRowCount(0)
             table.setColumnCount(0)
         self.tags_source_label.setText("")
+        self.class_matrix_hint.setText("")
 
     def _share(self, count, total):
         if not total:
@@ -626,7 +638,7 @@ class UltralyticsDialog(QDialog):
         headers = [self.tr("Item"), self.tr("Count"), self.tr("Share")]
         self.overview_table.load_data([headers] + rows)
 
-    def load_class_rows(self, snapshot):
+    def load_mapping_rows(self, snapshot):
         headers = [
             self.tr("Class"),
             self.tr("Images"),
@@ -716,8 +728,85 @@ class UltralyticsDialog(QDialog):
         finally:
             self._populating_classes = False
 
-    def load_tag_rows(self, snapshot):
-        headers = [self.tr("Tag"), self.tr("Images"), self.tr("Image share")]
+    def load_class_matrix(self, snapshot):
+        """Split × class matrix of the dataset being trained on (fork.68)."""
+
+        metric = self.class_metric_combo.currentData() or "objects"
+        rows = rows_from_snapshot(snapshot) if snapshot is not None else []
+        self.class_matrix_hint.setText(
+            self.tr(
+                "Object and image counts per split, read from the exported "
+                "labels. “Share” is the percentage inside each split. Notes "
+                "flag a class that has no sample in val/test or that is "
+                "concentrated in train."
+            )
+        )
+        self._fill_matrix(
+            self.class_matrix_table, rows, metric, self.tr("Class")
+        )
+
+    def on_class_metric_changed(self, _index=None):
+        if self.dataset_snapshot is None:
+            return
+        self.load_class_matrix(self.dataset_snapshot)
+
+    def _fill_matrix(self, table, rows, metric, first_header):
+        headers = (
+            [first_header]
+            + [self.tr(name) for name in ("Train", "Val", "Test", "None")]
+            + [self.tr("Total"), self.tr("Notes")]
+        )
+        totals = column_totals(rows, metric)
+        grand_total = sum(totals.values())
+        body = []
+        for name, values, total, warnings in build_matrix(rows, metric):
+            notes = "，".join(
+                self._format_matrix_warning(warning)
+                for warning in warnings
+            )
+            body.append([name] + values + [total, notes])
+        if metric == "share":
+            total_row = (
+                [self.tr("Total")]
+                + [
+                    "100.0%" if totals[split] else "-"
+                    for split in BREAKDOWN_SPLITS
+                ]
+                + ["100.0%" if grand_total else "-", ""]
+            )
+        else:
+            total_row = (
+                [self.tr("Total")]
+                + [str(totals[split]) for split in BREAKDOWN_SPLITS]
+                + [str(grand_total), ""]
+            )
+        table.load_data([headers] + body + [total_row])
+        header = table.horizontalHeader()
+        header.setStretchLastSection(True)
+        header.setMinimumSectionSize(64)
+        for column in range(len(headers) - 1):
+            header.setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
+
+    def _format_matrix_warning(self, warning):
+        kind, value = warning
+        if kind == "missing_split":
+            return self.tr("%s = 0") % self.tr(str(value).capitalize())
+        if kind == "train_heavy":
+            return self.tr("Train share %s") % ("%.0f%%" % (value * 100))
+        return ""
+
+    def load_tag_matrix(self, snapshot):
+        """Split × tag matrix (database view, fork.68).
+
+        Tags are image-level metadata and are never written by the YOLO export,
+        so this matrix can only come from the dataset open in the labeling
+        window; it is a *library* view, not a property of the training files.
+        """
+
+        headers_first = self.tr("Tag")
+        metric = "images"
         repository = getattr(self.parent(), "dataset_repository", None)
         if repository is None:
             self.tags_source_label.setText(
@@ -726,38 +815,62 @@ class UltralyticsDialog(QDialog):
                     "open in this window."
                 )
             )
-            self.tags_table.load_data(
-                [headers, [self.tr("Unavailable"), "", ""]]
-            )
-            return
-        try:
-            tags = repository.tag_counts()
-        except Exception as error:  # noqa: BLE001 - the table must not break
-            logger.warning(f"Failed to read image tags: {error}")
-            tags = []
-        self.tags_source_label.setText(
-            self.tr(
-                "Tags belong to the dataset open in the labeling window, not "
-                "to the file on disk."
-            )
-        )
-        if not tags:
-            self.tags_table.load_data(
+            self.tag_matrix_table.load_data(
                 [
-                    headers,
-                    [self.tr("No image tag in the current dataset."), "", ""],
+                    [
+                        headers_first,
+                        self.tr("Train"),
+                        self.tr("Val"),
+                        self.tr("Test"),
+                        self.tr("None"),
+                        self.tr("Total"),
+                        self.tr("Notes"),
+                    ],
+                    [self.tr("Unavailable"), "", "", "", "", "", ""],
                 ]
             )
             return
-        rows = [
-            [
-                row["tag"],
-                row["image_count"],
-                self._share(row["image_count"], snapshot.total_images),
-            ]
-            for row in tags
-        ]
-        self.tags_table.load_data([headers] + rows)
+        self.tags_source_label.setText(
+            self.tr(
+                "Tags belong to the dataset open in the labeling window, not "
+                "to the training files: the YOLO export does not write image "
+                "tags. Use this table to check whether a working condition "
+                "(a tag) is spread over train/val/test."
+            )
+        )
+        try:
+            tag_rows = repository.tag_split_counts()
+        except Exception as error:  # noqa: BLE001 - the table must not break
+            logger.warning(f"Failed to read image tags: {error}")
+            tag_rows = []
+        rows = rows_from_tag_split(tag_rows)
+        if not rows:
+            self.tag_matrix_table.load_data(
+                [
+                    [
+                        headers_first,
+                        self.tr("Train"),
+                        self.tr("Val"),
+                        self.tr("Test"),
+                        self.tr("None"),
+                        self.tr("Total"),
+                        self.tr("Notes"),
+                    ],
+                    [
+                        self.tr("No image tag in the current dataset."),
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                    ],
+                ]
+            )
+            return
+        self._fill_matrix(
+            self.tag_matrix_table, rows, metric, headers_first
+        )
 
     def on_class_item_changed(self, item):
         if self._populating_classes:
@@ -819,7 +932,7 @@ class UltralyticsDialog(QDialog):
             )
             entry["target"] = target
             entry["enabled"] = True
-        self.load_class_rows(self.dataset_snapshot)
+        self.load_mapping_rows(self.dataset_snapshot)
         self.append_training_log(
             "Class mapping: %s -> %s" % (", ".join(names), target)
         )
@@ -842,7 +955,7 @@ class UltralyticsDialog(QDialog):
                 name, {"target": name, "enabled": True}
             )
             entry["enabled"] = False
-        self.load_class_rows(self.dataset_snapshot)
+        self.load_mapping_rows(self.dataset_snapshot)
         self.append_training_log(
             "Excluded classes: " + ", ".join(names)
         )
@@ -856,7 +969,7 @@ class UltralyticsDialog(QDialog):
             name: {"target": name, "enabled": True}
             for name in self.dataset_snapshot.names
         }
-        self.load_class_rows(self.dataset_snapshot)
+        self.load_mapping_rows(self.dataset_snapshot)
 
     def _require_dataset(self):
         if self.dataset_snapshot is not None and self.dataset_snapshot.ok:
@@ -980,8 +1093,48 @@ class UltralyticsDialog(QDialog):
         self.overview_table = CustomTable()
         overview_layout.addWidget(self.overview_table)
 
+        # --- split x class matrix (fork.68) ---------------------------
         classes_page = QWidget()
         classes_layout = QVBoxLayout(classes_page)
+        classes_layout.setContentsMargins(0, 4, 0, 0)
+        class_bar = QHBoxLayout()
+        class_bar.setSpacing(6)
+        class_bar.addWidget(QLabel(self.tr("Show")))
+        self.class_metric_combo = QComboBox()
+        self.class_metric_combo.addItem(self.tr("Objects"), "objects")
+        self.class_metric_combo.addItem(self.tr("Images"), "images")
+        self.class_metric_combo.addItem(self.tr("Share"), "share")
+        self.class_metric_combo.currentIndexChanged.connect(
+            self.on_class_metric_changed
+        )
+        class_bar.addWidget(self.class_metric_combo)
+        class_bar.addStretch()
+        classes_layout.addLayout(class_bar)
+        self.class_matrix_hint = QLabel()
+        self.class_matrix_hint.setWordWrap(True)
+        self.class_matrix_hint.setStyleSheet(
+            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+        )
+        classes_layout.addWidget(self.class_matrix_hint)
+        self.class_matrix_table = CustomTable()
+        classes_layout.addWidget(self.class_matrix_table)
+
+        # --- split x tag matrix (fork.68, database view) --------------
+        tags_page = QWidget()
+        tags_layout = QVBoxLayout(tags_page)
+        tags_layout.setContentsMargins(0, 4, 0, 0)
+        self.tags_source_label = QLabel()
+        self.tags_source_label.setWordWrap(True)
+        self.tags_source_label.setStyleSheet(
+            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+        )
+        tags_layout.addWidget(self.tags_source_label)
+        self.tag_matrix_table = CustomTable()
+        tags_layout.addWidget(self.tag_matrix_table)
+
+        # --- class mapping -------------------------------------------
+        mapping_page = QWidget()
+        classes_layout = QVBoxLayout(mapping_page)
         classes_layout.setContentsMargins(0, 4, 0, 0)
         mapping_hint = QLabel(
             self.tr(
@@ -1026,21 +1179,14 @@ class UltralyticsDialog(QDialog):
         self.classes_table.itemChanged.connect(self.on_class_item_changed)
         classes_layout.addWidget(self.classes_table)
 
-        tags_page = QWidget()
-        tags_layout = QVBoxLayout(tags_page)
-        tags_layout.setContentsMargins(0, 4, 0, 0)
-        self.tags_source_label = QLabel()
-        self.tags_source_label.setWordWrap(True)
-        self.tags_source_label.setStyleSheet(
-            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
-        )
-        tags_layout.addWidget(self.tags_source_label)
-        self.tags_table = CustomTable()
-        tags_layout.addWidget(self.tags_table)
-
+        self.mapping_page = mapping_page
+        self.class_distribution_page = classes_page
         self.dataset_tabs.addTab(overview_page, self.tr("Overview"))
-        self.dataset_tabs.addTab(classes_page, self.tr("Classes"))
-        self.dataset_tabs.addTab(tags_page, self.tr("Tags"))
+        self.dataset_tabs.addTab(
+            classes_page, self.tr("Class distribution")
+        )
+        self.dataset_tabs.addTab(tags_page, self.tr("Tag distribution"))
+        self.dataset_tabs.addTab(mapping_page, self.tr("Class mapping"))
         parent_layout.addWidget(self.dataset_tabs, 1)
 
     def browse_dataset_file(self):

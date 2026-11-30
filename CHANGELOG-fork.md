@@ -6,6 +6,79 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.68 — 2026-11-30
+
+### 1. 需求与判断
+
+用户提出：训练窗口“数据”页只有边际合计（每类总数、每划分总数）不够，还想看
+“训练集中某个类别/标签的占比”，用于平衡数据集、判断模型对哪类缺陷更强。
+
+客观结论（已与用户确认）：
+
+- **类别 × 划分**是平衡训练数据的正解，且数据就在训练输入里；
+- **标签（图片级 tag）× 划分**只能说明采集/工况构成，训练不消费 tag，且 YOLO 导出
+  不写 tag，因此只能是“库视图”；
+- **“模型擅长哪类缺陷”不是数据集统计能回答的**，必须由每类评估指标回答（§6.6.1）。
+  本轮按用户选择：只做两个交叉矩阵，tag 不进导出。
+
+### 2. 主要实现
+
+- 新增 `services/auto_training/ultralytics/dataset_breakdown.py`（Qt-free、无翻译）：
+  `BreakdownRow`、`rows_from_snapshot()`、`rows_from_category_split()`、
+  `rows_from_tag_split()`、`column_totals()`、`build_matrix()`、`row_warnings()`；
+  指标 `objects / images / share`，占比为“该行在该划分内部”的百分比；阈值
+  `TRAIN_HEAVY_THRESHOLD = 0.9`。
+- `dataset_view.inspect_dataset()` 为每个 `CategoryRow` 增加
+  `split_images` / `split_objects`（按 split 累计），不重新扫描即可出矩阵。
+- `DatasetRepository` 新增 `category_split_counts()`（复用一直没人调用的视图
+  `v_category_split_stats`）与 `tag_split_counts()`（`image_tag ⋈ image_file.split`，
+  排除软删除）。
+- 训练窗口“数据”页改为 4 个 tab：`概览 / 类别分布 / 标签分布 / 类别映射`：
+  - 类别分布：指标下拉（对象数/图片数/占比）+ 矩阵（Train/Val/Test/None/合计/提示），
+    `提示` 列给出 `Val = 0`、`Test = 0`、`训练占比 ≥90%`；
+  - 标签分布：同一矩阵形态（图片数），并保留“标签属于标注窗口当前打开的数据集、
+    不属于训练文件”的来源提示；无库时显示 `不可用`；
+  - 类别映射：原映射表与工具条整体迁到第 4 个 tab，行为不变。
+- 补 8 条中文译文。
+
+### 3. 行为与兼容性
+
+- 类别矩阵取**训练输入**（导出目录 `labels/<split>`），与训练实际消费的数据一致；
+- 标签矩阵取**当前打开的数据集库**，导出后不随文件走——界面有明确说明；
+- JSON 目录模式（无库）标签页显示不可用，不报错；
+- 映射/合并/排除逻辑与 `class_map.yaml` 契约不变，只是换了 tab 位置；
+- 旧三 tab 的索引（1=类别、2=标签）变为（1=类别分布、2=标签分布、3=类别映射），
+  相关测试已同步。
+
+### 4. 涉及文件
+
+- 新增 `anylabeling/services/auto_training/ultralytics/dataset_breakdown.py`、
+  `tests/test_auto_training/test_dataset_breakdown.py`
+- 修改 `dataset_view.py`、`repository.py`、`views/training/ultralytics_dialog.py`
+- 测试：`test_dialog.py`（2 条新用例 + tab 定位）、`test_dataset_view.py`、
+  `test_dataset_db/test_repository.py`（2 条）
+- 版本/翻译/文档：`app_info.py`、`CHANGELOG-fork.md`、
+  `docs/dev/CODE_STRUCTURE_REPORT.md`、设计书（v1.42）、`docs/user/zh_cn/user_guide.md`
+
+### 5. 验证
+
+- `tests/test_auto_training/test_dataset_breakdown.py`：**10 passed**
+- `tests/test_auto_training + test_dataset_db + test_i18n`：**209 passed / 3 failed**
+  （3 条为既有基线：环境 tilde/unicode、训练停止计时、1 条既有失败）
+- 真实对话框离屏验证：矩阵 `bolt=[2,1,0,0]`、列合计 `5/3/0/0`、总计 8，
+  提示列 `Test = 0`；切“占比”后 `40.0% / 33.3% / 37.5%`、合计行 `100.0%`；
+  无库时标签页 `Unavailable`，有库时 `blur=[3,1,0,0]` 合计 4
+- `.ts` 2912 条，zh/en 0 未翻译
+- **未执行**：真实桌面查看矩阵列宽与滚动
+
+### 6. 已知限制
+
+- 标签 × 划分只代表库视图，导出/未导出的差异不会体现；
+- 类别矩阵不含“目标尺寸/背景图/类别共现”等维度（用户本轮未选）；
+- 占比按图片数计算（`share` 指标），对象数占比需切到“对象数”后自行心算；
+- 零对象类别在矩阵中显示为整行 0，不参与列合计（`category_split_counts()` 不含它们，
+  但矩阵来自快照，快照保留零对象类别）。
+
 ## 4.3.2+fork.67 — 2026-11-27
 
 ### 1. 现象与需求

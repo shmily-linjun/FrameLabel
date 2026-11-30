@@ -3703,7 +3703,7 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>打开数据集失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="570" />
+        <location filename="..\..\views\labeling\file_session.py" line="577" />
         <location filename="..\..\views\labeling\file_session.py" line="195" />
         <source>&lt;b&gt;%s&lt;/b&gt;&lt;br/&gt;%s</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;&lt;br/&gt;%s</translation>
@@ -3818,249 +3818,249 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>图片已移入回收站。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="522" />
+        <location filename="..\..\views\labeling\file_session.py" line="529" />
         <source>Dataset database: %s</source>
         <translation>数据集数据库：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="753" />
-        <location filename="..\..\views\labeling\file_session.py" line="675" />
-        <location filename="..\..\views\labeling\file_session.py" line="643" />
-        <location filename="..\..\views\labeling\file_session.py" line="569" />
-        <location filename="..\..\views\labeling\file_session.py" line="560" />
+        <location filename="..\..\views\labeling\file_session.py" line="760" />
+        <location filename="..\..\views\labeling\file_session.py" line="682" />
+        <location filename="..\..\views\labeling\file_session.py" line="650" />
+        <location filename="..\..\views\labeling\file_session.py" line="576" />
+        <location filename="..\..\views\labeling\file_session.py" line="567" />
+        <location filename="..\..\views\labeling\file_session.py" line="559" />
         <location filename="..\..\views\labeling\file_session.py" line="552" />
-        <location filename="..\..\views\labeling\file_session.py" line="545" />
         <source>Error opening file</source>
         <translation>打开文件时出错</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="546" />
+        <location filename="..\..\views\labeling\file_session.py" line="553" />
         <source>&lt;b&gt;%s&lt;/b&gt; is outside the dataset root.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; 不在数据集根目录内。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="553" />
+        <location filename="..\..\views\labeling\file_session.py" line="560" />
         <source>Image is not registered in the dataset: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>图片未在数据集中登记：&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="561" />
+        <location filename="..\..\views\labeling\file_session.py" line="568" />
         <source>Failed opening image file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>打开图片文件失败：&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="644" />
+        <location filename="..\..\views\labeling\file_session.py" line="651" />
         <source>No such file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>没有这个文件：&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="676" />
+        <location filename="..\..\views\labeling\file_session.py" line="683" />
         <source>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</source>
         <translation>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;确保&lt;i&gt;%s&lt;/i&gt;是一个有效的标签文件。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="759" />
-        <location filename="..\..\views\labeling\file_session.py" line="682" />
+        <location filename="..\..\views\labeling\file_session.py" line="766" />
+        <location filename="..\..\views\labeling\file_session.py" line="689" />
         <source>Error reading %s</source>
         <translation>读取%s时出错</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="708" />
+        <location filename="..\..\views\labeling\file_session.py" line="715" />
         <source>File Not Found</source>
         <translation>文件不存在</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="711" />
+        <location filename="..\..\views\labeling\file_session.py" line="718" />
         <source>&lt;b&gt;%s&lt;/b&gt; is missing.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; 已丢失。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="715" />
+        <location filename="..\..\views\labeling\file_session.py" line="722" />
         <source>Remove it from the file list, or skip it for now?</source>
         <translation>要从列表中移除，还是暂时跳过？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="720" />
+        <location filename="..\..\views\labeling\file_session.py" line="727" />
         <source>Remove from List</source>
         <translation>从列表移除</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="724" />
+        <location filename="..\..\views\labeling\file_session.py" line="731" />
         <source>Skip</source>
         <translation>跳过</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="738" />
+        <location filename="..\..\views\labeling\file_session.py" line="745" />
         <source>Image Description</source>
         <translation>图像文本描述</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="754" />
+        <location filename="..\..\views\labeling\file_session.py" line="761" />
         <source>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</source>
         <translation>&lt;p&gt;确保&lt;i&gt;{0}&lt;/i&gt;是一个有效的图像文件。&lt;br/&gt;支持的图像格式：{1}&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="992" />
+        <location filename="..\..\views\labeling\file_session.py" line="999" />
         <source>Image &amp; Label files (%s)</source>
         <translation>图像和标签文件（%s）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="997" />
+        <location filename="..\..\views\labeling\file_session.py" line="1004" />
         <source>%s - Choose Image or Label file</source>
         <translation>%s - 选择图像或标签文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1008" />
+        <location filename="..\..\views\labeling\file_session.py" line="1015" />
         <source>Changing the output directory is not available in dataset mode.</source>
         <translation>数据集模式下不支持修改输出目录。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1021" />
+        <location filename="..\..\views\labeling\file_session.py" line="1028" />
         <source>%s - Save/Load Annotations in Directory</source>
         <translation>%s - 在目录中保存/加载注释</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1034" />
+        <location filename="..\..\views\labeling\file_session.py" line="1041" />
         <source>%s . Annotations will be saved/loaded in %s</source>
         <translation>%s . 注释将保存/加载在%s中</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1064" />
+        <location filename="..\..\views\labeling\file_session.py" line="1071" />
         <source>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</source>
         <translation>数据集模式下暂不支持“另存为”；标注保存在数据集数据库中。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1075" />
+        <location filename="..\..\views\labeling\file_session.py" line="1082" />
         <source>Save As is not available in dataset mode yet.</source>
         <translation>数据集模式下暂不支持“另存为”。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1080" />
+        <location filename="..\..\views\labeling\file_session.py" line="1087" />
         <source>Label files (*%s)</source>
         <translation>标签文件（*%s）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1092" />
+        <location filename="..\..\views\labeling\file_session.py" line="1099" />
         <source>Choose File</source>
         <translation>选择文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1124" />
+        <location filename="..\..\views\labeling\file_session.py" line="1131" />
         <source>Dataset closed</source>
         <translation>数据集已关闭</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1243" />
-        <location filename="..\..\views\labeling\file_session.py" line="1229" />
-        <location filename="..\..\views\labeling\file_session.py" line="1212" />
-        <location filename="..\..\views\labeling\file_session.py" line="1186" />
-        <location filename="..\..\views\labeling\file_session.py" line="1172" />
-        <location filename="..\..\views\labeling\file_session.py" line="1158" />
+        <location filename="..\..\views\labeling\file_session.py" line="1250" />
+        <location filename="..\..\views\labeling\file_session.py" line="1236" />
+        <location filename="..\..\views\labeling\file_session.py" line="1219" />
+        <location filename="..\..\views\labeling\file_session.py" line="1193" />
+        <location filename="..\..\views\labeling\file_session.py" line="1179" />
+        <location filename="..\..\views\labeling\file_session.py" line="1165" />
         <source>Attention</source>
         <translation>注意</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1213" />
-        <location filename="..\..\views\labeling\file_session.py" line="1159" />
+        <location filename="..\..\views\labeling\file_session.py" line="1220" />
+        <location filename="..\..\views\labeling\file_session.py" line="1166" />
         <source>Move this image and its annotation to the recycle bin?</source>
         <translation>将此图片及其标注移入回收站？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1173" />
+        <location filename="..\..\views\labeling\file_session.py" line="1180" />
         <source>Please disable 'Keep Previous Annotation' before deleting the label file.</source>
         <translation>请在删除标签文件前禁用"保留上一个注释"。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1180" />
+        <location filename="..\..\views\labeling\file_session.py" line="1187" />
         <source>You are about to permanently delete this label file, proceed anyway?</source>
         <translation>您即将永久删除此标签文件，是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1230" />
+        <location filename="..\..\views\labeling\file_session.py" line="1237" />
         <source>Please disable 'Keep Previous Annotation' before deleting the image file.</source>
         <translation>请在删除图像文件前禁用"保留上一个注释"。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1237" />
+        <location filename="..\..\views\labeling\file_session.py" line="1244" />
         <source>You are about to permanently delete this image file, proceed anyway?</source>
         <translation>您即将永久删除此图像文件，是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1315" />
+        <location filename="..\..\views\labeling\file_session.py" line="1322" />
         <source>Save annotations?</source>
         <translation>保存注释？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1351" />
+        <location filename="..\..\views\labeling\file_session.py" line="1358" />
         <source>%s - Import Files</source>
         <translation>%s - 单文件导入</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1353" />
+        <location filename="..\..\views\labeling\file_session.py" line="1360" />
         <source>Image files (%s)</source>
         <translation>图片文件（%s）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1374" />
+        <location filename="..\..\views\labeling\file_session.py" line="1381" />
         <source>%s - Open Directory</source>
         <translation>%s - 打开目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1492" />
-        <location filename="..\..\views\labeling\file_session.py" line="1450" />
-        <location filename="..\..\views\labeling\file_session.py" line="1429" />
-        <location filename="..\..\views\labeling\file_session.py" line="1416" />
-        <location filename="..\..\views\labeling\file_session.py" line="1407" />
+        <location filename="..\..\views\labeling\file_session.py" line="1499" />
+        <location filename="..\..\views\labeling\file_session.py" line="1457" />
+        <location filename="..\..\views\labeling\file_session.py" line="1436" />
+        <location filename="..\..\views\labeling\file_session.py" line="1423" />
+        <location filename="..\..\views\labeling\file_session.py" line="1414" />
         <source>Open YOLO Dataset…</source>
         <translation>打开 YOLO 数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1409" />
+        <location filename="..\..\views\labeling\file_session.py" line="1416" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML 文件 (*.yaml *.yml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1427" />
+        <location filename="..\..\views\labeling\file_session.py" line="1434" />
         <source>Importing the YOLO dataset…</source>
         <translation>正在导入 YOLO 数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1451" />
+        <location filename="..\..\views\labeling\file_session.py" line="1458" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation>导入 YOLO 数据集失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1460" />
+        <location filename="..\..\views\labeling\file_session.py" line="1467" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation>已导入 YOLO 数据集：%d 张图片，%d 个对象，%d 个类别（跳过 %d 张已在数据集中的图片）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1473" />
+        <location filename="..\..\views\labeling\file_session.py" line="1480" />
         <source>%d files could not be imported; see the log.</source>
         <translation>%d 个文件未能导入，详见日志。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1486" />
+        <location filename="..\..\views\labeling\file_session.py" line="1493" />
         <source>Detect</source>
         <translation>检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1487" />
+        <location filename="..\..\views\labeling\file_session.py" line="1494" />
         <source>Segment</source>
         <translation>分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1488" />
+        <location filename="..\..\views\labeling\file_session.py" line="1495" />
         <source>OBB</source>
         <translation>旋转框</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1493" />
+        <location filename="..\..\views\labeling\file_session.py" line="1500" />
         <source>Task type:</source>
         <translation>任务类型：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1538" />
+        <location filename="..\..\views\labeling\file_session.py" line="1545" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>数据集模式下暂不支持添加文件；请使用数据集导入/同步入口。</translation>
     </message>
@@ -4651,52 +4651,52 @@ Continue?</source>
         <translation>复制成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1252" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1270" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | 总计: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1256" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1274" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1260" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1278" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | 周长: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1272" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1290" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1416" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1434" />
         <source>Login to edit annotations</source>
         <translation>登录后可编辑标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1707" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1725" />
         <source>Please open an image first</source>
         <translation>请先打开一张图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1712" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1730" />
         <source>Select Compare Image Directory</source>
         <translation>选择对比图像目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1721" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1739" />
         <source>Invalid compare directory</source>
         <translation>无效的对比目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1732" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1750" />
         <source>Close Compare View</source>
         <translation>关闭对比视图</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1733" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1751" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>确定要关闭对比视图吗？</translation>
     </message>
@@ -6800,217 +6800,217 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>图片已移入回收站。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="522" />
+        <location filename="..\..\views\labeling\file_session.py" line="529" />
         <source>Dataset database: %s</source>
         <translation>数据集数据库：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="545" />
+        <location filename="..\..\views\labeling\file_session.py" line="552" />
         <source>Error opening file</source>
         <translation>打开文件时出错</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="546" />
+        <location filename="..\..\views\labeling\file_session.py" line="553" />
         <source>&lt;b&gt;%s&lt;/b&gt; is outside the dataset root.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; 不在数据集根目录内。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="553" />
+        <location filename="..\..\views\labeling\file_session.py" line="560" />
         <source>Image is not registered in the dataset: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>图片未在数据集中登记：&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="561" />
+        <location filename="..\..\views\labeling\file_session.py" line="568" />
         <source>Failed opening image file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>打开图片文件失败：&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="644" />
+        <location filename="..\..\views\labeling\file_session.py" line="651" />
         <source>No such file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>没有这个文件：&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="676" />
+        <location filename="..\..\views\labeling\file_session.py" line="683" />
         <source>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</source>
         <translation>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;确保&lt;i&gt;%s&lt;/i&gt;是一个有效的标签文件。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="682" />
+        <location filename="..\..\views\labeling\file_session.py" line="689" />
         <source>Error reading %s</source>
         <translation>读取%s时出错</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="708" />
+        <location filename="..\..\views\labeling\file_session.py" line="715" />
         <source>File Not Found</source>
         <translation>文件不存在</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="711" />
+        <location filename="..\..\views\labeling\file_session.py" line="718" />
         <source>&lt;b&gt;%s&lt;/b&gt; is missing.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; 已丢失。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="715" />
+        <location filename="..\..\views\labeling\file_session.py" line="722" />
         <source>Remove it from the file list, or skip it for now?</source>
         <translation>要从列表中移除，还是暂时跳过？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="724" />
+        <location filename="..\..\views\labeling\file_session.py" line="731" />
         <source>Skip</source>
         <translation>跳过</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="754" />
+        <location filename="..\..\views\labeling\file_session.py" line="761" />
         <source>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</source>
         <translation>&lt;p&gt;确保&lt;i&gt;{0}&lt;/i&gt;是一个有效的图像文件。&lt;br/&gt;支持的图像格式：{1}&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="992" />
+        <location filename="..\..\views\labeling\file_session.py" line="999" />
         <source>Image &amp; Label files (%s)</source>
         <translation>图像和标签文件（%s）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="997" />
+        <location filename="..\..\views\labeling\file_session.py" line="1004" />
         <source>%s - Choose Image or Label file</source>
         <translation>%s - 选择图像或标签文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1008" />
+        <location filename="..\..\views\labeling\file_session.py" line="1015" />
         <source>Changing the output directory is not available in dataset mode.</source>
         <translation>数据集模式下不支持修改输出目录。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1021" />
+        <location filename="..\..\views\labeling\file_session.py" line="1028" />
         <source>%s - Save/Load Annotations in Directory</source>
         <translation>%s - 在目录中保存/加载注释</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1034" />
+        <location filename="..\..\views\labeling\file_session.py" line="1041" />
         <source>%s . Annotations will be saved/loaded in %s</source>
         <translation>%s . 注释将保存/加载在%s中</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1064" />
+        <location filename="..\..\views\labeling\file_session.py" line="1071" />
         <source>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</source>
         <translation>数据集模式下暂不支持“另存为”；标注保存在数据集数据库中。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1075" />
+        <location filename="..\..\views\labeling\file_session.py" line="1082" />
         <source>Save As is not available in dataset mode yet.</source>
         <translation>数据集模式下暂不支持“另存为”。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1080" />
+        <location filename="..\..\views\labeling\file_session.py" line="1087" />
         <source>Label files (*%s)</source>
         <translation>标签文件（*%s）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1092" />
+        <location filename="..\..\views\labeling\file_session.py" line="1099" />
         <source>Choose File</source>
         <translation>选择文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1124" />
+        <location filename="..\..\views\labeling\file_session.py" line="1131" />
         <source>Dataset closed</source>
         <translation>数据集已关闭</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1158" />
+        <location filename="..\..\views\labeling\file_session.py" line="1165" />
         <source>Attention</source>
         <translation>注意</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1159" />
+        <location filename="..\..\views\labeling\file_session.py" line="1166" />
         <source>Move this image and its annotation to the recycle bin?</source>
         <translation>将此图片及其标注移入回收站？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1173" />
+        <location filename="..\..\views\labeling\file_session.py" line="1180" />
         <source>Please disable 'Keep Previous Annotation' before deleting the label file.</source>
         <translation>请在删除标签文件前禁用"保留上一个注释"。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1180" />
+        <location filename="..\..\views\labeling\file_session.py" line="1187" />
         <source>You are about to permanently delete this label file, proceed anyway?</source>
         <translation>您即将永久删除此标签文件，是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1230" />
+        <location filename="..\..\views\labeling\file_session.py" line="1237" />
         <source>Please disable 'Keep Previous Annotation' before deleting the image file.</source>
         <translation>请在删除图像文件前禁用"保留上一个注释"。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1237" />
+        <location filename="..\..\views\labeling\file_session.py" line="1244" />
         <source>You are about to permanently delete this image file, proceed anyway?</source>
         <translation>您即将永久删除此图像文件，是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1315" />
+        <location filename="..\..\views\labeling\file_session.py" line="1322" />
         <source>Save annotations?</source>
         <translation>保存注释？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1351" />
+        <location filename="..\..\views\labeling\file_session.py" line="1358" />
         <source>%s - Import Files</source>
         <translation>%s - 单文件导入</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1353" />
+        <location filename="..\..\views\labeling\file_session.py" line="1360" />
         <source>Image files (%s)</source>
         <translation>图片文件（%s）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1374" />
+        <location filename="..\..\views\labeling\file_session.py" line="1381" />
         <source>%s - Open Directory</source>
         <translation>%s - 打开目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1409" />
+        <location filename="..\..\views\labeling\file_session.py" line="1416" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML 文件 (*.yaml *.yml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1427" />
+        <location filename="..\..\views\labeling\file_session.py" line="1434" />
         <source>Importing the YOLO dataset…</source>
         <translation>正在导入 YOLO 数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1451" />
+        <location filename="..\..\views\labeling\file_session.py" line="1458" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation>导入 YOLO 数据集失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1460" />
+        <location filename="..\..\views\labeling\file_session.py" line="1467" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation>已导入 YOLO 数据集：%d 张图片，%d 个对象，%d 个类别（跳过 %d 张已在数据集中的图片）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1473" />
+        <location filename="..\..\views\labeling\file_session.py" line="1480" />
         <source>%d files could not be imported; see the log.</source>
         <translation>%d 个文件未能导入，详见日志。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1486" />
+        <location filename="..\..\views\labeling\file_session.py" line="1493" />
         <source>Detect</source>
         <translation>检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1487" />
+        <location filename="..\..\views\labeling\file_session.py" line="1494" />
         <source>Segment</source>
         <translation>分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1488" />
+        <location filename="..\..\views\labeling\file_session.py" line="1495" />
         <source>OBB</source>
         <translation>旋转框</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1493" />
+        <location filename="..\..\views\labeling\file_session.py" line="1500" />
         <source>Task type:</source>
         <translation>任务类型：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1538" />
+        <location filename="..\..\views\labeling\file_session.py" line="1545" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>数据集模式下暂不支持添加文件；请使用数据集导入/同步入口。</translation>
     </message>
@@ -12828,776 +12828,831 @@ You can download the models again in the new directory.</source>
 </context><context>
     <name>UltralyticsDialog</name>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="243" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="252" />
         <source>Data</source>
         <translation>数据</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="244" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="253" />
         <source>Config</source>
         <translation>配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="589" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="245" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="852" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="822" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="601" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="254" />
         <source>Train</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="342" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="351" />
         <source>Background Task Running</source>
         <translation>后台任务正在运行</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="343" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="352" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>训练或导出任务仍在运行。是否停止任务并退出？</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="453" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="462" />
         <source>Task Type:</source>
         <translation>任务类型：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="475" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="484" />
         <source>No dataset selected. Export the project first, then pick the generated data.yaml or folder here.</source>
         <translation>未选择数据集。请先用“导出”菜单导出项目，再在此选择生成的 data.yaml 或文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="491" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="500" />
         <source>Dataset error: %s</source>
         <translation>数据集错误：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="513" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="523" />
         <source>YOLO dataset</source>
         <translation>YOLO 数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="515" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="525" />
         <source>Classification folder</source>
         <translation>分类文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="517" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="527" />
         <source>%s: %d images, %d objects, %d classes</source>
         <translation>%s：%d 张图片，%d 个对象，%d 个类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="567" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="579" />
         <source>The dataset already has %d train and %d val images, so the ratio is not used.</source>
         <translation>数据集已有 %d 张训练图片和 %d 张验证图片，比例不生效。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="579" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="591" />
         <source>No train/val split: images are partitioned by this ratio.</source>
         <translation>数据集没有训练/验证划分：将按此比例划分图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="720" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="632" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="587" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1105" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="644" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="599" />
         <source>Images</source>
         <translation>图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="594" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="853" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="823" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="606" />
         <source>Val</source>
         <translation>验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="599" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="854" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="824" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="611" />
         <source>Test</source>
         <translation>测试</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1472" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="604" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1618" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="855" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="825" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="616" />
         <source>None</source>
         <translation>空</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="633" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="608" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1104" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="645" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="620" />
         <source>Objects</source>
         <translation>对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1042" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="609" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="621" />
         <source>Classes</source>
         <translation>标签过滤</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="611" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="623" />
         <source>Labeled images</source>
         <translation>有标注图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="615" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="627" />
         <source>Empty label files</source>
         <translation>空标注文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="616" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="628" />
         <source>Missing label files</source>
         <translation>缺失标注文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="621" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="633" />
         <source>Objects with an unknown class id</source>
         <translation>类别编号未知的对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="638" />
         <source>Item</source>
         <translation>项目</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="638" />
         <source>Count</source>
         <translation>数量</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="626" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1106" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="638" />
         <source>Share</source>
         <translation>占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="631" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="745" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="643" />
         <source>Class</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="720" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="634" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="646" />
         <source>Image share</source>
         <translation>图片占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="635" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="647" />
         <source>Object share</source>
         <translation>对象占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="636" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="648" />
         <source>Training class</source>
         <translation>训练类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="637" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="649" />
         <source>Included</source>
         <translation>参与训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="720" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="737" />
+        <source>Object and image counts per split, read from the exported labels. “Share” is the percentage inside each split. Notes flag a class that has no sample in val/test or that is concentrated in train.</source>
+        <translation>按划分统计的对象数与图片数，取自导出的标签。“占比”指在该划分内部的百分比；提示列标出在验证/测试中没有任何样本、或过度集中在训练集的类别。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="856" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="826" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="779" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="770" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="757" />
+        <source>Total</source>
+        <translation>合计</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="857" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="827" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="757" />
+        <source>Notes</source>
+        <translation>提示</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="795" />
+        <source>%s = 0</source>
+        <translation>%s = 0</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="797" />
+        <source>Train share %s</source>
+        <translation>训练占比 %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="808" />
         <source>Tag</source>
         <translation>标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="724" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="813" />
         <source>Image tags come from the dataset database, which is not open in this window.</source>
         <translation>图片标签来自数据集数据库，本窗口未打开该数据库。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1254" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="730" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1400" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="829" />
         <source>Unavailable</source>
         <translation>不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="739" />
-        <source>Tags belong to the dataset open in the labeling window, not to the file on disk.</source>
-        <translation>标签属于标注窗口中打开的数据集，不是磁盘上的训练数据集。</translation>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="834" />
+        <source>Tags belong to the dataset open in the labeling window, not to the training files: the YOLO export does not write image tags. Use this table to check whether a working condition (a tag) is spread over train/val/test.</source>
+        <translation>标签属于标注窗口当前打开的数据集，不属于训练文件：YOLO 导出不写图片标签。用这张表检查某个工况（标签）是否均匀分布在训练/验证/测试中。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="748" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="860" />
         <source>No image tag in the current dataset.</source>
         <translation>当前数据集中没有图片标签。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="809" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="802" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="922" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="915" />
         <source>Merge Classes</source>
         <translation>合并类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="803" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="916" />
         <source>Select at least two classes to merge.</source>
         <translation>请至少选择两个要合并的类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="810" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="923" />
         <source>Training class name:</source>
         <translation>训练类别名：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="836" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="949" />
         <source>Exclude Classes</source>
         <translation>排除类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="837" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="950" />
         <source>Select at least one class.</source>
         <translation>请至少选择一个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="866" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="979" />
         <source>No Dataset</source>
         <translation>未选择数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="867" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="980" />
         <source>Select a usable dataset first.</source>
         <translation>请先选择一个可用的数据集。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="879" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="992" />
         <source>Training reads an exported dataset. Export this project first with the Export menu (YOLO HBB / OBB / Seg), then select the generated data.yaml or folder here.</source>
         <translation>训练读取的是已导出的数据集。请先用“导出”菜单（YOLO HBB / OBB / Seg）导出本项目，再在此选择生成的 data.yaml 或文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="899" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1012" />
         <source>Dataset</source>
         <translation>数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="918" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1031" />
         <source>Select YAML…</source>
         <translation>选择 YAML…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="922" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1035" />
         <source>Select Folder…</source>
         <translation>选择文件夹…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="926" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1039" />
         <source>Open Folder</source>
         <translation>打开文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="930" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1043" />
         <source>Refresh</source>
         <translation>刷新</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="933" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1046" />
         <source>Dataset:</source>
         <translation>数据集：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="949" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1062" />
         <source>Dataset Ratio:</source>
         <translation>划分比例：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="987" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1102" />
+        <source>Show</source>
+        <translation>显示</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1140" />
         <source>Map annotation classes to training classes here: select rows and merge or exclude them, or edit the “Training class” cell directly. The mapping is written to class_map.yaml next to the training view.</source>
         <translation>在这里把标注类别映射为训练类别：选中若干行后可合并或排除，也可以直接双击“训练类别”单元格修改。映射会写入训练视图目录下的 class_map.yaml。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1003" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1156" />
         <source>Merge Selected…</source>
         <translation>合并所选…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1010" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1163" />
         <source>Exclude Selected</source>
         <translation>排除所选</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1016" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1169" />
         <source>Reset Mapping</source>
         <translation>恢复默认映射</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1041" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1184" />
         <source>Overview</source>
         <translation>统计总览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1043" />
-        <source>Tags</source>
-        <translation>标签</translation>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1186" />
+        <source>Class distribution</source>
+        <translation>类别分布</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1049" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1188" />
+        <source>Tag distribution</source>
+        <translation>标签分布</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1189" />
+        <source>Class mapping</source>
+        <translation>类别映射</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1195" />
         <source>Select Dataset YAML</source>
         <translation>选择数据集 YAML</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1051" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1197" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML 文件 (*.yaml *.yml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1059" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1205" />
         <source>Select Dataset Folder</source>
         <translation>选择数据集文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2135" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2053" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1083" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2281" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2199" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1229" />
         <source>Validation Error</source>
         <translation>验证错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1992" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1084" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2138" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1230" />
         <source>Select the training dataset first: export the project with the Export menu, then pick data.yaml here.</source>
         <translation>请先选择训练数据集：用“导出”菜单导出项目，再在此选择 data.yaml。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2187" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1097" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2333" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1243" />
         <source>Next</source>
         <translation>下一步</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1124" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1270" />
         <source>Select Model File</source>
         <translation>选择模型文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1134" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1280" />
         <source>Select Pose Config File</source>
         <translation>选择姿态估计任务配置文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1145" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1291" />
         <source>Select Python Executable</source>
         <translation>选择 Python 可执行文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1147" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1293" />
         <source>All Files (*)</source>
         <translation>所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1188" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1334" />
         <source>GPU %d: %s</source>
         <translation>GPU %d：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1256" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1402" />
         <source>Detecting...</source>
         <translation>正在检测...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1297" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1443" />
         <source>Basic Settings</source>
         <translation>基础设置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1317" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1463" />
         <source>Project:</source>
         <translation>项目：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1321" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1467" />
         <source>Name:</source>
         <translation>名称：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1347" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1339" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1331" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1493" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1485" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1477" />
         <source>Browse</source>
         <translation>浏览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1335" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1481" />
         <source>Env:</source>
         <translation>环境：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1343" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1489" />
         <source>Model:</source>
         <translation>模型：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1352" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1498" />
         <source>Pose Config:</source>
         <translation>姿态配置：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1369" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1515" />
         <source>Device:</source>
         <translation>设备：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1393" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1539" />
         <source>Train Settings</source>
         <translation>训练设置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1397" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1543" />
         <source>Basic</source>
         <translation>基础</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1399" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1545" />
         <source>Epochs:</source>
         <translation>训练轮数：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1407" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1553" />
         <source>Batch:</source>
         <translation>批大小：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1413" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1559" />
         <source>Image Size:</source>
         <translation>图像尺寸：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1419" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1565" />
         <source>Workers:</source>
         <translation>工作线程：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1428" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1574" />
         <source>Single Class</source>
         <translation>单类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1448" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1594" />
         <source>Advanced Settings</source>
         <translation>高级设置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1467" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1613" />
         <source>Training Strategy</source>
         <translation>训练策略</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1469" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1615" />
         <source>Time (h):</source>
         <translation>时长（小时）：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1475" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1621" />
         <source>Patience:</source>
         <translation>早停耐心值：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1483" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1629" />
         <source>Close Mosaic:</source>
         <translation>关闭马赛克增强：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1491" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1637" />
         <source>Optimizer:</source>
         <translation>优化器：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1496" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1642" />
         <source>Cosine LR</source>
         <translation>余弦学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1501" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1647" />
         <source>AMP</source>
         <translation>混合精度</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1505" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1651" />
         <source>Multi Scale</source>
         <translation>多尺度</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1515" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1661" />
         <source>Learning Rate</source>
         <translation>学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1517" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1663" />
         <source>LR0:</source>
         <translation>初始学习率：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1523" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1669" />
         <source>LRF:</source>
         <translation>最终学习率系数：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1529" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1675" />
         <source>Momentum:</source>
         <translation>动量：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1537" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1683" />
         <source>Weight Decay:</source>
         <translation>权重衰减：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1548" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1694" />
         <source>Warmup Parameters</source>
         <translation>预热参数</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1550" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1696" />
         <source>Warmup Epochs:</source>
         <translation>预热轮数：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1558" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1704" />
         <source>Warmup Momentum:</source>
         <translation>预热动量：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1566" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1712" />
         <source>Warmup Bias LR:</source>
         <translation>预热偏置学习率：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1577" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1723" />
         <source>Augmentation Settings</source>
         <translation>数据增强</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1582" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1728" />
         <source>HSV Hue:</source>
         <translation>HSV 色调：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1590" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1736" />
         <source>HSV Saturation:</source>
         <translation>HSV 饱和度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1598" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1744" />
         <source>HSV Value:</source>
         <translation>HSV 明度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1606" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1752" />
         <source>Rotation Degrees:</source>
         <translation>旋转角度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1614" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1760" />
         <source>Translate:</source>
         <translation>平移：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1622" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1768" />
         <source>Scale:</source>
         <translation>缩放：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1630" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1776" />
         <source>Shear:</source>
         <translation>错切：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1638" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1784" />
         <source>Perspective:</source>
         <translation>透视：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1678" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1824" />
         <source>Regularization</source>
         <translation>正则化</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1680" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1826" />
         <source>Dropout:</source>
         <translation>Dropout：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1688" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1834" />
         <source>Fraction:</source>
         <translation>数据使用比例：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1696" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1842" />
         <source>Rectangular</source>
         <translation>矩形训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1703" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1849" />
         <source>Loss Weights</source>
         <translation>损失权重</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1705" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1851" />
         <source>Box:</source>
         <translation>框损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1711" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1857" />
         <source>Cls:</source>
         <translation>分类损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1717" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1863" />
         <source>DFL:</source>
         <translation>DFL 损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1723" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1869" />
         <source>Pose:</source>
         <translation>姿态损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1729" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1875" />
         <source>Kobj:</source>
         <translation>关键点目标性损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1738" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1884" />
         <source>Checkpoint and Validation</source>
         <translation>检查点与验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1740" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1886" />
         <source>Save Period:</source>
         <translation>保存周期：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1747" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1893" />
         <source>Disabled</source>
         <translation>禁用</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1751" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1897" />
         <source>Validation</source>
         <translation>验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1754" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1900" />
         <source>Plots</source>
         <translation>绘图</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1759" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1905" />
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1762" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1908" />
         <source>Resume</source>
         <translation>断点续训</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1767" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="1913" />
         <source>Cache</source>
         <translation>缓存</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2174" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1860" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2320" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2006" />
         <source>Import Config</source>
         <translation>导入配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1980" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1870" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2126" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2016" />
         <source>Success</source>
         <translation>成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1871" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2017" />
         <source>Config imported successfully</source>
         <translation>配置导入成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2927" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2145" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1983" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1875" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3073" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2291" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2129" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2021" />
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1875" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2021" />
         <source>Failed to import config</source>
         <translation>导入配置失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1978" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2124" />
         <source>Configuration saved successfully to %s</source>
         <translation>配置已成功保存到 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="1990" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2136" />
         <source>Please select a task type first</source>
         <translation>请先选择任务类型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2001" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2147" />
         <source>The selected dataset is not usable.</source>
         <translation>所选数据集不可用。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2005" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2151" />
         <source>The dataset defines no class name.</source>
         <translation>数据集未定义任何类别名。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2007" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2153" />
         <source>The dataset contains no image.</source>
         <translation>数据集中没有图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2011" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2157" />
         <source>A classification task needs a folder whose sub folders are the classes.</source>
         <translation>分类任务需要选择以子文件夹为类别的目录。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2018" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2164" />
         <source>This dataset is a classification folder; pick a data.yaml for detection, segmentation, OBB or pose.</source>
         <translation>该数据集是分类文件夹；检测、分割、旋转框或姿态任务请选择 data.yaml。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2023" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2169" />
         <source>The dataset has no train/val split and only one image, so it cannot be partitioned.</source>
         <translation>数据集没有训练/验证划分且只有一张图片，无法划分。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2033" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2179" />
         <source>Training in Progress</source>
         <translation>训练进行中</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2034" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2180" />
         <source>Training is currently in progress. Please stop the training first if you need to reconfigure.</source>
         <translation>训练正在进行中。如需重新配置，请先停止训练。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2777" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2043" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2923" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2189" />
         <source>Training environment detection is still in progress</source>
         <translation>训练环境仍在检测中</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2780" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2046" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2926" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2192" />
         <source>Environment Error</source>
         <translation>环境错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2062" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2208" />
         <source>Training data directory is not writable: {path}
 {error}</source>
         <translation>训练数据目录不可写：{path}
 {error}</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2066" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2212" />
         <source>Training Directory Error</source>
         <translation>训练目录错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2082" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2228" />
         <source>Existing Model Detected</source>
         <translation>检测到已有模型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2083" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2229" />
         <source>A trained model already exists at this location.
 
 Do you want to:
@@ -13610,272 +13665,272 @@ No - Continue to retrain (will overwrite)</source>
 否 - 继续重新训练（将覆盖原模型）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2113" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2259" />
         <source>Directory Exists</source>
         <translation>目录已存在</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2114" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2260" />
         <source>Project directory already exists! Do you want to overwrite it?
 If not, please manually modify the `Name` field value.</source>
         <translation>项目目录已存在！是否要覆盖？
 如果不想覆盖，请手动修改"Name"字段的值。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2146" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2292" />
         <source>Please select a valid pose configuration file for pose detection tasks</source>
         <translation>请为姿态估计任务选择有效的姿态配置文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2155" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2301" />
         <source>Reset Training</source>
         <translation>重置训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2156" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2302" />
         <source>Training traces detected. Do you want to reset the training tab?</source>
         <translation>检测到训练记录。是否要重置训练标签页？</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2178" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2324" />
         <source>Save Config</source>
         <translation>保存配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2827" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2183" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2973" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2329" />
         <source>Previous</source>
         <translation>上一步</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="3045" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2362" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2349" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2344" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2338" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3191" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2508" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2495" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2490" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2484" />
         <source>No image</source>
         <translation>无图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2429" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2575" />
         <source>Training is about to start...</source>
         <translation>训练即将开始...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2442" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2588" />
         <source>Training completed successfully!</source>
         <translation>训练成功完成！</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2464" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2610" />
         <source>Training stopped by user</source>
         <translation>训练已被用户停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2480" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2626" />
         <source>Training Status</source>
         <translation>训练状态</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2483" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2629" />
         <source>Ready to train</source>
         <translation>准备训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2488" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2634" />
         <source>Progress:</source>
         <translation>进度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2502" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2648" />
         <source>Clear Logs</source>
         <translation>清除日志</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2503" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2649" />
         <source>Are you sure you want to clear all training logs?</source>
         <translation>确定要清除所有训练日志吗？</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2523" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2669" />
         <source>Training Logs</source>
         <translation>训练日志</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2545" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2691" />
         <source>Copy</source>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2553" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2699" />
         <source>Clear</source>
         <translation>清除</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2566" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2712" />
         <source>Training Images</source>
         <translation>训练图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2677" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2671" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2823" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2817" />
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2678" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2824" />
         <source>No training directory available</source>
         <translation>无可用的训练目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="3020" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2684" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3166" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2830" />
         <source>Confirm Stop</source>
         <translation>确认停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2685" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2831" />
         <source>Are you sure you want to stop the training?</source>
         <translation>确定要停止训练吗？</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2693" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2839" />
         <source>Stopping training...</source>
         <translation>正在停止训练...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2695" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2841" />
         <source>Cancel to stop training</source>
         <translation>取消以停止训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2799" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2945" />
         <source>Preparing training...</source>
         <translation>正在准备训练...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2812" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2806" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2958" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2952" />
         <source>Training Error</source>
         <translation>训练错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2817" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2963" />
         <source>Open Directory</source>
         <translation>打开目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2822" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2968" />
         <source>Stop Training</source>
         <translation>停止训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2834" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2980" />
         <source>Start Training</source>
         <translation>开始训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="3014" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2841" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3160" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="2987" />
         <source>Export</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2872" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3018" />
         <source>Export started...</source>
         <translation>导出已开始...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2877" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3023" />
         <source>Stop Export</source>
         <translation>停止导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2885" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3031" />
         <source>Export completed successfully! File saved to: %s</source>
         <translation>导出成功！文件已保存到：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2895" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3041" />
         <source>Export Successful</source>
         <translation>导出成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2896" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3042" />
         <source>Model successfully exported to %s format:
 %s</source>
         <translation>模型已成功导出为 %s 格式：
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2961" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2907" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3107" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3053" />
         <source>Export Error</source>
         <translation>导出错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2913" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3059" />
         <source>Export stopped by user</source>
         <translation>用户已停止导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2928" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3074" />
         <source>No training project available for export</source>
         <translation>没有可供导出的训练项目</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2938" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3084" />
         <source>Model Not Found</source>
         <translation>未找到模型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2939" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3085" />
         <source>Model weights not found at: %s</source>
         <translation>未找到模型权重：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2995" />
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2978" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3141" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3124" />
         <source>Apply Error</source>
         <translation>应用失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="2996" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3142" />
         <source>Failed to load the exported model</source>
         <translation>无法加载导出的模型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="3021" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3167" />
         <source>Are you sure you want to stop the export?</source>
         <translation>确定要停止导出吗？</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="3028" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="3174" />
         <source>No export is in progress</source>
         <translation>当前没有正在进行的导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="464" />
         <source>Classify</source>
         <translation>分类</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="464" />
         <source>Detect</source>
         <translation>检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="464" />
         <source>OBB</source>
         <translation>旋转框</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="464" />
         <source>Pose</source>
         <translation>姿态</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_dialog.py" line="455" />
+        <location filename="..\..\views\training\ultralytics_dialog.py" line="464" />
         <source>Segment</source>
         <translation>分割</translation>
     </message>
@@ -15065,82 +15120,82 @@ Response preview:
         <translation>已导入 %d 个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="483" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="490" />
         <source>Double-click to rename the category</source>
         <translation>双击可重命名该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="489" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="496" />
         <source>Delete this category from the images in the range</source>
         <translation>从范围内的图片中删除该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="501" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="508" />
         <source>Show or hide the category in this session</source>
         <translation>在当前会话中显示或隐藏该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="514" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="521" />
         <source>Session-only category lock; independent of the range</source>
         <translation>仅当前会话的类别锁定，与范围无关</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="575" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="582" />
         <source>Browse mode - editing annotations requires login</source>
         <translation>浏览模式 - 编辑标注需要登录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="598" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="605" />
         <source>Category order is stored in the dataset database</source>
         <translation>类别顺序保存在数据集数据库中</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="635" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="642" />
         <source>An error occurred while reordering the categories.</source>
         <translation>调整类别顺序时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="681" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="688" />
         <source>Select All</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="682" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="689" />
         <source>Deselect All</source>
         <translation>取消全选</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="693" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="700" />
         <source>Copy Category</source>
         <translation>复制类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="741" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="748" />
         <source>Category cannot be empty</source>
         <translation>类别不能为空</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="745" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="752" />
         <source>Duplicate category: %s</source>
         <translation>类别重复：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="758" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="765" />
         <source>No images loaded</source>
         <translation>未加载图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="765" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="772" />
         <source>Please enter a valid range.</source>
         <translation>请输入有效的范围。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="778" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="785" />
         <source>An error occurred while updating the labels.</source>
         <translation>更新类别时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="788" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="795" />
         <source>Labels modified successfully!</source>
         <translation>类别修改成功！</translation>
     </message>

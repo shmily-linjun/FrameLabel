@@ -20,7 +20,7 @@ Rules:
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterator
 
 from ._io import load_yaml_config
@@ -34,11 +34,17 @@ IMAGE_EXTENSIONS = frozenset(
 
 @dataclass(frozen=True)
 class CategoryRow:
-    """One class of the dataset and its counters."""
+    """One class of the dataset and its counters.
+
+    ``split_images`` / ``split_objects`` hold the same counters per split so the
+    dialog can show the split × class matrix without rescanning (fork.68).
+    """
 
     name: str
     image_count: int
     object_count: int
+    split_images: dict = field(default_factory=dict)
+    split_objects: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -310,6 +316,9 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
 
     per_class_images: dict[int, int] = {}
     per_class_objects: dict[int, int] = {}
+    # split -> class id -> counter, for the split × class matrix (fork.68)
+    split_class_images: dict[str, dict[int, int]] = {}
+    split_class_objects: dict[str, dict[int, int]] = {}
     split_rows = []
     total_images = 0
     total_objects = 0
@@ -320,6 +329,8 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
 
     for split in [name for name in SPLITS if name in split_dirs]:
         split_images = split_objects = split_labeled = split_missing = 0
+        images_in_split = split_class_images.setdefault(split, {})
+        objects_in_split = split_class_objects.setdefault(split, {})
         for directory in split_dirs[split]:
             for image_path in _iter_images(directory):
                 split_images += 1
@@ -344,10 +355,16 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
                     per_class_objects[class_id] = (
                         per_class_objects.get(class_id, 0) + 1
                     )
+                    objects_in_split[class_id] = (
+                        objects_in_split.get(class_id, 0) + 1
+                    )
                     if class_id not in seen:
                         seen.add(class_id)
                         per_class_images[class_id] = (
                             per_class_images.get(class_id, 0) + 1
+                        )
+                        images_in_split[class_id] = (
+                            images_in_split.get(class_id, 0) + 1
                         )
         total_images += split_images
         total_objects += split_objects
@@ -370,6 +387,14 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
             name=str(name),
             image_count=per_class_images.get(index, 0),
             object_count=per_class_objects.get(index, 0),
+            split_images={
+                split: counter.get(index, 0)
+                for split, counter in split_class_images.items()
+            },
+            split_objects={
+                split: counter.get(index, 0)
+                for split, counter in split_class_objects.items()
+            },
         )
         for index, name in enumerate(names)
     )

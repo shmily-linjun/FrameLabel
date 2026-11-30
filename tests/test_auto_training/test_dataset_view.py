@@ -103,6 +103,18 @@ def test_inspect_dataset_counts_split_objects_and_missing_labels(tmp_path):
         for row in snapshot.categories
     }
     assert rows == {"bolt": (3, 3), "nut": (3, 3), "scratch": (3, 3)}
+    # fork.68: the same counters must also be available per split, so the
+    # dialog can show the split × class matrix without rescanning.
+    per_split = {
+        row.name: (row.split_images, row.split_objects)
+        for row in snapshot.categories
+    }
+    assert per_split["bolt"] == ({"train": 2, "val": 1}, {"train": 2, "val": 1})
+    assert per_split["nut"] == ({"train": 2, "val": 1}, {"train": 2, "val": 1})
+    assert per_split["scratch"] == (
+        {"train": 2, "val": 1},
+        {"train": 2, "val": 1},
+    )
     assert len(dataset_entries(snapshot)) == 8
 
 

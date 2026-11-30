@@ -778,7 +778,7 @@ def test_class_mapping_buttons_merge_exclude_and_reset(tmp_path, monkeypatch):
     try:
         data_yaml = build_dataset(tmp_path)
         dialog.set_dataset_path(str(data_yaml))
-        dialog.dataset_tabs.setCurrentIndex(1)
+        dialog.dataset_tabs.setCurrentWidget(dialog.mapping_page)
         app.processEvents()
 
         # geometry: both editing columns stay reachable at the default width
@@ -848,7 +848,7 @@ def test_training_class_cell_editor_fills_the_cell(tmp_path, monkeypatch):
         dialog.show()
         app.processEvents()
         dialog.set_dataset_path(str(build_dataset(tmp_path)))
-        dialog.dataset_tabs.setCurrentIndex(1)
+        dialog.dataset_tabs.setCurrentWidget(dialog.mapping_page)
         app.processEvents()
         table = dialog.classes_table
         assert table.rowHeight(0) >= 34
@@ -931,6 +931,118 @@ def test_training_args_consume_the_class_mapping(tmp_path, monkeypatch):
         assert os.path.isfile(class_map)
         assert "fastener" in open(class_map, encoding="utf-8").read()
         assert "classes" not in args
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_data_tab_shows_the_split_by_class_and_tag_matrices(
+    tmp_path, monkeypatch
+):
+    """fork.68: marginals are not enough, the dialog needs the cross tables."""
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        data_yaml = build_dataset(tmp_path)
+        dialog.set_dataset_path(str(data_yaml))
+        app.processEvents()
+
+        assert [
+            dialog.dataset_tabs.tabText(index)
+            for index in range(dialog.dataset_tabs.count())
+        ] == [
+            "Overview",
+            "Class distribution",
+            "Tag distribution",
+            "Class mapping",
+        ]
+
+        table = dialog.class_matrix_table
+        headers = [
+            table.horizontalHeaderItem(index).text()
+            for index in range(table.columnCount())
+        ]
+        assert headers == [
+            "Class",
+            "Train",
+            "Val",
+            "Test",
+            "None",
+            "Total",
+            "Notes",
+        ]
+        names = [
+            table.item(row, 0).text() for row in range(table.rowCount())
+        ]
+        assert names == ["bolt", "nut", "scratch", "Total"]
+
+        bolt = names.index("bolt")
+        values = [
+            table.item(bolt, column).text() for column in range(1, 6)
+        ]
+        assert values == ["2", "1", "0", "0", "3"]
+        total_row = names.index("Total")
+        assert table.item(total_row, 1).text() == "5"
+        assert table.item(total_row, 2).text() == "3"
+        assert table.item(total_row, 5).text() == "8"
+        assert "Test = 0" in table.item(bolt, 6).text()
+
+        # switch the matrix to percentages inside each split
+        dialog.class_metric_combo.setCurrentIndex(2)
+        app.processEvents()
+        assert table.item(bolt, 1).text() == "40.0%"
+        assert table.item(bolt, 2).text() == "33.3%"
+        assert table.item(bolt, 5).text() == "37.5%"
+        assert table.item(total_row, 1).text() == "100.0%"
+
+        # no database in this window: the tag matrix degrades with a note
+        assert "database" in dialog.tags_source_label.text()
+        assert dialog.tag_matrix_table.rowCount() == 1
+        assert dialog.tag_matrix_table.item(0, 0).text() == "Unavailable"
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_tag_matrix_reads_split_counts_from_the_dataset_repository(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    host.dataset_repository = SimpleNamespace(
+        tag_split_counts=lambda: [
+            {"tag": "blur", "split": "train", "image_count": 3},
+            {"tag": "blur", "split": "val", "image_count": 1},
+            {"tag": "defect", "split": "train", "image_count": 2},
+        ]
+    )
+    dialog = UltralyticsDialog(host)
+    try:
+        dialog.set_dataset_path(str(build_dataset(tmp_path)))
+        app.processEvents()
+
+        table = dialog.tag_matrix_table
+        names = [
+            table.item(row, 0).text() for row in range(table.rowCount())
+        ]
+        assert names == ["blur", "defect", "Total"]
+        blur = names.index("blur")
+        assert [
+            table.item(blur, column).text() for column in range(1, 6)
+        ] == ["3", "1", "0", "0", "4"]
+        assert table.item(names.index("defect"), 6).text() != ""
+        assert table.item(names.index("Total"), 1).text() == "5"
+        assert "YOLO export does not write image tags" in (
+            dialog.tags_source_label.text()
+        )
     finally:
         dialog.close()
         host.close()

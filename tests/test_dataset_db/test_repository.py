@@ -291,6 +291,78 @@ def test_tag_counts_exclude_soft_deleted_images(dataset_tmp):
         database.close()
 
 
+def test_category_split_counts_uses_the_view(dataset_tmp):
+    """fork.68: the split × class matrix must come from one SQL aggregate."""
+
+    database, repository = make_repository(dataset_tmp)
+    try:
+        train_id = repository.add_image("images/t.png", split="train")
+        repository.save_annotation(
+            train_id,
+            ImageAnnotation(
+                shapes=[
+                    rectangle("bolt", "s1"),
+                    rectangle("bolt", "s2"),
+                    polygon("nut", "s3"),
+                ]
+            ),
+        )
+        val_id = repository.add_image("images/v.png", split="val")
+        repository.save_annotation(
+            val_id, ImageAnnotation(shapes=[polygon("nut", "s4")])
+        )
+        none_id = repository.add_image("images/n.png")
+        repository.save_annotation(
+            none_id, ImageAnnotation(shapes=[rectangle("bolt", "s5")])
+        )
+        # a zero-object category must not appear here, but the caller keeps it
+        repository.ensure_category("new_class")
+
+        rows = repository.category_split_counts()
+
+        assert [
+            (row["name"], row["split"], row["image_count"], row["object_count"])
+            for row in rows
+        ] == [
+            ("bolt", "none", 1, 1),
+            ("bolt", "train", 1, 2),
+            ("nut", "train", 1, 1),
+            ("nut", "val", 1, 1),
+        ]
+        assert "new_class" not in {row["name"] for row in rows}
+    finally:
+        database.close()
+
+
+def test_tag_split_counts_breaks_tags_down_by_split(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        first = repository.add_image("images/a.png", split="train")
+        second = repository.add_image("images/b.png", split="train")
+        third = repository.add_image("images/c.png", split="val")
+        fourth = repository.add_image("images/d.png", split="test")
+        repository.save_annotation(
+            first, ImageAnnotation(tags=["defect", "blur"])
+        )
+        repository.save_annotation(second, ImageAnnotation(tags=["defect"]))
+        repository.save_annotation(third, ImageAnnotation(tags=["defect"]))
+        repository.save_annotation(fourth, ImageAnnotation(tags=["scratch"]))
+        repository.delete_image(second)
+
+        rows = repository.tag_split_counts()
+
+        assert [
+            (row["tag"], row["split"], row["image_count"]) for row in rows
+        ] == [
+            ("blur", "train", 1),
+            ("defect", "train", 1),
+            ("defect", "val", 1),
+            ("scratch", "test", 1),
+        ]
+    finally:
+        database.close()
+
+
 def test_empty_category_can_be_renamed_and_deleted(dataset_tmp):
     database, repository = make_repository(dataset_tmp)
     try:

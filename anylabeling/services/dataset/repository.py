@@ -439,6 +439,41 @@ class DatasetRepository:
         )
         return [dict(row) for row in rows]
 
+    def category_split_counts(self) -> list[dict[str, Any]]:
+        """Per-category counters broken down by split (fork.68).
+
+        Uses the ``v_category_split_stats`` view, so only categories that have
+        at least one object appear; callers that must show zero-object
+        categories merge this with :meth:`category_counts`.
+        """
+
+        rows = self.db.query(
+            "SELECT c.name AS name, c.sort_index AS sort_index, "
+            " s.split AS split, s.image_count AS image_count, "
+            " s.object_count AS object_count "
+            "FROM category c "
+            "JOIN v_category_split_stats s ON s.category_id = c.id "
+            "WHERE c.dataset_id = ? AND c.is_deleted = 0 "
+            "ORDER BY c.sort_index, c.name COLLATE NOCASE, s.split",
+            (self.dataset_id,),
+        )
+        return [dict(row) for row in rows]
+
+    def tag_split_counts(self) -> list[dict[str, Any]]:
+        """Per-tag image counters broken down by split (fork.68)."""
+
+        rows = self.db.query(
+            "SELECT t.tag AS tag, f.split AS split, "
+            " COUNT(*) AS image_count "
+            "FROM image_tag t "
+            "JOIN image_file f ON f.id = t.image_id "
+            "WHERE f.dataset_id = ? AND f.is_deleted = 0 "
+            "GROUP BY t.tag, f.split "
+            "ORDER BY t.tag COLLATE NOCASE, f.split",
+            (self.dataset_id,),
+        )
+        return [dict(row) for row in rows]
+
     def tag_counts(
         self, rel_paths: Iterable[str] | None = None
     ) -> list[dict[str, Any]]:
