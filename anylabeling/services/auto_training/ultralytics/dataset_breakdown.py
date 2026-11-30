@@ -1,15 +1,28 @@
-"""Cross-tabulation of the dataset by split (fork.68).
+"""Cross-tabulation of the dataset by split (fork.68; grid engine fork.70).
 
 The training window used to show only marginal totals: per-category counts and
 per-split counts.  Two datasets with identical marginals can have completely
-different joint distributions (for example every "三伤" object in ``train`` and
-none in ``val``), so the dialog needs the split × category and split × tag
-matrices.
+different joint distributions, so the dialog needs three cross tables:
 
-This module is Qt-free and translation-free: it turns either a
+* class × split (objects / images / shares),
+* tag × split (database only: tags are image-level and never exported),
+* class × tag (database only: co-occurrence of a class and a tag).
+
+This module is Qt-free and translation-free.  It turns either a
 :class:`DatasetSnapshot` (YAML export on disk) or repository rows (dataset
-database) into the same ``BreakdownRow`` list, and builds the numeric matrix.
-The dialog adds headers, translations and the metric selector.
+database) into ``BreakdownRow`` lists, then renders them into a ``Grid`` of
+display strings.  The dialog supplies the labels, headers and translations.
+
+Metric vocabulary (same on every table):
+
+* ``objects`` / ``images`` — absolute counts;
+* ``share_col`` — value / column total (**within that split**);
+* ``share_row`` — value / row total (**within that class or tag**).
+
+Share denominators are always *images* (a percentage of images), never objects,
+and the totals row of a share grid shows absolute image counts, because a class
+row and a tag row overlap (multi-class images, multi-tag images) and cannot be
+summed into a "100%" claim.
 """
 
 from __future__ import annotations
@@ -17,9 +30,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 SPLITS = ("train", "val", "test", "none")
-METRICS = ("objects", "images", "share")
-#: A split covering less than this share of a category is worth a warning.
+METRICS = ("objects", "images", "share_col", "share_row")
+#: A split covering less than this share of a class is worth a warning.
 TRAIN_HEAVY_THRESHOLD = 0.9
+#: Row kinds used to render the background row and to skip its warnings.
+ROW_CLASS = "class"
+ROW_OBJECTLESS = "objectless"
 
 
 @dataclass
@@ -29,6 +45,7 @@ class BreakdownRow:
     name: str
     images: dict = field(default_factory=dict)
     objects: dict = field(default_factory=dict)
+    kind: str = ROW_CLASS
 
     def value(self, split: str, metric: str = "objects") -> int:
         if metric == "objects":
@@ -37,6 +54,21 @@ class BreakdownRow:
 
     def total(self, metric: str = "objects") -> int:
         return sum(self.value(split, metric) for split in SPLITS)
+
+
+@dataclass
+class Grid:
+    """A rendered matrix, ready for ``CustomTable.load_data``.
+
+    ``headers`` holds column keys (split names or tag names); the dialog
+    translates the ones it knows.  ``rows`` holds
+    ``(label, cell texts, total text, note text)``.  ``footer`` is an optional
+    ``(label, cell texts)`` row (the class image totals of a class × tag grid).
+    """
+
+    headers: tuple = ()
+    rows: list = field(default_factory=list)
+    footer: tuple | None = None
 
 
 def rows_from_snapshot(snapshot) -> list[BreakdownRow]:
@@ -52,6 +84,27 @@ def rows_from_snapshot(snapshot) -> list[BreakdownRow]:
             )
         )
     return rows
+
+
+def objectless_row(snapshot, label: str) -> BreakdownRow | None:
+    """Background images per split: images without any object (fork.70).
+
+    Missing label files count as background, mirroring the right-side
+    "Statistics" tab where an image without labelled objects is objectless.
+    """
+
+    images = {}
+    total = 0
+    for row in getattr(snapshot, "splits", ()) or ():
+        background = int(row.images) - int(row.labeled_images)
+        if background < 0:
+            background = 0
+        if background:
+            images[row.split] = background
+            total += background
+    if not total:
+        return None
+    return BreakdownRow(name=label, images=images, kind=ROW_OBJECTLESS)
 
 
 def rows_from_category_split(
@@ -92,53 +145,24 @@ def rows_from_tag_split(rows) -> list[BreakdownRow]:
 def column_totals(rows, metric: str = "objects") -> dict:
     """Sum of every split column (``share`` uses the ``images`` base)."""
 
-    base = "images" if metric == "share" else metric
+    base = "images" if metric.startswith("share") else metric
     return {
         split: sum(row.value(split, base) for row in rows)
         for split in SPLITS
     }
 
 
-def build_matrix(rows, metric: str = "objects") -> list[tuple]:
-    """Return ``(name, values, total, warnings)`` per row.
-
-    ``values`` holds one display string per split.  For ``share`` each value is
-    the percentage *inside that split*, i.e. "how much of this split this
-    category covers"; the total is the percentage of the whole dataset.
-    """
-
-    if metric not in METRICS:
-        metric = "objects"
-    totals = column_totals(rows, metric)
-    grand_total = sum(totals.values())
-    matrix = []
-    for row in rows:
-        if metric == "share":
-            values = [
-                _percent(row.value(split, "images"), totals[split])
-                for split in SPLITS
-            ]
-            total = _percent(row.total("images"), grand_total)
-        else:
-            values = [
-                str(row.value(split, metric)) for split in SPLITS
-            ]
-            total = str(row.total(metric))
-        matrix.append(
-            (row.name, values, total, row_warnings(row, metric))
-        )
-    return matrix
-
-
 def row_warnings(row, metric: str = "objects") -> tuple:
-    """Structured warnings for one row (the dialog translates them).
+    """Structured warnings for one class row (the dialog translates them).
 
     Kinds: ``("missing_split", split)`` when a split has no sample although the
     row has some, and ``("train_heavy", ratio)`` when ``train`` carries at
     least :data:`TRAIN_HEAVY_THRESHOLD` of the row.
     """
 
-    base = "images" if metric == "share" else metric
+    if row.kind != ROW_CLASS:
+        return ()
+    base = "images" if metric.startswith("share") else metric
     total = row.total(base)
     if total <= 0:
         return ()
@@ -150,6 +174,214 @@ def row_warnings(row, metric: str = "objects") -> tuple:
     if train_share >= TRAIN_HEAVY_THRESHOLD:
         warnings.append(("train_heavy", train_share))
     return tuple(warnings)
+
+
+# -- grids -------------------------------------------------------------------
+def class_split_grid(
+    rows,
+    totals,
+    mode: str = "objects",
+    total_label: str = "Total",
+) -> Grid:
+    """Class × split grid.
+
+    ``totals`` maps a split to ``{"images": n, "objects": m}`` and is used for
+    the totals row and for the share denominators: the totals row is the real
+    total of the split, not the sum of the class rows (a multi-class image is
+    counted in several rows).
+    """
+
+    if mode not in METRICS:
+        mode = "objects"
+    headers = tuple(SPLITS)
+    rendered = []
+    for row in rows:
+        if mode == "objects":
+            cells = [
+                "-"
+                if row.kind == ROW_OBJECTLESS
+                else str(row.value(split, "objects"))
+                for split in SPLITS
+            ]
+            total = (
+                "-"
+                if row.kind == ROW_OBJECTLESS
+                else str(row.total("objects"))
+            )
+        elif mode == "images":
+            cells = [str(row.value(split, "images")) for split in SPLITS]
+            total = str(row.total("images"))
+        elif mode == "share_col":
+            cells = [
+                _percent(
+                    row.value(split, "images"),
+                    int(totals.get(split, {}).get("images", 0)),
+                )
+                for split in SPLITS
+            ]
+            total = str(row.total("images"))
+        else:  # share_row
+            row_total = row.total("images")
+            cells = [
+                _percent(row.value(split, "images"), row_total)
+                for split in SPLITS
+            ]
+            total = str(row_total)
+        rendered.append(
+            (
+                row.name,
+                tuple(cells),
+                total,
+                row_warnings(row, mode),
+            )
+        )
+
+    def _grand(unit):
+        return str(sum(int(totals.get(s, {}).get(unit, 0)) for s in SPLITS))
+
+    if mode in ("share_col", "share_row"):
+        footer_cells = [
+            str(int(totals.get(split, {}).get("images", 0)))
+            for split in SPLITS
+        ]
+        grand = _grand("images")
+    elif mode == "images":
+        footer_cells = [
+            str(int(totals.get(split, {}).get("images", 0)))
+            for split in SPLITS
+        ]
+        grand = _grand("images")
+    else:
+        footer_cells = [
+            str(int(totals.get(split, {}).get("objects", 0)))
+            for split in SPLITS
+        ]
+        grand = _grand("objects")
+    return Grid(
+        headers=headers,
+        rows=rendered,
+        footer=(total_label, tuple(footer_cells + [grand, ""])),
+    )
+
+
+def tag_split_grid(
+    rows, totals, mode: str = "images", total_label: str = "Total"
+) -> Grid:
+    """Tag × split grid (database only).
+
+    Tags overlap (an image with three tags appears in three rows), so there is
+    no totals row: a column sum would be larger than the number of images.
+    """
+
+    if mode not in ("images", "share_col", "share_row"):
+        mode = "images"
+    headers = tuple(SPLITS)
+    rendered = []
+    for row in rows:
+        if mode == "images":
+            cells = [str(row.value(split, "images")) for split in SPLITS]
+            total = str(row.total("images"))
+        elif mode == "share_col":
+            cells = [
+                _percent(
+                    row.value(split, "images"),
+                    int(totals.get(split, {}).get("images", 0)),
+                )
+                for split in SPLITS
+            ]
+            total = str(row.total("images"))
+        else:
+            row_total = row.total("images")
+            cells = [
+                _percent(row.value(split, "images"), row_total)
+                for split in SPLITS
+            ]
+            total = str(row_total)
+        rendered.append((row.name, tuple(cells), total, ()))
+    return Grid(headers=headers, rows=rendered)
+
+
+def class_tag_grid(
+    rows,
+    class_images,
+    tag_images,
+    mode: str = "count",
+    transpose: bool = False,
+    total_label: str = "",
+) -> Grid:
+    """Class × tag co-occurrence grid (database only, fork.70).
+
+    ``rows`` are repository rows ``{"name", "tag", "image_count"}``.
+    ``class_images`` / ``tag_images`` hold the denominators (and the footers).
+    Row and column footers are meaningful on their own (the class / tag image
+    totals); their intersection is not, so it stays empty.
+    """
+
+    if mode not in ("count", "share_row", "share_col"):
+        mode = "count"
+    classes = []
+    tags = []
+    cells = {}
+    for row in rows or ():
+        name = str(row["name"])
+        tag = str(row["tag"])
+        if name not in classes:
+            classes.append(name)
+        if tag not in tags:
+            tags.append(tag)
+        cells[(name, tag)] = cells.get((name, tag), 0) + int(
+            row.get("image_count") or 0
+        )
+
+    if transpose:
+        headers = tuple(classes)
+        line_keys = tags
+        line_total = {
+            tag: int(tag_images.get(tag, 0)) for tag in tags
+        }
+        cross_total = {
+            name: int(class_images.get(name, 0)) for name in classes
+        }
+        cell_for = lambda line, column: cells.get((column, line), 0)
+    else:
+        headers = tuple(tags)
+        line_keys = classes
+        line_total = {
+            name: int(class_images.get(name, 0)) for name in classes
+        }
+        cross_total = {tag: int(tag_images.get(tag, 0)) for tag in tags}
+        cell_for = lambda line, column: cells.get((line, column), 0)
+
+    rendered = []
+    for line in line_keys:
+        row_total = line_total.get(line, 0)
+        values = []
+        for column in headers:
+            value = cell_for(line, column)
+            if mode == "count":
+                values.append(str(value))
+            elif mode == "share_row":
+                values.append(_percent(value, row_total))
+            else:
+                values.append(
+                    _percent(value, int(cross_total.get(column, 0)))
+                )
+        rendered.append(
+            (str(line), tuple(values), str(row_total), ())
+        )
+    footer = (
+        (
+            total_label,
+            tuple(
+                str(int(cross_total.get(column, 0)))
+                for column in headers
+            )
+            + ("",),
+        )
+        if total_label
+        else None
+    )
+    return Grid(headers=headers, rows=rendered, footer=footer)
 
 
 def _percent(value: int, total: int) -> str:

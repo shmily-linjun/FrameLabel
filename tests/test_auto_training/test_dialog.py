@@ -988,18 +988,26 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         ]
         assert values == ["2", "1", "0", "0", "3"]
         total_row = names.index("Total")
+        # fork.70: the totals row is the real total of each split
         assert table.item(total_row, 1).text() == "5"
         assert table.item(total_row, 2).text() == "3"
         assert table.item(total_row, 5).text() == "8"
         assert "Test = 0" in table.item(bolt, 6).text()
 
-        # switch the matrix to percentages inside each split
+        # share of the split (images): bolt 2/3 in train, 1/2 in val
         dialog.class_metric_combo.setCurrentIndex(2)
         app.processEvents()
-        assert table.item(bolt, 1).text() == "40.0%"
+        assert table.item(bolt, 1).text() == "66.7%"
+        assert table.item(bolt, 2).text() == "50.0%"
+        assert table.item(bolt, 5).text() == "3"
+        assert table.item(total_row, 1).text() == "3"
+
+        # share of the class (images): bolt's images are 2/3 train, 1/3 val
+        dialog.class_metric_combo.setCurrentIndex(3)
+        app.processEvents()
+        assert table.item(bolt, 1).text() == "66.7%"
         assert table.item(bolt, 2).text() == "33.3%"
-        assert table.item(bolt, 5).text() == "37.5%"
-        assert table.item(total_row, 1).text() == "100.0%"
+        assert table.item(bolt, 5).text() == "3"
 
         # yaml source: the tag tables are database-only and say so
         assert "Dataset database" in dialog.tags_source_label.text()
@@ -1011,6 +1019,101 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         assert "Dataset database" in dialog.category_tag_source_label.text()
         assert dialog.category_tag_table.rowCount() == 1
     finally:
+        dialog.close()
+        host.close()
+
+
+def test_data_tab_shows_background_images_as_a_row(tmp_path, monkeypatch):
+    """fork.70: images without objects are a row, like the right-side stats."""
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        data_yaml = build_dataset(tmp_path)
+        root = os.path.dirname(data_yaml)
+        # an image without any object (empty label file) in train
+        with open(
+            os.path.join(root, "images", "train", "blank.jpg"), "wb"
+        ) as handle:
+            handle.write(b"\xff\xd8\xff")
+        with open(
+            os.path.join(root, "labels", "train", "blank.txt"), "w",
+            encoding="utf-8",
+        ) as handle:
+            handle.write("")
+
+        dialog.set_dataset_path(str(data_yaml))
+        app.processEvents()
+
+        table = dialog.class_matrix_table
+        names = [
+            table.item(row, 0).text() for row in range(table.rowCount())
+        ]
+        assert names == ["bolt", "nut", "scratch", "(No objects)", "Total"]
+        background = names.index("(No objects)")
+        # objects mode is the default: the background row holds no object
+        assert [
+            table.item(background, column).text()
+            for column in range(1, 6)
+        ] == ["-", "-", "-", "-", "-"]
+        dialog.class_metric_combo.setCurrentIndex(1)
+        app.processEvents()
+        assert [
+            table.item(background, column).text()
+            for column in range(1, 6)
+        ] == ["1", "0", "0", "0", "1"]
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
+    """fork.70: top 30 tags by default, all of them on request."""
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        tag_rows = [
+            {"name": "bolt", "tag": "tag_%02d" % index, "image_count": 1}
+            for index in range(35)
+        ]
+        dialog.source_repository = SimpleNamespace(
+            category_tag_counts=lambda: tag_rows,
+            tag_split_counts=lambda: [
+                {
+                    "tag": row["tag"],
+                    "split": "train",
+                    "image_count": row["image_count"],
+                }
+                for row in tag_rows
+            ],
+        )
+        snapshot = SimpleNamespace(
+            categories=[SimpleNamespace(name="bolt", image_count=35)]
+        )
+
+        dialog.load_category_tag_rows(snapshot)
+
+        assert dialog.category_tag_table.columnCount() == 30 + 3
+        assert "5 more tag(s) are hidden" in (
+            dialog.category_tag_source_label.text()
+        )
+
+        dialog.show_all_tags_check.setChecked(True)
+        dialog.load_category_tag_rows(snapshot)
+
+        assert dialog.category_tag_table.columnCount() == 35 + 3
+        assert "hidden" not in dialog.category_tag_source_label.text()
+    finally:
+        dialog.source_repository = None
         dialog.close()
         host.close()
 
@@ -1107,30 +1210,38 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
             tag_table.item(0, column).text() for column in range(1, 6)
         ] == ["2", "0", "0", "0", "2"]
 
-        # class × tag
+        # class × tag is a 2D grid: rows = classes, columns = tags
         class_tag = dialog.category_tag_table
         headers = [
             class_tag.horizontalHeaderItem(index).text()
             for index in range(class_tag.columnCount())
         ]
-        assert headers == [
-            "Class",
-            "Tag",
-            "Co-occurring images",
-            "Share of the class",
-        ]
+        assert headers == ["Class", "blur", "defect", "Images", "Notes"]
         rows = [
-            tuple(
-                class_tag.item(row, column).text()
-                for column in range(4)
-            )
+            tuple(class_tag.item(row, column).text() for column in range(4))
             for row in range(class_tag.rowCount())
         ]
         assert rows == [
-            ("bolt", "blur", "2", "100.0%"),
-            ("bolt", "defect", "1", "50.0%"),
-            ("nut", "blur", "1", "50.0%"),
+            ("bolt", "2", "1", "2"),
+            ("nut", "1", "0", "2"),
+            ("All tags", "2", "1", ""),
         ]
+
+        # share of the class: bolt appears in 2/2 blur images
+        dialog.category_tag_metric_combo.setCurrentIndex(1)
+        app.processEvents()
+        assert class_tag.item(0, 1).text() == "100.0%"
+        assert class_tag.item(0, 2).text() == "50.0%"
+
+        # swap rows and columns: rows become tags
+        dialog.transpose_tag_check.setChecked(True)
+        app.processEvents()
+        headers = [
+            class_tag.horizontalHeaderItem(index).text()
+            for index in range(class_tag.columnCount())
+        ]
+        assert headers == ["Tag", "bolt", "nut", "Images", "Notes"]
+        assert class_tag.item(0, 0).text() == "blur"
     finally:
         dialog.close()
         host.close()

@@ -41,11 +41,15 @@ from anylabeling.views.training.widgets.ultralytics_widgets import *
 from anylabeling.services.auto_training.ultralytics._io import *
 from anylabeling.services.auto_training.ultralytics.config import *
 from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
-    SPLITS as BREAKDOWN_SPLITS,
-    build_matrix,
-    column_totals,
+    class_split_grid,
+    class_tag_grid,
+    objectless_row,
     rows_from_snapshot,
     rows_from_tag_split,
+    tag_split_grid,
+)
+from anylabeling.views.labeling.utils.dataset_statistics import (
+    OBJECTLESS_ROW_LABEL,
 )
 from anylabeling.services.auto_training.ultralytics.dataset_view import (
     clear_cache as clear_dataset_cache,
@@ -82,6 +86,17 @@ from anylabeling.services.auto_training.ultralytics.validators import (
     validate_basic_config,
 )
 from anylabeling.views.file_dialogs import choose_directory, choose_open_file
+
+#: Split key -> translatable column title.
+_SPLIT_TITLES = {
+    "train": "Train",
+    "val": "Val",
+    "test": "Test",
+    "none": "None",
+}
+
+#: How many tag columns the class × tag grid shows before "Show all tags".
+TAG_COLUMN_LIMIT = 30
 
 
 class _TrainingLogContainer(QWidget):
@@ -821,58 +836,66 @@ class UltralyticsDialog(QDialog):
             self._populating_classes = False
 
     def load_class_matrix(self, snapshot):
-        """Split × class matrix of the dataset being trained on (fork.68)."""
+        """Class × split matrix of the dataset being trained on (fork.68/70)."""
 
         metric = self.class_metric_combo.currentData() or "objects"
         rows = rows_from_snapshot(snapshot) if snapshot is not None else []
+        background = (
+            objectless_row(snapshot, self.tr(OBJECTLESS_ROW_LABEL))
+            if snapshot is not None
+            else None
+        )
+        if background is not None:
+            rows = list(rows) + [background]
         self.class_matrix_hint.setText(
             self.tr(
-                "Object and image counts per split, read from the exported "
-                "labels. “Share” is the percentage inside each split. Notes "
-                "flag a class that has no sample in val/test or that is "
-                "concentrated in train."
+                "Background images without any object are listed as “%s”, "
+                "like the right-side statistics. The totals row is the real "
+                "total of each split (a multi-class image is not counted "
+                "twice); shares are percentages of images."
             )
+            % self.tr(OBJECTLESS_ROW_LABEL)
         )
-        self._fill_matrix(
-            self.class_matrix_table, rows, metric, self.tr("Class")
+        totals = self._split_totals(snapshot)
+        grid = class_split_grid(
+            rows, totals, metric, total_label=self.tr("Total")
         )
+        self._render_grid(self.class_matrix_table, grid, self.tr("Class"))
+
+    def _split_totals(self, snapshot):
+        """``split -> {"images", "objects"}`` from the dataset snapshot."""
+
+        totals = {}
+        for row in getattr(snapshot, "splits", ()) or ():
+            totals[row.split] = {
+                "images": int(row.images),
+                "objects": int(row.objects),
+            }
+        return totals
 
     def on_class_metric_changed(self, _index=None):
         if self.dataset_snapshot is None:
             return
         self.load_class_matrix(self.dataset_snapshot)
 
-    def _fill_matrix(self, table, rows, metric, first_header):
-        headers = (
-            [first_header]
-            + [self.tr(name) for name in ("Train", "Val", "Test", "None")]
-            + [self.tr("Total"), self.tr("Notes")]
-        )
-        totals = column_totals(rows, metric)
-        grand_total = sum(totals.values())
-        body = []
-        for name, values, total, warnings in build_matrix(rows, metric):
-            notes = "，".join(
-                self._format_matrix_warning(warning)
-                for warning in warnings
-            )
-            body.append([name] + values + [total, notes])
-        if metric == "share":
-            total_row = (
-                [self.tr("Total")]
-                + [
-                    "100.0%" if totals[split] else "-"
-                    for split in BREAKDOWN_SPLITS
-                ]
-                + ["100.0%" if grand_total else "-", ""]
-            )
+    def _render_grid(self, table, grid, first_header):
+        if all(name in _SPLIT_TITLES for name in grid.headers):
+            headers = [first_header] + [
+                self.tr(_SPLIT_TITLES[name]) for name in grid.headers
+            ]
         else:
-            total_row = (
-                [self.tr("Total")]
-                + [str(totals[split]) for split in BREAKDOWN_SPLITS]
-                + [str(grand_total), ""]
+            headers = [first_header] + list(grid.headers)
+        headers += [self.tr("Total"), self.tr("Notes")]
+        body = []
+        for name, values, total, warnings in grid.rows:
+            notes = "，".join(
+                self._format_matrix_warning(warning) for warning in warnings
             )
-        table.load_data([headers] + body + [total_row])
+            body.append([name] + list(values) + [total, notes])
+        if grid.footer is not None:
+            label, cells = grid.footer
+            body.append([label] + list(cells))
+        table.load_data([headers] + body)
         header = table.horizontalHeader()
         header.setStretchLastSection(True)
         header.setMinimumSectionSize(64)
@@ -890,7 +913,7 @@ class UltralyticsDialog(QDialog):
         return ""
 
     def load_tag_matrix(self, snapshot):
-        """Split × tag matrix (database source only, fork.68/fork.69).
+        """Split × tag matrix (database source only, fork.68/70).
 
         Tags are image-level metadata and are never written by the YOLO export,
         so this matrix only exists when the data source is a dataset database.
@@ -903,7 +926,6 @@ class UltralyticsDialog(QDialog):
             self.tr("Test"),
             self.tr("None"),
             self.tr("Images"),
-            self.tr("Note"),
         ]
         repository = getattr(self, "source_repository", None)
         if repository is None:
@@ -917,7 +939,7 @@ class UltralyticsDialog(QDialog):
                 [
                     headers,
                     [self.tr("Available in database mode only."), "", "",
-                     "", "", "", ""],
+                     "", "", ""],
                 ]
             )
             return
@@ -925,7 +947,7 @@ class UltralyticsDialog(QDialog):
             self.tr(
                 "Co-occurrence is not additive: an image with three tags "
                 "appears in three rows, so the column sums are not the number "
-                "of images."
+                "of images. Shares are percentages of images."
             )
         )
         try:
@@ -939,29 +961,22 @@ class UltralyticsDialog(QDialog):
                 [
                     headers,
                     [self.tr("No image tag in this dataset."), "", "", "",
-                     "", "", ""],
+                     "", ""],
                 ]
             )
             return
-        body = []
-        for row in rows:
-            values = [
-                str(row.value(split, "images")) for split in BREAKDOWN_SPLITS
-            ]
-            body.append(
-                [row.name] + values + [str(row.total("images")), ""]
-            )
-        self.tag_matrix_table.load_data([headers] + body)
+        metric = self.tag_metric_combo.currentData() or "images"
+        grid = tag_split_grid(rows, self._split_totals(snapshot), metric)
+        self._render_grid(self.tag_matrix_table, grid, self.tr("Tag"))
+
+    def on_tag_metric_changed(self, _index=None):
+        if self.dataset_snapshot is None:
+            return
+        self.load_tag_matrix(self.dataset_snapshot)
 
     def load_category_tag_rows(self, snapshot):
-        """Class × tag co-occurrence table (database source only, fork.69)."""
+        """Class × tag co-occurrence grid (database source only, fork.69/70)."""
 
-        headers = [
-            self.tr("Class"),
-            self.tr("Tag"),
-            self.tr("Co-occurring images"),
-            self.tr("Share of the class"),
-        ]
         repository = getattr(self, "source_repository", None)
         if repository is None:
             self.category_tag_source_label.setText(
@@ -972,49 +987,123 @@ class UltralyticsDialog(QDialog):
             )
             self.category_tag_table.load_data(
                 [
-                    headers,
-                    [self.tr("Available in database mode only."), "", "", ""],
+                    [
+                        self.tr("Class"),
+                        self.tr("Tag"),
+                        self.tr("Co-occurring images"),
+                    ],
+                    [self.tr("Available in database mode only."), "", ""],
                 ]
             )
             return
-        self.category_tag_source_label.setText(
-            self.tr(
-                "Images that contain at least one object of the class and "
-                "carry the tag. Rows are co-occurrences, not parts of a whole: "
-                "an image with several tags is counted once per tag."
-            )
-        )
         try:
             rows = repository.category_tag_counts()
         except Exception as error:  # noqa: BLE001 - the table must not break
             logger.warning(f"Failed to read class/tag counts: {error}")
             rows = []
         if not rows:
+            self.category_tag_source_label.setText(
+                self.tr(
+                    "No class/tag combination in this dataset: add image tags "
+                    "in the labeling window to compare a class with a working "
+                    "condition."
+                )
+            )
             self.category_tag_table.load_data(
                 [
-                    headers,
+                    [
+                        self.tr("Class"),
+                        self.tr("Tag"),
+                        self.tr("Co-occurring images"),
+                    ],
                     [self.tr("No class/tag combination in this dataset."),
-                     "", "", ""],
+                     "", ""],
                 ]
             )
             return
+
         class_images = {
             category.name: category.image_count
             for category in (snapshot.categories if snapshot else ())
         }
+        tag_images = {}
+        try:
+            for row in repository.tag_split_counts():
+                tag_images[str(row["tag"])] = tag_images.get(
+                    str(row["tag"]), 0
+                ) + int(row["image_count"] or 0)
+        except Exception as error:  # noqa: BLE001 - the table must not break
+            logger.warning(f"Failed to read image tags: {error}")
+
+        tags = sorted(
+            {str(row["tag"]) for row in rows},
+            key=lambda tag: (-tag_images.get(tag, 0), tag.casefold()),
+        )
+        limit = None if self.show_all_tags_check.isChecked() else TAG_COLUMN_LIMIT
+        shown = tags[:limit] if limit else tags
+        hidden = len(tags) - len(shown)
+        filtered = [row for row in rows if str(row["tag"]) in shown]
+
+        metric = self.category_tag_metric_combo.currentData() or "count"
+        transpose = self.transpose_tag_check.isChecked()
+        grid = class_tag_grid(
+            filtered,
+            class_images,
+            tag_images,
+            metric,
+            transpose=transpose,
+            total_label=(
+                self.tr("All classes")
+                if transpose
+                else self.tr("All tags")
+            ),
+        )
+        self._render_category_tag_grid(grid, transpose, hidden)
+
+    def _render_category_tag_grid(self, grid, transpose, hidden):
+        first = self.tr("Tag") if transpose else self.tr("Class")
+        headers = (
+            [first]
+            + list(grid.headers)
+            + [self.tr("Images"), self.tr("Notes")]
+        )
         body = []
-        for row in rows:
-            total = class_images.get(str(row["name"]), 0)
-            share = self._share(int(row["image_count"]), total)
-            body.append(
-                [
-                    str(row["name"]),
-                    str(row["tag"]),
-                    str(row["image_count"]),
-                    share,
-                ]
-            )
+        for name, values, total, _warnings in grid.rows:
+            body.append([name] + list(values) + [total, ""])
+        if grid.footer is not None:
+            label, cells = grid.footer
+            body.append([label] + list(cells))
         self.category_tag_table.load_data([headers] + body)
+        self.category_tag_source_label.setText(
+            self.tr(
+                "Images that contain at least one object of the class and "
+                "carry the tag. Cells are co-occurrences, so rows and columns "
+                "overlap: a multi-tag image is counted once per tag."
+            )
+            + (
+                "\n"
+                + self.tr(
+                    "%d more tag(s) are hidden; tick “Show all tags” to list "
+                    "them."
+                )
+                % hidden
+                if hidden
+                else ""
+            )
+        )
+        table = self.category_tag_table
+        header = table.horizontalHeader()
+        header.setStretchLastSection(True)
+        header.setMinimumSectionSize(64)
+        for column in range(len(headers) - 1):
+            header.setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
+
+    def on_category_tag_metric_changed(self, _index=None):
+        if self.dataset_snapshot is None:
+            return
+        self.load_category_tag_rows(self.dataset_snapshot)
 
     def on_class_item_changed(self, item):
         if self._populating_classes:
@@ -1262,7 +1351,12 @@ class UltralyticsDialog(QDialog):
         self.class_metric_combo = QComboBox()
         self.class_metric_combo.addItem(self.tr("Objects"), "objects")
         self.class_metric_combo.addItem(self.tr("Images"), "images")
-        self.class_metric_combo.addItem(self.tr("Share"), "share")
+        self.class_metric_combo.addItem(
+            self.tr("Share of the split (images)"), "share_col"
+        )
+        self.class_metric_combo.addItem(
+            self.tr("Share of the class (images)"), "share_row"
+        )
         self.class_metric_combo.currentIndexChanged.connect(
             self.on_class_metric_changed
         )
@@ -1282,6 +1376,23 @@ class UltralyticsDialog(QDialog):
         tags_page = QWidget()
         tags_layout = QVBoxLayout(tags_page)
         tags_layout.setContentsMargins(0, 4, 0, 0)
+        tag_bar = QHBoxLayout()
+        tag_bar.setSpacing(6)
+        tag_bar.addWidget(QLabel(self.tr("Show")))
+        self.tag_metric_combo = QComboBox()
+        self.tag_metric_combo.addItem(self.tr("Images"), "images")
+        self.tag_metric_combo.addItem(
+            self.tr("Share of the split (images)"), "share_col"
+        )
+        self.tag_metric_combo.addItem(
+            self.tr("Share of the tag (images)"), "share_row"
+        )
+        self.tag_metric_combo.currentIndexChanged.connect(
+            self.on_tag_metric_changed
+        )
+        tag_bar.addWidget(self.tag_metric_combo)
+        tag_bar.addStretch()
+        tags_layout.addLayout(tag_bar)
         self.tags_source_label = QLabel()
         self.tags_source_label.setWordWrap(True)
         self.tags_source_label.setStyleSheet(
@@ -1295,6 +1406,39 @@ class UltralyticsDialog(QDialog):
         category_tag_page = QWidget()
         category_tag_layout = QVBoxLayout(category_tag_page)
         category_tag_layout.setContentsMargins(0, 4, 0, 0)
+        category_tag_bar = QHBoxLayout()
+        category_tag_bar.setSpacing(6)
+        category_tag_bar.addWidget(QLabel(self.tr("Show")))
+        self.category_tag_metric_combo = QComboBox()
+        self.category_tag_metric_combo.addItem(
+            self.tr("Co-occurring images"), "count"
+        )
+        self.category_tag_metric_combo.addItem(
+            self.tr("Share of the class (images)"), "share_row"
+        )
+        self.category_tag_metric_combo.addItem(
+            self.tr("Share of the tag (images)"), "share_col"
+        )
+        self.category_tag_metric_combo.currentIndexChanged.connect(
+            self.on_category_tag_metric_changed
+        )
+        category_tag_bar.addWidget(self.category_tag_metric_combo)
+        self.transpose_tag_check = CustomCheckBox(
+            self.tr("Swap rows and columns")
+        )
+        self.transpose_tag_check.stateChanged.connect(
+            self.on_category_tag_metric_changed
+        )
+        category_tag_bar.addWidget(self.transpose_tag_check)
+        self.show_all_tags_check = CustomCheckBox(
+            self.tr("Show all tags (default: top %d)") % TAG_COLUMN_LIMIT
+        )
+        self.show_all_tags_check.stateChanged.connect(
+            self.on_category_tag_metric_changed
+        )
+        category_tag_bar.addWidget(self.show_all_tags_check)
+        category_tag_bar.addStretch()
+        category_tag_layout.addLayout(category_tag_bar)
         self.category_tag_source_label = QLabel()
         self.category_tag_source_label.setWordWrap(True)
         self.category_tag_source_label.setStyleSheet(
