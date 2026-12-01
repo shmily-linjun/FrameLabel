@@ -78,6 +78,29 @@ class DatasetChip(QtWidgets.QToolButton):
             )
         self._apply_style()
 
+    def sizeHint(self):  # noqa: N802 - Qt naming
+        """Preferred width from the *full* name, not the elided text.
+
+        The elided text must never feed back into the size hint: the title bar
+        calls ``adjustSize()`` on every layout pass, so a hint derived from the
+        shortened text would shrink the chip again and again (ending in
+        ``…cal)``).  The hint is therefore stable and only capped by
+        :data:`MAX_TEXT_WIDTH`; ``resizeEvent`` elides to the width the layout
+        actually grants.
+        """
+
+        hint = super().sizeHint()
+        if not self._full_text:
+            return hint
+        metrics = self.fontMetrics()
+        text = self.tr("Dataset: %s") % self._full_text
+        width = metrics.horizontalAdvance(text) + 24
+        return QtCore.QSize(min(width, MAX_TEXT_WIDTH), hint.height())
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt naming
+        hint = super().minimumSizeHint()
+        return QtCore.QSize(60, hint.height())
+
     def resizeEvent(self, event):  # noqa: N802 - Qt naming
         super().resizeEvent(event)
         # The title bar (or toolbar) decides the real width: re-elide against

@@ -6,6 +6,64 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.75 — 2026-12-01
+
+### 1. 需求
+
+1. 回收站只有“文件 → 回收站”一个入口，且只有列表、看不到图片，难以判断恢复还是彻底删除；
+2. 标题栏数据集名仍显示 `…cal)`；
+3. 数据集中心的表格/图表切换希望像训练窗口那样用“显示 + 组合框”，支持滚轮快速切换；
+4. “总览/概览”只有三列，希望也图表化。
+
+### 2. 实现
+
+- **回收站**：
+  - 入口三处：文件菜单（原有）、**文件列表右键**“回收站…”、**数据集中心“回收站…”按钮**；
+  - `TrashDialog` 支持直接传入 `repository`/`root`（数据中心自己开库），右侧新增
+    **图片预览**（从 `.trash/<id>/` 读取，缺失时给出提示）、路径/划分/删除时间、
+    “打开文件夹”。
+- **标题栏 chip**：根因是 `sizeHint()` 由**省略后的文本**计算，而标题栏每次布局都会
+  `adjustSize()`，形成“越缩越小”的反馈环。改为 `sizeHint()` 永远由完整名称计算
+  （上限 460 px），`resizeEvent` 再按实际宽度省略；离屏探针验证宽度稳定在 442 px、
+  缩到 220 px 时正常省略。
+- **表格/图表切换**：`ViewModeSwitch` 由分段按钮改为 **“显示”+`QComboBox`**，
+  并在 `eventFilter` 中转发滚轮事件（Qt 默认只在有焦点时响应滚轮），悬停即可切换；
+  数据中心与训练窗口共用同一控件。
+- **数据中心“概览”页**：新增表格/图表切换，图表为“训练/验证/测试/未划分”图片数条形图。
+
+### 3. 行为与兼容性
+
+- 回收站恢复/彻底删除仍然走原有仓储方法，只是入口与预览变多；
+- 数据中心打开回收站时会以读写方式打开该数据集的数据库，关闭后刷新概览缓存；
+- `ViewModeSwitch` 的公开 API（`mode()`/`set_mode()`/`mode_changed`）保持不变；
+- 概览/分布两页都保留表格，图表只是另一种视图。
+
+### 4. 涉及文件
+
+- 修改 `views/labeling/widgets/trash_dialog.py`、`views/labeling/file_list/controller.py`、
+  `views/dataset_center.py`、`views/labeling/widgets/dataset_chip.py`、
+  `views/common/view_mode_switch.py`、`views/training/ultralytics_dialog.py`
+- 测试：新增 `tests/test_widgets/test_trash_dialog.py`；扩展
+  `test_dataset_center.py`（概览图表、组合框、滚轮、回收站按钮）、`test_dataset_chip.py`
+- 翻译/文档/版本：`.ts/.qm`（9 条中文）、设计书 v1.49、结构报告、`app_info.py`
+
+### 5. 验证
+
+- `test_trash_dialog.py` **3 passed**；`test_dataset_center.py` **6 passed**；
+  `test_dataset_chip.py` **6 passed**
+- `test_i18n + test_widgets + test_auto_training + test_dataset_db`：
+  **348 passed / 4 failed**（3 条既有基线 + `test_brightness_contrast_updates_are_throttled`
+  计时抖动，已在未改动的 HEAD 上用 `git stash` 复现）
+- 离屏渲染：回收站预览显示图片与路径/划分/删除时间
+- **未执行**：真实桌面点右键菜单、拖窄标题栏、滚轮切换的体验确认
+
+### 6. 已知限制
+
+- 回收站预览按原图缩放到面板大小，不缓存缩略图；大图打开略慢；
+- 从数据中心打开回收站时，若该数据集同时被标注窗口打开，标注窗口的文件列表需要
+  重新载入才能看到恢复结果；
+- 组合框滚轮会直接切换视图，误触只需再滚一格。
+
 ## 4.3.2+fork.74 — 2026-12-01
 
 ### 1. 问题

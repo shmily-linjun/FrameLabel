@@ -2266,451 +2266,482 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DatasetCenterWindow</name>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="130" />
+        <location filename="..\..\views\dataset_center.py" line="131" />
         <source>Dataset Center</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="145" />
+        <location filename="..\..\views\dataset_center.py" line="146" />
         <source>Add Folder…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="147" />
+        <location filename="..\..\views\dataset_center.py" line="148" />
         <source>Refresh</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="150" />
+        <location filename="..\..\views\dataset_center.py" line="151" />
         <source>Open Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="153" />
+        <location filename="..\..\views\dataset_center.py" line="154" />
         <source>Rename…</source>
         <translation>이름 변경…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="156" />
+        <location filename="..\..\views\dataset_center.py" line="157" />
         <source>Relocate…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="159" />
+        <location filename="..\..\views\dataset_center.py" line="160" />
         <source>Merge…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="162" />
+        <location filename="..\..\views\dataset_center.py" line="163" />
+        <source>Recycle Bin…</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="167" />
         <source>Delete Dataset…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="166" />
+        <location filename="..\..\views\dataset_center.py" line="171" />
         <source>Remove Record</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="183" />
+        <location filename="..\..\views\dataset_center.py" line="189" />
         <source>Search datasets…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="194" />
+        <location filename="..\..\views\dataset_center.py" line="200" />
         <source>State</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="195" />
+        <location filename="..\..\views\dataset_center.py" line="201" />
         <source>Name</source>
         <translation>이름</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="561" />
-        <location filename="..\..\views\dataset_center.py" line="252" />
-        <location filename="..\..\views\dataset_center.py" line="244" />
-        <location filename="..\..\views\dataset_center.py" line="196" />
+        <location filename="..\..\views\dataset_center.py" line="621" />
+        <location filename="..\..\views\dataset_center.py" line="620" />
+        <location filename="..\..\views\dataset_center.py" line="619" />
+        <location filename="..\..\views\dataset_center.py" line="617" />
+        <location filename="..\..\views\dataset_center.py" line="602" />
+        <location filename="..\..\views\dataset_center.py" line="288" />
+        <location filename="..\..\views\dataset_center.py" line="280" />
+        <location filename="..\..\views\dataset_center.py" line="202" />
         <source>Images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="568" />
-        <location filename="..\..\views\dataset_center.py" line="308" />
-        <location filename="..\..\views\dataset_center.py" line="197" />
+        <location filename="..\..\views\dataset_center.py" line="609" />
+        <location filename="..\..\views\dataset_center.py" line="344" />
+        <location filename="..\..\views\dataset_center.py" line="203" />
         <source>Classes</source>
         <translation>레이블 필터</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="309" />
-        <location filename="..\..\views\dataset_center.py" line="198" />
+        <location filename="..\..\views\dataset_center.py" line="345" />
+        <location filename="..\..\views\dataset_center.py" line="204" />
         <source>Tags</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="199" />
+        <location filename="..\..\views\dataset_center.py" line="205" />
         <source>Last opened</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="200" />
+        <location filename="..\..\views\dataset_center.py" line="206" />
         <source>Path</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="222" />
+        <location filename="..\..\views\dataset_center.py" line="239" />
         <source>Overview</source>
         <translation>개요</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="527" />
-        <location filename="..\..\views\dataset_center.py" line="225" />
+        <location filename="..\..\views\dataset_center.py" line="568" />
+        <location filename="..\..\views\dataset_center.py" line="242" />
         <source>Select a dataset to see its overview.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="236" />
+        <location filename="..\..\views\dataset_center.py" line="253" />
         <source>Metric</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="236" />
+        <location filename="..\..\views\dataset_center.py" line="253" />
         <source>Value</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="236" />
+        <location filename="..\..\views\dataset_center.py" line="253" />
         <source>Share</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="271" />
-        <location filename="..\..\views\dataset_center.py" line="243" />
-        <source>Category</source>
-        <translation>카테고리</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="567" />
-        <location filename="..\..\views\dataset_center.py" line="245" />
-        <source>Objects</source>
-        <translation>객체</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="252" />
-        <location filename="..\..\views\dataset_center.py" line="246" />
-        <source>Image share</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="247" />
-        <source>Object share</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="252" />
-        <source>Tag</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
+        <location filename="..\..\views\dataset_center.py" line="296" />
         <location filename="..\..\views\dataset_center.py" line="260" />
         <source>Table</source>
         <translation type="unfinished" />
     </message>
     <message>
+        <location filename="..\..\views\dataset_center.py" line="296" />
         <location filename="..\..\views\dataset_center.py" line="260" />
         <source>Chart</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="630" />
-        <location filename="..\..\views\dataset_center.py" line="563" />
-        <location filename="..\..\views\dataset_center.py" line="272" />
-        <source>Train</source>
-        <translation>훈련</translation>
+        <location filename="..\..\views\dataset_center.py" line="307" />
+        <location filename="..\..\views\dataset_center.py" line="279" />
+        <source>Category</source>
+        <translation>카테고리</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="631" />
-        <location filename="..\..\views\dataset_center.py" line="564" />
-        <location filename="..\..\views\dataset_center.py" line="273" />
-        <source>Val</source>
-        <translation>Val</translation>
+        <location filename="..\..\views\dataset_center.py" line="608" />
+        <location filename="..\..\views\dataset_center.py" line="281" />
+        <source>Objects</source>
+        <translation>객체</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="632" />
-        <location filename="..\..\views\dataset_center.py" line="565" />
-        <location filename="..\..\views\dataset_center.py" line="274" />
-        <source>Test</source>
-        <translation>Test</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="633" />
-        <location filename="..\..\views\dataset_center.py" line="566" />
-        <location filename="..\..\views\dataset_center.py" line="275" />
-        <source>None</source>
-        <translation>없음</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="618" />
-        <location filename="..\..\views\dataset_center.py" line="276" />
-        <source>Total</source>
-        <translation>합계</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="277" />
-        <source>Notes</source>
+        <location filename="..\..\views\dataset_center.py" line="288" />
+        <location filename="..\..\views\dataset_center.py" line="282" />
+        <source>Image share</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="304" />
-        <source>Summary</source>
+        <location filename="..\..\views\dataset_center.py" line="283" />
+        <source>Object share</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="306" />
-        <source>Distribution</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="314" />
-        <source>Dataset note</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="318" />
-        <source>Notes about this dataset (requires login)</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="324" />
-        <source>Save Note</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="431" />
-        <source>No datasets yet. Use Add Folder… to register one.</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="525" />
-        <source>%d datasets selected.</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="538" />
-        <source>This dataset is %s: %s</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="550" />
-        <source>Name: %s</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="552" />
-        <source>Path: %s</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="562" />
-        <source>Recycle bin</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="569" />
-        <source>Tag kinds</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="651" />
-        <source>Login required</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="652" />
-        <source>Please log in before changing a dataset.</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\dataset_center.py" line="673" />
-        <source>Add Dataset Folder</source>
+        <location filename="..\..\views\dataset_center.py" line="288" />
+        <source>Tag</source>
         <translation type="unfinished" />
     </message>
     <message>
         <location filename="..\..\views\dataset_center.py" line="684" />
+        <location filename="..\..\views\dataset_center.py" line="616" />
+        <location filename="..\..\views\dataset_center.py" line="604" />
+        <location filename="..\..\views\dataset_center.py" line="308" />
+        <source>Train</source>
+        <translation>훈련</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="685" />
+        <location filename="..\..\views\dataset_center.py" line="619" />
+        <location filename="..\..\views\dataset_center.py" line="605" />
+        <location filename="..\..\views\dataset_center.py" line="309" />
+        <source>Val</source>
+        <translation>Val</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="686" />
+        <location filename="..\..\views\dataset_center.py" line="620" />
+        <location filename="..\..\views\dataset_center.py" line="606" />
+        <location filename="..\..\views\dataset_center.py" line="310" />
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="687" />
+        <location filename="..\..\views\dataset_center.py" line="621" />
+        <location filename="..\..\views\dataset_center.py" line="607" />
+        <location filename="..\..\views\dataset_center.py" line="311" />
+        <source>None</source>
+        <translation>없음</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="672" />
+        <location filename="..\..\views\dataset_center.py" line="312" />
+        <source>Total</source>
+        <translation>합계</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="313" />
+        <source>Notes</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="340" />
+        <source>Summary</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="342" />
+        <source>Distribution</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="350" />
+        <source>Dataset note</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="354" />
+        <source>Notes about this dataset (requires login)</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="360" />
+        <source>Save Note</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="468" />
+        <source>No datasets yet. Use Add Folder… to register one.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="566" />
+        <source>%d datasets selected.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="579" />
+        <source>This dataset is %s: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="591" />
+        <source>Name: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="593" />
+        <source>Path: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="603" />
+        <source>Recycle bin</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="610" />
+        <source>Tag kinds</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="705" />
+        <source>Login required</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="706" />
+        <source>Please log in before changing a dataset.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="727" />
+        <source>Add Dataset Folder</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="738" />
         <source>Cannot add dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="685" />
+        <location filename="..\..\views\dataset_center.py" line="739" />
         <source>The folder must contain an existing xanylabeling.db dataset database.
 
 %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="702" />
+        <location filename="..\..\views\dataset_center.py" line="761" />
+        <source>Select exactly one dataset to open its recycle bin.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="767" />
+        <source>The recycling bin is available for active datasets.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="777" />
+        <source>Cannot open the dataset: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="800" />
         <source>Dataset unavailable</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="703" />
+        <location filename="..\..\views\dataset_center.py" line="801" />
         <source>This dataset is missing or deleted.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="725" />
+        <location filename="..\..\views\dataset_center.py" line="823" />
         <source>Rename Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="726" />
+        <location filename="..\..\views\dataset_center.py" line="824" />
         <source>New name:</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="735" />
+        <location filename="..\..\views\dataset_center.py" line="833" />
         <source>Rename failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="748" />
+        <location filename="..\..\views\dataset_center.py" line="846" />
         <source>Select the folder that contains xanylabeling.db</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="760" />
+        <location filename="..\..\views\dataset_center.py" line="858" />
         <source>Relocate failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="789" />
-        <location filename="..\..\views\dataset_center.py" line="779" />
+        <location filename="..\..\views\dataset_center.py" line="887" />
+        <location filename="..\..\views\dataset_center.py" line="877" />
         <source>Cannot save the note</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="821" />
+        <location filename="..\..\views\dataset_center.py" line="919" />
         <source>Dataset is open</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="822" />
+        <location filename="..\..\views\dataset_center.py" line="920" />
         <source>This dataset is open in the labeling window. Switch to another dataset before deleting it.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="831" />
+        <location filename="..\..\views\dataset_center.py" line="929" />
         <source>Delete dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="834" />
+        <location filename="..\..\views\dataset_center.py" line="932" />
         <source>Delete “%s”?</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="837" />
+        <location filename="..\..\views\dataset_center.py" line="935" />
         <source>The database is backed up first. “Database and images” also deletes the image files and cannot be undone.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="843" />
+        <location filename="..\..\views\dataset_center.py" line="941" />
         <source>Database only</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="846" />
+        <location filename="..\..\views\dataset_center.py" line="944" />
         <source>Database and images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="864" />
+        <location filename="..\..\views\dataset_center.py" line="962" />
         <source>Backup failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="865" />
+        <location filename="..\..\views\dataset_center.py" line="963" />
         <source>The dataset was not deleted.
 
 %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="873" />
+        <location filename="..\..\views\dataset_center.py" line="971" />
         <source>Delete failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="874" />
+        <location filename="..\..\views\dataset_center.py" line="972" />
         <source>Backup: %s
 
 %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="925" />
+        <location filename="..\..\views\dataset_center.py" line="1023" />
         <source>Remove record</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="926" />
+        <location filename="..\..\views\dataset_center.py" line="1024" />
         <source>Remove %d record(s) from the registry? The dataset files are not touched.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="955" />
+        <location filename="..\..\views\dataset_center.py" line="1053" />
         <source>Merge datasets</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="956" />
+        <location filename="..\..\views\dataset_center.py" line="1054" />
         <source>Select at least one available dataset to merge.</source>
         <translation type="unfinished" />
     </message>
 </context><context>
     <name>DatasetChip</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="69" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="71" />
         <source>No dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="70" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="72" />
         <source>No dataset is open</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="76" />
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="74" />
-        <source>Dataset: %s</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="78" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="128" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="77" />
         <source>Current dataset: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="132" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="117" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="96" />
+        <source>Dataset: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="166" />
         <source>Current: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="136" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="170" />
         <source>Dataset Center…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="146" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="180" />
         <source>Switch dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="158" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="192" />
         <source>No other datasets</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="161" />
+        <location filename="..\..\views\labeling\widgets\dataset_chip.py" line="195" />
         <source>Close dataset</source>
         <translation type="unfinished" />
     </message>
@@ -3516,7 +3547,7 @@ Original images backed up to:
         <translation>Inference</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="713" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="717" />
         <location filename="..\..\views\labeling\file_list\controller.py" line="663" />
         <location filename="..\..\views\labeling\file_list\controller.py" line="131" />
         <source>Split</source>
@@ -3559,141 +3590,146 @@ Original images backed up to:
         <translation>폴더 가져오기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="702" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="689" />
+        <source>Recycle Bin…</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="706" />
         <source>Copy File Names</source>
         <translation>파일 이름 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="704" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="708" />
         <source>Copy File Name</source>
         <translation>파일 이름 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="708" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="712" />
         <source>Copy File Paths</source>
         <translation>파일 경로 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="710" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="714" />
         <source>Copy File Path</source>
         <translation>파일 경로 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="732" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="736" />
         <source>Set Tags…</source>
         <translation>태그 설정…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="736" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="740" />
         <source>Move to Folder…</source>
         <translation>폴더로 이동…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="740" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="744" />
         <source>Hide Thumbnails</source>
         <translation>Hide Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="742" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="746" />
         <source>Show Thumbnails</source>
         <translation>Show Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="745" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="749" />
         <source>Remove %d Files from List</source>
         <translation>목록에서 %d개 파일 제거</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="747" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="751" />
         <source>Remove from List</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="839" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="846" />
         <source>Failed to update split for %s</source>
         <translation>Failed to update split for %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="845" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="852" />
         <source>Split of %s set to %s</source>
         <translation>Split of %s set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="853" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="860" />
         <source>Split of %d files set to %s</source>
         <translation>%d개 파일의 분할을 %s(으)로 설정했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="898" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="905" />
         <source>Batch Set Image Tags</source>
         <translation>이미지 태그 일괄 설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="899" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="906" />
         <source>Delete all image tags from %d files?</source>
         <translation>%d개 이미지에서 모든 이미지 태그를 삭제할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="930" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
         <source>Failed to update tags for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트하지 못했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="935" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="942" />
         <source>Tags updated for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="940" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="947" />
         <source>Tags unchanged for %d files</source>
         <translation>%d개 이미지의 태그가 변경되지 않았습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="978" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="985" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="984" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="991" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>파일 목록에서 %d개 파일을 제거하시겠습니까?
 이미지 파일과 주석 파일은 삭제되지 않습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="991" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
         <source>Remove File</source>
         <translation>Remove File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1058" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
         <source>Move to Folder</source>
         <translation>폴더로 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1086" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1093" />
         <source>Move out of Dataset</source>
         <translation>데이터세트에서 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1087" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1094" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d개 파일이 데이터세트에서 제거되고 현재 목록에서 삭제됩니다. 계속할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1123" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1130" />
         <source>Failed to move: %s</source>
         <translation>이동 실패: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1126" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1133" />
         <source>Moved %d files</source>
         <translation>%d개 파일을 이동했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1128" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1135" />
         <source>(%d moved out of the dataset)</source>
         <translation>(%d개가 데이터세트에서 이동됨)</translation>
     </message>
@@ -6553,141 +6589,141 @@ Results have been saved to:
         <translation>폴더 가져오기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="702" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="706" />
         <source>Copy File Names</source>
         <translation>파일 이름 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="704" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="708" />
         <source>Copy File Name</source>
         <translation>파일 이름 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="708" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="712" />
         <source>Copy File Paths</source>
         <translation>파일 경로 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="710" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="714" />
         <source>Copy File Path</source>
         <translation>파일 경로 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="732" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="736" />
         <source>Set Tags…</source>
         <translation>태그 설정…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="736" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="740" />
         <source>Move to Folder…</source>
         <translation>폴더로 이동…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="740" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="744" />
         <source>Hide Thumbnails</source>
         <translation>Hide Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="742" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="746" />
         <source>Show Thumbnails</source>
         <translation>Show Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="745" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="749" />
         <source>Remove %d Files from List</source>
         <translation>목록에서 %d개 파일 제거</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="747" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="751" />
         <source>Remove from List</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="839" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="846" />
         <source>Failed to update split for %s</source>
         <translation>Failed to update split for %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="845" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="852" />
         <source>Split of %s set to %s</source>
         <translation>Split of %s set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="853" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="860" />
         <source>Split of %d files set to %s</source>
         <translation>%d개 파일의 분할을 %s(으)로 설정했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="898" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="905" />
         <source>Batch Set Image Tags</source>
         <translation>이미지 태그 일괄 설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="899" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="906" />
         <source>Delete all image tags from %d files?</source>
         <translation>%d개 이미지에서 모든 이미지 태그를 삭제할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="930" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
         <source>Failed to update tags for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트하지 못했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="935" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="942" />
         <source>Tags updated for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="940" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="947" />
         <source>Tags unchanged for %d files</source>
         <translation>%d개 이미지의 태그가 변경되지 않았습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="978" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="985" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="984" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="991" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>파일 목록에서 %d개 파일을 제거하시겠습니까?
 이미지 파일과 주석 파일은 삭제되지 않습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="991" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
         <source>Remove File</source>
         <translation>Remove File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1058" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
         <source>Move to Folder</source>
         <translation>폴더로 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1086" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1093" />
         <source>Move out of Dataset</source>
         <translation>데이터세트에서 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1087" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1094" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d개 파일이 데이터세트에서 제거되고 현재 목록에서 삭제됩니다. 계속할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1123" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1130" />
         <source>Failed to move: %s</source>
         <translation>이동 실패: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1126" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1133" />
         <source>Moved %d files</source>
         <translation>%d개 파일을 이동했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1128" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1135" />
         <source>(%d moved out of the dataset)</source>
         <translation>(%d개가 데이터세트에서 이동됨)</translation>
     </message>
@@ -15116,6 +15152,13 @@ Response preview:
         <translation>ffmpeg 필요</translation>
     </message>
 </context><context>
+    <name>ViewModeSwitch</name>
+    <message>
+        <location filename="..\..\views\common\view_mode_switch.py" line="27" />
+        <source>Show</source>
+        <translation>표시</translation>
+    </message>
+</context><context>
     <name>WindowButton</name>
     <message>
         <location filename="..\..\widgets\frameless\window_buttons.py" line="54" />
@@ -15227,17 +15270,17 @@ Response preview:
 </context><context>
     <name>_SecondLoginDialog</name>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="76" />
+        <location filename="..\..\views\dataset_center.py" line="77" />
         <source>Confirm your password</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="83" />
+        <location filename="..\..\views\dataset_center.py" line="84" />
         <source>Operator: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="90" />
+        <location filename="..\..\views\dataset_center.py" line="91" />
         <source>Password</source>
         <translation>비밀번호</translation>
     </message>
@@ -15407,72 +15450,132 @@ Response preview:
   <context>
     <name>TrashDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="25" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="32" />
         <source>Recycle Bin</source>
         <translation>휴지통</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="38" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="45" />
         <source>Deleted at</source>
         <translation>삭제 시각</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="38" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="45" />
         <source>Image</source>
         <translation>이미지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="56" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="76" />
+        <source>Select an image to preview it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="84" />
+        <source>Open Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="93" />
         <source>Restore</source>
         <translation>복원</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="58" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="95" />
         <source>Delete Permanently</source>
         <translation>영구 삭제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="60" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="97" />
         <source>Empty Recycle Bin</source>
         <translation>휴지통 비우기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="61" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="98" />
         <source>Close</source>
         <translation>닫기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="129" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="155" />
+        <source>The database row is gone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="170" />
+        <source>The trashed file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="176" />
+        <source>Preview unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="186" />
+        <source>Path: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="188" />
+        <source>Split: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="190" />
+        <source>Deleted at: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="196" />
+        <source>Train</source>
+        <translation>훈련</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="197" />
+        <source>Val</source>
+        <translation>Val</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="198" />
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="199" />
+        <source>None</source>
+        <translation>없음</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="235" />
         <source>Restore failed</source>
         <translation>복원 실패</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="130" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="236" />
         <source>The trashed file is missing: %s</source>
         <translation>휴지통 파일이 없습니다: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="137" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="243" />
         <source>The original path already exists: %s</source>
         <translation>원래 경로가 이미 존재합니다: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="163" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="269" />
         <source>Permanently delete this image? This cannot be undone.</source>
         <translation>이 이미지를 영구 삭제할까요? 되돌릴 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="173" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="279" />
         <source>The database row could not be deleted.</source>
         <translation>데이터베이스 행을 삭제할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="186" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="292" />
         <source>Permanently delete every trashed image?</source>
         <translation>휴지통의 모든 이미지를 영구 삭제할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="206" />
+        <location filename="..\..\views\labeling\widgets\trash_dialog.py" line="312" />
         <source>Some database rows could not be deleted.</source>
         <translation>일부 데이터베이스 행을 삭제할 수 없습니다.</translation>
     </message>

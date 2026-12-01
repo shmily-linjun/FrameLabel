@@ -683,6 +683,10 @@ class FileListController:
             utils.new_icon("folder-open", "svg"),
             host.tr("Import Folder"),
         )
+        trash_action = None
+        if getattr(host, "dataset_repository", None) is not None:
+            menu.addSeparator()
+            trash_action = menu.addAction(host.tr("Recycle Bin…"))
 
         targets = self.context_target_rows(item)
         paths = [self.path_at(row) for row in targets]
@@ -755,6 +759,9 @@ class FileListController:
             return
         if chosen is import_folder_action:
             host.open_folder_dialog()
+            return
+        if trash_action is not None and chosen is trash_action:
+            host.show_trash_dialog()
             return
         if not targets:
             return

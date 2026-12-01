@@ -95,7 +95,48 @@ def test_lists_dataset_and_shows_overview(window):
     assert center.distribution_chart._rows
     center.distribution_switch.set_mode("chart")
     assert center.distribution_stack.currentIndex() == 1
-    assert "Demo" in center.overview_hint.text()
+    # fork.75: the summary tab is chartable too and the switch is a combo
+    assert center.summary_chart._rows
+    assert center.summary_stack.currentIndex() == 0
+    center.summary_switch.set_mode("chart")
+    assert center.summary_stack.currentIndex() == 1
+    assert center.summary_switch.combo().currentText() == "Chart"
+    # fork.75: the recycle bin is reachable from the center
+    assert center.trash_button.isEnabled()
+    center.table.clearSelection()
+    center._open_trash()
+    assert "exactly one" in center.overview_hint.text()
+
+
+def test_view_mode_switch_changes_with_the_mouse_wheel(app):
+    """fork.75: the switch is a combo, and the wheel flips it while hovering."""
+
+    from PyQt6 import QtCore, QtGui
+
+    from anylabeling.views.common.view_mode_switch import ViewModeSwitch
+
+    switch = ViewModeSwitch(labels={"table": "Table", "chart": "Chart"})
+    modes = []
+    switch.mode_changed.connect(modes.append)
+    try:
+        assert switch.mode() == "table"
+        wheel_down = QtGui.QWheelEvent(
+            QtCore.QPointF(1.0, 1.0),
+            QtCore.QPointF(1.0, 1.0),
+            QtCore.QPoint(0, 0),
+            QtCore.QPoint(0, -120),
+            QtCore.Qt.MouseButton.NoButton,
+            QtCore.Qt.KeyboardModifier.NoModifier,
+            QtCore.Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        assert switch.eventFilter(switch.combo(), wheel_down) is True
+        assert switch.mode() == "chart"
+        switch.eventFilter(switch.combo(), wheel_down)
+        assert switch.mode() == "table"
+        assert modes[-2:] == ["chart", "table"]
+    finally:
+        switch.deleteLater()
 
 
 def test_missing_dataset_is_marked(window):

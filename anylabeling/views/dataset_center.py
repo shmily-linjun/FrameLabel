@@ -159,6 +159,10 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.relocate_button.clicked.connect(self._relocate_selected)
         self.merge_button = QtWidgets.QPushButton(self.tr("Merge…"), self)
         self.merge_button.clicked.connect(self._merge_selected)
+        self.trash_button = QtWidgets.QPushButton(
+            self.tr("Recycle Bin…"), self
+        )
+        self.trash_button.clicked.connect(self._open_trash)
         self.delete_button = QtWidgets.QPushButton(
             self.tr("Delete Dataset…"), self
         )
@@ -174,6 +178,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             self.rename_button,
             self.relocate_button,
             self.merge_button,
+            self.trash_button,
             self.delete_button,
             self.remove_button,
         ):
@@ -247,6 +252,25 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.summary_table.setHorizontalHeaderLabels(
             [self.tr("Metric"), self.tr("Value"), self.tr("Share")]
         )
+        summary_page = QtWidgets.QWidget(self.detail_tabs)
+        summary_layout = QtWidgets.QVBoxLayout(summary_page)
+        summary_layout.setContentsMargins(0, 4, 0, 0)
+        self.summary_switch = ViewModeSwitch(
+            summary_page,
+            labels={"table": self.tr("Table"), "chart": self.tr("Chart")},
+        )
+        summary_row = QtWidgets.QHBoxLayout()
+        summary_row.addWidget(self.summary_switch)
+        summary_row.addStretch(1)
+        summary_layout.addLayout(summary_row)
+        self.summary_chart = BarChart(summary_page)
+        self.summary_stack = QtWidgets.QStackedWidget(summary_page)
+        self.summary_stack.addWidget(self.summary_table)
+        self.summary_stack.addWidget(self.summary_chart)
+        summary_layout.addWidget(self.summary_stack, 1)
+        self.summary_switch.mode_changed.connect(
+            self._on_summary_mode_changed
+        )
         self.classes_table = QtWidgets.QTableWidget(
             0, 5, self.detail_tabs
         )
@@ -313,7 +337,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             table.setSelectionBehavior(
                 QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows
             )
-        self.detail_tabs.addTab(self.summary_table, self.tr("Summary"))
+        self.detail_tabs.addTab(summary_page, self.tr("Summary"))
         self.detail_tabs.addTab(
             distribution_page, self.tr("Distribution")
         )
@@ -440,7 +464,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             self.table.selectRow(0)
             self._on_selection_changed()
         else:
-            self.overview_label.setText(
+            self.overview_hint.setText(
                 self.tr("No datasets yet. Use Add Folder… to register one.")
             )
             self.note_edit.clear()
@@ -522,6 +546,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
     def _clear_overview(self, hint: str) -> None:
         self.overview_hint.setText(hint)
         self.summary_table.setRowCount(0)
+        self.summary_chart.set_data([], [])
         self.classes_table.setRowCount(0)
         self.tags_table.setRowCount(0)
         self.distribution_table.setRowCount(0)
@@ -530,6 +555,9 @@ class DatasetCenterWindow(QtWidgets.QDialog):
 
     def _on_distribution_mode_changed(self, mode) -> None:
         self.distribution_stack.setCurrentIndex(0 if mode == "table" else 1)
+
+    def _on_summary_mode_changed(self, mode) -> None:
+        self.summary_stack.setCurrentIndex(0 if mode == "table" else 1)
 
     def _on_selection_changed(self) -> None:
         entries = self._selected_entries()
@@ -582,6 +610,19 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             (self.tr("Tag kinds"), totals["tag_kinds"], ""),
         ]
         self._set_rows(self.summary_table, rows)
+        self.summary_chart.set_data(
+            [
+                (
+                    self.tr("Train"),
+                    [(self.tr("Images"), splits["train"])],
+                ),
+                (self.tr("Val"), [(self.tr("Images"), splits["val"])]),
+                (self.tr("Test"), [(self.tr("Images"), splits["test"])]),
+                (self.tr("None"), [(self.tr("Images"), splits["none"])]),
+            ],
+            legend=(),
+            normalized=False,
+        )
 
         def object_share(count: int) -> str:
             if not totals["objects"]:
@@ -703,6 +744,50 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             )
             return
         self.refresh()
+
+    def _open_trash(self) -> None:
+        """Open the recycle bin of the selected dataset (fork.75).
+
+        The center opens the database itself (read/write) so an operator can
+        restore or purge without first opening the dataset in the labeling
+        window; the dialog previews each trashed image.
+        """
+
+        from .labeling.widgets.trash_dialog import TrashDialog
+
+        entries = self._selected_entries()
+        if len(entries) != 1:
+            self.overview_hint.setText(
+                self.tr("Select exactly one dataset to open its recycle bin.")
+            )
+            return
+        entry = entries[0]
+        if entry.state != STATE_ACTIVE:
+            self.overview_hint.setText(
+                self.tr("The recycling bin is available for active datasets.")
+            )
+            return
+        try:
+            database = DatasetDatabase.open(entry.db_path)
+            repository = DatasetRepository(database)
+            row = repository.dataset()
+            root = row.get("root_path") or osp.dirname(entry.db_path)
+        except Exception as error:  # noqa: BLE001 - shown in the window
+            self.overview_hint.setText(
+                self.tr("Cannot open the dataset: %s") % error
+            )
+            return
+        try:
+            dialog = TrashDialog(
+                repository=repository, root=root, parent=self
+            )
+            dialog.exec()
+            changed = dialog.changed
+        finally:
+            database.close()
+        if changed:
+            self._overview_cache.pop(entry.uuid, None)
+            self.refresh()
 
     def _open_selected(self) -> None:
         entries = self._selected_entries()

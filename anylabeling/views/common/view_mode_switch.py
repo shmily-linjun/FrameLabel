@@ -1,7 +1,9 @@
 """Chart / table switch shared by the dataset center and the training window.
 
-``ViewModeSwitch`` is a two-button segmented control: the owning view puts its
-table and its chart into a ``QStackedWidget`` and flips the index (fork.73).
+``ViewModeSwitch`` is a small "Show: [Table ▾ / Chart ▾]" combo.  A combo (not a
+segmented control) keeps the two views discoverable *and* lets the operator flip
+with the mouse wheel; Qt ignores wheel events on a combo without focus, so this
+widget forwards them on purpose (fork.75).
 """
 
 from __future__ import annotations
@@ -12,61 +14,63 @@ from ..labeling.utils.theme import get_theme
 
 
 class ViewModeSwitch(QtWidgets.QWidget):
-    """Small ``Table | Chart`` segmented control."""
+    """``Show`` label + combo box exposing ``table`` / ``chart``."""
 
     mode_changed = QtCore.pyqtSignal(str)  # "table" | "chart"
 
     def __init__(self, parent=None, labels=None):
         super().__init__(parent)
         labels = labels or {}
-        self._buttons = {}
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
-        group = QtWidgets.QButtonGroup(self)
-        group.setExclusive(True)
+        layout.setSpacing(6)
+        self._label = QtWidgets.QLabel(self.tr("Show"), self)
+        layout.addWidget(self._label)
+        self._combo = QtWidgets.QComboBox(self)
         for mode in ("table", "chart"):
-            button = QtWidgets.QToolButton(self)
-            button.setText(labels.get(mode) or mode.title())
-            button.setCheckable(True)
-            button.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
-            button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
-            group.addButton(button)
-            layout.addWidget(button)
-            self._buttons[mode] = button
-            button.clicked.connect(
-                lambda _checked=False, mode=mode: self.set_mode(mode)
-            )
-        self._buttons["table"].setChecked(True)
-        self._mode = "table"
+            self._combo.addItem(labels.get(mode) or mode.title(), mode)
+        self._combo.setMinimumWidth(96)
+        self._combo.setFocusPolicy(QtCore.Qt.FocusPolicy.StrongFocus)
+        self._combo.currentIndexChanged.connect(self._on_index_changed)
+        # Qt only changes a combo on wheel when it has focus; make the wheel
+        # work while hovering, which is what the operator expects.
+        self._combo.installEventFilter(self)
+        layout.addWidget(self._combo)
         self._apply_style()
 
+    # -- API ---------------------------------------------------------------
     def mode(self) -> str:
-        return self._mode
+        return self._combo.currentData() or "table"
 
     def set_mode(self, mode: str) -> None:
-        if mode not in self._buttons:
+        index = self._combo.findData(mode)
+        if index < 0 or index == self._combo.currentIndex():
+            if index == self._combo.currentIndex():
+                self.mode_changed.emit(mode)
             return
-        self._mode = mode
-        self._buttons[mode].setChecked(True)
-        self._apply_style()
-        self.mode_changed.emit(mode)
+        self._combo.setCurrentIndex(index)
+
+    def combo(self) -> QtWidgets.QComboBox:
+        return self._combo
+
+    # -- internals ---------------------------------------------------------
+    def _on_index_changed(self, _index):
+        self.mode_changed.emit(self.mode())
+
+    def eventFilter(self, watched, event):  # noqa: N802 - Qt naming
+        if watched is self._combo and event.type() == QtCore.QEvent.Type.Wheel:
+            delta = event.angleDelta().y()
+            if delta:
+                step = 1 if delta < 0 else -1
+                count = self._combo.count()
+                self._combo.setCurrentIndex(
+                    (self._combo.currentIndex() + step) % count
+                )
+            return True
+        return super().eventFilter(watched, event)
 
     def _apply_style(self) -> None:
         theme = get_theme()
-        for mode, button in self._buttons.items():
-            checked = mode == self._mode
-            text = theme["text"] if checked else theme["text_secondary"]
-            background = (
-                theme["surface_hover"] if checked else "transparent"
-            )
-            button.setStyleSheet(
-                "QToolButton {"
-                f" color: {text};"
-                f" background: {background};"
-                f" border: 1px solid {theme['border']};"
-                " border-radius: 6px;"
-                " padding: 3px 10px;"
-                " font-size: 11px;"
-                "}"
-            )
+        self._label.setStyleSheet(
+            f"color: {theme['text_secondary']}; font-size: 11px;"
+        )

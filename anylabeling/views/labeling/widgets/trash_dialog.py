@@ -10,20 +10,27 @@ import os
 import shutil
 from pathlib import Path
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 TRANSLATION_CONTEXT = "TrashDialog"
 
 
 class TrashDialog(QtWidgets.QDialog):
-    def __init__(self, host, parent=None):
+    def __init__(
+        self, host=None, parent=None, *, repository=None, root=None
+    ):
         super().__init__(parent)
         self.host = host
-        self.repository = host.dataset_repository
-        self.root = Path(host.dataset_root)
+        self.repository = (
+            repository
+            if repository is not None
+            else getattr(host, "dataset_repository", None)
+        )
+        self.root = Path(root if root is not None else host.dataset_root)
         self.changed = False
+        self._preview_path = None
         self.setWindowTitle(self._tr("Recycle Bin"))
-        self.resize(640, 360)
+        self.resize(880, 460)
         self._build_ui()
         self.refresh()
 
@@ -50,7 +57,37 @@ class TrashDialog(QtWidgets.QDialog):
         self.table.setSelectionMode(
             QtWidgets.QAbstractItemView.SelectionMode.SingleSelection
         )
-        layout.addWidget(self.table, 1)
+
+        # A preview is required to judge "restore or purge": the list alone
+        # gives no idea what the image looks like (fork.75).
+        splitter = QtWidgets.QSplitter(
+            QtCore.Qt.Orientation.Horizontal, self
+        )
+        splitter.addWidget(self.table)
+        preview = QtWidgets.QWidget(self)
+        preview_layout = QtWidgets.QVBoxLayout(preview)
+        preview_layout.setContentsMargins(0, 0, 0, 0)
+        self.preview = QtWidgets.QLabel(preview)
+        self.preview.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.preview.setMinimumSize(220, 180)
+        self.preview.setStyleSheet(
+            "QLabel { border: 1px solid palette(mid); }"
+        )
+        self.preview.setText(self._tr("Select an image to preview it"))
+        preview_layout.addWidget(self.preview, 1)
+        self.preview_info = QtWidgets.QLabel(preview)
+        self.preview_info.setWordWrap(True)
+        self.preview_info.setTextInteractionFlags(
+            QtCore.Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        preview_layout.addWidget(self.preview_info)
+        open_button = QtWidgets.QPushButton(self._tr("Open Folder"), preview)
+        open_button.clicked.connect(self._open_folder)
+        preview_layout.addWidget(open_button)
+        splitter.addWidget(preview)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+        layout.addWidget(splitter, 1)
 
         buttons = QtWidgets.QHBoxLayout()
         self.restore_button = QtWidgets.QPushButton(self._tr("Restore"))
@@ -71,6 +108,7 @@ class TrashDialog(QtWidgets.QDialog):
         self.empty_button.clicked.connect(self._empty)
         close_button.clicked.connect(self.accept)
         self.table.itemSelectionChanged.connect(self._update_buttons)
+        self.table.itemSelectionChanged.connect(self._show_preview)
         self.refresh()
 
     def _rows(self):
@@ -100,6 +138,74 @@ class TrashDialog(QtWidgets.QDialog):
             return None
         item = self.table.item(row, 0)
         return item.data(QtCore.Qt.ItemDataRole.UserRole) if item else None
+
+    def _show_preview(self):
+        """Load the selected image from the trash folder (fork.75)."""
+
+        image_id = self._selected()
+        if image_id is None:
+            self.preview.clear()
+            self.preview.setText(self._tr("Select an image to preview it"))
+            self.preview_info.clear()
+            self._preview_path = None
+            return
+        image = self._image(image_id)
+        if image is None:
+            self.preview.clear()
+            self.preview.setText(self._tr("The database row is gone"))
+            self.preview_info.clear()
+            return
+        candidates = [
+            self._trash_file(image_id, image),
+            self.root / image["rel_path"],
+        ]
+        path = next(
+            (candidate for candidate in candidates if candidate.is_file()),
+            None,
+        )
+        self._preview_path = path
+        if path is None:
+            self.preview.clear()
+            self.preview.setText(
+                self._tr("The trashed file is missing")
+            )
+        else:
+            pixmap = QtGui.QPixmap(str(path))
+            if pixmap.isNull():
+                self.preview.clear()
+                self.preview.setText(self._tr("Preview unavailable"))
+            else:
+                self.preview.setPixmap(
+                    pixmap.scaled(
+                        self.preview.size(),
+                        QtCore.Qt.AspectRatioMode.KeepAspectRatio,
+                        QtCore.Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+        self.preview_info.setText(
+            self._tr("Path: %s") % image["rel_path"]
+            + "\n"
+            + self._tr("Split: %s") % self._split_label(image.get("split"))
+            + "\n"
+            + self._tr("Deleted at: %s")
+            % (image.get("deleted_at") or "-")
+        )
+
+    def _split_label(self, split):
+        mapping = {
+            "train": self._tr("Train"),
+            "val": self._tr("Val"),
+            "test": self._tr("Test"),
+            "none": self._tr("None"),
+        }
+        return mapping.get(str(split or "none"), str(split or "none"))
+
+    def _open_folder(self):
+        if self._preview_path is None:
+            return
+        QtGui.QDesktopServices.openUrl(
+            QtCore.QUrl.fromLocalFile(str(self._preview_path.parent))
+        )
 
     def _update_buttons(self):
         enabled = self._selected() is not None
