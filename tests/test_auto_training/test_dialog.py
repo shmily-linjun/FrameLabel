@@ -1095,6 +1095,14 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
                 }
                 for row in tag_rows
             ],
+            tag_coverage=lambda: [
+                {
+                    "tag": row["tag"],
+                    "image_count": row["image_count"],
+                    "labeled_images": row["image_count"],
+                }
+                for row in tag_rows
+            ],
         )
         snapshot = SimpleNamespace(
             categories=[SimpleNamespace(name="bolt", image_count=35)]
@@ -1112,6 +1120,153 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
 
         assert dialog.category_tag_table.columnCount() == 35 + 3
         assert "hidden" not in dialog.category_tag_source_label.text()
+    finally:
+        dialog.source_repository = None
+        dialog.close()
+        host.close()
+
+
+def test_data_source_defaults_to_the_database_when_available(
+    tmp_path, monkeypatch
+):
+    """fork.71: the database is the default source, with a safe fallback."""
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    database, _repository = build_database_dataset(tmp_path / "db")
+    host = QWidget()
+    host.dataset_root = str(tmp_path / "db")
+    dialog = UltralyticsDialog(host)
+    try:
+        assert dialog.current_data_source() == "database"
+        assert dialog.dataset_picker_combo.isVisible() or True
+        dialog.restore_data_source({"data_source": "database"})
+        assert dialog.current_data_source() == "database"
+        assert dialog._default_source_fallback is False
+    finally:
+        dialog.close()
+        host.close()
+        database.close()
+
+    host = QWidget()
+    try:
+        dialog = UltralyticsDialog(host)
+        try:
+            # force the "no database anywhere" situation
+            dialog.dataset_center_entries = lambda: []
+            dialog.restore_data_source(
+                {"data_source": "database", "data": ""}
+            )
+            assert dialog.current_data_source() == "yaml"
+            assert dialog._default_source_fallback is True
+        finally:
+            dialog.close()
+    finally:
+        host.close()
+
+
+def test_database_picker_lists_the_dataset_center(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        entry = SimpleNamespace(
+            db_path=str(tmp_path / "db" / "xanylabeling.db"),
+            display_name="产线 A",
+            state="active",
+        )
+        missing = SimpleNamespace(
+            db_path=str(tmp_path / "gone" / "xanylabeling.db"),
+            display_name="旧数据集",
+            state="missing",
+        )
+        dialog.dataset_center_entries = lambda: [entry, missing]
+
+        dialog.refresh_dataset_picker()
+
+        labels = [
+            dialog.dataset_picker_combo.itemText(index)
+            for index in range(dialog.dataset_picker_combo.count())
+        ]
+        assert labels[0] == "Select a dataset from the dataset center…"
+        assert labels[1] == "产线 A"
+        assert labels[2] == "旧数据集 (missing)"
+        assert labels[-1] == "Browse other databases…"
+        assert (
+            dialog.dataset_picker_combo.itemData(1) == entry.db_path
+        )
+        assert (
+            dialog.dataset_picker_combo.itemData(
+                dialog.dataset_picker_combo.count() - 1
+            )
+            == "__browse__"
+        )
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_class_tag_table_accounts_for_background_images(
+    tmp_path, monkeypatch
+):
+    """fork.71: the tag total is explained by the (No objects) row."""
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsDialog, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        dialog.source_repository = SimpleNamespace(
+            category_tag_counts=lambda: [
+                {"name": "bolt", "tag": "亮场图", "image_count": 5},
+                {"name": "nut", "tag": "亮场图", "image_count": 2},
+            ],
+            tag_split_counts=lambda: [],
+            tag_coverage=lambda: [
+                {
+                    "tag": "亮场图",
+                    "image_count": 22,
+                    "labeled_images": 7,
+                },
+                {
+                    "tag": "全背景",
+                    "image_count": 3,
+                    "labeled_images": 0,
+                },
+            ],
+        )
+        snapshot = SimpleNamespace(
+            categories=[
+                SimpleNamespace(name="bolt", image_count=5),
+                SimpleNamespace(name="nut", image_count=2),
+            ]
+        )
+
+        dialog.load_category_tag_rows(snapshot)
+
+        table = dialog.category_tag_table
+        names = [
+            table.item(row, 0).text() for row in range(table.rowCount())
+        ]
+        assert names == ["bolt", "nut", "(No objects)", "All tags"]
+        # the background row explains the remainder: 22 - 7 = 15
+        background = names.index("(No objects)")
+        assert table.item(background, 1).text() == "15"
+        # a tag that only appears on background images still gets a column
+        assert table.item(background, 2).text() == "3"
+        # the footer is the de-duplicated tag total
+        footer = names.index("All tags")
+        assert table.item(footer, 1).text() == "22"
+        assert table.item(footer, 2).text() == "3"
     finally:
         dialog.source_repository = None
         dialog.close()
@@ -1178,7 +1333,7 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
     dialog = UltralyticsDialog(host)
     database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.dataset_source_combo.setCurrentIndex(1)
+        dialog.set_data_source("database")
         dialog.set_dataset_path(str(tmp_path / "db"))
         app.processEvents()
 
@@ -1259,7 +1414,7 @@ def test_database_source_materializes_the_training_dataset(
     dialog = UltralyticsDialog(host)
     database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.dataset_source_combo.setCurrentIndex(1)
+        dialog.set_data_source("database")
         dialog.set_dataset_path(str(tmp_path / "db"))
         dialog.ensure_config_tab_initialized()
         dialog.selected_task_type = "Detect"

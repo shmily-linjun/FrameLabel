@@ -6,6 +6,69 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.71 — 2026-12-01
+
+### 1. 需求
+
+1. “数据源”默认/优先选中 **数据集库（xanylabeling.db）**，yaml 只是兼容扩展；
+2. 库模式与**数据集中心**联动，便于快速选库；但也要能选任意 `.db`（纠结 combobox）；
+3. “类别 × 标签”的图片信息有误导：亮场图 22 张，`不确定缺陷类别` 5 张、`三伤` 0 张，
+   剩下 17 张无处体现。
+
+### 2. 分析结论（与用户确认 A/A/A）
+
+- 默认库来源成立；但“还没有库”时必须**自动回退**到文件模式并说明原因，不能停在空状态；
+- combobox 与浏览不冲突：**可编辑下拉（数据集中心）+ 末项“浏览其他数据库…”**；
+- 类别×标签的差额是**无对象背景图**：行轴补 `(无对象图)`，底部补“该标签图片数（去重）”
+  合计行；只有背景图的标签也要保留列。
+
+### 3. 实现
+
+- 数据源下拉顺序改为 `数据集库` 在前；新增 `restore_data_source()`：
+  恢复上次的 `basic.data_source` / `basic.data`，默认 `database`；`_database_available()`
+  依次检查保存路径、数据集中心、父窗口当前数据集，全无库则回退 `yaml` 并在状态行说明。
+- 新增 `dataset_picker_combo`（仅库模式显示）：由 `RegistryStore().list()` 填充，
+  缺失态标“（缺失）”，末项“浏览其他数据库…”触发文件对话框；路径框仍是唯一事实；
+  切换数据源、载入库、刷新时重建列表。
+- `DatasetRepository.tag_coverage()`：每标签的 `image_count` 与 `labeled_images`
+  （`COUNT(DISTINCT)` 有对象的图片），差值为背景图数。
+- `class_tag_grid()` 支持 `background` / `background_label` / `tag_order`：
+  追加 `(无对象图)` 行、footer 为去重标签总数、只有背景图的标签仍生成列；
+  “占该类别/占该标签”分母不变。
+- 补 5 条中文译文。
+
+### 4. 行为与兼容性
+
+- 首次启动无库时看到文件模式 + 一句原因，不会卡在空下拉；
+- `set_dataset_path()` 会按路径类型自动切换数据源：`.db` → 库模式，其他文件 → 文件模式，
+  选目录时保持当前来源（避免“在库模式下选了 data.yaml 却打不开”的错配）；
+- 任意 `.db` 始终可选（浏览项），数据集中心的条目只是快捷方式；
+- 类别×标签在“单类别图片”的数据集上可以完全对账；多类别仍重叠，提示里说明；
+- 训练输入、物化逻辑、`source.json` 契约不变。
+
+### 5. 涉及文件
+
+- 修改 `ultralytics_dialog.py`、`dataset_breakdown.py`、`repository.py`
+- 测试：`test_dialog.py`（默认源/回退、选库下拉、类别×标签对账 3 条）、
+  `test_dataset_breakdown.py`（背景行 + 纯背景标签列 1 条）、
+  `test_repository.py`（`tag_coverage` 1 条）
+- 版本/翻译/文档：`app_info.py`、`CHANGELOG-fork.md`、结构报告、设计书 v1.45、
+  `docs/user/zh_cn/user_guide.md`
+
+### 6. 验证
+
+- `test_dataset_breakdown + test_repository`：**32 passed**
+- `test_auto_training + test_dataset_db + test_i18n`：**233 passed / 3 failed**
+  （3 条为既有基线）
+- `.ts` 2942 条，zh/en 0 未翻译
+- **未执行**：真实桌面点选数据集中心条目与“浏览其他数据库…”
+
+### 7. 已知限制
+
+- 选库下拉只在打开窗口/切换数据源/刷新时重建，数据集中心新增条目后需刷新一次；
+- 缺失态条目仍可选中（载入时给出错误），不自动清理注册表；
+- 类别×标签的“占该标签”分母仍是全库标签图片数，不区分划分。
+
 ## 4.3.2+fork.70 — 2026-11-30
 
 ### 1. 需求

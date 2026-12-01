@@ -363,6 +363,45 @@ def test_tag_split_counts_breaks_tags_down_by_split(dataset_tmp):
         database.close()
 
 
+def test_tag_coverage_splits_labeled_and_objectless_images(dataset_tmp):
+    """fork.71: the class × tag grid needs the tag's objectless remainder."""
+
+    database, repository = make_repository(dataset_tmp)
+    try:
+        labeled = repository.add_image("images/a.png", split="train")
+        objectless = repository.add_image("images/b.png", split="train")
+        also_labeled = repository.add_image("images/c.png", split="val")
+        repository.save_annotation(
+            labeled,
+            ImageAnnotation(
+                shapes=[rectangle("bolt", "s1")], tags=["亮场图"]
+            ),
+        )
+        repository.save_annotation(objectless, ImageAnnotation(tags=["亮场图"]))
+        repository.save_annotation(
+            also_labeled,
+            ImageAnnotation(
+                shapes=[rectangle("nut", "s2")], tags=["亮场图", "卡托"]
+            ),
+        )
+
+        rows = repository.tag_coverage()
+
+        by_tag = {row["tag"]: row for row in rows}
+        assert by_tag["亮场图"] == {
+            "tag": "亮场图",
+            "image_count": 3,
+            "labeled_images": 2,
+        }
+        assert by_tag["卡托"] == {
+            "tag": "卡托",
+            "image_count": 1,
+            "labeled_images": 1,
+        }
+    finally:
+        database.close()
+
+
 def test_empty_category_can_be_renamed_and_deleted(dataset_tmp):
     database, repository = make_repository(dataset_tmp)
     try:

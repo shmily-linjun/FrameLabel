@@ -499,6 +499,29 @@ class DatasetRepository:
         )
         return [dict(row) for row in rows]
 
+    def tag_coverage(self) -> list[dict[str, Any]]:
+        """Per-tag image counters and how many of them carry objects.
+
+        ``images - labeled_images`` is the number of images that have the tag
+        but no object at all (background images); the class × tag grid needs it
+        so that "images of the tag" can be accounted for exactly (fork.71).
+        """
+
+        rows = self.db.query(
+            "SELECT t.tag AS tag, COUNT(DISTINCT f.id) AS image_count, "
+            " COUNT(DISTINCT CASE WHEN o.id IS NOT NULL THEN f.id END) "
+            "   AS labeled_images "
+            "FROM image_tag t "
+            "JOIN image_file f ON f.id = t.image_id "
+            "LEFT JOIN annotation_object o "
+            "  ON o.image_id = f.id AND o.is_deleted = 0 "
+            "WHERE f.dataset_id = ? AND f.is_deleted = 0 "
+            "GROUP BY t.tag "
+            "ORDER BY t.tag COLLATE NOCASE",
+            (self.dataset_id,),
+        )
+        return [dict(row) for row in rows]
+
     def export_rows(self) -> list[dict[str, Any]]:
         """Per-image annotation contents for materializing a training view.
 

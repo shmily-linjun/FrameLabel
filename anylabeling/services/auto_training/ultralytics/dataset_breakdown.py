@@ -308,17 +308,28 @@ def class_tag_grid(
     mode: str = "count",
     transpose: bool = False,
     total_label: str = "",
+    background=None,
+    background_label: str = "",
+    tag_order=None,
 ) -> Grid:
-    """Class × tag co-occurrence grid (database only, fork.70).
+    """Class × tag co-occurrence grid (database only, fork.70/71).
 
     ``rows`` are repository rows ``{"name", "tag", "image_count"}``.
     ``class_images`` / ``tag_images`` hold the denominators (and the footers).
+    ``background`` maps a tag to the number of images that carry the tag but no
+    object at all; it is appended as one extra line so the footer ("images of
+    the tag", de-duplicated) can be accounted for instead of leaving a silent
+    remainder (fork.71).
+
     Row and column footers are meaningful on their own (the class / tag image
     totals); their intersection is not, so it stays empty.
     """
 
     if mode not in ("count", "share_row", "share_col"):
         mode = "count"
+    class_images = dict(class_images or {})
+    tag_images = dict(tag_images or {})
+    background = dict(background or {})
     classes = []
     tags = []
     cells = {}
@@ -331,6 +342,20 @@ def class_tag_grid(
             tags.append(tag)
         cells[(name, tag)] = cells.get((name, tag), 0) + int(
             row.get("image_count") or 0
+        )
+    if tag_order is not None:
+        # A tag that only appears on background images has no co-occurrence
+        # row, but it must still get a column (fork.71).
+        tags = [str(tag) for tag in tag_order]
+    for tag, value in background.items():
+        if tag in tags and int(value or 0) > 0:
+            cells[(background_label, tag)] = int(value)
+    if background_label and any(
+        cells.get((background_label, tag), 0) for tag in tags
+    ):
+        classes.append(background_label)
+        class_images[background_label] = sum(
+            cells.get((background_label, tag), 0) for tag in tags
         )
 
     if transpose:

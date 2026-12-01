@@ -250,6 +250,30 @@ def test_class_tag_grid_share_modes():
     assert by_tag.rows[0][1] == ("40.0%", "25.0%")
 
 
+def test_class_tag_grid_background_row_and_tag_only_columns():
+    rows = [{"name": "bolt", "tag": "亮场图", "image_count": 5}]
+    class_images = {"bolt": 5}
+    tag_images = {"亮场图": 22, "全背景": 3}
+    background = {"亮场图": 15, "全背景": 3}
+
+    grid = class_tag_grid(
+        rows,
+        class_images,
+        tag_images,
+        "count",
+        total_label="All tags",
+        background=background,
+        background_label="(No objects)",
+        tag_order=["亮场图", "全背景"],
+    )
+
+    assert grid.headers == ("亮场图", "全背景")
+    assert [row[0] for row in grid.rows] == ["bolt", "(No objects)"]
+    assert grid.rows[0][1] == ("5", "0")
+    assert grid.rows[1][1] == ("15", "3")
+    assert grid.footer == ("All tags", ("22", "3", ""))
+
+
 def test_class_tag_grid_transposed():
     rows = [
         {"name": "bolt", "tag": "blur", "image_count": 2},

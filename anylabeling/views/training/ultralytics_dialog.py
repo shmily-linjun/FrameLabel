@@ -6,6 +6,7 @@ import platform
 import re
 import shutil
 import subprocess
+from types import SimpleNamespace
 
 from PyQt6.QtCore import Qt, QTimer, QSize, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QIcon, QPixmap
@@ -221,6 +222,7 @@ class UltralyticsDialog(QDialog):
         self.current_project_path = None
         self._loaded_existing_model = False
         self._application_closing = False
+        self._default_source_fallback = False
         self.training_status = "idle"  # idle, training, completed, error
         self.current_epochs = 0
 
@@ -255,6 +257,7 @@ class UltralyticsDialog(QDialog):
 
         self.init_ui()
         self.setStyleSheet(get_ultralytics_dialog_style())
+        self.restore_data_source(saved_basic_config)
         self.reload_dataset()
         self.detect_environment()
 
@@ -497,7 +500,14 @@ class UltralyticsDialog(QDialog):
             return "yaml"
         return combo.currentData() or "yaml"
 
-    def on_dataset_source_changed(self, _index=None):
+    def set_data_source(self, source):
+        """Select ``"yaml"`` or ``"database"`` programmatically."""
+
+        index = self.dataset_source_combo.findData(source)
+        if index >= 0:
+            self.dataset_source_combo.setCurrentIndex(index)
+
+    def _apply_data_source_labels(self):
         database = self.current_data_source() == "database"
         button = getattr(self, "select_file_btn", None)
         if button is not None:
@@ -506,7 +516,145 @@ class UltralyticsDialog(QDialog):
                 if database
                 else self.tr("Select YAML…")
             )
+        picker = getattr(self, "dataset_picker_combo", None)
+        if picker is not None:
+            picker.setVisible(database)
+            if database:
+                self.refresh_dataset_picker()
+
+    def restore_data_source(self, basic_config):
+        """Restore the last data source, defaulting to the database (fork.71).
+
+        The database is the full-information source; the YAML export is only a
+        compatibility path.  When no database is reachable at all the dialog
+        falls back to the file source instead of showing an empty picker.
+        """
+
+        source = str(basic_config.get("data_source") or "database")
+        path = str(basic_config.get("data") or "").strip()
+        if path and os.path.exists(path):
+            self.config_widgets["data"].setText(path)
+        if source == "database" and not self._database_available(path):
+            source = "yaml"
+            self._default_source_fallback = True
+        self.set_data_source(source)
+        self._apply_data_source_labels()
+
+    def _database_available(self, path=None):
+        """Whether any dataset database is reachable right now."""
+
+        from anylabeling.services.auto_training.ultralytics.db_dataset import (
+            locate_dataset_database,
+        )
+
+        if path and locate_dataset_database(path):
+            return True
+        if self.dataset_center_entries():
+            return True
+        root = getattr(self.parent(), "dataset_root", None)
+        return bool(root and locate_dataset_database(root))
+
+    def on_dataset_source_changed(self, _index=None):
+        self._apply_data_source_labels()
         self.reload_dataset(force=True)
+
+    def dataset_center_entries(self):
+        """Known datasets from the registry, most recently opened first."""
+
+        try:
+            from anylabeling.services.dataset.registry import RegistryStore
+
+            entries = RegistryStore().list()
+        except Exception as error:  # noqa: BLE001 - the picker must not break
+            logger.warning(f"Failed to read the dataset registry: {error}")
+            entries = self._registry_entries_read_only()
+        entries = [
+            entry for entry in entries if entry.db_path and entry.state != (
+                "deleted"
+            )
+        ]
+        return entries
+
+    @staticmethod
+    def _registry_entries_read_only():
+        """Fallback when the registry database is not writable.
+
+        ``RegistryStore`` ensures its schema on open, which fails on a
+        read-only media; the picker only needs a read, so query the registry
+        table directly instead of leaving the dropdown empty.
+        """
+
+        import sqlite3
+
+        from anylabeling.services.dataset.registry import default_database_path
+
+        try:
+            path = str(default_database_path())
+            connection = sqlite3.connect(
+                "file:%s?mode=ro" % path.replace("\\", "/"), uri=True
+            )
+        except Exception:  # noqa: BLE001 - no registry is acceptable
+            return []
+        try:
+            rows = connection.execute(
+                "SELECT db_path, display_name, state FROM dataset_registry "
+                "ORDER BY last_opened_at DESC, id DESC"
+            ).fetchall()
+        except Exception:  # noqa: BLE001 - table may not exist yet
+            return []
+        finally:
+            connection.close()
+        return [
+            SimpleNamespace(
+                db_path=row[0], display_name=row[1], state=row[2]
+            )
+            for row in rows
+        ]
+
+    def refresh_dataset_picker(self):
+        """Fill the database picker with the datasets of the dataset center."""
+
+        picker = getattr(self, "dataset_picker_combo", None)
+        if picker is None:
+            return
+        current = self.config_widgets["data"].text().strip()
+        previous = picker.currentData() or ""
+        picker.blockSignals(True)
+        try:
+            picker.clear()
+            picker.addItem(
+                self.tr("Select a dataset from the dataset center…"), ""
+            )
+            selected_index = 0
+            for entry in self.dataset_center_entries():
+                label = entry.display_name or os.path.basename(
+                    os.path.dirname(entry.db_path)
+                )
+                if entry.state == "missing":
+                    label = "%s (%s)" % (label, self.tr("missing"))
+                picker.addItem(label, entry.db_path)
+                if entry.db_path == current:
+                    selected_index = picker.count() - 1
+            picker.addItem(self.tr("Browse other databases…"), "__browse__")
+            picker.setCurrentIndex(selected_index)
+            if not previous:
+                pass
+        finally:
+            picker.blockSignals(False)
+
+    def on_dataset_picker_changed(self, _index=None):
+        picker = getattr(self, "dataset_picker_combo", None)
+        if picker is None:
+            return
+        path = picker.currentData() or ""
+        if not path or path == "__browse__":
+            if path == "__browse__":
+                self.browse_dataset_file()
+                picker.blockSignals(True)
+                picker.setCurrentIndex(0)
+                picker.blockSignals(False)
+            return
+        self.set_dataset_path(path)
 
     def _close_source_database(self):
         database = getattr(self, "source_database", None)
@@ -566,6 +714,8 @@ class UltralyticsDialog(QDialog):
         )
         self.export_hint.setVisible(False)
         self.update_ratio_state(snapshot)
+        if hasattr(self, "dataset_picker_combo"):
+            self.refresh_dataset_picker()
 
     def reload_dataset(self, force=False):
         """Inspect the selected data source and refill the overview tables."""
@@ -579,12 +729,21 @@ class UltralyticsDialog(QDialog):
             self.class_mapping = {}
             self._mapping_source = None
             self._clear_dataset_tables()
-            self.dataset_status_label.setText(
-                self.tr(
-                    "No dataset selected. Export the project first, then pick "
-                    "the generated data.yaml or folder here."
+            if getattr(self, "_default_source_fallback", False):
+                self.dataset_status_label.setText(
+                    self.tr(
+                        "No dataset database was found, so the data source "
+                        "fell back to an exported data.yaml. Pick a dataset "
+                        "in the dataset center, or select a data.yaml here."
+                    )
                 )
-            )
+            else:
+                self.dataset_status_label.setText(
+                    self.tr(
+                        "No dataset selected. Export the project first, then "
+                        "pick the generated data.yaml or folder here."
+                    )
+                )
             self.export_hint.setVisible(True)
             self.update_ratio_state(None)
             return
@@ -1027,27 +1186,30 @@ class UltralyticsDialog(QDialog):
             for category in (snapshot.categories if snapshot else ())
         }
         tag_images = {}
+        background = {}
         try:
-            for row in repository.tag_split_counts():
-                tag_images[str(row["tag"])] = tag_images.get(
-                    str(row["tag"]), 0
-                ) + int(row["image_count"] or 0)
+            for row in repository.tag_coverage():
+                tag = str(row["tag"])
+                total = int(row["image_count"] or 0)
+                labeled = int(row["labeled_images"] or 0)
+                tag_images[tag] = total
+                if total > labeled:
+                    background[tag] = total - labeled
         except Exception as error:  # noqa: BLE001 - the table must not break
             logger.warning(f"Failed to read image tags: {error}")
 
         tags = sorted(
-            {str(row["tag"]) for row in rows},
+            tag_images,
             key=lambda tag: (-tag_images.get(tag, 0), tag.casefold()),
         )
         limit = None if self.show_all_tags_check.isChecked() else TAG_COLUMN_LIMIT
         shown = tags[:limit] if limit else tags
         hidden = len(tags) - len(shown)
-        filtered = [row for row in rows if str(row["tag"]) in shown]
 
         metric = self.category_tag_metric_combo.currentData() or "count"
         transpose = self.transpose_tag_check.isChecked()
         grid = class_tag_grid(
-            filtered,
+            rows,
             class_images,
             tag_images,
             metric,
@@ -1057,6 +1219,9 @@ class UltralyticsDialog(QDialog):
                 if transpose
                 else self.tr("All tags")
             ),
+            background=background,
+            background_label=self.tr(OBJECTLESS_ROW_LABEL),
+            tag_order=shown,
         )
         self._render_category_tag_grid(grid, transpose, hidden)
 
@@ -1078,8 +1243,10 @@ class UltralyticsDialog(QDialog):
             self.tr(
                 "Images that contain at least one object of the class and "
                 "carry the tag. Cells are co-occurrences, so rows and columns "
-                "overlap: a multi-tag image is counted once per tag."
+                "overlap; “%s” counts the images with the tag but no object, "
+                "and the bottom row is the de-duplicated tag total."
             )
+            % self.tr(OBJECTLESS_ROW_LABEL)
             + (
                 "\n"
                 + self.tr(
@@ -1257,15 +1424,24 @@ class UltralyticsDialog(QDialog):
         source_layout = QHBoxLayout()
         self.dataset_source_combo = QComboBox()
         self.dataset_source_combo.addItem(
-            self.tr("Exported dataset file (data.yaml)"), "yaml"
+            self.tr("Dataset database (xanylabeling.db)"), "database"
         )
         self.dataset_source_combo.addItem(
-            self.tr("Dataset database (xanylabeling.db)"), "database"
+            self.tr("Exported dataset file (data.yaml)"), "yaml"
         )
         self.dataset_source_combo.currentIndexChanged.connect(
             self.on_dataset_source_changed
         )
         source_layout.addWidget(self.dataset_source_combo)
+        self.dataset_picker_combo = QComboBox()
+        self.dataset_picker_combo.setMinimumWidth(220)
+        self.dataset_picker_combo.addItem(
+            self.tr("Select a dataset from the dataset center…"), ""
+        )
+        self.dataset_picker_combo.currentIndexChanged.connect(
+            self.on_dataset_picker_changed
+        )
+        source_layout.addWidget(self.dataset_picker_combo, 1)
         source_layout.addStretch()
         layout.addRow(self.tr("Data source:"), source_layout)
 
@@ -1546,6 +1722,15 @@ class UltralyticsDialog(QDialog):
         self.set_dataset_path(locate_dataset_yaml(folder) or folder)
 
     def set_dataset_path(self, path):
+        """Set the path and keep the data source in sync with its kind."""
+
+        text = str(path or "")
+        if text.lower().endswith(".db"):
+            self.set_data_source("database")
+        elif text and not os.path.isdir(text):
+            # A file that is not a database is a data.yaml (or another label
+            # file); the database source would reject it.
+            self.set_data_source("yaml")
         self.config_widgets["data"].setText(path)
         self.reload_dataset()
 
