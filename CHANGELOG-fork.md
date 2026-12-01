@@ -196,6 +196,63 @@ Ultralytics 框架本身无关，却全部放在 `services/auto_training/ultraly
 - `services/dataset/yolo_dataset._label_file()`（相对根目录、无 `images` 段时落到 `labels/` 下）
   与 `formats.label_path_for()` 的兜底规则不同，属导入侧的既有语义，未强行合并。
 
+### 9. 结构重构：“数据”页抽成可复用控件（P2，不升版）
+
+#### 9.1 背景与原因
+
+P1a/P1b 把数据层拆干净后，`UltralyticsDialog` 仍有约 1.3k 行属于“数据”页（数据源选择、
+数据集下拉、概览、三张交叉表、类别映射）。RF-DETR 若复用不了这页，就只能复制一遍，
+统计口径与翻译会立刻分叉。用户 2026-12-01 确认本批连“数据页”控件一起抽。
+
+#### 9.2 实现
+
+- 新增 `anylabeling/views/training/dataset_panel.py`：`DatasetPanel(QWidget)` 承接 47 个数据页
+  方法与全部相关控件，构造时创建 UI；对外提供 `snapshot()`、`class_mapping_plan()`、
+  `set_dataset_path()`、`reload_dataset()`、`close_source()`。
+- **两个注入点**取代对框架/宿主的隐式依赖：
+  - `path_resolver`（构造参数）：Ultralytics 对话框传 `resolve_prepared_dataset`（WSL/相对
+    `data.yaml` 归一化），面板自身不 import `services/auto_training/*`；
+  - `log_message`（`pyqtSignal(str)`）：类别合并/排除的操作日志，对话框接到训练日志区。
+- `config_widgets` 与对话框**共享同一字典**（`data`/`dataset_ratio` 仍是训练配置的输入），
+  因此训练参数读取路径不变。
+- `UltralyticsDialog` 只剩三 tab 装配、配置页、训练页与“下一步”按钮；为既有调用点保留
+  `_DATA_PAGE_ALIASES` 控件别名、25 个一行委托方法，以及 `dataset_snapshot`/`class_mapping`/
+  `source_repository`/`_default_source_fallback` 代理属性（无重复状态）。
+- 翻译上下文由 `UltralyticsDialog` 变为 `DatasetPanel`；生成器的翻译记忆按源文本恢复旧译文。
+
+#### 9.3 涉及文件
+
+- 新增：`anylabeling/views/training/dataset_panel.py`、`tests/test_auto_training/test_dataset_panel.py`
+- 修改：`anylabeling/views/training/ultralytics_dialog.py`（删除 47 个方法、加组合与委托）、
+  `tests/test_auto_training/test_dialog.py`（2 处改为操作面板）、
+  `tests/test_auto_training/test_dataset.py`（2 例改为直接测 `DatasetPanel`）、
+  `tests/test_i18n/test_translations.py`（按新上下文断言）、四语言 `.ts/.qm`
+- 文档：本文件、结构报告
+
+#### 9.4 行为、接口与兼容性
+
+- **用户可观察**：无变化（页面布局、数据源默认、统计口径、类别映射与训练参数均不变）。
+- **内部接口**：数据页的权威实现改为 `DatasetPanel`；对话框上的同名方法与控件属性是兼容层。
+- **翻译**：`DatasetPanel` 为新上下文，zh 由源文本自动恢复（0 未翻译）；新增数据页文案时必须
+  写在该面板里，上下文才是 `DatasetPanel`。
+- **版本**：仍为 `4.3.2+fork.79`，不升版、不 push。
+
+#### 9.5 验证
+
+- `tests/test_auto_training/test_dataset_panel.py` **3 passed**
+- `tests/test_i18n + tests/test_auto_training + tests/test_dataset_db`：
+  **240 passed / 3 failed**（3 条为既有基线）
+- `tests/test_utils/test_formats_yolo.py + test_yolo_import.py + test_upload.py`：**30 passed**
+- 翻译：`.ts` 2972 条（zh/en 0 未翻译，ja/ko 456 未翻译与基线相同），生成器两次运行哈希一致
+- **未执行**：真实桌面点击“数据”页各控件、真实训练（本机无 GUI 会话）
+
+#### 9.6 已知限制与后续
+
+- 对话框的 `_DATA_PAGE_ALIASES` 与委托方法是**兼容层**，不是最终形态；等 `test_dialog.py` 的
+  数据页用例整体迁到 `test_dataset_panel.py` 后可删除；
+- `DatasetPanel` 目前没有“只读”模式，RF-DETR 落地时按需增加（例如隐藏类别映射）；
+- 数据页在 `UltralyticsDialog` 的 tab 里，RF-DETR 对话框接入时只需组合同一控件。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

@@ -14,6 +14,7 @@ from anylabeling.services.auto_training.ultralytics.validators import (
     validate_data_file,
     validate_task_requirements,
 )
+from anylabeling.views.training.dataset_panel import DatasetPanel
 from anylabeling.views.training.ultralytics_dialog import UltralyticsDialog
 
 
@@ -189,8 +190,9 @@ def test_task_validation_allows_existing_dataset_flow_without_images(
 
 
 def test_reload_dataset_without_a_path_shows_export_guidance():
+    # P2: the data page moved to DatasetPanel; the dialog delegates to it.
     calls = []
-    dialog = SimpleNamespace(
+    panel = SimpleNamespace(
         config_widgets={"data": SimpleNamespace(text=lambda: "  ")},
         dataset_status_label=SimpleNamespace(setText=calls.append),
         export_hint=SimpleNamespace(setVisible=calls.append),
@@ -199,10 +201,10 @@ def test_reload_dataset_without_a_path_shows_export_guidance():
         tr=lambda text: text,
     )
 
-    UltralyticsDialog.reload_dataset(dialog)
+    DatasetPanel.reload_dataset(panel)
 
-    assert dialog.dataset_snapshot is None
-    assert dialog.class_mapping == {}
+    assert panel.dataset_snapshot is None
+    assert panel.class_mapping == {}
     assert calls[0] == "cleared"
     assert "Export the project first" in calls[1]
     assert calls[-2:] == [True, "ratio"]
@@ -316,25 +318,26 @@ def test_get_training_args_reuses_prepared_dataset(monkeypatch, tmp_path):
     assert not any("Training view" in log for log in logs)
 
 
-def test_dataset_path_resolution_falls_back_to_the_raw_path(monkeypatch):
-    dialog = SimpleNamespace()
-    monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.resolve_prepared_dataset",
-        lambda _path: ("C:/resolved/data.yaml", ""),
-    )
+def test_dataset_path_resolution_falls_back_to_the_raw_path():
+    # P2: the panel asks the hosting framework for a resolver; when the
+    # resolver fails (or none is installed) the raw path is inspected.
+    panel = SimpleNamespace(path_resolver=lambda _path: ("C:/resolved/data.yaml", ""))
 
     assert (
-        UltralyticsDialog._dataset_path_for_inspection(dialog, "/raw/data.yaml")
+        DatasetPanel._dataset_path_for_inspection(panel, "/raw/data.yaml")
         == "C:/resolved/data.yaml"
     )
 
-    monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.resolve_prepared_dataset",
-        lambda _path: (None, "Dataset YAML must define 'path'"),
-    )
+    panel.path_resolver = lambda _path: (None, "Dataset YAML must define 'path'")
 
     assert (
-        UltralyticsDialog._dataset_path_for_inspection(dialog, "/raw/data.yaml")
+        DatasetPanel._dataset_path_for_inspection(panel, "/raw/data.yaml")
+        == "/raw/data.yaml"
+    )
+
+    panel.path_resolver = None
+    assert (
+        DatasetPanel._dataset_path_for_inspection(panel, "/raw/data.yaml")
         == "/raw/data.yaml"
     )
 

@@ -1171,7 +1171,7 @@ def test_data_source_defaults_to_the_database_when_available(
         dialog = UltralyticsDialog(host)
         try:
             # force the "no database anywhere" situation
-            dialog.dataset_center_entries = lambda: []
+            dialog.dataset_panel.dataset_center_entries = lambda: []
             dialog.restore_data_source(
                 {"data_source": "database", "data": ""}
             )
@@ -1203,7 +1203,7 @@ def test_database_picker_lists_the_dataset_center(
             display_name="旧数据集",
             state="missing",
         )
-        dialog.dataset_center_entries = lambda: [entry, missing]
+        dialog.dataset_panel.dataset_center_entries = lambda: [entry, missing]
 
         dialog.refresh_dataset_picker()
 
