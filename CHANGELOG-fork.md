@@ -6,6 +6,56 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.74 — 2026-12-01
+
+### 1. 问题
+
+1. 标题栏数据集名仍然显示不全（`数据集: …cal)`）：固定字符数/像素阈值不符合“按可用
+   宽度自适应”，且省略方向错误（保留尾部、砍掉前缀）；
+2. 数据集中心“路径”列只有“全显示”和 `E...` 两种状态，长路径无法中间省略；
+3. 《开始》《设计书》缺少“优先使用 Qt/Python 官方能力、官方不够先商量”的约束。
+
+### 2. 实现
+
+- **chip 自适应宽度**：`DatasetChip` 重写为“存完整文本 + 按实际宽度省略”：
+  `resizeEvent` → `QFontMetrics.elidedText(ElideRight, 宽度 − 前缀宽 − 内边距)`，
+  `MAX_TEXT_WIDTH` 只作为“希望宽度”的参考；标题栏给多宽就显示多宽，前缀始终保留，
+  tooltip 仍是完整路径。
+- **数据中心路径列**：新增 `views/common/elide_delegate.py` 的
+  `ElideMiddleDelegate`（Qt 官方扩展点 `QStyledItemDelegate`），用
+  `QFontMetrics.elidedText(ElideMiddle)` 画 `E:\…\xanylabeling.db`；路径列改为
+  Stretch、其余列 ResizeToContents，单元格 tooltip 保留完整路径，并去掉会撑宽的
+  `resizeColumnsToContents()`。
+- **文档约束**：《开始》§三 增加第 7–9 条；设计书新增 **§1.4 实现约束：优先使用
+  官方能力**（含“官方不够时先说明再执行”“自研需注释说明原因”）。
+
+### 3. 行为与兼容性
+
+- 不再存在固定 27/60 字符阈值；省略只由控件实际宽度决定；
+- 路径列的省略是“显示层”行为，不改任何数据与复制行为（tooltip 仍全路径）；
+- 新增共用委托模块，未引入新依赖；文档约束从本批起生效。
+
+### 4. 涉及文件
+
+- 修改 `views/labeling/widgets/dataset_chip.py`、`views/dataset_center.py`
+- 新增 `views/common/elide_delegate.py`
+- 测试：`test_dataset_chip.py`（新增 150 px 缩窄用例）、`test_dataset_center.py`
+  （路径委托与 tooltip 断言）
+- 文档/版本：`docs/开始.md`、设计书 v1.48（新增 §1.4）、结构报告、`app_info.py`
+
+### 5. 验证
+
+- `test_dataset_chip.py` **6 passed**；`test_dataset_center.py` **5 passed**
+- `test_widgets + test_auto_training + test_dataset_db + test_i18n`：
+  **344 passed / 4 failed**（3 条既有基线 + `test_brightness_contrast_updates_are_throttled`
+  计时抖动，已在未改动的 HEAD 上用 `git stash` 复现）
+- **未执行**：真实桌面拖窄窗口/切换原生标题栏，确认 chip 与路径列的显示效果
+
+### 6. 已知限制
+
+- chip 的“希望宽度”仍以 460 px 为上限；标题栏极窄时由布局压缩后再省略，属于预期；
+- 路径列的中间省略不改变排序/复制，若需要复制完整路径请用 tooltip 或双击打开目录。
+
 ## 4.3.2+fork.73 — 2026-12-01
 
 ### 1. 需求

@@ -41,6 +41,7 @@ class DatasetChip(QtWidgets.QToolButton):
         self._registry_provider = registry_provider
         self._root = None
         self._name = ""
+        self._full_text = ""
         self.setObjectName("DatasetChip")
         self.setPopupMode(
             QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup
@@ -66,32 +67,42 @@ class DatasetChip(QtWidgets.QToolButton):
         self._root = root or None
         self._name = name or ""
         if not self._root:
+            self._full_text = ""
             self.setText(self.tr("No dataset"))
             self.setToolTip(self.tr("No dataset is open"))
         else:
-            full = (self._name or self._root).strip()
-            shown = self._fit_text(
-                full, self.tr("Dataset: %s")
-            )
-            self.setText(self.tr("Dataset: %s") % shown)
+            self._full_text = (self._name or self._root).strip()
+            self._apply_elided_text(self._preferred_width())
             self.setToolTip(
                 self.tr("Current dataset: %s") % self._root
             )
         self._apply_style()
 
-    def _fit_text(self, text: str, template: str) -> str:
-        """Elide ``text`` so the whole label fits :data:`MAX_TEXT_WIDTH`."""
+    def resizeEvent(self, event):  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        # The title bar (or toolbar) decides the real width: re-elide against
+        # it instead of a fixed character or pixel budget (fork.74).
+        if self._full_text:
+            self._apply_elided_text(self.width())
 
+    def _preferred_width(self) -> int:
+        """Width the chip would like to have, capped by ``MAX_TEXT_WIDTH``."""
+
+        return MAX_TEXT_WIDTH
+
+    def _apply_elided_text(self, available: int) -> None:
+        template = self.tr("Dataset: %s")
         metrics = self.fontMetrics()
-        budget = MAX_TEXT_WIDTH - metrics.horizontalAdvance(
-            template % ""
-        )
-        if budget < 80:
-            budget = 80
-        return metrics.elidedText(
-            text,
+        prefix_width = metrics.horizontalAdvance(template % "")
+        budget = max(24, int(available) - prefix_width - 22)
+        shown = metrics.elidedText(
+            self._full_text,
             QtCore.Qt.TextElideMode.ElideRight,
             budget,
+        )
+        self.setText(template % shown)
+        self.setToolTip(
+            self.tr("Current dataset: %s") % (self._root or "")
         )
 
     def _apply_style(self) -> None:

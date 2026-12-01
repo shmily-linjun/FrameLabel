@@ -37,6 +37,7 @@ from ..services.auto_training.ultralytics.dataset_breakdown import (
     split_bar_rows,
 )
 from .common.charts import BarChart
+from .common.elide_delegate import ElideMiddleDelegate
 from .common.view_mode_switch import ViewModeSwitch
 from .labeling.utils.style import (
     get_dialog_style,
@@ -211,6 +212,17 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         )
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(True)
+        # Paths are the longest cell: keep the drive and the file name visible
+        # instead of clipping the right edge (fork.74).
+        self.table.setItemDelegateForColumn(
+            COLUMN_PATH, ElideMiddleDelegate(self.table)
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            COLUMN_PATH, QtWidgets.QHeaderView.ResizeMode.Stretch
+        )
         self.table.itemSelectionChanged.connect(self._on_selection_changed)
         self.table.doubleClicked.connect(self._open_selected)
         splitter.addWidget(self.table)
@@ -416,11 +428,12 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 item = QtWidgets.QTableWidgetItem(str(value))
                 if column == COLUMN_STATE and entry.state != STATE_ACTIVE:
                     item.setForeground(QtCore.Qt.GlobalColor.red)
+                if column == COLUMN_PATH:
+                    item.setToolTip(str(entry.db_path))
                 self.table.setItem(row, column, item)
             self.table.item(row, COLUMN_NAME).setData(
                 QtCore.Qt.ItemDataRole.UserRole, entry.uuid
             )
-        self.table.resizeColumnsToContents()
         self.table.blockSignals(False)
         self._apply_filter(self.search_edit.text())
         if self._entries:

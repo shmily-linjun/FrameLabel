@@ -81,6 +81,13 @@ def test_lists_dataset_and_shows_overview(window):
     assert center.summary_table.item(0, 1).text() == "1"
     assert center.classes_table.columnCount() == 5
     assert center.tags_table.columnCount() == 3
+    # fork.74: the path column elides in the middle and keeps its tooltip
+    from anylabeling.views.common.elide_delegate import ElideMiddleDelegate
+
+    assert isinstance(
+        center.table.itemDelegateForColumn(6), ElideMiddleDelegate
+    )
+    assert center.table.item(0, 6).toolTip().endswith("xanylabeling.db")
     # fork.73: the distribution tab shows the class × split matrix and a chart
     assert center.detail_tabs.count() == 4
     assert center.distribution_table.rowCount() == 2

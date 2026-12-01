@@ -139,3 +139,33 @@ def test_very_long_dataset_name_still_fits_the_chip_width(app):
         assert "C:/data/very/long/root" in chip.toolTip()
     finally:
         chip.deleteLater()
+
+
+def test_chip_reelides_when_the_title_bar_gives_it_less_room(app):
+    """fork.74: elision follows the real width and keeps the beginning."""
+
+    chip = DatasetChip(registry_provider=lambda: _registry([]))
+    name = "产线A_缺陷检测数据集_版本3_客户B_2026"
+    try:
+        chip.set_dataset(name, "C:/data/root")
+        chip.show()
+        chip.resize(460, chip.sizeHint().height())
+        app.processEvents()
+        wide = chip.text()
+        assert name in wide
+
+        chip.resize(150, chip.sizeHint().height())
+        app.processEvents()
+        narrow = chip.text()
+
+        assert "…" in narrow
+        # the visible part is the beginning of the name, the tail is cut
+        assert narrow.startswith("Dataset: ")
+        assert narrow.endswith("…")
+        visible = narrow[len("Dataset: ") : -1]
+        assert visible and name.startswith(visible)
+        assert len(narrow) < len(wide)
+        # the full name is still reachable through the tooltip
+        assert "C:/data/root" in chip.toolTip()
+    finally:
+        chip.deleteLater()
