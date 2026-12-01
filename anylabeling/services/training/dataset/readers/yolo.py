@@ -1,4 +1,4 @@
-"""Read-only inspection of the dataset a training run consumes (fork.63).
+"""Read-only inspection of a dataset on disk.
 
 Training no longer derives its data from the labeling workspace: it consumes a
 dataset on disk, either the ``data.yaml`` written by the YOLO export contract
@@ -12,102 +12,25 @@ Rules:
 * nothing is written; every source file is opened read-only;
 * no Qt import, so the counters can be unit tested;
 * the snapshot is cached by path plus the mtimes of the ``data.yaml``, the
-  ``images`` and the ``labels`` directories.  Editing a label file in place
-  does not change a directory mtime, so the caller passes ``force=True`` when
-  the operator asks for a refresh.
+  ``images``, the ``labels`` directories and the dataset database.  Editing a
+  label file in place does not change a directory mtime, so the caller passes
+  ``force=True`` when the operator asks for a refresh.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
 from typing import Iterator
 
-from ._io import load_yaml_config
+from ..contract import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
+from ..io import load_yaml_config
+from .database import DATASET_DATABASE_NAMES
 
 SPLITS = ("train", "val", "test", "none")
 YAML_NAMES = ("data.yaml", "data.yml", "dataset.yaml", "dataset.yml")
 IMAGE_EXTENSIONS = frozenset(
     {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
 )
-
-
-@dataclass(frozen=True)
-class CategoryRow:
-    """One class of the dataset and its counters.
-
-    ``split_images`` / ``split_objects`` hold the same counters per split so the
-    dialog can show the split × class matrix without rescanning (fork.68).
-    """
-
-    name: str
-    image_count: int
-    object_count: int
-    split_images: dict = field(default_factory=dict)
-    split_objects: dict = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class SplitRow:
-    """One split (train/val/test/none) and its counters."""
-
-    split: str
-    images: int
-    objects: int
-    labeled_images: int
-    missing_labels: int
-
-
-@dataclass(frozen=True)
-class DatasetEntry:
-    """One image plus the split (YAML) or class (folder) it came from.
-
-    ``label_lines`` is set by the database source (fork.69): the YOLO lines are
-    rendered from ``annotation_object`` rows, so the training view can be staged
-    without any label file on disk.
-    """
-
-    image_path: str
-    split: str = "none"
-    class_index: int | None = None
-    label_lines: tuple | None = None
-
-
-@dataclass
-class DatasetSnapshot:
-    """Everything the dialog shows about the selected dataset."""
-
-    source: str = ""
-    data_yaml: str | None = None
-    root: str = ""
-    mode: str = "yaml"  # "yaml" | "imagefolder"
-    names: tuple = ()
-    splits: tuple = ()
-    categories: tuple = ()
-    total_images: int = 0
-    total_objects: int = 0
-    labeled_images: int = 0
-    empty_label_images: int = 0
-    missing_labels: int = 0
-    unknown_class_ids: int = 0
-    error: str = ""
-
-    @property
-    def ok(self) -> bool:
-        return not self.error
-
-    @property
-    def prepared(self) -> bool:
-        """True when train **and** val already carry images."""
-
-        counts = {row.split: row.images for row in self.splits if row.images}
-        return bool(counts.get("train")) and bool(counts.get("val"))
-
-    def split_images(self, split: str) -> int:
-        for row in self.splits:
-            if row.split == split:
-                return row.images
-        return 0
 
 
 _CACHE: dict = {}
@@ -202,6 +125,15 @@ def _signature(path: str, data_yaml: str | None) -> tuple:
         mtime(os.path.join(root, "labels")),
         mtime(os.path.join(root, "train")),
         mtime(os.path.join(root, "val")),
+        # Creating or updating the dataset database changes what the *training
+        # window* should load for this folder, so the cache key has to cover it.
+        # That is why ``services/dataset/yolo_dataset.py`` no longer has to call
+        # ``clear_cache()`` and the storage layer does not import the training
+        # layer any more (P1a, 2026-12-01).
+        *(
+            mtime(os.path.join(root, name))
+            for name in DATASET_DATABASE_NAMES
+        ),
     )
 
 

@@ -40,9 +40,10 @@ from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.utils.qt import new_icon
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.training.widgets.ultralytics_widgets import *
+from anylabeling.views.training.widgets.ultralytics_widgets.style import *
 from anylabeling.services.auto_training.ultralytics._io import *
 from anylabeling.services.auto_training.ultralytics.config import *
-from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
+from anylabeling.services.training.dataset.breakdown import (
     class_split_grid,
     class_tag_grid,
     heatmap_model,
@@ -55,10 +56,14 @@ from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
 from anylabeling.views.labeling.utils.dataset_statistics import (
     OBJECTLESS_ROW_LABEL,
 )
-from anylabeling.services.auto_training.ultralytics.dataset_view import (
+from anylabeling.services.training.dataset.readers.yolo import (
     clear_cache as clear_dataset_cache,
     inspect_dataset,
     locate_dataset_yaml,
+)
+from anylabeling.services.training.dataset.source import (
+    ERROR_MISSING_DATABASE,
+    open_dataset_source,
 )
 from anylabeling.services.auto_training.ultralytics.exporter import (
     ExportEventRedirector,
@@ -76,13 +81,12 @@ from anylabeling.services.auto_training.ultralytics.environment import (
 from anylabeling.services.auto_training.ultralytics.general import (
     resolve_prepared_dataset,
 )
-from anylabeling.services.auto_training.ultralytics.style import *
 from anylabeling.services.auto_training.ultralytics.trainer import (
     TrainingEventRedirector,
     TrainingLogRedirector,
     get_training_manager,
 )
-from anylabeling.services.auto_training.ultralytics.training_view import (
+from anylabeling.services.training.dataset.view import (
     build_database_training_view,
     build_training_view,
 )
@@ -548,7 +552,7 @@ class UltralyticsDialog(QDialog):
     def _database_available(self, path=None):
         """Whether any dataset database is reachable right now."""
 
-        from anylabeling.services.auto_training.ultralytics.db_dataset import (
+        from anylabeling.services.training.dataset.readers.database import (
             locate_dataset_database,
         )
 
@@ -672,41 +676,40 @@ class UltralyticsDialog(QDialog):
                 logger.warning("Failed to close the dataset database")
 
     def _load_database_source(self, path):
-        from anylabeling.services.auto_training.ultralytics.db_dataset import (
-            locate_dataset_database,
-            snapshot_from_repository,
-        )
-        from anylabeling.services.dataset.connection import DatasetDatabase
-        from anylabeling.services.dataset.repository import DatasetRepository
+        """Load a dataset database through the training-kernel facade (P1a).
 
-        database_path = locate_dataset_database(path)
-        if database_path is None:
+        The dialog used to open ``DatasetDatabase``/``DatasetRepository``
+        itself; now it only gets a snapshot, so a second training framework can
+        reuse the same entry point without knowing the storage API.
+        """
+
+        self._close_source_database()
+        source = open_dataset_source(path, "database")
+        if not source.ok:
             self.dataset_snapshot = None
             self._clear_dataset_tables()
-            self.dataset_status_label.setText(
-                self.tr(
-                    "No dataset database found at %s; pick the dataset folder "
-                    "that contains xanylabeling.db or the .db file itself."
+            if source.error_kind == ERROR_MISSING_DATABASE:
+                self.dataset_status_label.setText(
+                    self.tr(
+                        "No dataset database found at %s; pick the dataset "
+                        "folder that contains xanylabeling.db or the .db file "
+                        "itself."
+                    )
+                    % (path or "")
                 )
-                % (path or "")
-            )
+            else:
+                logger.warning(
+                    "Failed to open the dataset database: %s",
+                    source.snapshot.error,
+                )
+                self.dataset_status_label.setText(
+                    self.tr("Dataset error: %s") % source.snapshot.error
+                )
             self.update_ratio_state(None)
             return
-        try:
-            database = DatasetDatabase.open_for_reading(database_path)
-            repository = DatasetRepository(database)
-            snapshot = snapshot_from_repository(repository)
-        except Exception as error:  # noqa: BLE001 - surfaced to the operator
-            logger.exception("Failed to open the dataset database")
-            self.dataset_snapshot = None
-            self._clear_dataset_tables()
-            self.dataset_status_label.setText(
-                self.tr("Dataset error: %s") % error
-            )
-            self.update_ratio_state(None)
-            return
-        self.source_database = database
-        self.source_repository = repository
+        snapshot = source.snapshot
+        self.source_database = source.database
+        self.source_repository = source.repository
         self.dataset_snapshot = snapshot
         self.sync_class_mapping(snapshot)
         self.load_overview_rows(snapshot)
@@ -714,9 +717,7 @@ class UltralyticsDialog(QDialog):
         self.load_class_matrix(snapshot)
         self.load_tag_matrix(snapshot)
         self.load_category_tag_rows(snapshot)
-        self.dataset_status_label.setText(
-            self.describe_dataset(snapshot)
-        )
+        self.dataset_status_label.setText(self.describe_dataset(snapshot))
         self.export_hint.setVisible(False)
         self.update_ratio_state(snapshot)
         if hasattr(self, "dataset_picker_combo"):
@@ -1804,7 +1805,7 @@ class UltralyticsDialog(QDialog):
         if not folder:
             return
         if self.current_data_source() == "database":
-            from anylabeling.services.auto_training.ultralytics.db_dataset import (
+            from anylabeling.services.training.dataset.readers.database import (
                 locate_dataset_database,
             )
 

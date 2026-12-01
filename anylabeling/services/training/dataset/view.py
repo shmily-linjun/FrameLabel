@@ -24,54 +24,17 @@ import datetime
 import os
 import random
 import shutil
-from dataclasses import dataclass, field
-
-from ._io import save_yaml_config
-from .dataset_view import (
+from .contract import (
+    ClassMappingPlan,
     DatasetEntry,
     DatasetSnapshot,
-    dataset_entries,
-    label_path_for,
+    MappingEntry,
+    TrainingView,
 )
+from .io import save_yaml_config
+from .readers.yolo import dataset_entries, label_path_for
 
 KEPT_SPLITS = ("train", "val", "test")
-
-
-@dataclass(frozen=True)
-class MappingEntry:
-    """One source class and the training class it is mapped to."""
-
-    source: str
-    target: str
-    enabled: bool = True
-
-
-@dataclass
-class ClassMappingPlan:
-    """Resolved class mapping of one training run."""
-
-    targets: tuple = ()
-    source_to_target: dict = field(default_factory=dict)
-    index_to_target: dict = field(default_factory=dict)
-    excluded: tuple = ()
-    identity: bool = True
-    merges: tuple = ()
-
-
-@dataclass
-class TrainingView:
-    """The dataset a training run actually receives."""
-
-    data_yaml: str = ""
-    view_dir: str | None = None
-    names: tuple = ()
-    notes: tuple = ()
-    class_map_path: str = ""
-    remapped_objects: int = 0
-    skipped_objects: int = 0
-    staged_images: int = 0
-    dropped_images: int = 0
-    manifest_path: str = ""
 
 
 def plan_class_mapping(
@@ -231,8 +194,8 @@ def build_database_training_view(
     (``dataset.updated_at``), which keeps repeated runs cheap (fork.69).
     """
 
-    from .db_dataset import database_entries, snapshot_from_repository
-    from .db_dataset import write_manifest
+    from .readers.database import database_entries, snapshot_from_repository
+    from .readers.database import write_manifest
 
     snapshot = snapshot_from_repository(repository)
     if not snapshot.names:

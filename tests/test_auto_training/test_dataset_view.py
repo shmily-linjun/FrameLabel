@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from anylabeling.services.auto_training.ultralytics import dataset_view
-from anylabeling.services.auto_training.ultralytics.dataset_view import (
+from anylabeling.services.training.dataset.readers import yolo as dataset_view
+from anylabeling.services.training.dataset.readers.yolo import (
     clear_cache,
     dataset_entries,
     inspect_dataset,

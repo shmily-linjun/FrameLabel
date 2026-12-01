@@ -19,7 +19,7 @@ import datetime
 import json
 import os
 
-from .dataset_view import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
+from ..contract import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
 
 #: Training task -> ``LabelConverter`` mode.
 TASK_MODES = {"Detect": "hbb", "Segment": "seg", "OBB": "obb"}
@@ -28,7 +28,7 @@ TASK_MODES = {"Detect": "hbb", "Segment": "seg", "OBB": "obb"}
 DB_SPLITS = ("train", "val", "test", "none")
 
 #: File name of the SQLite database created in a dataset root.
-DATABASE_NAMES = ("xanylabeling.db",)
+DATASET_DATABASE_NAMES = ("xanylabeling.db",)
 
 
 def locate_dataset_database(path):
@@ -41,7 +41,7 @@ def locate_dataset_database(path):
         return path if path.lower().endswith(".db") else None
     if not os.path.isdir(path):
         return None
-    for name in DATABASE_NAMES:
+    for name in DATASET_DATABASE_NAMES:
         candidate = os.path.join(path, name)
         if os.path.isfile(candidate):
             return candidate

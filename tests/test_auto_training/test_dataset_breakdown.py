@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
+from anylabeling.services.training.dataset.breakdown import (
     ROW_OBJECTLESS,
     SPLITS,
     BreakdownRow,

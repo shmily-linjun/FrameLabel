@@ -1,9 +1,7 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout
 from .custom_widgets import CustomComboBox, PrimaryButton, SecondaryButton
-from anylabeling.services.auto_training.ultralytics.style import (
-    get_ultralytics_dialog_style,
-)
+from .style import get_ultralytics_dialog_style
 from anylabeling.views.labeling.utils.theme import get_theme
 
 

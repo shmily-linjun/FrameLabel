@@ -1,7 +1,15 @@
+"""JSON settings of the Ultralytics training dialog.
+
+Only the dialog's own ``settings.json`` lives here; it is bound to
+``trainer/ultralytics/settings.json`` through :func:`..config.get_settings_config_path`.
+The format-neutral YAML helpers moved to
+``anylabeling/services/training/dataset/io.py`` (P1a) so a second training
+framework does not inherit this file.
+"""
+
 import json
 import os
-import yaml
-from typing import Dict, Any
+from typing import Any, Dict
 
 from .config import get_settings_config_path
 
@@ -29,25 +37,6 @@ def save_config(config: Dict[str, Any]) -> bool:
         ensure_config_dir()
         with open(get_settings_config_path(), "w", encoding="utf-8") as f:
             json.dump(config, f, indent=2)
-        return True
-    except Exception:
-        return False
-
-
-def save_yaml_config(config: Dict[str, Any], file_path: str) -> bool:
-    """
-    Save configuration dictionary to YAML file.
-
-    Args:
-        config: Dictionary containing configuration data
-        file_path: Path to save the YAML file
-
-    Returns:
-        bool: True if save successful, False otherwise
-    """
-    try:
-        with open(file_path, "w", encoding="utf-8") as f:
-            yaml.dump(config, f, default_flow_style=False)
         return True
     except Exception:
         return False
@@ -85,29 +74,3 @@ def load_config_from_file(file_path: str) -> Dict[str, Any]:
             return json.load(f)
     except Exception:
         return None
-
-
-def load_yaml_config(file_path: str) -> Dict[str, Any]:
-    """
-    Load configuration from YAML file.
-
-    Args:
-        file_path: Path to the YAML config file
-
-    Returns:
-        Dict: Configuration dictionary if successful, None otherwise
-    """
-    try:
-        with open(file_path, "rb") as f:
-            content = f.read()
-    except OSError:
-        return None
-
-    for encoding in ("utf-8-sig", "utf-8", "gbk"):
-        try:
-            return yaml.safe_load(content.decode(encoding))
-        except UnicodeDecodeError:
-            continue
-        except yaml.YAMLError:
-            return None
-    return None

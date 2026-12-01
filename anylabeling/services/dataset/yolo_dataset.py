@@ -262,7 +262,6 @@ def import_yolo_dataset(
     caller to update a progress dialog; it may return ``True`` to stop.
     """
 
-    from ..auto_training.ultralytics.dataset_view import clear_cache
     from ...views.labeling.label_converter import LabelConverter
 
     if task not in TASK_MODES:
@@ -365,7 +364,10 @@ def import_yolo_dataset(
     finally:
         repository.finish_import_session(session_id, report.as_stats())
         database.close()
-        clear_cache()
+        # No cache invalidation call is needed here (P1a): the training kernel's
+        # snapshot signature includes the mtime of this database, so the next
+        # open of the folder re-reads it.  That keeps the storage layer from
+        # importing the training layer.
     return report
 
 

@@ -7,7 +7,7 @@ import random
 from datetime import datetime
 from typing import List
 
-from ._io import load_yaml_config, save_yaml_config
+from ...training.dataset.io import load_yaml_config, save_yaml_config
 from .config import (
     get_dataset_path,
     TASK_LABEL_MAPPINGS,

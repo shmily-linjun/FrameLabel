@@ -4,14 +4,14 @@ import os
 
 import pytest
 
-from anylabeling.services.auto_training.ultralytics._io import (
+from anylabeling.services.training.dataset.io import (
     load_yaml_config,
 )
-from anylabeling.services.auto_training.ultralytics.dataset_view import (
+from anylabeling.services.training.dataset.readers.yolo import (
     clear_cache,
     inspect_dataset,
 )
-from anylabeling.services.auto_training.ultralytics.training_view import (
+from anylabeling.services.training.dataset.view import (
     build_training_view,
     plan_class_mapping,
 )

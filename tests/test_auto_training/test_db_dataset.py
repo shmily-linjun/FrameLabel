@@ -3,14 +3,14 @@
 import json
 import os
 
-from anylabeling.services.auto_training.ultralytics.db_dataset import (
+from anylabeling.services.training.dataset.readers.database import (
     database_entries,
     locate_dataset_database,
     render_yolo_lines,
     snapshot_from_repository,
     write_manifest,
 )
-from anylabeling.services.auto_training.ultralytics.training_view import (
+from anylabeling.services.training.dataset.view import (
     build_database_training_view,
 )
 from anylabeling.services.dataset.codec import ImageAnnotation

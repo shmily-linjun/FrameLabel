@@ -60,6 +60,76 @@
 - `.corrupt` 默认“下载成功后清理”，失败时保留一份，不做自动过期清理；
 - 下载完成后只校验字节数，不校验内容（按用户决定；文件损坏会在建会话时报错）。
 
+### 7. 结构重构：训练数据层下沉（P1a，不升版）
+
+#### 7.1 背景与原因
+
+为接入 RF-DETR 做准备：训练窗口的“数据”页（数据集读取、统计、类别映射、训练视图物化）与
+Ultralytics 框架本身无关，却全部放在 `services/auto_training/ultralytics/` 下；同时发现两处
+层级错误——`services/dataset/yolo_dataset.py` 为了清缓存反向 import 训练层，训练层又直接
+打开 `DatasetDatabase`/`DatasetRepository`。用户 2026-12-01 确认按“框架无关 / 框架相关”切分，
+并确认不保留旧模块路径的兼容 shim。
+
+#### 7.2 实现
+
+- **新增内核包** `anylabeling/services/training/dataset/`：
+  - `contract.py`：`DatasetSnapshot`/`CategoryRow`/`SplitRow`/`DatasetEntry`/`MappingEntry`/
+    `ClassMappingPlan`/`TrainingView`（从原 `dataset_view.py`、`training_view.py` 抽出，零 Qt）；
+  - `io.py`：`load_yaml_config()`/`save_yaml_config()`（从 `_io.py` 抽出，与 `settings.json` 解绑）；
+  - `readers/yolo.py`：原 `dataset_view.py`（`inspect_dataset()`/`dataset_entries()`/`locate_dataset_yaml()`）；
+  - `readers/database.py`：原 `db_dataset.py`（库聚合 → 同一快照、YOLO 行渲染、`source.json`）；
+  - `view.py`：原 `training_view.py`（类别映射计划、确定性切分、派生视图、`class_map.yaml`）；
+  - `breakdown.py`：原 `dataset_breakdown.py`（数据集中心与训练窗口共用的矩阵引擎）；
+  - `source.py`：新增门面 `open_dataset_source()`/`DatasetSource`，视图层不再接触存储 API，
+    缺库/打开失败以 `error_kind` 返回，译文仍由对话框负责。
+- **执行层保留**在 `services/auto_training/ultralytics/`：`config.py`、`worker.py`、`trainer.py`、
+  `environment.py`、`exporter.py`、`general.py`、`validators.py`、`utils.py`，以及只剩
+  `settings.json` 读写的 `_io.py`。
+- **反向依赖解除**：`inspect_dataset()` 的快照签名加入 `xanylabeling.db` 的 mtime，
+  `yolo_dataset.py` 建库后不再调用 `clear_cache()`，存储层不再 import 训练层。
+- **归位**：`style.py` 从服务层移到 `views/training/widgets/ultralytics_widgets/`（表现层）。
+- **不保留 shim**：旧模块文件直接删除，全部引用（含测试）同批改为新路径。
+
+#### 7.3 涉及文件
+
+- 新增：`anylabeling/services/training/__init__.py`、`dataset/__init__.py`、
+  `dataset/{contract,io,source,breakdown,view}.py`、`dataset/readers/{__init__,yolo,database}.py`
+- 移动：`dataset_view.py`→`dataset/readers/yolo.py`、`db_dataset.py`→`dataset/readers/database.py`、
+  `training_view.py`→`dataset/view.py`、`dataset_breakdown.py`→`dataset/breakdown.py`、
+  `style.py`→`views/training/widgets/ultralytics_widgets/style.py`
+- 修改：`ultralytics_dialog.py`（导入与数据源加载改走门面）、`dataset_center.py`、`yolo_dataset.py`、
+  `general.py`/`validators.py`/`exporter.py`（改从内核取 YAML 助手）、`_io.py`（收缩）、
+  `custom_widgets.py`/`custom_dialogs.py`（style 相对导入）
+- 测试：`test_dataset_view.py`、`test_dataset_breakdown.py`、`test_db_dataset.py`、
+  `test_training_view.py`、`test_dataset.py` 改导入；新增 `test_dataset_source.py`（4 条）
+- 文档：设计书 v1.54（§6.6 runner 两形态、§6.6.3 RF-DETR 桌面训练、框架扩展边界）、
+  `docs/开始.md` 待办 T13/T14、本文件、结构报告
+
+#### 7.4 行为、接口与兼容性
+
+- **用户可观察**：无变化（数据源选择、统计口径、类别映射、训练视图与训练参数均不变）。
+- **内部路径**：`services.auto_training.ultralytics.{dataset_view,db_dataset,training_view,dataset_breakdown,style}`
+  不再存在；仓库内消费者已全部迁移，无外部 API 承诺。
+- **数据/格式**：无变化（不读写新字段，不迁移任何数据库或数据集）。
+- **版本**：不升 fork 版本（`4.3.2+fork.79`），不 push；判定依据见 `docs/开始.md` §八.3。
+
+#### 7.5 验证
+
+- `tests/test_auto_training + tests/test_dataset_db + tests/test_i18n`：**237 passed / 3 failed**；
+  3 条为既有基线（正则 `match` 转义、`~` 展开依赖 HOME、静默进程停止时序），fork.71 同口径为
+  233 passed / 3 failed，本批 +4 为新增 `test_dataset_source.py`
+- 离屏导入冒烟：内核 6 个模块、执行层 10 个模块、`ultralytics_dialog`、`dataset_center`、
+  `services/dataset/yolo_dataset` 全部可导入
+- **未执行**：真实桌面点击训练窗口各页（本机无 GUI 会话）
+
+#### 7.6 已知限制与后续
+
+- 仍有**三份** `data.yaml`/目录解析（导入库、训练内核、上传 `yolo_import.py`），P1b 合并到
+  `services/formats/`（T13，进行中）；
+- `services/auto_training/ultralytics/general.py:155` 与 `services/dataset/yolo_dataset.py:266`
+  仍 import `views.labeling.label_converter.LabelConverter`（service→view），登记为 T14；
+- “数据”页 UI 仍在 `UltralyticsDialog` 内（约 1400 行），P2 抽成 `DatasetPanel` 后 RF-DETR 才能复用。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

@@ -31,7 +31,7 @@ from ..services.dataset.registry import (
 )
 from ..services.dataset.repository import DatasetRepository
 from ..services.identity.session import get_operator_service
-from ..services.auto_training.ultralytics.dataset_breakdown import (
+from ..services.training.dataset.breakdown import (
     class_split_grid,
     rows_from_category_split,
     split_bar_rows,
