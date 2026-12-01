@@ -13,7 +13,16 @@ from PyQt6 import QtCore, QtWidgets
 from ..utils.theme import get_theme
 
 
-def _elide(text: str, limit: int = 28) -> str:
+#: Pixel budget for the chip label.  The chip lives in the title bar, so the
+#: name is elided by available width instead of by a fixed character count: a
+#: 30-character dataset name used to be cut after 27 characters even when the
+#: title bar had plenty of room (fork.72).
+MAX_TEXT_WIDTH = 460
+#: Characters kept in the menu entry (the menu may be as wide as needed).
+MENU_ELIDE_LIMIT = 60
+
+
+def _elide(text: str, limit: int = MENU_ELIDE_LIMIT) -> str:
     value = (text or "").strip()
     if len(value) <= limit:
         return value
@@ -60,14 +69,30 @@ class DatasetChip(QtWidgets.QToolButton):
             self.setText(self.tr("No dataset"))
             self.setToolTip(self.tr("No dataset is open"))
         else:
-            shown = _elide(self._name) if self._name else _elide(
-                self._root
+            full = (self._name or self._root).strip()
+            shown = self._fit_text(
+                full, self.tr("Dataset: %s")
             )
             self.setText(self.tr("Dataset: %s") % shown)
             self.setToolTip(
                 self.tr("Current dataset: %s") % self._root
             )
         self._apply_style()
+
+    def _fit_text(self, text: str, template: str) -> str:
+        """Elide ``text`` so the whole label fits :data:`MAX_TEXT_WIDTH`."""
+
+        metrics = self.fontMetrics()
+        budget = MAX_TEXT_WIDTH - metrics.horizontalAdvance(
+            template % ""
+        )
+        if budget < 80:
+            budget = 80
+        return metrics.elidedText(
+            text,
+            QtCore.Qt.TextElideMode.ElideRight,
+            budget,
+        )
 
     def _apply_style(self) -> None:
         theme = get_theme()

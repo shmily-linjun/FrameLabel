@@ -108,3 +108,34 @@ def test_chip_close_signal(app):
         assert closed == [True]
     finally:
         chip.deleteLater()
+
+
+def test_long_dataset_name_is_elided_by_width_not_by_a_fixed_count(app):
+    """fork.72: a 30-character name must not be cut after 27 characters."""
+
+    chip = DatasetChip(registry_provider=lambda: _registry([]))
+    name = "产线A_缺陷检测_版本3_2026年12月"
+    try:
+        chip.set_dataset(name, "C:/data/very/long/root")
+        label = chip.text()
+        assert label.startswith("Dataset: ")
+        # the whole name fits: the title bar has room for 460 px
+        assert name in label
+        assert "…" not in label
+    finally:
+        chip.deleteLater()
+
+
+def test_very_long_dataset_name_still_fits_the_chip_width(app):
+    chip = DatasetChip(registry_provider=lambda: _registry([]))
+    name = "产线A_" + "缺陷检测" * 40
+    try:
+        chip.set_dataset(name, "C:/data/very/long/root")
+
+        assert "…" in chip.text()
+        width = chip.fontMetrics().horizontalAdvance(chip.text())
+        assert width <= 460
+        # the tooltip keeps the full path for the operator
+        assert "C:/data/very/long/root" in chip.toolTip()
+    finally:
+        chip.deleteLater()

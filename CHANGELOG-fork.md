@@ -6,6 +6,36 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.72 — 2026-12-01
+
+### 1. 问题
+
+主窗口标题栏的数据集 chip 对稍长的数据集名显示不全（截图里 `数据集：...cal)` 被截断），
+因为 `dataset_chip._elide()` 按**固定 27 个字符**截断，与标题栏实际可用宽度无关。
+
+### 2. 实现
+
+- 改为按**像素宽度**省略：`QFontMetrics.elidedText(..., Qt.TextElideMode.ElideRight,
+  MAX_TEXT_WIDTH - 前缀宽度)`，上限 `MAX_TEXT_WIDTH = 460`；
+- 完整路径仍保留在 tooltip；菜单里的“当前数据集”按 60 字符省略（菜单可以更宽）；
+- 新增 2 条测试：18 字中文名不被截断；超长名仍能省略且宽度不超过上限、tooltip 完整。
+
+### 3. 涉及文件
+
+- `anylabeling/views/labeling/widgets/dataset_chip.py`、
+  `tests/test_widgets/test_dataset_chip.py`
+- 版本/文档：`app_info.py`、`CHANGELOG-fork.md`、设计书 v1.46、结构报告
+
+### 4. 验证
+
+- `test_dataset_chip.py`：**5 passed**；`test_dataset_center.py` 一并通过
+- **未执行**：真实桌面把窗口拖窄，确认 chip 不挤压其它标题栏按钮
+
+### 5. 已知限制
+
+- 上限是固定像素（460 px）；如果标题栏很窄（小屏/多按钮），chip 仍可能与邻近控件
+  争夺空间，Qt 会按布局压缩它（文字由 Qt 再省略），不会溢出。
+
 ## 4.3.2+fork.71 — 2026-12-01
 
 ### 1. 需求
