@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import yaml
@@ -170,6 +171,60 @@ def safe_check_model(model_path, timeout=60, use_cache=True):
     return valid
 
 
+
+class IncompleteDownloadError(Exception):
+    """Raised when a download stops before the advertised byte count."""
+
+
+def part_meta_path(part_path):
+    """Sidecar file that records what the partial download belongs to."""
+
+    return part_path + ".meta"
+
+
+def read_part_meta(part_path):
+    try:
+        with open(part_meta_path(part_path), encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def write_part_meta(part_path, meta):
+    path = part_meta_path(part_path)
+    temporary = path + ".tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(meta, handle)
+        os.replace(temporary, path)
+    except OSError as error:  # noqa: BLE001 - resume is best effort
+        logger.debug(f"Could not write download metadata {path}: {error}")
+
+
+def clear_part_meta(part_path):
+    for path in (part_meta_path(part_path), part_meta_path(part_path) + ".tmp"):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def total_from_content_range(value):
+    """Total size advertised by a ``Content-Range: bytes a-b/total`` header."""
+
+    if not value:
+        return 0
+    try:
+        return int(str(value).rsplit("/", 1)[1])
+    except (IndexError, ValueError):
+        return 0
+
+
+def corrupt_path_for(model_path):
+    return model_path + ".corrupt"
+
+
 class Model(QObject):
     BASE_DOWNLOAD_URL = (
         "https://github.com/CVHub520/X-AnyLabeling/releases/tag"
@@ -290,11 +345,16 @@ class Model(QObject):
     def download_with_retry(
         self, url, dest_path, progress_callback, model_directory=None
     ):
-        """Download file with retry mechanism and cancellation support.
+        """Download a file with retries, cancellation and resume (fork.79).
 
-        Uses chunk-based downloading so the cancel flag can be checked between
-        chunks, giving the user near-instant cancellation.
+        A partially written ``<dest>.part`` is kept on network errors and the
+        next attempt resumes it with an HTTP ``Range`` request.  The sidecar
+        ``<dest>.part.meta`` stores the ETag / Last-Modified / total size, so a
+        changed remote file restarts from zero instead of silently mixing two
+        versions.  Cancelling a download discards the partial file; running out
+        of retries keeps it for the next load.
         """
+
         dest_path, part_path = self._ensure_download_paths(
             dest_path, model_directory
         )
@@ -307,80 +367,134 @@ class Model(QObject):
                     )
                 self._check_cancelled()
 
-                req = urllib.request.Request(url)
-                response = urllib.request.urlopen(
-                    req, timeout=self.DOWNLOAD_TIMEOUT
+                meta = read_part_meta(part_path)
+                offset = (
+                    os.path.getsize(part_path)
+                    if os.path.isfile(part_path)
+                    else 0
                 )
-                total_size = int(response.headers.get("Content-Length", 0))
-                downloaded = 0
+                headers = {}
+                if offset > 0 and meta and meta.get("url") == url:
+                    if_range = meta.get("etag") or meta.get("last_modified")
+                    if if_range:
+                        headers["If-Range"] = if_range
+                    headers["Range"] = f"bytes={offset}-"
+                else:
+                    offset = 0
 
-                dest_path, part_path = self._ensure_download_paths(
-                    dest_path, model_directory
+                request = urllib.request.Request(url, headers=headers)
+                response = urllib.request.urlopen(
+                    request, timeout=self.DOWNLOAD_TIMEOUT
                 )
-                with open(part_path, "wb") as f:
+                status = getattr(response, "status", 200)
+                if offset and status == 206:
+                    mode = "ab"
+                    downloaded = offset
+                    total_size = total_from_content_range(
+                        response.headers.get("Content-Range")
+                    ) or int((meta or {}).get("total") or 0)
+                else:
+                    mode = "wb"
+                    downloaded = 0
+                    total_size = int(
+                        response.headers.get("Content-Length", 0) or 0
+                    )
+                    if offset:
+                        logger.info(
+                            "Server ignored the resume request; "
+                            "restarting the download from zero."
+                        )
+
+                write_part_meta(
+                    part_path,
+                    {
+                        "url": url,
+                        "etag": response.headers.get("ETag") or "",
+                        "last_modified": (
+                            response.headers.get("Last-Modified") or ""
+                        ),
+                        "total": total_size,
+                    },
+                )
+
+                with open(part_path, mode) as handle:
                     while True:
                         self._check_cancelled()
                         chunk = response.read(self.DOWNLOAD_CHUNK_SIZE)
                         if not chunk:
                             break
-                        f.write(chunk)
+                        handle.write(chunk)
                         downloaded += len(chunk)
                         if progress_callback:
                             progress_callback(downloaded, total_size)
 
-                dest_path, part_path = self._ensure_download_paths(
-                    dest_path, model_directory
-                )
+                if total_size and downloaded < total_size:
+                    raise IncompleteDownloadError(
+                        f"Incomplete download: {downloaded}/{total_size} bytes"
+                    )
+
                 os.replace(part_path, dest_path)
+                clear_part_meta(part_path)
                 return True
 
             except DownloadCancelledError:
-                if os.path.exists(part_path):
-                    _, part_path = self._ensure_download_paths(
-                        dest_path, model_directory
-                    )
-                    os.remove(part_path)
+                self._discard_partial(part_path)
                 raise
 
-            except (URLError, socket.timeout, OSError) as e:
-                if os.path.exists(part_path):
-                    _, part_path = self._ensure_download_paths(
-                        dest_path, model_directory
-                    )
-                    os.remove(part_path)
-                delay = self.RETRY_DELAY * (attempt + 1)
-                if attempt < self.MAX_RETRIES - 1:
-                    error_msg = (
-                        f"Connection failed, retrying in {delay}s... "
-                        f"(Attempt {attempt + 1}/{self.MAX_RETRIES} failed)"
-                    )
-                    logger.warning(error_msg)
-                    self.on_message(error_msg)
-                    for _ in range(delay):
-                        self._check_cancelled()
-                        time.sleep(1)
-                else:
-                    logger.warning(
-                        f"All download attempts failed "
-                        f"({self.MAX_RETRIES} tries)"
-                    )
-                    raise e
+            except (URLError, socket.timeout, OSError) as error:
+                self._retry_later(url, attempt, error)
+                last_error = error
 
-    def get_model_abs_path(self, model_config, model_path_field_name):
+            except IncompleteDownloadError as error:
+                logger.warning(str(error))
+                self._retry_later(url, attempt, error)
+                last_error = error
+
+        raise last_error
+
+    def _discard_partial(self, part_path):
+        try:
+            os.remove(part_path)
+        except OSError:
+            pass
+        clear_part_meta(part_path)
+
+    def _retry_later(self, url, attempt, error):
+        """Sleep before the next attempt; raise when retries are exhausted."""
+
+        if attempt >= self.MAX_RETRIES - 1:
+            logger.warning(
+                f"All download attempts failed ({self.MAX_RETRIES} tries)"
+            )
+            raise error
+        delay = self.RETRY_DELAY * (attempt + 1)
+        logger.warning(
+            f"Connection failed, retrying in {delay}s... "
+            f"(Attempt {attempt + 1}/{self.MAX_RETRIES} failed)"
+        )
+        self.on_message(
+            f"Connection failed, retrying in {delay}s... "
+            f"(Attempt {attempt + 1}/{self.MAX_RETRIES} failed)"
+        )
+        for _ in range(delay):
+            self._check_cancelled()
+            time.sleep(1)
+
+    def locate_model_file(self, model_config, model_path_field_name):
+        """Resolve the absolute path a model file should have (fork.79).
+
+        Local configs must exist (a missing path raises, as before); remote
+        configs return the destination inside the model directory, which may
+        not exist yet.  This method never validates and never downloads, so a
+        caller can decide on its own whether to validate, download or skip.
         """
-        Get model absolute path from config path or download from url
-        """
-        # Try getting model path from config folder
+
         model_path = model_config[model_path_field_name]
-
-        # Model path is a local path
         if not model_path.startswith(("http://", "https://")):
-            # Relative path to executable or absolute path?
             model_abs_path = os.path.abspath(model_path)
             if os.path.exists(model_abs_path):
                 return model_abs_path
 
-            # Relative path to config file?
             config_file_path = model_config["config_file"]
             config_folder = os.path.dirname(config_file_path)
             model_abs_path = os.path.abspath(
@@ -389,83 +503,61 @@ class Model(QObject):
             if os.path.exists(model_abs_path):
                 return model_abs_path
 
-            raise QCoreApplication.translate(
-                "Model", "Model path not found: {model_path}"
-            ).format(model_path=model_path)
-
-        # Download model from url
-        self.on_message(
-            QCoreApplication.translate(
-                "Model", "Downloading model from registry..."
+            raise FileNotFoundError(
+                QCoreApplication.translate(
+                    "Model", "Model path not found: {model_path}"
+                ).format(model_path=model_path)
             )
-        )
-
-        # Build download url
-        def get_filename_from_url(url):
-            a = urlparse(url)
-            return os.path.basename(a.path)
-
-        filename = get_filename_from_url(model_path)
-        download_url = model_path
 
         model_directory = self._resolve_download_directory()
+        filename = os.path.basename(urlparse(model_path).path)
         model_abs_path = self._ensure_path_within_directory(
-            os.path.join(
-                model_directory,
-                model_config["name"],
-                filename,
-            ),
+            os.path.join(model_directory, model_config["name"], filename),
             model_directory,
         )
-        if os.path.exists(model_abs_path):
-            file_extension = os.path.splitext(model_abs_path)[1].lower()
-            is_known_type = file_extension in (".onnx", ".pth", ".pt")
-            is_valid = False
-            # file_not_empty = os.path.getsize(model_abs_path) > 0
-
-            if is_known_type:
-                logger.info(f"Validating model integrity: {filename}")
-                is_valid = safe_check_model(model_abs_path)
-            elif os.path.getsize(model_abs_path) > 0:
-                logger.info(
-                    f"Model file exists and is not empty: {model_abs_path}"
-                )
-                is_valid = True
-
-            if is_valid:
-                logger.info(f"Model file is valid: {model_abs_path}")
-                return model_abs_path
-            else:
-                logger.warning(
-                    f"Model validation failed or file is empty: {model_abs_path}. Deleting and redownloading..."
-                )
-                try:
-                    model_abs_path = self._ensure_path_within_directory(
-                        model_abs_path, model_directory
-                    )
-                    os.remove(model_abs_path)
-                    clear_validation_marker(model_abs_path)
-                    logger.info(
-                        f"Model file {model_abs_path} deleted successfully"
-                    )
-                except Exception as e2:  # noqa
-                    logger.error(f"Could not delete corrupted file: {str(e2)}")
-        model_abs_path = self._ensure_path_within_directory(
-            model_abs_path, model_directory
+        pathlib.Path(model_abs_path).parent.mkdir(
+            parents=True, exist_ok=True
         )
-        pathlib.Path(model_abs_path).parent.mkdir(parents=True, exist_ok=True)
+        return model_abs_path
 
-        # Download url
+    def validate_model_file(self, model_path, use_cache=True):
+        """Validate an existing model file; never downloads (fork.79)."""
+
+        return safe_check_model(model_path, use_cache=use_cache)
+
+    def download_model_file(self, url, dest_path, progress_callback=None):
+        """Download ``url`` to ``dest_path``; no validation (fork.79)."""
+
+        self.download_with_retry(url, dest_path, progress_callback)
+        return dest_path
+
+    def _quarantine_corrupt_file(self, model_abs_path):
+        """Keep an invalid file as ``<file>.corrupt`` instead of deleting it."""
+
+        corrupt = corrupt_path_for(model_abs_path)
+        try:
+            if os.path.exists(corrupt):
+                os.remove(corrupt)
+            os.replace(model_abs_path, corrupt)
+            clear_validation_marker(model_abs_path)
+            logger.warning(
+                f"Model validation failed, kept the file as {corrupt}"
+            )
+            return corrupt
+        except OSError as error:  # noqa: BLE001 - keep going, download anyway
+            logger.error(f"Could not quarantine {model_abs_path}: {error}")
+            return None
+
+    def _resolve_download_url(self, model_config, url):
+        """Map a registry URL to the configured mirror (unchanged logic)."""
+
         use_modelscope = False
         env_model_hub = os.getenv("XANYLABELING_MODEL_HUB")
         if env_model_hub == "modelscope":
             use_modelscope = True
-        elif (
-            env_model_hub is None or env_model_hub == ""
-        ):  # Only check config if env var is not set or empty
+        elif env_model_hub is None or env_model_hub == "":
             if self._config.get("model_hub") == "modelscope":
                 use_modelscope = True
-            # Fallback to language check only if model_hub is not 'modelscope'
             elif (
                 self._config.get("model_hub") is None
                 or self._config.get("model_hub") == ""
@@ -473,59 +565,84 @@ class Model(QObject):
                 if self._config.get("language") == "zh_CN":
                     use_modelscope = True
 
-        if use_modelscope:
-            model_type = model_config["name"].split("-")[0]
-            model_name = os.path.basename(download_url)
-            download_url = f"https://www.modelscope.cn/models/CVHub520/{model_type}/resolve/master/{model_name}"
+        if not use_modelscope:
+            return url
+        model_type = model_config["name"].split("-")[0]
+        model_name = os.path.basename(url)
+        return (
+            f"https://www.modelscope.cn/models/CVHub520/"
+            f"{model_type}/resolve/master/{model_name}"
+        )
 
-        ellipsis_download_url = download_url
-        if len(download_url) > 40:
-            ellipsis_download_url = (
-                download_url[:20] + "..." + download_url[-20:]
+    def get_model_abs_path(self, model_config, model_path_field_name):
+        """Return a usable model file, validating or downloading as needed.
+
+        Composition of :meth:`locate_model_file`,
+        :meth:`validate_model_file` and :meth:`download_model_file`; the model
+        classes keep calling only this method.
+        """
+
+        model_path = model_config[model_path_field_name]
+        is_remote = model_path.startswith(("http://", "https://"))
+        model_abs_path = self.locate_model_file(
+            model_config, model_path_field_name
+        )
+
+        if os.path.exists(model_abs_path):
+            if self.validate_model_file(model_abs_path):
+                return model_abs_path
+            logger.warning(
+                f"Model validation failed: {model_abs_path}"
             )
-
-        logger.info(f"Downloading {download_url} to {model_abs_path}")
-        try:
-
-            def _progress(downloaded, total_size):
-                if total_size > 0:
-                    percent = int(downloaded * 100 / total_size)
-                else:
-                    percent = 0
-                self.on_message(
+            self._quarantine_corrupt_file(model_abs_path)
+            if not is_remote:
+                raise RuntimeError(
                     QCoreApplication.translate(
-                        "Model", "Downloading {download_url}: {percent}%"
-                    ).format(
-                        download_url=ellipsis_download_url, percent=percent
-                    )
+                        "Model", "Model file is not valid: {model_path}"
+                    ).format(model_path=model_abs_path)
                 )
-                if self._on_progress:
-                    self._on_progress(downloaded, total_size)
 
-            model_abs_path = self._ensure_path_within_directory(
+        if not is_remote:
+            raise FileNotFoundError(
+                QCoreApplication.translate(
+                    "Model", "Model path not found: {model_path}"
+                ).format(model_path=model_path)
+            )
+
+        self.on_message(
+            QCoreApplication.translate(
+                "Model", "Downloading model from registry..."
+            )
+        )
+        download_url = self._resolve_download_url(model_config, model_path)
+        ellipsis_url = download_url
+        if len(download_url) > 40:
+            ellipsis_url = download_url[:20] + "..." + download_url[-20:]
+
+        def _progress(downloaded, total_size):
+            percent = int(downloaded * 100 / total_size) if total_size else 0
+            self.on_message(
+                QCoreApplication.translate(
+                    "Model", "Downloading {download_url}: {percent}%"
+                ).format(download_url=ellipsis_url, percent=percent)
+            )
+            if self._on_progress:
+                self._on_progress(downloaded, total_size)
+
+        model_directory = self._resolve_download_directory()
+        self.download_model_file(
+            download_url,
+            self._ensure_path_within_directory(
                 model_abs_path, model_directory
-            )
-            self.download_with_retry(
-                download_url,
-                model_abs_path,
-                _progress,
-                model_directory=model_directory,
-            )
-
-        except DownloadCancelledError:
-            raise
-
-        except Exception as e:  # noqa
-            logger.error(
-                f"Could not download {download_url}: {e}, "
-                "you can try to download it manually."
-            )
-            self.on_message("Download failed! Please try again later.")
-            time.sleep(1)
-            raise Exception(
-                f"Could not download model: {ellipsis_download_url}"
-            ) from e
-
+            ),
+            _progress,
+        )
+        corrupt = corrupt_path_for(model_abs_path)
+        if os.path.exists(corrupt):
+            try:
+                os.remove(corrupt)
+            except OSError:
+                pass
         return model_abs_path
 
     def check_missing_config(self, config_names, config):

@@ -6,6 +6,60 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.79 — 2026-12-01
+
+### 1. 需求
+
+1. 校验失败**不要删文件**（用户确认不合理）；
+2. 下载走 GitHub，网络波动大，需要**断点续传**，配套 `.part.meta` 记录 ETag/总大小；
+3. **校验与下载拆成两个独立方法**——只校验时不应隐含触发下载；
+4. 下载后不再做完整性校验（用户认为刚下载的文件无需校验）；
+5. SHA-256 比对不做（发布方未提供 hash）。
+
+### 2. 实现
+
+- **三方法拆分**（`model.py`）：
+  - `locate_model_file()`：只解析路径（本地存在性 / 下载目标），不校验不下载；
+  - `validate_model_file()`：只校验（沿用 fork.78 的 `.validated` 缓存），不联网；
+  - `download_model_file()`：只下载（断点续传），不校验；
+  - `get_model_abs_path()`：只做组合，模型类仍只调用它。
+- **断点续传**：网络错误保留 `.part`，下次带 `Range: bytes=N-`；`.part.meta` 记录
+  URL/ETag/Last-Modified/总大小，并用 `If-Range` 防止拼接两个版本；服务端返回 200
+  （不支持 Range）则从零重下；取消时丢弃 `.part`，重试耗尽则保留；完成前校验
+  `已下载字节 == 总大小`。
+- **校验失败隔离**：改名为 `<模型>.corrupt`（不删除），本地配置的文件校验失败直接报错、
+  不触发下载；下载成功落盘后清理 `.corrupt`。
+- **顺带修复**：两处 `raise QCoreApplication.translate(...)`（抛字符串）会变成
+  `TypeError: exceptions must derive from BaseException`，改为
+  `FileNotFoundError` / `RuntimeError`。
+
+### 3. 行为与兼容性
+
+- 下载源选择、取消语义、`use_cache=False`、`.validated` 缓存全部保留；
+- 旧的 `.part`（无 `.meta`）视为不可续传，从头下载一次；
+- 下载完成后不跑 `onnx.checker`（按用户意见）；
+- 新增 1 条可翻译字符串（“Model file is not valid: {model_path}”），中英已补。
+
+### 4. 涉及文件
+
+- `anylabeling/services/auto_labeling/model.py`
+- 测试：新增 `tests/test_auto_labeling/test_model_files_resume.py`（10 条）
+- 翻译/文档/版本：`.ts/.qm`、设计书 v1.53、结构报告、用户手册、`app_info.py`
+
+### 5. 验证
+
+- `test_model_files_resume.py` **10 passed**
+- `tests/test_models + tests/test_auto_labeling + tests/test_i18n`：
+  **272 passed / 4 failed**；4 条失败均为既有环境问题（符号链接需管理员权限 ×2、
+  `remote_server` 目录权限 ×2），已在未改动的 HEAD 上复现
+- **未执行**：真实网络中断后的大文件续传实测（需要 1.7GB 级下载）
+
+### 6. 已知限制
+
+- 续传依赖服务端支持 `Range`（GitHub Releases 支持；不支持时退化为从头下载）；
+- `.corrupt` 默认“下载成功后清理”，失败时保留一份，不做自动过期清理；
+- 下载完成后只校验字节数，不校验内容（按用户决定；文件损坏会在建会话时报错）。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

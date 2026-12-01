@@ -8256,7 +8256,7 @@ Reset the label as {}.</source>
         <location filename="..\..\services\auto_labeling\pulc_attribute.py" line="31" />
         <location filename="..\..\services\auto_labeling\ppocr_v4.py" line="39" />
         <location filename="..\..\services\auto_labeling\open_vision.py" line="69" />
-        <location filename="..\..\services\auto_labeling\model.py" line="109" />
+        <location filename="..\..\services\auto_labeling\model.py" line="242" />
         <location filename="..\..\services\auto_labeling\internimage_cls.py" line="30" />
         <location filename="..\..\services\auto_labeling\grounding_sam2.py" line="62" />
         <location filename="..\..\services\auto_labeling\grounding_sam.py" line="247" />
@@ -8416,27 +8416,33 @@ Reset the label as {}.</source>
         <translation>无法下载或初始化 InternImage 模型。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="119" />
+        <location filename="..\..\services\auto_labeling\model.py" line="252" />
         <source>Config file not found: {model_config}</source>
         <translation>配置文件未找到：{model_config}。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="129" />
+        <location filename="..\..\services\auto_labeling\model.py" line="262" />
         <source>Unknown config type: {type}</source>
         <translation>未知的配置类型：{type}。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="314" />
+        <location filename="..\..\services\auto_labeling\model.py" line="607" />
+        <location filename="..\..\services\auto_labeling\model.py" line="507" />
         <source>Model path not found: {model_path}</source>
         <translation>模型路径未找到：{model_path}。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="320" />
+        <location filename="..\..\services\auto_labeling\model.py" line="600" />
+        <source>Model file is not valid: {model_path}</source>
+        <translation>模型文件不可用：{model_path}</translation>
+    </message>
+    <message>
+        <location filename="..\..\services\auto_labeling\model.py" line="613" />
         <source>Downloading model from registry...</source>
         <translation>从注册表下载模型...</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="417" />
+        <location filename="..\..\services\auto_labeling\model.py" line="625" />
         <source>Downloading {download_url}: {percent}%</source>
         <translation>正在下载 {download_url}：{percent}%</translation>
     </message>

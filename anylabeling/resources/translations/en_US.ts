@@ -8259,7 +8259,7 @@ Reset the label as {}.</translation>
         <location filename="..\..\services\auto_labeling\pulc_attribute.py" line="31" />
         <location filename="..\..\services\auto_labeling\ppocr_v4.py" line="39" />
         <location filename="..\..\services\auto_labeling\open_vision.py" line="69" />
-        <location filename="..\..\services\auto_labeling\model.py" line="109" />
+        <location filename="..\..\services\auto_labeling\model.py" line="242" />
         <location filename="..\..\services\auto_labeling\internimage_cls.py" line="30" />
         <location filename="..\..\services\auto_labeling\grounding_sam2.py" line="62" />
         <location filename="..\..\services\auto_labeling\grounding_sam.py" line="247" />
@@ -8419,27 +8419,33 @@ Reset the label as {}.</translation>
         <translation>Could not download or initialize InternImage model.</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="119" />
+        <location filename="..\..\services\auto_labeling\model.py" line="252" />
         <source>Config file not found: {model_config}</source>
         <translation>Config file not found: {model_config}</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="129" />
+        <location filename="..\..\services\auto_labeling\model.py" line="262" />
         <source>Unknown config type: {type}</source>
         <translation>Unknown config type: {type}</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="314" />
+        <location filename="..\..\services\auto_labeling\model.py" line="607" />
+        <location filename="..\..\services\auto_labeling\model.py" line="507" />
         <source>Model path not found: {model_path}</source>
         <translation>Model path not found: {model_path}</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="320" />
+        <location filename="..\..\services\auto_labeling\model.py" line="600" />
+        <source>Model file is not valid: {model_path}</source>
+        <translation>Model file is not valid: {model_path}</translation>
+    </message>
+    <message>
+        <location filename="..\..\services\auto_labeling\model.py" line="613" />
         <source>Downloading model from registry...</source>
         <translation>Downloading model from registry...</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="417" />
+        <location filename="..\..\services\auto_labeling\model.py" line="625" />
         <source>Downloading {download_url}: {percent}%</source>
         <translation>Downloading {download_url}: {percent}%</translation>
     </message>

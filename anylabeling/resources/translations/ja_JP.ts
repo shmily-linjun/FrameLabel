@@ -8229,7 +8229,7 @@ Reset the label as {}.</source>
         <location filename="..\..\services\auto_labeling\pulc_attribute.py" line="31" />
         <location filename="..\..\services\auto_labeling\ppocr_v4.py" line="39" />
         <location filename="..\..\services\auto_labeling\open_vision.py" line="69" />
-        <location filename="..\..\services\auto_labeling\model.py" line="109" />
+        <location filename="..\..\services\auto_labeling\model.py" line="242" />
         <location filename="..\..\services\auto_labeling\internimage_cls.py" line="30" />
         <location filename="..\..\services\auto_labeling\grounding_sam2.py" line="62" />
         <location filename="..\..\services\auto_labeling\grounding_sam.py" line="247" />
@@ -8389,27 +8389,33 @@ Reset the label as {}.</source>
         <translation>InternImageモデルのダウンロードまたは初期化ができませんでした。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="119" />
+        <location filename="..\..\services\auto_labeling\model.py" line="252" />
         <source>Config file not found: {model_config}</source>
         <translation>設定ファイルが見つかりません：{model_config}。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="129" />
+        <location filename="..\..\services\auto_labeling\model.py" line="262" />
         <source>Unknown config type: {type}</source>
         <translation>不明な設定タイプ：{type}。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="314" />
+        <location filename="..\..\services\auto_labeling\model.py" line="607" />
+        <location filename="..\..\services\auto_labeling\model.py" line="507" />
         <source>Model path not found: {model_path}</source>
         <translation>モデルパスが見つかりません：{model_path}。</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="320" />
+        <location filename="..\..\services\auto_labeling\model.py" line="600" />
+        <source>Model file is not valid: {model_path}</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\services\auto_labeling\model.py" line="613" />
         <source>Downloading model from registry...</source>
         <translation>レジストリからモデルをダウンロード中...</translation>
     </message>
     <message>
-        <location filename="..\..\services\auto_labeling\model.py" line="417" />
+        <location filename="..\..\services\auto_labeling\model.py" line="625" />
         <source>Downloading {download_url}: {percent}%</source>
         <translation>{download_url} をダウンロード中：{percent}%</translation>
     </message>
