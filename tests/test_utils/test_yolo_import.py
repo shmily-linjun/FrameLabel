@@ -136,8 +136,9 @@ def test_class_source_kind_constants_are_distinct():
     assert ClassSource(("a",), SOURCE_DATASET).has_names
 
 
-def test_yaml_dependency_is_used(tmp_path):
-    # Guard against accidentally dropping the yaml import of this module.
+def test_names_ordering_is_delegated_to_formats(tmp_path):
+    # P1b: the module no longer parses YAML itself; ``read_dataset_names`` in
+    # ``services/formats/yolo.py`` owns the numeric ordering of ``names``.
     path = tmp_path / "data.yaml"
     path.write_text(yaml.safe_dump({"names": {"0": "a"}}), encoding="utf-8")
     assert read_data_yaml_names(str(path)) == ["a"]

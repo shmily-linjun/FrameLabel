@@ -24,6 +24,7 @@ import datetime
 import os
 import random
 import shutil
+from ...formats.yaml_io import save_yaml_config
 from .contract import (
     ClassMappingPlan,
     DatasetEntry,
@@ -31,7 +32,6 @@ from .contract import (
     MappingEntry,
     TrainingView,
 )
-from .io import save_yaml_config
 from .readers.yolo import dataset_entries, label_path_for
 
 KEPT_SPLITS = ("train", "val", "test")

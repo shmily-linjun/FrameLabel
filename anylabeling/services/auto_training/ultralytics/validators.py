@@ -3,7 +3,7 @@ import subprocess
 import sys
 from typing import Dict, List, Tuple, Union
 
-from ...training.dataset.io import load_yaml_config
+from ...formats.yaml_io import load_yaml_config
 from .utils import get_task_valid_images
 from .config import MIN_LABELED_IMAGES_THRESHOLD
 

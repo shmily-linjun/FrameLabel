@@ -12,7 +12,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from .utils import check_package_installed
 from .validators import install_packages_with_timeout
-from ...training.dataset.io import load_yaml_config, save_yaml_config
+from ...formats.yaml_io import load_yaml_config, save_yaml_config
 from .config import get_trainer_root_dir
 from .environment import (
     build_worker_command,

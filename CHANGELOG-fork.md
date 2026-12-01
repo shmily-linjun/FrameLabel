@@ -130,6 +130,72 @@ Ultralytics 框架本身无关，却全部放在 `services/auto_training/ultraly
   仍 import `views.labeling.label_converter.LabelConverter`（service→view），登记为 T14；
 - “数据”页 UI 仍在 `UltralyticsDialog` 内（约 1400 行），P2 抽成 `DatasetPanel` 后 RF-DETR 才能复用。
 
+### 8. 结构重构：格式层下沉（P1b，不升版）
+
+#### 8.1 背景与原因
+
+同一次评审发现 `data.yaml` 的“布局知识”存在**三份**实现：数据库导入
+（`services/dataset/yolo_dataset.py`）、训练统计（`services/training/dataset/readers/yolo.py`）、
+上传类别来源（`views/labeling/utils/yolo_import.py`）。三处对 `names` 排序、split 目录、
+`images`→`labels` 的规则各自维护，已存在分叉风险（如 `YAML_NAMES` 一处 2 项、一处 4 项）。
+用户确认：复用“格式知识”符合低耦合，复用“上传流程代码”不符合；结论是新增格式层，
+上传/导入/训练都作为消费者（T13）。
+
+#### 8.2 实现
+
+- 新增 `anylabeling/services/formats/`：
+  - `yaml_io.py`：`load_yaml_config()`/`save_yaml_config()`（原 `training/dataset/io.py`，
+    YAML 属格式层，不下沉到训练内核）；
+  - `yolo.py`：`SPLITS`、`YAML_NAMES`、`IMAGE_EXTENSIONS`、`IMAGE_DIR_NAME`/`LABEL_DIR_NAME`、
+    `names_from_data()`、`read_dataset_names()`、`resolve_root()`、`split_dirs()`（含
+    `flat_images_split` 参数）、`resolve_dir()`、`find_dataset_yaml(depth=)`、
+    `label_path_for()`、`iter_images()`。
+- **三个消费者改为调用格式层**：`read_yolo_dataset()`（导入库）删除私有 `_names`/`_resolve_dir`/
+  内联 split 解析；训练 `readers/yolo.py` 删除 `_names_from_data`/`_resolve_dir`/`_label_path`/
+  `_iter_images`/`locate_dataset_yaml` 的实现；`yolo_import.py` 删除 `_sort_name_keys` 与自带
+  YAML 解析。
+- **交互策略不下沉**：上传的“`classes.txt` 优先于 `data.yaml`”仍在 `yolo_import.detect_class_source()`；
+  导入的“Pose 布局拒绝”仍在 `read_yolo_dataset()`。
+- 删除 `services/training/dataset/io.py`（其 5 处引用与 2 个测试改为 `formats.yaml_io`）。
+
+#### 8.3 涉及文件
+
+- 新增：`anylabeling/services/formats/{__init__,yaml_io,yolo}.py`、`tests/test_utils/test_formats_yolo.py`
+- 修改：`services/training/dataset/readers/yolo.py`、`services/training/dataset/view.py`、
+  `services/dataset/yolo_dataset.py`、`views/labeling/utils/yolo_import.py`、
+  `general.py`/`validators.py`/`exporter.py`（YAML 助手改从 `formats.yaml_io`）、
+  `tests/test_auto_training/test_dataset.py`、`test_training_view.py`、
+  `tests/test_utils/test_yolo_import.py`（守卫改名，见 8.4）
+- 删除：`anylabeling/services/training/dataset/io.py`
+- 文档：本文件、结构报告、`docs/开始.md`（T13 标记完成）
+
+#### 8.4 行为、接口与兼容性
+
+- **用户可观察**：无变化。导入仍只接受目录直接子级的 `data.yaml`（`depth=0`），Pose 仍拒绝，
+  上传的类别来源优先级不变。
+- **内部接口**：`services/dataset/yolo_dataset.find_dataset_yaml()` 删除（仓库内无消费者；
+  同名函数改由 `formats/yolo.py` 提供且返回 `str`）；`yolo_import` 不再 import `yaml`，
+  其原“保证 yaml 依赖存在”的守卫测试改为断言“排序委托给 formats”。
+- **数据/格式**：无变化。
+- **版本**：仍为 `4.3.2+fork.79`，不升版、不 push。
+
+#### 8.5 验证
+
+- 新增 `tests/test_utils/test_formats_yolo.py` **6 passed**（names 排序、缺失/坏文件容错、
+  root 解析、split 目录含 flat、`images`→`labels`、`find_dataset_yaml` 的 depth 语义）
+- `tests/test_utils/test_upload.py + test_yolo_import.py + test_formats_yolo.py`：**30 passed**
+- `tests/test_utils/test_formats_yolo.py + test_yolo_import.py + tests/test_dataset_db/test_yolo_dataset.py
+  + tests/test_auto_training + tests/test_i18n`：**197 passed / 3 failed**（3 条为既有基线）
+- **未执行**：真实桌面走“上传 → YOLO”与“文件 → 打开 YOLO 数据集”菜单（本机无 GUI 会话）
+
+#### 8.6 已知限制与后续
+
+- 只合并了**布局/names**；YOLO **行解析**仍有三份（`_count_label_file`、`_map_lines`、
+  `LabelConverter`），随 T14（`LabelConverter` 归位）统一；
+- COCO/VOC 等格式未抽：等 RF-DETR 真正需要 COCO 时按 `formats/coco.py` 同一形态新增；
+- `services/dataset/yolo_dataset._label_file()`（相对根目录、无 `images` 段时落到 `labels/` 下）
+  与 `formats.label_path_for()` 的兜底规则不同，属导入侧的既有语义，未强行合并。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

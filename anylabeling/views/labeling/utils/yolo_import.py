@@ -21,17 +21,15 @@ import os.path as osp
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
+from anylabeling.services.formats.yolo import (
+    IMAGE_DIR_NAME,
+    LABEL_DIR_NAME,
+    YAML_NAMES as DATA_YAML_NAMES,
+    read_dataset_names,
+)
 
 #: File names accepted as a plain "one class per line" class list.
 CLASS_FILE_NAMES = ("classes.txt", "obj.names", "names.txt")
-
-#: File names accepted as an Ultralytics-style dataset description.
-DATA_YAML_NAMES = ("data.yaml", "data.yml", "dataset.yaml", "dataset.yml")
-
-#: Directory names that map to the label directory.
-IMAGE_DIR_NAME = "images"
-LABEL_DIR_NAME = "labels"
 
 #: How many parent directories are inspected when looking for class sources.
 SEARCH_LEVELS = 3
@@ -90,37 +88,17 @@ def read_classes_file(path: str) -> list[str]:
     return [name for name in names if name]
 
 
-def _sort_name_keys(keys) -> list:
-    """Order ``data.yaml`` ``names`` keys numerically when possible."""
-
-    def key_func(key):
-        text = str(key)
-        if text.lstrip("-").isdigit():
-            return (0, int(text))
-        return (1, text)
-
-    return sorted(keys, key=key_func)
-
-
 def read_data_yaml_names(path: str) -> list[str]:
-    """Return the ``names`` entry of a YOLO ``data.yaml`` in index order."""
+    """Return the ``names`` entry of a YOLO ``data.yaml`` in index order.
 
-    with open(path, "r", encoding="utf-8-sig") as handle:
-        data = yaml.safe_load(handle) or {}
-    if not isinstance(data, dict):
-        raise ValueError("names must be a mapping or a list")
-    names = data.get("names")
-    if isinstance(names, dict):
-        ordered = [names[key] for key in _sort_name_keys(names.keys())]
-    elif isinstance(names, list):
-        ordered = list(names)
-    else:
+    The parsing and numeric key ordering live in ``services/formats/yolo.py``
+    (P1b); this wrapper keeps the uploader's "raise when unusable" contract.
+    """
+
+    names = read_dataset_names(path)
+    if not names:
         raise ValueError("missing 'names' entry")
-    result = [str(name).strip() for name in ordered]
-    result = [name for name in result if name]
-    if not result:
-        raise ValueError("empty 'names' entry")
-    return result
+    return names
 
 
 def _ancestor_dirs(start_dir: str, levels: int = SEARCH_LEVELS):
@@ -182,7 +160,7 @@ def detect_class_source(image_dir: str) -> ClassSource | None:
     if yaml_file:
         try:
             names = read_data_yaml_names(yaml_file)
-        except (OSError, ValueError, yaml.YAMLError):
+        except (OSError, ValueError):
             names = []
         if names:
             return ClassSource(tuple(names), SOURCE_YAML, yaml_file)

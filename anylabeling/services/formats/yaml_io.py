@@ -1,10 +1,10 @@
-"""YAML reading/writing shared by the dataset readers and the staging code.
+"""YAML reading/writing shared by every dataset format.
 
-The JSON settings helpers of the Ultralytics dialog stay with that framework
-(``services/auto_training/ultralytics/_io.py``), because they are bound to the
-``trainer/ultralytics/settings.json`` path.  Only the format-neutral YAML part
-lives here, so a second training framework does not inherit Ultralytics'
-settings file.
+Moved out of ``services/training/dataset/io.py`` in P1b: YAML is a format
+concern, not a training-kernel concern, and ``services/formats/yolo.py`` needs
+it to read ``names``.  The Ultralytics dialog's ``settings.json`` helpers stay
+in ``services/auto_training/ultralytics/_io.py`` because they are bound to that
+framework's settings path.
 """
 
 import yaml

@@ -27,6 +27,12 @@ from pathlib import Path
 import yaml
 from PIL import Image
 
+from ..formats.yolo import (
+    find_dataset_yaml,
+    names_from_data,
+    resolve_root,
+    split_dirs,
+)
 from .annotation_import import build_annotation
 from .codec import ImageAnnotation
 from .connection import DATABASE_FILENAME, DatasetDatabase
@@ -38,7 +44,6 @@ from .repository import DatasetRepository
 TASK_MODES = {"Detect": "hbb", "Segment": "seg", "OBB": "obb"}
 TASK_FROM_DB = {"detect": "Detect", "segment": "Segment", "obb": "OBB"}
 SPLITS = ("train", "val", "test")
-YAML_NAMES = ("data.yaml", "data.yml")
 
 
 @dataclass
@@ -97,27 +102,13 @@ def _load_yaml(path: Path):
     raise DatasetFormatError(f"unsupported encoding: {path}")
 
 
-def _names(data: dict) -> list:
-    names = data.get("names")
-    if isinstance(names, dict):
-        def sort_key(item):
-            try:
-                return (0, int(item[0]), "")
-            except (TypeError, ValueError):
-                return (1, 0, str(item[0]))
+def _split_dirs(data: dict, root: Path) -> dict:
+    """Split name -> Path; the layout facts live in ``services/formats/yolo.py``."""
 
-        return [str(value) for _, value in sorted(names.items(), key=sort_key)]
-    if isinstance(names, (list, tuple)):
-        return [str(value) for value in names]
-    return []
-
-
-def _resolve_dir(root: Path, value: str) -> Path:
-    value = os.path.expanduser(os.path.expandvars(value))
-    candidate = Path(value)
-    if not candidate.is_absolute():
-        candidate = root / candidate
-    return candidate.resolve()
+    return {
+        name: Path(directory).resolve()
+        for name, directory in split_dirs(data, str(root)).items()
+    }
 
 
 def read_yolo_dataset(path) -> YoloDatasetInfo:
@@ -125,17 +116,14 @@ def read_yolo_dataset(path) -> YoloDatasetInfo:
 
     data_yaml = Path(path)
     if data_yaml.is_dir():
-        for name in YAML_NAMES:
-            candidate = data_yaml / name
-            if candidate.is_file():
-                data_yaml = candidate
-                break
-        else:
+        found = find_dataset_yaml(str(data_yaml))
+        if not found:
             return YoloDatasetInfo(
                 data_yaml=data_yaml,
                 root=data_yaml,
                 error=f"no data.yaml in {data_yaml}",
             )
+        data_yaml = Path(found)
     data_yaml = data_yaml.resolve()
     if not data_yaml.is_file():
         return YoloDatasetInfo(
@@ -165,19 +153,14 @@ def read_yolo_dataset(path) -> YoloDatasetInfo:
             ),
         )
 
-    root_value = data.get("path")
-    root = (
-        _resolve_dir(data_yaml.parent, root_value)
-        if isinstance(root_value, str) and root_value.strip()
-        else data_yaml.parent
-    )
+    root = Path(resolve_root(data, str(data_yaml))).resolve()
     if not root.is_dir():
         return YoloDatasetInfo(
             data_yaml=data_yaml,
             root=root,
             error=f"dataset root does not exist: {root}",
         )
-    names = _names(data)
+    names = names_from_data(data)
     if not names:
         return YoloDatasetInfo(
             data_yaml=data_yaml,
@@ -185,19 +168,7 @@ def read_yolo_dataset(path) -> YoloDatasetInfo:
             error=f"dataset YAML has no 'names': {data_yaml}",
         )
 
-    split_dirs: dict[str, Path] = {}
-    for split in SPLITS:
-        value = data.get(split)
-        if isinstance(value, str) and value.strip():
-            directory = _resolve_dir(root, value)
-            if directory.is_dir():
-                split_dirs[split] = directory
-    images_root = root / "images"
-    if images_root.is_dir():
-        for entry in sorted(os.listdir(images_root)):
-            directory = images_root / entry
-            if directory.is_dir() and entry not in split_dirs:
-                split_dirs[entry] = directory
+    split_dirs = _split_dirs(data, root)
     if not split_dirs:
         return YoloDatasetInfo(
             data_yaml=data_yaml,
@@ -402,14 +373,3 @@ def _backup_path(database_path: Path) -> Path:
         )
         counter += 1
     return candidate
-
-
-def find_dataset_yaml(folder) -> Path | None:
-    """Return ``<folder>/data.yaml`` (or ``.yml``) when present."""
-
-    root = Path(folder)
-    for name in YAML_NAMES:
-        candidate = root / name
-        if candidate.is_file():
-            return candidate
-    return None

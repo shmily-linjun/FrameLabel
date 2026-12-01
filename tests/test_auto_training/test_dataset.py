@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from anylabeling.services.auto_training.ultralytics import general
-from anylabeling.services.training.dataset.io import load_yaml_config
+from anylabeling.services.formats.yaml_io import load_yaml_config
 from anylabeling.services.auto_training.ultralytics.general import (
     create_yolo_dataset,
     is_prepared_dataset,

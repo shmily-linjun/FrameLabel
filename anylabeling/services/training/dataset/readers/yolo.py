@@ -20,17 +20,19 @@ Rules:
 from __future__ import annotations
 
 import os
-from typing import Iterator
 
-from ..contract import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
-from ..io import load_yaml_config
-from .database import DATASET_DATABASE_NAMES
-
-SPLITS = ("train", "val", "test", "none")
-YAML_NAMES = ("data.yaml", "data.yml", "dataset.yaml", "dataset.yml")
-IMAGE_EXTENSIONS = frozenset(
-    {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
+from ....formats.yaml_io import load_yaml_config
+from ....formats.yolo import (
+    SPLITS,
+    find_dataset_yaml,
+    iter_images,
+    label_path_for,
+    names_from_data,
+    resolve_root,
+    split_dirs,
 )
+from ..contract import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
+from .database import DATASET_DATABASE_NAMES
 
 
 _CACHE: dict = {}
@@ -47,33 +49,11 @@ def locate_dataset_yaml(path: str) -> str | None:
 
     A directory is accepted because the export writes the dataset into a root
     folder such as ``yolo_dataset``; one level of sub directory is searched so
-    ``<root>/<task>/data.yaml`` also resolves.
+    ``<root>/<task>/data.yaml`` also resolves.  The layout facts live in
+    ``services/formats/yolo.py`` (P1b).
     """
 
-    if not path:
-        return None
-    path = os.path.abspath(path)
-    if os.path.isfile(path):
-        return path
-    if not os.path.isdir(path):
-        return None
-    for name in YAML_NAMES:
-        candidate = os.path.join(path, name)
-        if os.path.isfile(candidate):
-            return candidate
-    try:
-        entries = sorted(os.listdir(path))
-    except OSError:
-        return None
-    for entry in entries:
-        sub = os.path.join(path, entry)
-        if not os.path.isdir(sub):
-            continue
-        for name in YAML_NAMES:
-            candidate = os.path.join(sub, name)
-            if os.path.isfile(candidate):
-                return candidate
-    return None
+    return find_dataset_yaml(path, depth=1)
 
 
 def inspect_dataset(path: str, force: bool = False) -> DatasetSnapshot:
@@ -137,41 +117,10 @@ def _signature(path: str, data_yaml: str | None) -> tuple:
     )
 
 
-def _iter_images(directory: str) -> Iterator[str]:
-    try:
-        with os.scandir(directory) as entries:
-            for entry in entries:
-                try:
-                    if not entry.is_file():
-                        continue
-                except OSError:
-                    continue
-                if os.path.splitext(entry.name)[1].lower() in IMAGE_EXTENSIONS:
-                    yield entry.path
-    except OSError:
-        return
+def _iter_images(directory: str):
+    """Backwards-compatible alias of :func:`formats.yolo.iter_images`."""
 
-
-def _label_path(image_path: str) -> str:
-    """Return the YOLO label path for an image (``images`` -> ``labels``)."""
-
-    normalized = os.path.normpath(image_path)
-    marker = f"{os.sep}images{os.sep}"
-    if marker in normalized:
-        head, _, tail = normalized.rpartition(marker)
-        stem, _ = os.path.splitext(tail)
-        return f"{head}{os.sep}labels{os.sep}{stem}.txt"
-    parent = os.path.dirname(normalized)
-    stem, _ = os.path.splitext(os.path.basename(normalized))
-    if os.path.basename(parent).lower() == "images":
-        return os.path.join(os.path.dirname(parent), "labels", stem + ".txt")
-    return os.path.join(parent, stem + ".txt")
-
-
-def label_path_for(image_path: str) -> str:
-    """Public alias of :func:`_label_path` for the training view builder."""
-
-    return _label_path(image_path)
+    return iter_images(directory)
 
 
 def _count_label_file(label_path: str) -> tuple:
@@ -194,28 +143,6 @@ def _count_label_file(label_path: str) -> tuple:
     return len(class_ids), class_ids
 
 
-def _names_from_data(data: dict) -> list[str]:
-    names = data.get("names")
-    if isinstance(names, dict):
-        def sort_key(item):
-            try:
-                return (0, int(item[0]), "")
-            except (TypeError, ValueError):
-                return (1, 0, str(item[0]))
-
-        return [str(value) for _, value in sorted(names.items(), key=sort_key)]
-    if isinstance(names, (list, tuple)):
-        return [str(value) for value in names]
-    return []
-
-
-def _resolve_dir(root: str, value: str) -> str:
-    value = os.path.expanduser(os.path.expandvars(value))
-    if not os.path.isabs(value):
-        value = os.path.join(root, value)
-    return os.path.normpath(value)
-
-
 def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
     data = load_yaml_config(data_yaml)
     if not isinstance(data, dict):
@@ -224,12 +151,7 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
             data_yaml=data_yaml,
             error=f"Failed to parse dataset YAML: {data_yaml}",
         )
-    root_value = data.get("path")
-    root = (
-        _resolve_dir(os.path.dirname(os.path.abspath(data_yaml)), root_value)
-        if isinstance(root_value, str) and root_value.strip()
-        else os.path.dirname(os.path.abspath(data_yaml))
-    )
+    root = resolve_root(data, data_yaml)
     if not os.path.isdir(root):
         return DatasetSnapshot(
             source=data_yaml,
@@ -238,7 +160,7 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
             error=f"Dataset root does not exist: {root}",
         )
 
-    names = _names_from_data(data)
+    names = names_from_data(data)
     split_dirs = _split_dirs_from_data(data, root)
     if not split_dirs:
         return DatasetSnapshot(
@@ -273,7 +195,7 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
             for image_path in _iter_images(directory):
                 split_images += 1
                 object_count, class_ids = _count_label_file(
-                    _label_path(image_path)
+                    label_path_for(image_path)
                 )
                 if object_count < 0:
                     split_missing += 1
@@ -354,29 +276,15 @@ def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:
 
 
 def _split_dirs_from_data(data: dict, root: str) -> dict:
-    split_dirs: dict[str, list[str]] = {}
-    for split in ("train", "val", "test"):
-        value = data.get(split)
-        if not isinstance(value, str) or not value.strip():
-            continue
-        directory = _resolve_dir(root, value)
-        if os.path.isdir(directory):
-            split_dirs.setdefault(split, []).append(directory)
-    images_root = os.path.join(root, "images")
-    if os.path.isdir(images_root):
-        try:
-            entries = sorted(os.listdir(images_root))
-        except OSError:
-            entries = []
-        for entry in entries:
-            directory = os.path.join(images_root, entry)
-            if not os.path.isdir(directory) or entry in split_dirs:
-                continue
-            split_dirs[entry] = [directory]
-        flat = os.path.join(root, "images")
-        if "none" not in split_dirs and next(_iter_images(flat), None):
-            split_dirs["none"] = [flat]
-    return split_dirs
+    """One-element list per split, for the counters below.
+
+    The split/name resolution itself lives in ``services/formats/yolo.py``
+    (P1b); this adapter only keeps the per-split list shape the counting loop
+    uses (historically a split could resolve to several directories).
+    """
+
+    resolved = split_dirs(data, root, flat_images_split="none")
+    return {name: [directory] for name, directory in resolved.items()}
 
 
 def _split_directories_of(snapshot: DatasetSnapshot) -> dict[str, list[str]]:

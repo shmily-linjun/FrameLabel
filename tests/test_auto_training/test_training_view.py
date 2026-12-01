@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from anylabeling.services.training.dataset.io import (
+from anylabeling.services.formats.yaml_io import (
     load_yaml_config,
 )
 from anylabeling.services.training.dataset.readers.yolo import (
