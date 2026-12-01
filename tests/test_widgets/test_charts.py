@@ -1,0 +1,52 @@
+"""Tests for the Qt-free helpers of the shared chart widgets (fork.73).
+
+The widgets themselves are covered through the dialog / dataset-center tests:
+creating bare ``QWidget`` instances in a dedicated pytest module crashes this
+environment at teardown (see ``CODE_STRUCTURE_REPORT.md`` §13.1).
+"""
+
+from anylabeling.views.common.charts import (
+    HEAT_COLORS,
+    SPLIT_COLORS,
+    bar_segments,
+    heat_color,
+    row_height,
+)
+
+
+def test_bar_segments_splits_a_stacked_bar():
+    segments = bar_segments([5, 2, 1], maximum=8, width=80)
+
+    assert len(segments) == 3
+    assert segments[0] == (0, 50.0)
+    assert segments[1] == (50.0, 20.0)
+    assert segments[2] == (70.0, 10.0)
+
+
+def test_bar_segments_drops_zero_and_handles_edge_cases():
+    assert bar_segments([0, 0], 5, 100) == []
+    assert bar_segments([1], 0, 100) == []
+    assert bar_segments([1], 1, 0) == []
+    segments = bar_segments([3, 0, 1], maximum=4, width=40)
+    assert len(segments) == 2
+    assert segments[0] == (0, 30.0)
+    assert segments[1] == (30.0, 10.0)
+
+
+def test_row_height_grows_with_the_row_count():
+    assert row_height(0) == 0
+    assert row_height(1) == 22
+    assert row_height(3) > row_height(2)
+
+
+def test_heat_color_maps_values_to_the_palette():
+    assert heat_color(0, 10).name() == HEAT_COLORS[0].lower()
+    assert heat_color(10, 10).name() == HEAT_COLORS[-1].lower()
+    assert heat_color(5, 10).name() in [
+        color.lower() for color in HEAT_COLORS
+    ]
+
+
+def test_split_palette_covers_the_four_splits():
+    assert len(SPLIT_COLORS) >= 4
+    assert len(set(SPLIT_COLORS)) == len(SPLIT_COLORS)

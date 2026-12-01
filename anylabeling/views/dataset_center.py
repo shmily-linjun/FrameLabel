@@ -31,6 +31,13 @@ from ..services.dataset.registry import (
 )
 from ..services.dataset.repository import DatasetRepository
 from ..services.identity.session import get_operator_service
+from ..services.auto_training.ultralytics.dataset_breakdown import (
+    class_split_grid,
+    rows_from_category_split,
+    split_bar_rows,
+)
+from .common.charts import BarChart
+from .common.view_mode_switch import ViewModeSwitch
 from .labeling.utils.style import (
     get_dialog_style,
     get_ok_btn_style,
@@ -244,10 +251,47 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.tags_table.setHorizontalHeaderLabels(
             [self.tr("Tag"), self.tr("Images"), self.tr("Image share")]
         )
+        # -- distribution tab: class x split, table or chart (fork.73) ------
+        distribution_page = QtWidgets.QWidget(self.detail_tabs)
+        distribution_layout = QtWidgets.QVBoxLayout(distribution_page)
+        distribution_layout.setContentsMargins(0, 4, 0, 0)
+        self.distribution_switch = ViewModeSwitch(
+            distribution_page,
+            labels={"table": self.tr("Table"), "chart": self.tr("Chart")},
+        )
+        switch_row = QtWidgets.QHBoxLayout()
+        switch_row.addWidget(self.distribution_switch)
+        switch_row.addStretch(1)
+        distribution_layout.addLayout(switch_row)
+        self.distribution_table = QtWidgets.QTableWidget(
+            0, 7, distribution_page
+        )
+        self.distribution_table.setHorizontalHeaderLabels(
+            [
+                self.tr("Category"),
+                self.tr("Train"),
+                self.tr("Val"),
+                self.tr("Test"),
+                self.tr("None"),
+                self.tr("Total"),
+                self.tr("Notes"),
+            ]
+        )
+        self.distribution_chart = BarChart(distribution_page)
+        self.distribution_stack = QtWidgets.QStackedWidget(
+            distribution_page
+        )
+        self.distribution_stack.addWidget(self.distribution_table)
+        self.distribution_stack.addWidget(self.distribution_chart)
+        distribution_layout.addWidget(self.distribution_stack, 1)
+        self.distribution_switch.mode_changed.connect(
+            self._on_distribution_mode_changed
+        )
         for table in (
             self.summary_table,
             self.classes_table,
             self.tags_table,
+            self.distribution_table,
         ):
             table.verticalHeader().setVisible(False)
             table.horizontalHeader().setStretchLastSection(True)
@@ -258,6 +302,9 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows
             )
         self.detail_tabs.addTab(self.summary_table, self.tr("Summary"))
+        self.detail_tabs.addTab(
+            distribution_page, self.tr("Distribution")
+        )
         self.detail_tabs.addTab(self.classes_table, self.tr("Classes"))
         self.detail_tabs.addTab(self.tags_table, self.tr("Tags"))
         self.detail_tabs.setCurrentIndex(0)
@@ -439,6 +486,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         try:
             repository = DatasetRepository(database)
             overview = repository.overview()
+            overview["_category_split"] = repository.category_split_counts()
         except DatasetError:
             return None
         finally:
@@ -463,7 +511,12 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.summary_table.setRowCount(0)
         self.classes_table.setRowCount(0)
         self.tags_table.setRowCount(0)
+        self.distribution_table.setRowCount(0)
+        self.distribution_chart.set_data([], [])
         self.note_edit.clear()
+
+    def _on_distribution_mode_changed(self, mode) -> None:
+        self.distribution_stack.setCurrentIndex(0 if mode == "table" else 1)
 
     def _on_selection_changed(self) -> None:
         entries = self._selected_entries()
@@ -542,7 +595,45 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 for row in overview["tags"]
             ],
         )
+        self._fill_distribution(overview, splits)
         self.note_edit.setPlainText(dataset.get("description", ""))
+
+    def _fill_distribution(self, overview, splits) -> None:
+        """Class × split matrix + chart of the selected dataset (fork.73)."""
+
+        rows = rows_from_category_split(
+            overview.get("_category_split", ()),
+            extra_names=[row["name"] for row in overview["categories"]],
+        )
+        totals = {
+            split: {
+                "images": int(splits.get(split) or 0),
+                "objects": sum(
+                    row.value(split, "objects") for row in rows
+                ),
+            }
+            for split in ("train", "val", "test", "none")
+        }
+        grid = class_split_grid(
+            rows, totals, "objects", total_label=self.tr("Total")
+        )
+        body = []
+        for name, values, total, warnings in grid.rows:
+            body.append([name] + list(values) + [total, ""])
+        if grid.footer is not None:
+            label, cells = grid.footer
+            body.append([label] + list(cells))
+        self._set_rows(self.distribution_table, body)
+        self.distribution_chart.set_data(
+            split_bar_rows(rows, "objects"),
+            legend=(
+                self.tr("Train"),
+                self.tr("Val"),
+                self.tr("Test"),
+                self.tr("None"),
+            ),
+            normalized=True,
+        )
 
     # -- login helpers -----------------------------------------------------
     def _operator(self):

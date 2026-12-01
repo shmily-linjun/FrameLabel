@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QSizePolicy,
     QFrame,
+    QStackedWidget,
 )
 
 from anylabeling.views.labeling.logger import logger
@@ -44,9 +45,11 @@ from anylabeling.services.auto_training.ultralytics.config import *
 from anylabeling.services.auto_training.ultralytics.dataset_breakdown import (
     class_split_grid,
     class_tag_grid,
+    heatmap_model,
     objectless_row,
     rows_from_snapshot,
     rows_from_tag_split,
+    split_bar_rows,
     tag_split_grid,
 )
 from anylabeling.views.labeling.utils.dataset_statistics import (
@@ -86,6 +89,8 @@ from anylabeling.services.auto_training.ultralytics.training_view import (
 from anylabeling.services.auto_training.ultralytics.validators import (
     validate_basic_config,
 )
+from anylabeling.views.common.charts import BarChart, HeatmapChart
+from anylabeling.views.common.view_mode_switch import ViewModeSwitch
 from anylabeling.views.file_dialogs import choose_directory, choose_open_file
 
 #: Split key -> translatable column title.
@@ -1020,6 +1025,22 @@ class UltralyticsDialog(QDialog):
             rows, totals, metric, total_label=self.tr("Total")
         )
         self._render_grid(self.class_matrix_table, grid, self.tr("Class"))
+        chart_metric = metric if metric in ("objects", "images") else "images"
+        self.class_matrix_chart.set_data(
+            split_bar_rows(rows, chart_metric),
+            legend=(
+                self.tr("Train"),
+                self.tr("Val"),
+                self.tr("Test"),
+                self.tr("None"),
+            ),
+            normalized=True,
+        )
+
+    def on_view_mode_changed(self, stack, mode):
+        """Switch a table/chart page (fork.73)."""
+
+        stack.setCurrentIndex(0 if mode == "table" else 1)
 
     def _split_totals(self, snapshot):
         """``split -> {"images", "objects"}`` from the dataset snapshot."""
@@ -1127,6 +1148,16 @@ class UltralyticsDialog(QDialog):
         metric = self.tag_metric_combo.currentData() or "images"
         grid = tag_split_grid(rows, self._split_totals(snapshot), metric)
         self._render_grid(self.tag_matrix_table, grid, self.tr("Tag"))
+        self.tag_matrix_chart.set_data(
+            split_bar_rows(rows, "images"),
+            legend=(
+                self.tr("Train"),
+                self.tr("Val"),
+                self.tr("Test"),
+                self.tr("None"),
+            ),
+            normalized=True,
+        )
 
     def on_tag_metric_changed(self, _index=None):
         if self.dataset_snapshot is None:
@@ -1224,6 +1255,29 @@ class UltralyticsDialog(QDialog):
             tag_order=shown,
         )
         self._render_category_tag_grid(grid, transpose, hidden)
+        heat_classes, heat_tags, heat_cells = heatmap_model(
+            rows,
+            [
+                category.name
+                for category in (snapshot.categories if snapshot else ())
+            ],
+            shown,
+            background=background,
+            background_label=self.tr(OBJECTLESS_ROW_LABEL),
+        )
+        if transpose:
+            self.category_tag_chart.set_data(
+                heat_tags,
+                heat_classes,
+                {
+                    (tag, name): value
+                    for (name, tag), value in heat_cells.items()
+                },
+            )
+        else:
+            self.category_tag_chart.set_data(
+                heat_classes, heat_tags, heat_cells
+            )
 
     def _render_category_tag_grid(self, grid, transpose, hidden):
         first = self.tr("Tag") if transpose else self.tr("Class")
@@ -1546,7 +1600,20 @@ class UltralyticsDialog(QDialog):
         )
         classes_layout.addWidget(self.class_matrix_hint)
         self.class_matrix_table = CustomTable()
-        classes_layout.addWidget(self.class_matrix_table)
+        self.class_matrix_chart = BarChart()
+        self.class_matrix_stack = QStackedWidget()
+        self.class_matrix_stack.addWidget(self.class_matrix_table)
+        self.class_matrix_stack.addWidget(self.class_matrix_chart)
+        self.class_view_switch = ViewModeSwitch(
+            labels={"table": self.tr("Table"), "chart": self.tr("Chart")}
+        )
+        self.class_view_switch.mode_changed.connect(
+            lambda mode: self.on_view_mode_changed(
+                self.class_matrix_stack, mode
+            )
+        )
+        class_bar.addWidget(self.class_view_switch)
+        classes_layout.addWidget(self.class_matrix_stack)
 
         # --- split x tag matrix (fork.68, database view) --------------
         tags_page = QWidget()
@@ -1576,7 +1643,20 @@ class UltralyticsDialog(QDialog):
         )
         tags_layout.addWidget(self.tags_source_label)
         self.tag_matrix_table = CustomTable()
-        tags_layout.addWidget(self.tag_matrix_table)
+        self.tag_matrix_chart = BarChart()
+        self.tag_matrix_stack = QStackedWidget()
+        self.tag_matrix_stack.addWidget(self.tag_matrix_table)
+        self.tag_matrix_stack.addWidget(self.tag_matrix_chart)
+        self.tag_view_switch = ViewModeSwitch(
+            labels={"table": self.tr("Table"), "chart": self.tr("Chart")}
+        )
+        self.tag_view_switch.mode_changed.connect(
+            lambda mode: self.on_view_mode_changed(
+                self.tag_matrix_stack, mode
+            )
+        )
+        tag_bar.addWidget(self.tag_view_switch)
+        tags_layout.addWidget(self.tag_matrix_stack)
 
         # --- class x tag co-occurrence (fork.69, database only) -------
         category_tag_page = QWidget()
@@ -1622,7 +1702,20 @@ class UltralyticsDialog(QDialog):
         )
         category_tag_layout.addWidget(self.category_tag_source_label)
         self.category_tag_table = CustomTable()
-        category_tag_layout.addWidget(self.category_tag_table)
+        self.category_tag_chart = HeatmapChart()
+        self.category_tag_stack = QStackedWidget()
+        self.category_tag_stack.addWidget(self.category_tag_table)
+        self.category_tag_stack.addWidget(self.category_tag_chart)
+        self.category_tag_view_switch = ViewModeSwitch(
+            labels={"table": self.tr("Table"), "chart": self.tr("Chart")}
+        )
+        self.category_tag_view_switch.mode_changed.connect(
+            lambda mode: self.on_view_mode_changed(
+                self.category_tag_stack, mode
+            )
+        )
+        category_tag_bar.addWidget(self.category_tag_view_switch)
+        category_tag_layout.addWidget(self.category_tag_stack)
 
         # --- class mapping -------------------------------------------
         mapping_page = QWidget()

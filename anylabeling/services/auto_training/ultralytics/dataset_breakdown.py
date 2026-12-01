@@ -409,6 +409,52 @@ def class_tag_grid(
     return Grid(headers=headers, rows=rendered, footer=footer)
 
 
+def split_bar_rows(rows, metric: str = "objects", splits=SPLITS) -> list:
+    """Chart model for a split grid: ``[(label, [(split, value)])]``.
+
+    The chart shows one horizontal stacked bar per class/tag; ``metric`` is
+    ``objects`` or ``images`` (shares are a table-only view).
+    """
+
+    base = "images" if metric not in ("objects", "images") else metric
+    return [
+        (row.name, [(split, row.value(split, base)) for split in splits])
+        for row in rows
+    ]
+
+
+def heatmap_model(
+    rows,
+    class_order,
+    tag_order,
+    background=None,
+    background_label: str = "",
+):
+    """Cells of a class × tag heat map: ``(classes, tags, {(class, tag): n})``.
+
+    ``rows`` are repository rows ``{"name", "tag", "image_count"}``; classes and
+    tags keep the order the caller passes so the chart matches the table.
+    ``background`` (per tag, images without any object) becomes one extra class
+    row when ``background_label`` is set (fork.71/73).
+    """
+
+    classes = [str(name) for name in class_order or ()]
+    tags = [str(tag) for tag in tag_order or ()]
+    cells = {}
+    for row in rows or ():
+        key = (str(row["name"]), str(row["tag"]))
+        cells[key] = cells.get(key, 0) + int(row.get("image_count") or 0)
+    for tag, value in (background or {}).items():
+        value = int(value or 0)
+        if value > 0 and background_label:
+            cells[(background_label, str(tag))] = value
+    if background_label and any(
+        cells.get((background_label, tag), 0) for tag in tags
+    ):
+        classes.append(background_label)
+    return classes, tags, cells
+
+
 def _percent(value: int, total: int) -> str:
     if not total:
         return "-"

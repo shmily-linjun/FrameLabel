@@ -6,6 +6,71 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.73 — 2026-12-01
+
+### 1. 需求
+
+1. 数据集中心的明细信息不如训练窗口详细（缺“划分”维度）；
+2. 全是表格看久了疲劳，希望把 3 列的小表做成图表。
+
+### 2. 分析与决定（与用户确认 A/C/B）
+
+- 中心补 **划分维度**（划分汇总 + 类别 × 划分），不做成训练窗口的完整克隆；
+- **图表与训练窗口同批做**，共用一个组件；
+- 采用 **表格/图表切换**，图表不替代表格（精确取数仍靠表格）；
+- 技术：项目无 matplotlib / QtCharts，用 **QPainter 自绘**，不引入新依赖。
+
+### 3. 实现
+
+- 新增 `anylabeling/views/common/charts.py`：
+  - `BarChart`：横向堆叠条（可 100% 归一化），带图例与行尾数值；
+  - `HeatmapChart`：类别 × 标签共现热力图（5 级色阶，格内数字）；
+  - 纯函数 `bar_segments()` / `row_height()` / `heat_color()` 便于单测。
+- 新增 `anylabeling/views/common/view_mode_switch.py`：`表格 | 图表` 分段控件
+  （`mode_changed` 信号）。
+- 数据集中心：明细新增 **“分布”** 页（类别 × 划分，7 列 + 合计行），
+  顶部表格/图表切换；`_load_overview()` 额外读取 `category_split_counts()`，
+  复用 `class_split_grid()` 渲染，图表用 100% 堆叠条。
+- 训练窗口：类别分布、标签分布、类别 × 标签三页各加切换；类别/标签用堆叠条，
+  类别 × 标签用热力图（含 `(无对象图)` 行）。
+- 补 6 条中文译文。
+
+### 4. 行为与兼容性
+
+- 图表只做“形状”，不改任何统计口径；表格仍是唯一精确来源；
+- 中心“分布”页与训练窗口的类别矩阵使用同一 `class_split_grid()`，数字一致；
+- 新增两个共用模块，数据集中心与训练窗口都依赖 `views/common/`（无循环导入）。
+
+### 5. 涉及文件
+
+- 新增 `views/common/charts.py`、`views/common/view_mode_switch.py`、
+  `tests/test_widgets/test_charts.py`
+- 修改 `views/dataset_center.py`、`views/training/ultralytics_dialog.py`、
+  `services/auto_training/ultralytics/dataset_breakdown.py`（`split_bar_rows()`、
+  `heatmap_model()`）
+- 测试：`test_dataset_center.py`（分布页 + 切换 + 图表数据）、
+  `test_dialog.py`（图表数据 + 切换）、`test_charts.py`（纯函数）
+- 版本/翻译/文档：`app_info.py`、`CHANGELOG-fork.md`、设计书 v1.47、结构报告
+
+### 6. 验证
+
+- `test_charts.py`：**5 passed**（纯函数）
+- `test_widgets + test_auto_training + test_dataset_db + test_i18n`：
+  **343 passed / 4 failed**（3 条既有基线 + `test_brightness_contrast_updates_are_throttled`
+  计时抖动；后者已在未改动的 HEAD 上用 `git stash` 复现）
+- 离屏渲染：数据中心“分布”页切换后栈页 0↔1，图表按类别出条（三伤基本在 train、
+  不确定缺陷类别在 val/test）；训练窗口 `class_view_switch` 同样生效
+- `.ts` 2950 条，zh/en 0 未翻译
+- **未执行**：真实桌面拖拽窗口、切换页签的体验确认
+
+### 7. 已知限制
+
+- 图表没有悬停提示/缩放交互，数值读行尾或切回表格；
+- 热力图固定取标签前 30（与表格一致），类别很多时格内数字会拥挤；
+- 图表按当前页签数据即时重绘，不做缓存；
+- 独立的“裸 QWidget”pytest 模块在本环境退出时会崩溃，因此图表控件通过
+  对话框/数据中心的集成用例覆盖，纯函数单独成文件。
+
 ## 4.3.2+fork.72 — 2026-12-01
 
 ### 1. 问题

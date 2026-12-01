@@ -1018,6 +1018,22 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         )
         assert "Dataset database" in dialog.category_tag_source_label.text()
         assert dialog.category_tag_table.rowCount() == 1
+
+        # fork.73: the chart view mirrors the table data and switches the stack
+        assert dialog.class_matrix_stack.currentIndex() == 0
+        chart = dialog.class_matrix_chart
+        assert [row[0] for row in chart._rows] == [
+            "bolt",
+            "nut",
+            "scratch",
+        ]
+        assert chart._rows[0][1][0][0] == "train"
+        dialog.class_view_switch.set_mode("chart")
+        app.processEvents()
+        assert dialog.class_matrix_stack.currentIndex() == 1
+        dialog.class_view_switch.set_mode("table")
+        app.processEvents()
+        assert dialog.class_matrix_stack.currentIndex() == 0
     finally:
         dialog.close()
         host.close()

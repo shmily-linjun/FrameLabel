@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtWidgets  # noqa: E402
 
+from anylabeling.services.dataset.codec import ImageAnnotation  # noqa: E402
 from anylabeling.services.dataset.connection import DatasetDatabase  # noqa: E402
 from anylabeling.services.dataset.registry import RegistryStore  # noqa: E402
 from anylabeling.services.dataset.repository import DatasetRepository  # noqa: E402
@@ -28,7 +29,27 @@ def window(app, tmp_path):
         dataset_root / "xanylabeling.db", name="Demo"
     )
     repository = DatasetRepository(database)
-    repository.add_image("images/a.jpg", split="train")
+    image_id = repository.add_image("images/a.jpg", split="train")
+    repository.save_annotation(
+        image_id,
+        ImageAnnotation(
+            shapes=[
+                {
+                    "label": "bolt",
+                    "score": None,
+                    "points": [[1.0, 1.0], [5.0, 1.0], [5.0, 5.0]],
+                    "group_id": None,
+                    "difficult": False,
+                    "shape_type": "polygon",
+                    "flags": {},
+                    "attributes": {},
+                    "kie_linking": [],
+                    "shape_id": "s1",
+                    "review_status": "pending",
+                }
+            ]
+        ),
+    )
     database.close()
 
     app_db = str(tmp_path / "platform.db")
@@ -50,15 +71,23 @@ def test_lists_dataset_and_shows_overview(window):
     assert center.table.rowCount() == 1
     assert center.table.item(0, 1).text() == "Demo"
     assert center.table.item(0, 2).text() == "1"
-    assert center.detail_tabs.count() == 3
+    assert center.detail_tabs.count() == 4
     assert center.detail_tabs.tabText(0) == "Summary"
-    assert center.detail_tabs.tabText(1) == "Classes"
-    assert center.detail_tabs.tabText(2) == "Tags"
+    assert center.detail_tabs.tabText(1) == "Distribution"
+    assert center.detail_tabs.tabText(2) == "Classes"
+    assert center.detail_tabs.tabText(3) == "Tags"
     assert center.summary_table.rowCount() == 9
     assert center.summary_table.item(0, 0).text() == "Images"
     assert center.summary_table.item(0, 1).text() == "1"
     assert center.classes_table.columnCount() == 5
     assert center.tags_table.columnCount() == 3
+    # fork.73: the distribution tab shows the class × split matrix and a chart
+    assert center.detail_tabs.count() == 4
+    assert center.distribution_table.rowCount() == 2
+    assert center.distribution_stack.currentIndex() == 0
+    assert center.distribution_chart._rows
+    center.distribution_switch.set_mode("chart")
+    assert center.distribution_stack.currentIndex() == 1
     assert "Demo" in center.overview_hint.text()
 
 
