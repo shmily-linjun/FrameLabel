@@ -6,6 +6,53 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.78 — 2026-12-01
+
+### 1. 需求
+
+模型切换慢。已与用户确认按 **C1（校验缓存）→ B（首次运行才加载）→ A（语言编码器
+延迟加载）** 的顺序推进；本批只做 C1，不改其他加载路径。
+
+### 2. 问题（代码事实）
+
+`Model.get_model_abs_path()` 对**已存在**的 `.onnx` 每次都调用 `safe_check_model()`，
+后者起子进程跑 `onnx.checker.check_model()`（读整个文件，60s 超时）。SAM3 三个图合计
+约 3.2GB，因此**每次切换模型都重复读一遍 3.2GB 磁盘**。
+
+### 3. 实现
+
+- 校验结果缓存到模型文件旁的 `<模型文件>.validated`，内容为 `size:mtime_ns`；
+- `safe_check_model()` 命中缓存直接返回，不再起子进程；文件大小或 mtime 变化即失效；
+- 校验失败**不写**标记（下次仍会重校）；提供 `use_cache=False` 强制校验；
+- 删除校验失败的模型文件时一并清掉标记；
+- 标记写入失败（只读目录等）只记 debug 日志，不影响加载。
+
+### 4. 行为与兼容性
+
+- 校验语义不变：文件一旦变化仍会完整校验；
+- 不改变下载、加载、卸载流程，不改变内存占用；
+- 新增 6 个函数级接口（`is_validation_cached()`、`clear_validation_marker()` 等）。
+
+### 5. 涉及文件
+
+- `anylabeling/services/auto_labeling/model.py`
+- 测试：新增 `tests/test_auto_labeling/test_model_validation_cache.py`（6 条）
+- 版本/文档：`app_info.py`、`CHANGELOG-fork.md`、设计书 v1.52、结构报告
+
+### 6. 验证
+
+- `test_model_validation_cache.py` **6 passed**
+- `tests/test_auto_labeling + tests/test_i18n`：**98 passed / 3 failed**；3 条失败
+  为既有环境问题（符号链接需管理员权限、remote_server 目录权限），已用 `git stash`
+  在未改动的 HEAD 上复现
+- **未执行**：真实大模型（SAM3 1.7GB）切换耗时的前后对比测量
+
+### 7. 已知限制
+
+- 缓存只按“大小 + mtime”判断；若文件被**同大小且 mtime 相同**的内容替换，会漏检
+  （概率极低，可在需要时 `use_cache=False` 或删 `.validated`）；
+- 老版本下载的模型没有标记文件，第一次加载仍会完整校验一次（之后才会命中）。
+
 ## 4.3.2+fork.77 — 2026-12-01
 
 ### 1. 需求

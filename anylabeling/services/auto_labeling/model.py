@@ -66,8 +66,66 @@ def _check_model_worker(model_path):
         sys.exit(1)
 
 
-def safe_check_model(model_path, timeout=60):
-    """Safely check model integrity in subprocess to prevent crashes."""
+def _validation_marker_path(model_path):
+    return model_path + ".validated"
+
+
+def _file_stamp(model_path):
+    """Identity of a file: size + modification time (fork.78)."""
+
+    stat = os.stat(model_path)
+    return f"{stat.st_size}:{stat.st_mtime_ns}"
+
+
+def _read_validation_marker(model_path):
+    try:
+        with open(
+            _validation_marker_path(model_path), encoding="utf-8"
+        ) as handle:
+            return handle.read().strip()
+    except OSError:
+        return None
+
+
+def _write_validation_marker(model_path):
+    marker = _validation_marker_path(model_path)
+    temporary = marker + ".tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(_file_stamp(model_path))
+        os.replace(temporary, marker)
+    except OSError as error:  # noqa: BLE001 - the cache is best effort
+        logger.debug(f"Could not write validation marker {marker}: {error}")
+        try:
+            os.remove(temporary)
+        except OSError:
+            pass
+
+
+def clear_validation_marker(model_path):
+    """Forget the cached validation of ``model_path`` (fork.78)."""
+
+    try:
+        os.remove(_validation_marker_path(model_path))
+    except OSError:
+        pass
+
+
+def is_validation_cached(model_path):
+    """Whether the on-disk file still matches the cached validation."""
+
+    if not os.path.isfile(model_path):
+        return False
+    cached = _read_validation_marker(model_path)
+    if not cached:
+        return False
+    try:
+        return cached == _file_stamp(model_path)
+    except OSError:
+        return False
+
+
+def _run_check_subprocess(model_path, timeout):
     ctx = multiprocessing.get_context("spawn")
     p = ctx.Process(target=_check_model_worker, args=(model_path,))
     p.start()
@@ -90,6 +148,26 @@ def safe_check_model(model_path, timeout=60):
             f"Model check failed with exit code {p.exitcode} for {model_path}"
         )
         return False
+
+
+def safe_check_model(model_path, timeout=60, use_cache=True):
+    """Safely check model integrity in subprocess to prevent crashes.
+
+    The check reads the whole file (SAM3's three graphs total ~3.2 GB), so a
+    successful result is cached next to the model as ``<file>.validated``
+    holding ``size:mtime_ns``.  Any change to the file invalidates the cache
+    (fork.78); pass ``use_cache=False`` to force a check.
+    """
+
+    if use_cache and is_validation_cached(model_path):
+        logger.info(f"Model check cached: {model_path}")
+        return True
+    valid = _run_check_subprocess(model_path, timeout)
+    if valid:
+        _write_validation_marker(model_path)
+    else:
+        clear_validation_marker(model_path)
+    return valid
 
 
 class Model(QObject):
@@ -366,6 +444,7 @@ class Model(QObject):
                         model_abs_path, model_directory
                     )
                     os.remove(model_abs_path)
+                    clear_validation_marker(model_abs_path)
                     logger.info(
                         f"Model file {model_abs_path} deleted successfully"
                     )
