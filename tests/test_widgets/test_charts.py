@@ -9,6 +9,7 @@ from anylabeling.views.common.charts import (
     HEAT_COLORS,
     SPLIT_COLORS,
     bar_segments,
+    donut_angles,
     heat_color,
     row_height,
 )
@@ -50,3 +51,19 @@ def test_heat_color_maps_values_to_the_palette():
 def test_split_palette_covers_the_four_splits():
     assert len(SPLIT_COLORS) >= 4
     assert len(set(SPLIT_COLORS)) == len(SPLIT_COLORS)
+
+def test_donut_angles_cover_the_ring_clockwise_from_the_top():
+    angles = donut_angles([2, 1, 1])
+
+    assert len(angles) == 3
+    assert angles[0] == (90.0, 180.0)
+    assert angles[1] == (270.0, 90.0)
+    assert angles[2] == (180.0, 90.0)
+    assert abs(sum(span for _start, span in angles) - 360.0) < 1e-6
+
+
+def test_donut_angles_handle_empty_and_zero_totals():
+    assert donut_angles([0, 0]) == [(90.0, 0.0), (90.0, 0.0)]
+    angles = donut_angles([3, 0, 1])
+    assert angles[1] == (180.0, 0.0)
+    assert angles[0][1] + angles[2][1] == 360.0

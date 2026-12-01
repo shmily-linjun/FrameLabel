@@ -77,6 +77,11 @@ class DatasetChip(QtWidgets.QToolButton):
                 self.tr("Current dataset: %s") % self._root
             )
         self._apply_style()
+        # The host sized the chip while it still said "No dataset"; without
+        # this the long name is painted into the old narrow rect and Qt elides
+        # it in the middle ("…cal)") — fork.76.
+        self.updateGeometry()
+        self.adjustSize()
 
     def sizeHint(self):  # noqa: N802 - Qt naming
         """Preferred width from the *full* name, not the elided text.
@@ -108,12 +113,31 @@ class DatasetChip(QtWidgets.QToolButton):
         if self._full_text:
             self._apply_elided_text(self.width())
 
+    def paintEvent(self, event):  # noqa: N802 - Qt naming
+        """Guarantee the painted text fits, whatever width the host gave us.
+
+        ``QToolButton`` has no public elide mode: when the text does not fit it
+        is elided **in the middle** by the style (the ``…cal)`` report).  When
+        the host never resized the chip after ``set_dataset`` (fork.76), the
+        paint-time sync below is what keeps the label readable.
+        """
+
+        if self._full_text:
+            self._sync_text_to_width(self.width())
+        super().paintEvent(event)
+
     def _preferred_width(self) -> int:
         """Width the chip would like to have, capped by ``MAX_TEXT_WIDTH``."""
 
         return MAX_TEXT_WIDTH
 
     def _apply_elided_text(self, available: int) -> None:
+        self._sync_text_to_width(available)
+        self.setToolTip(
+            self.tr("Current dataset: %s") % (self._root or "")
+        )
+
+    def _sync_text_to_width(self, available: int) -> None:
         template = self.tr("Dataset: %s")
         metrics = self.fontMetrics()
         prefix_width = metrics.horizontalAdvance(template % "")
@@ -123,10 +147,9 @@ class DatasetChip(QtWidgets.QToolButton):
             QtCore.Qt.TextElideMode.ElideRight,
             budget,
         )
-        self.setText(template % shown)
-        self.setToolTip(
-            self.tr("Current dataset: %s") % (self._root or "")
-        )
+        text = template % shown
+        if text != self.text():
+            self.setText(text)
 
     def _apply_style(self) -> None:
         theme = get_theme()

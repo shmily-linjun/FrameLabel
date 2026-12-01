@@ -365,6 +365,12 @@ class MainWindow(FramelessWindow):
         if not name:
             name = os.path.basename(root.rstrip("/\\")) or root
         chip.set_dataset(name, root)
+        # The chip resized itself; re-centre it so the longer label is not
+        # squeezed against the window buttons (fork.76).
+        title_bar = getattr(self, "title_bar", None)
+        position = getattr(title_bar, "_position_center_widget", None)
+        if callable(position):
+            position()
 
     # -- toolbar docking ---------------------------------------------------
     def _install_toolbar(self):

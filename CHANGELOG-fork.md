@@ -6,6 +6,55 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.76 — 2026-12-01
+
+### 1. 问题
+
+1. 数据集中心“概览”的图表希望改成**环形图**：圆心放总量，圆环按 train/val/test/none 分段；
+2. 标题栏数据集名仍显示 `数据集: …cal)`（第三次反馈）。
+
+### 2. 根因（标题栏）
+
+用离屏探针复现：宿主在 chip 还显示 `No dataset` 时就 `adjustSize()` 定宽 **153 px**；
+`set_dataset()` 只改文本、**没有重新调整尺寸**，长名称被画进旧窄框，`QToolButton`
+再用自己的**中间省略**补上，于是成了 `…cal)`。前两次修的是“省略算法”，没修“谁负责
+重新定宽”。
+
+### 3. 实现
+
+- `DatasetChip.set_dataset()`：更新文本后 `updateGeometry()` + `adjustSize()`；
+  `MainWindow._update_dataset_chip()` 之后再让标题栏重新居中；
+- `DatasetChip.paintEvent()`：按当前宽度同步一次文本，作为宿主忘记重排时的兜底；
+- 新增 `DonutChart`（`views/common/charts.py`）：圆环按数值分角度、圆心显示总数与
+  单位、右侧图例“名称 数量 (百分比)”；纯函数 `donut_angles()` 单独可测；
+- 数据中心“概览”的图表由条形图换成 `DonutChart`（圆心 = 图片总数）。
+
+### 4. 行为与兼容性
+
+- 标题栏 chip 宽度始终等于“名字需要的宽度（≤460 px）”，省略只由实际宽度决定；
+- 概览表格仍保留（切换按钮不变），环形图只替换图表视图；
+- 环形图没有新增依赖，仍是 QPainter 自绘。
+
+### 5. 涉及文件
+
+- `anylabeling/views/labeling/widgets/dataset_chip.py`、`views/mainwindow.py`、
+  `views/common/charts.py`、`views/dataset_center.py`
+- 测试：`test_dataset_chip.py`（新增“宿主未重排时也要能变宽”用例）、
+  `test_charts.py`（`donut_angles` 2 条）、`test_dataset_center.py`（环形图数据）
+- 翻译/文档/版本：`.ts/.qm`、设计书 v1.50、结构报告、`app_info.py`
+
+### 6. 验证
+
+- `test_dataset_chip.py` **7 passed**；`test_charts.py` **7 passed**；
+  `test_dataset_center.py` **6 passed**
+- `test_i18n + test_widgets + test_auto_training + test_dataset_db`：见本轮统一回归
+- **未执行**：真实桌面确认标题栏与环形图的实际观感
+
+### 7. 已知限制
+
+- 环形图在分类很多（>6）时图例会和圆环争空间，需滚动或改用表格；
+- 名称极长（>460 px）时 chip 仍会按 460 px 省略，完整名称看 tooltip。
+
 ## 4.3.2+fork.75 — 2026-12-01
 
 ### 1. 需求

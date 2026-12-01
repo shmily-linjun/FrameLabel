@@ -36,7 +36,7 @@ from ..services.auto_training.ultralytics.dataset_breakdown import (
     rows_from_category_split,
     split_bar_rows,
 )
-from .common.charts import BarChart
+from .common.charts import BarChart, DonutChart
 from .common.elide_delegate import ElideMiddleDelegate
 from .common.view_mode_switch import ViewModeSwitch
 from .labeling.utils.style import (
@@ -263,7 +263,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         summary_row.addWidget(self.summary_switch)
         summary_row.addStretch(1)
         summary_layout.addLayout(summary_row)
-        self.summary_chart = BarChart(summary_page)
+        self.summary_chart = DonutChart(summary_page)
         self.summary_stack = QtWidgets.QStackedWidget(summary_page)
         self.summary_stack.addWidget(self.summary_table)
         self.summary_stack.addWidget(self.summary_chart)
@@ -546,7 +546,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
     def _clear_overview(self, hint: str) -> None:
         self.overview_hint.setText(hint)
         self.summary_table.setRowCount(0)
-        self.summary_chart.set_data([], [])
+        self.summary_chart.set_data([], total=0)
         self.classes_table.setRowCount(0)
         self.tags_table.setRowCount(0)
         self.distribution_table.setRowCount(0)
@@ -612,16 +612,13 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self._set_rows(self.summary_table, rows)
         self.summary_chart.set_data(
             [
-                (
-                    self.tr("Train"),
-                    [(self.tr("Images"), splits["train"])],
-                ),
-                (self.tr("Val"), [(self.tr("Images"), splits["val"])]),
-                (self.tr("Test"), [(self.tr("Images"), splits["test"])]),
-                (self.tr("None"), [(self.tr("Images"), splits["none"])]),
+                (self.tr("Train"), splits["train"]),
+                (self.tr("Val"), splits["val"]),
+                (self.tr("Test"), splits["test"]),
+                (self.tr("None"), splits["none"]),
             ],
-            legend=(),
-            normalized=False,
+            center_label=self.tr("Images"),
+            total=totals["images"],
         )
 
         def object_share(count: int) -> str:

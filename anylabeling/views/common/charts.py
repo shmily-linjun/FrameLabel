@@ -348,6 +348,156 @@ class HeatmapChart(QtWidgets.QWidget):
             y += cell_height + 2
 
 
+def donut_angles(values) -> list:
+    """``(start_deg, span_deg)`` of each ring segment, clockwise from 12 o'clock.
+
+    Qt measures arcs counter-clockwise from 3 o'clock, so the segments are
+    returned in Qt's own convention (16th of a degree is left to the painter).
+    Zero or negative values get a zero span, which keeps the legend order.
+    """
+
+    total = sum(value for value in values if value > 0)
+    if total <= 0:
+        return [(90.0, 0.0) for _ in values]
+    angles = []
+    start = 90.0
+    for value in values:
+        span = 360.0 * max(value, 0) / total
+        angles.append((start % 360.0, span))
+        start -= span
+    return angles
+
+
+class DonutChart(QtWidgets.QWidget):
+    """Ring chart: the total sits in the middle, one ring segment per row."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._rows = []
+        self._total = 0
+        self._center_label = ""
+        self.setMinimumHeight(140)
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Expanding,
+        )
+
+    def set_data(self, rows, center_label="", total=None):
+        self._rows = [
+            (str(label), int(value)) for label, value in (rows or ())
+        ]
+        self._total = (
+            int(total)
+            if total is not None
+            else sum(value for _label, value in self._rows)
+        )
+        self._center_label = str(center_label or "")
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt API
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        theme = get_theme()
+        painter.fillRect(self.rect(), QtGui.QColor(theme["surface"]))
+        if not self._rows or self._total <= 0:
+            painter.setPen(QtGui.QColor(theme["text_secondary"]))
+            painter.drawText(
+                self.rect(),
+                int(QtCore.Qt.AlignmentFlag.AlignCenter),
+                self.tr("No data to plot"),
+            )
+            return
+
+        legend_width = min(260, max(140, self.width() // 2))
+        size = min(
+            self.height() - 2 * PADDING,
+            self.width() - legend_width - 2 * PADDING,
+        )
+        size = max(size, 60)
+        ring = QtCore.QRectF(
+            PADDING,
+            (self.height() - size) / 2.0,
+            size,
+            size,
+        )
+        thickness = max(12.0, size * 0.26)
+        inner = ring.adjusted(
+            thickness, thickness, -thickness, -thickness
+        )
+        outer_path = QtGui.QPainterPath()
+        outer_path.addEllipse(ring)
+        inner_path = QtGui.QPainterPath()
+        inner_path.addEllipse(inner)
+        ring_path = outer_path.subtracted(inner_path)
+
+        angles = donut_angles([value for _label, value in self._rows])
+        for index, ((_label, value), (start, span)) in enumerate(
+            zip(self._rows, angles)
+        ):
+            if value <= 0 or span <= 0:
+                continue
+            color = QtGui.QColor(SPLIT_COLORS[index % len(SPLIT_COLORS)])
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            pie = QtGui.QPainterPath()
+            pie.moveTo(ring.center())
+            pie.arcTo(ring, start, -span)
+            pie.closeSubpath()
+            painter.drawPath(pie.intersected(ring_path))
+
+        # centre: total + label
+        painter.setPen(QtGui.QColor(theme["text"]))
+        font = self.font()
+        font.setPointSize(max(12, int(size * 0.11)))
+        painter.setFont(font)
+        painter.drawText(
+            inner,
+            int(QtCore.Qt.AlignmentFlag.AlignCenter),
+            str(self._total),
+        )
+        if self._center_label:
+            painter.setPen(QtGui.QColor(theme["text_secondary"]))
+            label_font = self.font()
+            label_font.setPointSize(max(8, int(size * 0.05)))
+            painter.setFont(label_font)
+            painter.drawText(
+                QtCore.QRectF(
+                    inner.left(),
+                    inner.center().y() + size * 0.08,
+                    inner.width(),
+                    inner.height() / 2.0,
+                ),
+                int(QtCore.Qt.AlignmentFlag.AlignHCenter),
+                self._center_label,
+            )
+
+        # legend with count + share
+        metrics = self.fontMetrics()
+        row_height = max(18, metrics.height() + 4)
+        y = max(PADDING, (self.height() - row_height * len(self._rows)) / 2)
+        x = PADDING + size + PADDING
+        for index, (label, value) in enumerate(self._rows):
+            color = QtGui.QColor(SPLIT_COLORS[index % len(SPLIT_COLORS)])
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRoundedRect(
+                QtCore.QRectF(x, y + row_height / 2 - 5, 10, 10), 2, 2
+            )
+            share = value * 100.0 / self._total if self._total else 0.0
+            painter.setPen(QtGui.QColor(theme["text"]))
+            painter.drawText(
+                QtCore.QRectF(
+                    x + 16, y, legend_width - 20, row_height
+                ),
+                int(
+                    QtCore.Qt.AlignmentFlag.AlignLeft
+                    | QtCore.Qt.AlignmentFlag.AlignVCenter
+                ),
+                "%s  %d (%.1f%%)" % (label, value, share),
+            )
+            y += row_height
+
+
 def rows_or_empty(rows):
     """Iterate ``rows`` defensively (``None`` behaves like an empty list)."""
 

@@ -141,6 +141,28 @@ def test_very_long_dataset_name_still_fits_the_chip_width(app):
         chip.deleteLater()
 
 
+def test_chip_grows_after_set_dataset_without_a_host_relayout(app):
+    """fork.76: the host sizes the chip for "No dataset"; the long name must
+    still widen it instead of being middle-elided by QToolButton."""
+
+    chip = DatasetChip(registry_provider=lambda: _registry([]))
+    name = "螺丝表面缺陷检测(local)"
+    try:
+        chip.show()
+        chip.adjustSize()
+        app.processEvents()
+        narrow = chip.width()
+
+        chip.set_dataset(name, "E:/data/local")
+        app.processEvents()
+
+        assert chip.width() > narrow
+        assert chip.text() == "Dataset: " + name
+        assert "…" not in chip.text()
+    finally:
+        chip.close()
+
+
 def test_chip_reelides_when_the_title_bar_gives_it_less_room(app):
     """fork.74: elision follows the real width and keeps the beginning."""
 

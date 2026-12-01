@@ -97,6 +97,8 @@ def test_lists_dataset_and_shows_overview(window):
     assert center.distribution_stack.currentIndex() == 1
     # fork.75: the summary tab is chartable too and the switch is a combo
     assert center.summary_chart._rows
+    assert center.summary_chart._total == 1
+    assert center.summary_chart._center_label == "Images"
     assert center.summary_stack.currentIndex() == 0
     center.summary_switch.set_mode("chart")
     assert center.summary_stack.currentIndex() == 1
