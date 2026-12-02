@@ -157,6 +157,7 @@ class LabelingWidget(LabelDialog):
         self._settings_controller = None
         self._settings_dialog = None
         self.training_dialog = None
+        self.rfdetr_dialog = None
         self.pointcloud_window = None
         self._settings_runtime_applier = SettingsRuntimeApplier(self)
         self._auto_switch_signal_connected = False
@@ -770,6 +771,9 @@ class LabelingWidget(LabelDialog):
 
     def on_training_dialog_destroyed(self, _dialog=None):
         return SpecialWorkspaces(self).on_training_dialog_destroyed(_dialog)
+
+    def on_rfdetr_dialog_destroyed(self, _dialog=None):
+        return SpecialWorkspaces(self).on_rfdetr_dialog_destroyed(_dialog)
 
     # Tools
     def overview(self):

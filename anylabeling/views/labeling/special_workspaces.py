@@ -12,7 +12,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt
 
 from ...config import save_config
-from ...views.training import UltralyticsDialog
+from ...views.training import RFDETRDialog, UltralyticsDialog
 from . import utils
 from .logger import logger
 from .widgets import (
@@ -44,6 +44,9 @@ class SpecialWorkspaces:
         self.host = host
 
     def start_training(self, mode):
+        if mode == "rfdetr":
+            self._open_rfdetr_training()
+            return
         if mode != "ultralytics":
             return
 
@@ -60,6 +63,25 @@ class SpecialWorkspaces:
             self.host.error_message(
                 "Start Error", f"Failed to start training dialog: {str(e)}"
             )
+
+    def _open_rfdetr_training(self):
+        try:
+            if self.host.rfdetr_dialog is None:
+                self.host.rfdetr_dialog = RFDETRDialog(self.host)
+                self.host.rfdetr_dialog.destroyed.connect(
+                    self.host.on_rfdetr_dialog_destroyed
+                )
+            self.host.rfdetr_dialog.showNormal()
+            self.host.rfdetr_dialog.raise_()
+            self.host.rfdetr_dialog.activateWindow()
+        except Exception as e:
+            logger.error(f"Failed to start RF-DETR training dialog: {e}")
+            self.host.error_message(
+                "Start Error", f"Failed to start RF-DETR dialog: {str(e)}"
+            )
+
+    def on_rfdetr_dialog_destroyed(self, _dialog=None):
+        self.host.rfdetr_dialog = None
 
     def on_training_dialog_destroyed(self, _dialog=None):
         self.host.training_dialog = None

@@ -719,6 +719,61 @@ RF-DETR 需要一个和 Ultralytics 相同的训练体验：`Env` 指定解释�
   test_models` 263 passed / 1 failed——3 条均为既有基线。
 - **未执行**：真实 rfdetr 环境下的 probe/train/export（本机未装 rfdetr 与 torch）。
 
+### 16. T16 第二步：RFDETRDialog 与菜单入口（2026-12-02，不升版）
+
+#### 16.1 背景与原因
+
+执行层已能启动 `rfdetr-worker`，但没有窗口：菜单“RF-DETR”仍是 `planned_feature`
+占位。本批补窗口、菜单入口与文案，仍不升版本（导出注册与版本号留到最后一批）。
+
+#### 16.2 实现
+
+- 新增 `views/training/rfdetr_dialog.py`：三 tab（数据 = 复用 `DatasetPanel`；
+  配置 = 任务/档位/分辨率步长提示/输出目录/Env/device/epochs/batch/梯度累积/lr/
+  EMA/早停/TensorBoard/高级（backbone 说明 + resume）；训练 = 日志、开始/停止/
+  导出 ONNX）。`dataset_directory()` 取 `config_widgets["data"]` 的父目录（RF-DETR
+  的 `dataset_dir` 是目录、不是 data.yaml）。字号全部 `qss_font(FONT_*)`，训练目录
+  无字面量（棘轮守卫通过）。
+- `RFDETRTrainingManager` 增加 `start_export()`（`from_checkpoint` + ONNX 走 worker）
+  与 `export_completed` 信号；`is_training` 现在也覆盖导出进程。
+- 菜单：`RF-DETR` 从占位改为 `host.start_training("rfdetr")`；`SpecialWorkspaces`
+  支持 `rfdetr` 模式，`LabelingWidget` 增加 `rfdetr_dialog` 槽位与销毁回调；
+  `views/training/__init__.py` 导出 `RFDETRDialog`。
+- i18n：新增 `RFDETRDialog` 上下文 36 条文案 + 菜单提示 1 条，重新生成 4 个 `.ts`
+  并补 zh_CN 译文（qm 3020 条全部完成）；`test_training_dialog_labels_are_translated`
+  的 “Detect” 断言改为 `RFDETRDialog`（`UltralyticsDialog` 已不再出现该串）。
+
+#### 16.3 涉及文件
+
+- 新增：`views/training/rfdetr_dialog.py`、`tests/test_auto_training/test_rfdetr_dialog.py`
+- 修改：`services/auto_training/rfdetr/trainer.py`、`views/training/__init__.py`、
+  `views/labeling/actions/builder.py`、`views/labeling/special_workspaces.py`、
+  `views/labeling/label_widget.py`、`tests/test_i18n/test_translations.py`、
+  4 个 `resources/translations/*.ts` 与 `zh_CN.qm`
+- 文档：本文件、结构报告、`docs/开始.md`（T16 进度）
+
+#### 16.4 行为、接口与兼容性
+
+- 用户可观察：训练菜单“RF-DETR”现在打开真实窗口；默认任务是 **分割**
+  （`RFDETRSegSmall`），可切换检测；分辨率按档位步长提示（分割 24、SegNano 12、
+  检测 32）；“导出 ONNX”在训练完成后可用。
+- 兼容性：`DatasetPanel`、Ultralytics 窗口不受影响；新增文案已入 `.ts/.qm`。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 16.5 验证
+
+- `test_rfdetr_dialog.py` **5 passed**（三 tab、默认分割、切检测后档位/步长 32、
+  `collect_train_args`、无数据集时拒绝启动、data.yaml 父目录）。
+- `test_auto_training + test_i18n + test_dataset_db + test_widgets/test_font_tokens.py`：
+  **258 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）；
+  i18n **18 passed**（含 qm 一致性）。
+- **未执行**：真实桌面目视、真实 rfdetr 环境下的训练/导出、导出后自动标注注册。
+
+#### 16.6 待办（T16 收尾批次）
+
+自动标注注册（`type: rfdetr`/`rfdetr_seg`、`input_width/height`、1 基 `classes`）、
+外观检查、升一次 fork 版本并 push。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

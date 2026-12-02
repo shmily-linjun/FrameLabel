@@ -794,9 +794,9 @@ def build_actions(host):  # noqa: C901
     )
     rf_detr_tool = action(
         "RF-DETR",
-        planned_feature("RF-DETR"),
+        lambda: host.start_training("rfdetr"),
         icon="component",
-        tip=host.tr("Planned: RF-DETR model support"),
+        tip=host.tr("Train RF-DETR detection and segmentation models"),
     )
     efficient_tool = action(
         "Efficient",

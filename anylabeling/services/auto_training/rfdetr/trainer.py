@@ -30,7 +30,9 @@ from .environment import get_worker_script_path
 #: Same wire protocol as the Ultralytics training worker (plain JSON lines).
 TRAINING_WORKER_EVENT_PREFIX = "__XANYLABELING_TRAIN_EVENT__="
 
-_TERMINAL_EVENTS = frozenset({"training_completed", "training_error"})
+_TERMINAL_EVENTS = frozenset(
+    {"training_completed", "training_error", "export_completed"}
+)
 
 
 def build_training_worker_command(
@@ -53,6 +55,7 @@ class RFDETRTrainingManager(QObject):
     training_completed = pyqtSignal(dict)
     training_error = pyqtSignal(str)
     training_stopped = pyqtSignal()
+    export_completed = pyqtSignal(dict)
 
     def __init__(self) -> None:
         super().__init__()
@@ -60,14 +63,14 @@ class RFDETRTrainingManager(QObject):
         self.is_training = False
         self.stop_event = threading.Event()
         self._terminal_seen = False
-        self._lock = threading.Lock()
+        self._action = ""
 
+    # -- public API ----------------------------------------------------
     def start_training(
         self,
         train_args: Dict,
         python_executable=None,
         external: bool = False,
-        auto_install_packages: bool = False,
     ) -> Tuple[bool, str]:
         if self.is_training:
             return False, "Training is already running"
@@ -80,8 +83,60 @@ class RFDETRTrainingManager(QObject):
             "train",
             args=dict(train_args),
             paths={"output_dir": train_args.get("output_dir", "")},
-            options={"auto_install_packages": bool(auto_install_packages)},
         )
+        return self._spawn(
+            "train",
+            payload_path,
+            python_executable=python_executable,
+            external=external,
+        )
+
+    def start_export(
+        self,
+        class_name: str,
+        weights: str,
+        output_dir: str,
+        python_executable=None,
+        external: bool = False,
+    ) -> Tuple[bool, str]:
+        if self.is_training:
+            return False, "Training is already running"
+        if not weights or not os.path.isfile(weights):
+            return False, "训练权重不存在，无法导出"
+
+        payload_path = create_worker_payload(
+            "export",
+            args={"class_name": class_name, "weights": weights},
+            paths={"output_dir": output_dir},
+        )
+        return self._spawn(
+            "export",
+            payload_path,
+            python_executable=python_executable,
+            external=external,
+        )
+
+    def stop_training(self, wait: bool = False) -> bool:
+        if not self.is_training:
+            return False
+        self.stop_event.set()
+        process = self.process
+        if wait:
+            terminate_process_tree(process)
+            return True
+        threading.Thread(
+            target=terminate_process_tree, args=(process,), daemon=True
+        ).start()
+        return True
+
+    # -- internals -----------------------------------------------------
+    def _spawn(
+        self,
+        action: str,
+        payload_path: str,
+        python_executable=None,
+        external: bool = False,
+    ) -> Tuple[bool, str]:
         command = build_training_worker_command(
             payload_path,
             python_executable=python_executable,
@@ -90,6 +145,7 @@ class RFDETRTrainingManager(QObject):
         try:
             self.stop_event.clear()
             self._terminal_seen = False
+            self._action = action
             self.process = subprocess.Popen(
                 command,
                 stdout=subprocess.PIPE,
@@ -103,10 +159,10 @@ class RFDETRTrainingManager(QObject):
                 os.remove(payload_path)
             except OSError:
                 pass
-            return False, f"Failed to start training: {error}"
+            return False, f"Failed to start the worker: {error}"
 
         self.is_training = True
-        self.training_started.emit(dict(train_args))
+        self.training_started.emit({"action": action})
         threading.Thread(
             target=self._read_output, args=(self.process,), daemon=True
         ).start()
@@ -149,22 +205,11 @@ class RFDETRTrainingManager(QObject):
             self.training_log.emit(str(data.get("message", "")))
         elif event_type == "training_completed":
             self.training_completed.emit(data)
+        elif event_type == "export_completed":
+            self.export_completed.emit(data)
         elif event_type == "training_error":
             self.training_error.emit(str(data.get("error", "Training failed")))
         else:
             self.training_log.emit(
                 f"[{event_type}] {data}" if data else event_type
             )
-
-    def stop_training(self, wait: bool = False) -> bool:
-        if not self.is_training:
-            return False
-        self.stop_event.set()
-        process = self.process
-        if wait:
-            terminate_process_tree(process)
-            return True
-        threading.Thread(
-            target=terminate_process_tree, args=(process,), daemon=True
-        ).start()
-        return True
