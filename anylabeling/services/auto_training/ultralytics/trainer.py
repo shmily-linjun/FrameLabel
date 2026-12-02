@@ -11,10 +11,12 @@ import traceback
 from io import StringIO
 from pathlib import Path
 from typing import Dict, Tuple
+from urllib.parse import urlparse
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from anylabeling.config import get_work_directory
+from ...models.artifacts import download_with_resume, ensure_asset_validated
 
 from .config import get_settings_config_path, get_trainer_root_dir
 from .environment import (
@@ -400,27 +402,53 @@ def get_training_weights_dir() -> str:
 
 
 def resolve_training_model_path(model):
+    """Resolve a training base weight to a local file (T15).
+
+    ``http(s)://`` URLs and bare ``*.pt`` names are cached under
+    ``<trainer>/weights``; both go through the shared artifact helpers so a
+    flaky network resumes instead of restarting, and a non-empty stamp is
+    recorded (A1: byte count + ``size:mtime`` marker, never ``torch.load``).
+    Local paths are only checked for being non-empty.
+    """
+
     if not isinstance(model, str):
         return model
 
     model_path = Path(model)
+    weights_dir = Path(get_training_weights_dir())
+
+    if model.startswith(("http://", "https://")):
+        weights_dir.mkdir(parents=True, exist_ok=True)
+        cached_model_path = weights_dir / os.path.basename(urlparse(model).path)
+        if ensure_asset_validated(str(cached_model_path)):
+            return str(cached_model_path)
+        download_with_resume(model, str(cached_model_path))
+        if not ensure_asset_validated(str(cached_model_path)):
+            raise ValueError(
+                f"Downloaded model is empty: {cached_model_path}"
+            )
+        return str(cached_model_path)
+
     if (
-        model.startswith(("http://", "https://"))
-        or model_path.is_absolute()
+        model_path.is_absolute()
         or model_path.parent != Path(".")
         or model_path.suffix.lower() != ".pt"
     ):
+        if os.path.isfile(model) and os.path.getsize(model) == 0:
+            raise ValueError(f"Model file is empty: {model}")
         return model
 
-    weights_dir = Path(get_training_weights_dir())
     weights_dir.mkdir(parents=True, exist_ok=True)
     cached_model_path = weights_dir / model_path.name
-    if cached_model_path.exists():
+    if ensure_asset_validated(str(cached_model_path)):
         return str(cached_model_path)
 
     from ultralytics.utils.downloads import attempt_download_asset
 
-    return attempt_download_asset(str(cached_model_path))
+    resolved = attempt_download_asset(str(cached_model_path))
+    if not ensure_asset_validated(str(resolved)):
+        raise ValueError(f"Downloaded model is empty: {resolved}")
+    return resolved
 
 
 def run_training_worker_command(args):

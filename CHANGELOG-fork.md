@@ -541,6 +541,65 @@ P2 把“数据”页抽成 `DatasetPanel` 时，为让既有 `test_dialog.py` �
   修复后 35 例全部通过。
 - **未执行**：真实桌面打开/关闭训练窗口（本机无 GUI 会话）。
 
+### 13. T15：共享模型工件层，训练基座下载支持续传与校验（A1，不升版）
+
+#### 13.1 背景与原因
+
+自动标注的模型下载（fork.79）已有断点续传、`.validated` 校验缓存和 `.corrupt`
+隔离，而训练的官方 `.pt` 基座只有一句 `attempt_download_asset`：网络断了从头再来、
+没有校验、失败无提示。用户 2026-12-02 确认把这项能力抽成共享层（T15），并选择 **A1**：
+`.pt` 只校验字节长度 + `size:mtime` 缓存标记，不做 `torch.load`（慢且执行 pickle）。
+
+#### 13.2 实现
+
+- 新增 `anylabeling/services/models/artifacts.py`（Qt-free）：
+  `download_with_resume()`（Range/`If-Range`、`.part` + `.part.meta`、失败保留、
+  取消丢弃、重试）、`ensure_asset_validated()`（A1 校验 + 缓存）、
+  `is_validation_cached()`/`write_validation_marker()`、`quarantine_corrupt_file()`、
+  `total_from_content_range()` 等。
+- `services/auto_labeling/model.py`：删除本地重复实现（699 → 482 行），改为从
+  artifacts 导入并保留原公开名（`part_meta_path`/`is_validation_cached`/
+  `total_from_content_range` 等仍可 import）；`download_with_retry()` 变为薄封装，
+  只保留“模型目录内路径校验 + 自身回调”。
+- `services/auto_training/ultralytics/trainer.py` 的 `resolve_training_model_path()`：
+  `http(s)` URL 下载到 `<trainer>/weights/<文件名>` 并续传+校验；裸 `.pt` 名先查缓存，
+  未命中仍用 `attempt_download_asset` 但补做校验；本地路径拒绝空文件。
+- 顺手修 `services/auto_labeling/types.py` 的重复 `DownloadCancelledError` 定义
+  （结构报告 §13.1 记录的历史问题；artifact 层以它为准）。
+
+#### 13.3 涉及文件
+
+- 新增：`anylabeling/services/models/__init__.py`、`services/models/artifacts.py`、
+  `tests/test_models/test_artifacts.py`
+- 修改：`services/auto_labeling/model.py`、`services/auto_labeling/types.py`、
+  `services/auto_training/ultralytics/trainer.py`、`tests/test_auto_training/test_trainer.py`
+- 文档：本文件、结构报告、`docs/开始.md`（T15 标记完成）
+
+#### 13.4 行为、接口与兼容性
+
+- 自动标注：下载/校验/隔离行为不变（同一份实现搬了个位置）。
+- 训练：裸 `.pt` 名与 URL 都走 `<trainer>/weights` 缓存；URL 不再交给 Ultralytics
+  在训练进程里下载，而是在准备训练参数时由本进程续传下载并校验；空文件直接报错。
+- 本地 `.pt` 路径：只检查非空（不写标记、不看内容）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 13.5 验证
+
+- `tests/test_models/test_artifacts.py` **9 passed**（续传 206、服务器忽略 Range、未完成
+  保留 `.part`、取消丢弃、标记失效、隔离、内容长度解析）。
+- `tests/test_models/test_model_download.py`：仅 1 条既有失败（Windows 符号链接权限，
+  fork.79 已记录），其余通过。
+- `test_auto_training + test_dataset_db + test_i18n + test_models`：
+  **409 passed / 3 failed**（3 条均为既有基线：`~` 展开依赖 HOME、静默进程停止时序、
+  Windows 符号链接权限）。
+- **未执行**：真实断网续传（需要大文件与网络中断）；真实训练基座下载。
+
+#### 13.6 已知限制与后续
+
+- 裸 `.pt` 名仍依赖 Ultralytics 的 `attempt_download_asset` 解析下载地址（本机未装
+  Ultralytics，无法验证其内部是否续传）；到期的改进是把“名称 → URL”也放进工件层。
+- `.pt` 不做内容校验（A1 约定）；如果将来需要，应在训练子进程里做，而不是 UI 进程。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

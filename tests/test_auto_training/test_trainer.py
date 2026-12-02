@@ -4,6 +4,8 @@ import sys
 import threading
 import time
 
+import pytest
+
 from anylabeling.services.auto_training.ultralytics import trainer
 from anylabeling.services.auto_training.ultralytics.trainer import (
     TrainingManager,
@@ -129,3 +131,50 @@ def test_stop_training_can_terminate_process_synchronously(monkeypatch):
     assert manager.stop_training(wait=True)
     assert terminated == [process]
     assert manager.stop_event.is_set()
+
+
+def test_resolve_training_model_path_uses_the_cached_bare_name(
+    monkeypatch, tmp_path
+):
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    cached = weights / "yolo11n.pt"
+    cached.write_bytes(b"weights" * 4)
+    monkeypatch.setattr(
+        trainer, "get_training_weights_dir", lambda: str(weights)
+    )
+
+    assert trainer.resolve_training_model_path("yolo11n.pt") == str(cached)
+
+
+def test_resolve_training_model_path_downloads_a_url(monkeypatch, tmp_path):
+    weights = tmp_path / "weights"
+    monkeypatch.setattr(
+        trainer, "get_training_weights_dir", lambda: str(weights)
+    )
+    calls = []
+
+    def fake_download(url, dest, **_kwargs):
+        calls.append((url, dest))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as handle:
+            handle.write(b"weights")
+        return dest
+
+    monkeypatch.setattr(trainer, "download_with_resume", fake_download)
+
+    resolved = trainer.resolve_training_model_path(
+        "https://example.com/assets/yolo11n.pt"
+    )
+
+    assert resolved == str(weights / "yolo11n.pt")
+    assert calls == [("https://example.com/assets/yolo11n.pt", resolved)]
+    assert os.path.isfile(resolved + ".validated")
+
+
+def test_resolve_training_model_path_rejects_an_empty_local_file(tmp_path):
+    empty = tmp_path / "empty.pt"
+    empty.write_bytes(b"")
+
+    with pytest.raises(ValueError, match="empty"):
+        trainer.resolve_training_model_path(str(empty))

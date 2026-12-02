@@ -4,12 +4,6 @@ class DownloadCancelledError(Exception):
     pass
 
 
-class DownloadCancelledError(Exception):
-    """Raised when a model download is cancelled by the user."""
-
-    pass
-
-
 class AutoLabelingResult:
     def __init__(
         self,

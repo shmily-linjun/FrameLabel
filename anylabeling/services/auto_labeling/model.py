@@ -16,6 +16,22 @@ from abc import abstractmethod
 
 from PyQt6.QtCore import QCoreApplication, QFile, QObject
 from .types import AutoLabelingResult, DownloadCancelledError
+from ..models.artifacts import (
+    IncompleteDownloadError,
+    clear_validation_marker,
+    corrupt_path_for,
+    download_with_resume,
+    file_stamp as _file_stamp,
+    is_validation_cached,
+    part_meta_path,
+    quarantine_corrupt_file,
+    read_part_meta,
+    read_validation_marker as _read_validation_marker,
+    total_from_content_range,
+    validation_marker_path as _validation_marker_path,
+    write_part_meta,
+    write_validation_marker as _write_validation_marker,
+)
 from .model_storage import default_model_directory, resolve_model_directory
 from anylabeling.config import get_config, get_work_directory
 from anylabeling.views.labeling.logger import logger
@@ -67,65 +83,6 @@ def _check_model_worker(model_path):
         sys.exit(1)
 
 
-def _validation_marker_path(model_path):
-    return model_path + ".validated"
-
-
-def _file_stamp(model_path):
-    """Identity of a file: size + modification time (fork.78)."""
-
-    stat = os.stat(model_path)
-    return f"{stat.st_size}:{stat.st_mtime_ns}"
-
-
-def _read_validation_marker(model_path):
-    try:
-        with open(
-            _validation_marker_path(model_path), encoding="utf-8"
-        ) as handle:
-            return handle.read().strip()
-    except OSError:
-        return None
-
-
-def _write_validation_marker(model_path):
-    marker = _validation_marker_path(model_path)
-    temporary = marker + ".tmp"
-    try:
-        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(_file_stamp(model_path))
-        os.replace(temporary, marker)
-    except OSError as error:  # noqa: BLE001 - the cache is best effort
-        logger.debug(f"Could not write validation marker {marker}: {error}")
-        try:
-            os.remove(temporary)
-        except OSError:
-            pass
-
-
-def clear_validation_marker(model_path):
-    """Forget the cached validation of ``model_path`` (fork.78)."""
-
-    try:
-        os.remove(_validation_marker_path(model_path))
-    except OSError:
-        pass
-
-
-def is_validation_cached(model_path):
-    """Whether the on-disk file still matches the cached validation."""
-
-    if not os.path.isfile(model_path):
-        return False
-    cached = _read_validation_marker(model_path)
-    if not cached:
-        return False
-    try:
-        return cached == _file_stamp(model_path)
-    except OSError:
-        return False
-
-
 def _run_check_subprocess(model_path, timeout):
     ctx = multiprocessing.get_context("spawn")
     p = ctx.Process(target=_check_model_worker, args=(model_path,))
@@ -170,59 +127,6 @@ def safe_check_model(model_path, timeout=60, use_cache=True):
         clear_validation_marker(model_path)
     return valid
 
-
-
-class IncompleteDownloadError(Exception):
-    """Raised when a download stops before the advertised byte count."""
-
-
-def part_meta_path(part_path):
-    """Sidecar file that records what the partial download belongs to."""
-
-    return part_path + ".meta"
-
-
-def read_part_meta(part_path):
-    try:
-        with open(part_meta_path(part_path), encoding="utf-8") as handle:
-            data = json.load(handle)
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
-        return None
-
-
-def write_part_meta(part_path, meta):
-    path = part_meta_path(part_path)
-    temporary = path + ".tmp"
-    try:
-        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(meta, handle)
-        os.replace(temporary, path)
-    except OSError as error:  # noqa: BLE001 - resume is best effort
-        logger.debug(f"Could not write download metadata {path}: {error}")
-
-
-def clear_part_meta(part_path):
-    for path in (part_meta_path(part_path), part_meta_path(part_path) + ".tmp"):
-        try:
-            os.remove(path)
-        except OSError:
-            pass
-
-
-def total_from_content_range(value):
-    """Total size advertised by a ``Content-Range: bytes a-b/total`` header."""
-
-    if not value:
-        return 0
-    try:
-        return int(str(value).rsplit("/", 1)[1])
-    except (IndexError, ValueError):
-        return 0
-
-
-def corrupt_path_for(model_path):
-    return model_path + ".corrupt"
 
 
 class Model(QObject):
@@ -347,138 +251,29 @@ class Model(QObject):
     ):
         """Download a file with retries, cancellation and resume (fork.79).
 
-        A partially written ``<dest>.part`` is kept on network errors and the
-        next attempt resumes it with an HTTP ``Range`` request.  The sidecar
-        ``<dest>.part.meta`` stores the ETag / Last-Modified / total size, so a
-        changed remote file restarts from zero instead of silently mixing two
-        versions.  Cancelling a download discards the partial file; running out
-        of retries keeps it for the next load.
+        The mechanics live in
+        :func:`services.models.artifacts.download_with_resume` so the training
+        base-weight download (T15) shares them; this method only adds the
+        model-directory guard and the model's own callbacks.
         """
 
         dest_path, part_path = self._ensure_download_paths(
             dest_path, model_directory
         )
-
-        for attempt in range(self.MAX_RETRIES):
-            try:
-                if attempt > 0:
-                    logger.warning(
-                        f"Retry attempt {attempt + 1}/{self.MAX_RETRIES}"
-                    )
-                self._check_cancelled()
-
-                meta = read_part_meta(part_path)
-                offset = (
-                    os.path.getsize(part_path)
-                    if os.path.isfile(part_path)
-                    else 0
-                )
-                headers = {}
-                if offset > 0 and meta and meta.get("url") == url:
-                    if_range = meta.get("etag") or meta.get("last_modified")
-                    if if_range:
-                        headers["If-Range"] = if_range
-                    headers["Range"] = f"bytes={offset}-"
-                else:
-                    offset = 0
-
-                request = urllib.request.Request(url, headers=headers)
-                response = urllib.request.urlopen(
-                    request, timeout=self.DOWNLOAD_TIMEOUT
-                )
-                status = getattr(response, "status", 200)
-                if offset and status == 206:
-                    mode = "ab"
-                    downloaded = offset
-                    total_size = total_from_content_range(
-                        response.headers.get("Content-Range")
-                    ) or int((meta or {}).get("total") or 0)
-                else:
-                    mode = "wb"
-                    downloaded = 0
-                    total_size = int(
-                        response.headers.get("Content-Length", 0) or 0
-                    )
-                    if offset:
-                        logger.info(
-                            "Server ignored the resume request; "
-                            "restarting the download from zero."
-                        )
-
-                write_part_meta(
-                    part_path,
-                    {
-                        "url": url,
-                        "etag": response.headers.get("ETag") or "",
-                        "last_modified": (
-                            response.headers.get("Last-Modified") or ""
-                        ),
-                        "total": total_size,
-                    },
-                )
-
-                with open(part_path, mode) as handle:
-                    while True:
-                        self._check_cancelled()
-                        chunk = response.read(self.DOWNLOAD_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        handle.write(chunk)
-                        downloaded += len(chunk)
-                        if progress_callback:
-                            progress_callback(downloaded, total_size)
-
-                if total_size and downloaded < total_size:
-                    raise IncompleteDownloadError(
-                        f"Incomplete download: {downloaded}/{total_size} bytes"
-                    )
-
-                os.replace(part_path, dest_path)
-                clear_part_meta(part_path)
-                return True
-
-            except DownloadCancelledError:
-                self._discard_partial(part_path)
-                raise
-
-            except (URLError, socket.timeout, OSError) as error:
-                self._retry_later(url, attempt, error)
-                last_error = error
-
-            except IncompleteDownloadError as error:
-                logger.warning(str(error))
-                self._retry_later(url, attempt, error)
-                last_error = error
-
-        raise last_error
-
-    def _discard_partial(self, part_path):
-        try:
-            os.remove(part_path)
-        except OSError:
-            pass
-        clear_part_meta(part_path)
-
-    def _retry_later(self, url, attempt, error):
-        """Sleep before the next attempt; raise when retries are exhausted."""
-
-        if attempt >= self.MAX_RETRIES - 1:
-            logger.warning(
-                f"All download attempts failed ({self.MAX_RETRIES} tries)"
+        return bool(
+            download_with_resume(
+                url,
+                dest_path,
+                part_path,
+                progress=progress_callback,
+                cancel=self._check_cancelled,
+                retries=self.MAX_RETRIES,
+                retry_delay=self.RETRY_DELAY,
+                timeout=self.DOWNLOAD_TIMEOUT,
+                chunk_size=self.DOWNLOAD_CHUNK_SIZE,
+                on_message=self.on_message,
             )
-            raise error
-        delay = self.RETRY_DELAY * (attempt + 1)
-        logger.warning(
-            f"Connection failed, retrying in {delay}s... "
-            f"(Attempt {attempt + 1}/{self.MAX_RETRIES} failed)"
         )
-        self.on_message(
-            f"Connection failed, retrying in {delay}s... "
-            f"(Attempt {attempt + 1}/{self.MAX_RETRIES} failed)"
-        )
-        for _ in range(delay):
-            self._check_cancelled()
-            time.sleep(1)
 
     def locate_model_file(self, model_config, model_path_field_name):
         """Resolve the absolute path a model file should have (fork.79).
@@ -534,19 +329,7 @@ class Model(QObject):
     def _quarantine_corrupt_file(self, model_abs_path):
         """Keep an invalid file as ``<file>.corrupt`` instead of deleting it."""
 
-        corrupt = corrupt_path_for(model_abs_path)
-        try:
-            if os.path.exists(corrupt):
-                os.remove(corrupt)
-            os.replace(model_abs_path, corrupt)
-            clear_validation_marker(model_abs_path)
-            logger.warning(
-                f"Model validation failed, kept the file as {corrupt}"
-            )
-            return corrupt
-        except OSError as error:  # noqa: BLE001 - keep going, download anyway
-            logger.error(f"Could not quarantine {model_abs_path}: {error}")
-            return None
+        return quarantine_corrupt_file(model_abs_path)
 
     def _resolve_download_url(self, model_config, url):
         """Map a registry URL to the configured mirror (unchanged logic)."""
