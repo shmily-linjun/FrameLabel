@@ -665,6 +665,60 @@ RF-DETR 需要一个和 Ultralytics 相同的训练体验：`Env` 指定解释�
 `trainer.py` 的 `TrainingManager`（线程、Qt 信号、事件回传）仍留在框架层：它是 Qt
 对象，运行时不引入 Qt；RF-DETR 的 manager 可按同一形态复用 runtime 的启动/解析函数。
 
+### 15. T16 第一步：RF-DETR 执行层（2026-12-02，不升版）
+
+#### 15.1 背景与原因
+
+用户 2026-12-02 确认以 **Seg 为主**开始 RF-DETR 桌面训练开发，顺序为
+①T15（已完成）→ ②训练运行时（已完成）→ ③执行层 → ④窗口 → ⑤导出注册。本批只做执行层：
+不引入 ``rfdetr`` 依赖、不碰 UI，保证可以先在用户的测试机上把训练跑通。
+
+#### 15.2 实现
+
+- 新增 `services/auto_training/rfdetr/config.py`：模型档位表（`RFDETRSegNano/Small/
+  Medium/Large/XLarge/2XLarge`、`RFDETRNano…2XLarge`，分割步长 24、`SegNano` 12、
+  检测 32）、默认超参、`validate_train_args()`（数据集/输出目录、epochs、batch
+  （含 `"auto"`）、梯度累积、分辨率步长、任务与档位匹配、CPU 不支持 `"auto"`）。
+- 新增 `services/auto_training/rfdetr/worker.py`：独立脚本（无相对导入、无 PyQt），
+  支持 `probe` / `train` / `export`；协议与前缀 `__XANYLABELING_TRAIN_EVENT__=` 不变；
+  `train` 把参数显式映射到 `model.train(**kwargs)`（`dataset_dir`/`output_dir`/
+  `epochs`/`batch_size`/`grad_accum_steps`/`resolution`/`device`/`lr`/`lr_encoder`/
+  `use_ema`/`early_stopping`/`resume` 等，空值不传），训练完找
+  `checkpoint_best_total.pth`（回退最新 `.pth`）并回报；`export` 用
+  `from_checkpoint` + `export(format="onnx")` 并回报 `.onnx`。
+- 新增 `services/auto_training/rfdetr/environment.py`：共享运行时的绑定层
+  （`rfdetr-worker` CLI、worker 脚本路径、数据根 `trainer/rfdetr`）。
+- 新增 `services/auto_training/rfdetr/trainer.py`：`RFDETRTrainingManager`（Qt 信号
+  封装）——校验参数、构造 payload、启动 `rfdetr-worker` 或外部解释器、逐行解析事件、
+  停止时终止进程树；worker 异常退出有明确报错。
+- `app.py` 增加隐藏 CLI `rfdetr-worker --payload`，冻结包与开发模式都能启动。
+
+#### 15.3 涉及文件
+
+- 新增：`services/auto_training/rfdetr/{__init__,config,worker,environment,trainer}.py`、
+  `tests/test_auto_training/test_rfdetr.py`
+- 修改：`anylabeling/app.py`（CLI 子命令与分发）
+- 文档：本文件、结构报告、`docs/开始.md`（T16 进度）
+
+#### 15.4 行为、接口与兼容性
+
+- 用户可观察：尚未接菜单，无可见变化。
+- 依赖：GUI 进程不 import `rfdetr`/`torch`；它们只出现在 worker 里，且 `probe` 在
+  缺少依赖时返回 `torch_missing`/`rfdetr_missing` 结构化错误（已用本机无 torch 的
+  环境实测 CLI）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 15.5 验证
+
+- `tests/test_auto_training/test_rfdetr.py` **11 passed**：默认任务为 Seg、档位步长、
+  参数校验（分辨率 500 被 24 步长拒绝、CPU+auto、任务/档位不匹配、缺目录/输出）、
+  数据根与 worker 脚本绑定、命令走 `rfdetr-worker`、worker 未知动作报错、探测缺栈报错。
+- CLI 实测：`python -m anylabeling.app --work-dir … rfdetr-worker --payload probe.json`
+  输出 `environment_error: PyTorch 不可用：No module named 'torch'`（符合预期）。
+- `test_auto_training` 157 passed / 2 failed；`test_dataset_db + test_i18n +
+  test_models` 263 passed / 1 failed——3 条均为既有基线。
+- **未执行**：真实 rfdetr 环境下的 probe/train/export（本机未装 rfdetr 与 torch）。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

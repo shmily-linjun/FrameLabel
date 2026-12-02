@@ -109,6 +109,12 @@ def main():
     training_worker_parser.add_argument(
         "--payload", required=True, help=argparse.SUPPRESS
     )
+    rfdetr_worker_parser = subparsers.add_parser(
+        "rfdetr-worker", help=argparse.SUPPRESS
+    )
+    rfdetr_worker_parser.add_argument(
+        "--payload", required=True, help=argparse.SUPPRESS
+    )
 
     convert_parser = subparsers.add_parser(
         "convert", help="run conversion tasks"
@@ -279,6 +285,10 @@ def main():
         ).run_training_worker_command(args),
         "training-worker": lambda args: __import__(
             "anylabeling.services.auto_training.ultralytics.worker",
+            fromlist=["main"],
+        ).main(args.payload),
+        "rfdetr-worker": lambda args: __import__(
+            "anylabeling.services.auto_training.rfdetr.worker",
             fromlist=["main"],
         ).main(args.payload),
     }
