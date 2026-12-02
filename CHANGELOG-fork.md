@@ -6,6 +6,66 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.81 — 2026-12-02
+
+### 1. 事故与根因（fork.80 的回归）
+
+用户反馈：fork.80 之后标题栏只剩图标与软件名，**菜单栏整条消失**。
+
+用真实启动链路复现（`init_theme("dark")` + `Fusion` + `app.setStyleSheet(get_app_stylesheet())` + `MainWindow`，窗口 2560×1440，scale 1.375）：
+
+| 版本 | 标题栏高 | 菜单栏 sizeHint | 菜单栏实际绘制像素 |
+|---|---|---|---|
+| fork.79 | 30 | 27 | 1469（正常） |
+| fork.80（坏） | 30 | **33** | **0**（空白条） |
+| fork.81（修复） | 41 | 37 | 1362（正常） |
+
+根因：fork.80 只放大了 chrome 的**字体**，标题栏高度仍是写死的 30 px。菜单栏的 `sizeHint` 随字体涨到 33 px，却被 30 px 的标题栏压住；`QMenuBar` 在高度不足时会把菜单项的矩形算成零高，于是 `isVisible()` 仍为真、几何也正常，但**一个像素都不画**。之前用默认浅色主题、不带 `app.setStyleSheet()` 的离屏探针没测到，因为那一路径下菜单栏 `sizeHint` 恰好没超过 30。
+
+### 2. 修改与关键细节
+
+- **整条 chrome 一起缩放（模块层）**：
+  - `FramelessTheme.scaled(scale)` 新增：按比例缩放 `title_height`、`window_button_width`、`icon_size`（`resize_margin` 不缩放，命中测试已按 DPI 换算）。
+  - `FramelessTheme.stylesheet(scale)` 新增参数：菜单项内边距、标题内边距、标题按钮内边距与圆角都按 scale 计算。
+  - `FramelessWindow._apply_chrome_theme()` 统一用“缩放后的主题 + 带 scale 的 QSS”，`apply_theme()` 与 `apply_ui_scale()` 都走它；`TitleBar` 只接收缩放后的主题，图标不再二次缩放。
+  - `MainWindow.apply_ui_scale()` 覆盖：标题栏里的全屏按钮（30×24）与侧栏开关（26×26）按 scale 调整。
+- **写死字号的抽象（应用层）**：
+  - `utils/style.py` 新增排版令牌 `FONT_CAPTION/SMALL/BODY/TITLE/LARGE/NAV/HEADING/DISPLAY` 与 `qss_font(size, weight)`（内部走 `scaled_px`），并保留 `ui_scale()`/`scaled_px()`。
+  - `SettingsDialog` 改用令牌（品牌标题、页标题、分组标题/说明、关闭按钮），并新增 `_apply_typography()`；在 `showEvent` 与 `apply_ui_scale()` 中调用，缓存的对话框重开时也会按当前 scale 重算。
+  - 宿主约定：`LabelingWidget._sync_chrome_ui_scale()` 会遍历顶层窗口，调用它们可选的 `apply_ui_scale(scale)`，对话框只要实现该方法就能自动跟随，不需要逐处手改像素值。
+  - 新增 `tests/test_widgets/test_font_tokens.py`：校验令牌顺序、`scaled_px`/`qss_font` 随 scale 变化、以及**硬编码 `font-size: Npx` 只减不增**的棘轮基线（当前 151 处，改造后必须下调）。
+- **版本**：`4.3.2+fork.80` → `4.3.2+fork.81`。
+
+### 3. 涉及模块与文件
+
+- `anylabeling/widgets/frameless/theme.py`、`window.py`、`title_bar.py`；
+- `anylabeling/views/mainwindow.py`、`views/labeling/label_widget.py`、`views/labeling/settings/dialog.py`、`views/labeling/utils/style.py`；
+- `tests/test_widgets/test_font_tokens.py`；
+- `CHANGELOG-fork.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/dev/无边框窗口模块-讨论稿.md`、`docs/user/zh_cn/user_guide.md`、版本号。
+
+### 4. 行为、接口与兼容性影响
+
+- 版本 `4.3.2+fork.80` → `4.3.2+fork.81`；无 QSettings 键、数据格式、CLI 变化。
+- 用户可观察：标题栏高度、软件图标、最小化/最大化/关闭按钮、全屏按钮、侧栏开关、菜单项内边距与所有 chrome 文字**一起**随界面缩放变化（1.0 倍：30 px 标题栏 / 16 px 图标 / 42×30 按钮；1.375 倍：41 px / 22 px / 58×41），菜单栏不再变空白。
+- 模块接口新增：`FramelessTheme.scaled()`、`stylesheet(scale=1.0)`；`FramelessWindow._apply_chrome_theme()` 为私有。`TitleBar.apply_ui_scale()` 保留但只重绘图标（主题已缩放）。
+- 应用层新增：`FONT_*` 令牌、`qss_font()`；对话框可选择实现 `apply_ui_scale(scale)` 以跟随缩放。
+
+### 5. 实际验证内容
+
+- 真实启动链路（暗色 + `Fusion` + 应用样式表）三档窗口：1400×900（scale 1.0）、2560×1440（1.375）、2580×1460（1.375）——菜单栏绘制像素 568 / 1362 / 1362（fork.80 为 0），标题栏 30 / 41 px，菜单栏 hint 27 / 37 px 均能容纳。
+- 同一路径下逐项核对：标题/菜单/工具栏/算子芯片/浏览浮层的字体高度在 1.375 倍时全部 21 px、1.0 倍时全部 15 px；标题图标 22/16 px，工具栏图标 25/18 px，窗口按钮 58×41 / 42×30，全屏按钮 41×33 / 30×24，侧栏开关 36×36 / 26×26，工具栏按钮 88×60 / 81×53。
+- 设置对话框：1.0 倍页标题 15 px，窗口放大后重开缓存对话框自动变为 21 px（`apply_ui_scale` 契约生效）。
+- `python -m unittest`（frameless_window + font_tokens + operator_gate + toolbar_layout + brush_mode）：**45 tests OK**。
+- **未执行**：真实桌面目视截图对比（像素统计替代）、pytest 全量（沙箱限制）、其余 151 处硬编码字号的逐个改造。
+
+### 6. 已知限制与后续事项
+
+- 剩余 151 处 `font-size: Npx` 尚未迁移到令牌；棘轮测试只保证“不增加”。建议按「设置/训练/点云/PPOCR/分类器」分批改造，每批下调基线。
+- `SettingsDialog` 只迁移了标题类文本，字段行与编辑器内部的字号仍在创建时读取当前 scale（缓存对话框已通过 `apply_ui_scale` 覆盖标题，其余待迁移）。
+- 应用级 `QApplication.font()` 仍是唯一字号来源；若将来改为用户可选字号，`FONT_*` 令牌与 `scaled_px` 可继续复用。
+
+---
+
 ## 4.3.2+fork.80 — 2026-12-02
 
 ### 1. 问题与原因

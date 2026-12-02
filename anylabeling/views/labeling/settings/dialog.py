@@ -8,10 +8,18 @@ from PyQt6.QtSvg import QSvgRenderer
 
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import (
+    FONT_BODY,
+    FONT_CAPTION,
+    FONT_HEADING,
+    FONT_LARGE,
+    FONT_NAV,
+    FONT_TITLE,
     get_checkbox_indicator_style,
     get_double_spinbox_style,
     get_settings_combo_style,
     get_spinbox_style,
+    qss_font,
+    scaled_px,
 )
 from anylabeling.views.labeling.utils.theme import get_mode, get_theme
 
@@ -125,6 +133,29 @@ class SettingsDialog(QtWidgets.QDialog):
         self._disable_combo_animation_if_needed()
         self.nav_list.setCurrentRow(0)
         self._set_status(self.tr("Ready to edit settings"), "info")
+
+    def showEvent(self, event):  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        self._apply_typography()
+
+    def apply_ui_scale(self, scale: float) -> None:
+        """Host contract: re-apply token typography when the scale changes."""
+        self._apply_typography()
+
+    def _apply_typography(self) -> None:
+        """Re-apply token text styles for the current interface scale.
+
+        The window caches this dialog, so without re-applying on show its
+        pixel sizes would stay frozen at the scale of the first open.
+        """
+        self.brand_title.setStyleSheet(
+            f"color: {self._rgb('left_text')}; "
+            + qss_font(FONT_LARGE, weight=600)
+        )
+        self.header_title.setStyleSheet(
+            f"color: {self._rgb('title_text')}; "
+            + qss_font(FONT_NAV, weight=700)
+        )
 
     def _build_palette(self) -> dict[str, tuple[int, int, int]]:
         theme = get_theme()
@@ -396,8 +427,10 @@ class SettingsDialog(QtWidgets.QDialog):
         brand_icon.setFixedSize(self._nav_icon_size, self._nav_icon_size)
         brand_icon.setPixmap(self._brand_logo_pixmap())
         brand_title = QtWidgets.QLabel(self.tr("Settings"), brand_widget)
+        self.brand_title = brand_title
         brand_title.setStyleSheet(
-            f"color: {self._rgb('left_text')}; font-weight: 600; font-size: 14px;"
+            f"color: {self._rgb('left_text')}; "
+            + qss_font(FONT_LARGE, weight=600)
         )
         brand_layout.addWidget(brand_icon)
         brand_layout.addWidget(brand_title, 1)
@@ -487,7 +520,8 @@ class SettingsDialog(QtWidgets.QDialog):
 
         self.header_title = QtWidgets.QLabel(self.header)
         self.header_title.setStyleSheet(
-            f"color: {self._rgb('title_text')}; font-weight: 700; font-size: 15px;"
+            f"color: {self._rgb('title_text')}; "
+            + qss_font(FONT_NAV, weight=700)
         )
 
         self.close_button = QtWidgets.QPushButton("\u00d7", self.header)
@@ -499,7 +533,7 @@ class SettingsDialog(QtWidgets.QDialog):
                 border: none;
                 background: transparent;
                 color: {self._rgb('title_text')};
-                font-size: 16px;
+                font-size: {scaled_px(FONT_HEADING)}px;
                 font-weight: 500;
                 border-radius: 0px;
                 outline: none;
@@ -1614,7 +1648,7 @@ class SettingsDialog(QtWidgets.QDialog):
                 self._display_field_title(field, strip_prefix), left
             )
             title.setStyleSheet(
-                f"color: {self._rgb('title_text')}; font-size: 13px;"
+                f"color: {self._rgb('title_text')}; " + qss_font(FONT_TITLE)
             )
             title.setAlignment(
                 QtCore.Qt.AlignmentFlag.AlignLeft
@@ -1626,7 +1660,7 @@ class SettingsDialog(QtWidgets.QDialog):
                 desc = QtWidgets.QLabel(self.tr(field.description), left)
                 desc.setWordWrap(False)
                 desc.setStyleSheet(
-                    f"color: {self._rgb('desc_text')}; font-size: 10px;"
+                    f"color: {self._rgb('desc_text')}; " + qss_font(FONT_CAPTION)
                 )
                 left_layout.addWidget(desc)
 
@@ -1817,7 +1851,7 @@ class SettingsDialog(QtWidgets.QDialog):
             )
             empty_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             empty_label.setStyleSheet(
-                f"color: {self._rgb('desc_text')}; font-size: 12px;"
+                f"color: {self._rgb('desc_text')}; " + qss_font(FONT_BODY)
             )
             self._shortcut_rows_layout.addStretch(1)
             self._shortcut_rows_layout.addWidget(empty_label)
@@ -1839,13 +1873,13 @@ class SettingsDialog(QtWidgets.QDialog):
 
             title = ElidedLabel(self.tr(field.label), left)
             title.setStyleSheet(
-                f"color: {self._rgb('title_text')}; font-size: 12px;"
+                f"color: {self._rgb('title_text')}; " + qss_font(FONT_BODY)
             )
             left_layout.addWidget(title)
             if hint_text:
                 hint = ElidedLabel(hint_text, left)
                 hint.setStyleSheet(
-                    f"color: {self._rgb('desc_text')}; font-size: 10px;"
+                    f"color: {self._rgb('desc_text')}; " + qss_font(FONT_CAPTION)
                 )
                 left_layout.addWidget(hint)
             row_layout.addWidget(left, 1)

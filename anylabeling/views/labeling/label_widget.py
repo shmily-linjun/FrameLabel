@@ -1566,6 +1566,20 @@ class LabelingWidget(LabelDialog):
         """
         if hasattr(window, "apply_ui_scale"):
             window.apply_ui_scale(self._ui_scale)
+        # Open dialogs/panels opt into the same contract: they expose
+        # ``apply_ui_scale(scale)`` and re-apply their token-based typography,
+        # so a cached settings dialog does not stay at the old scale.
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            for widget in app.topLevelWidgets():
+                if widget is window:
+                    continue
+                handler = getattr(widget, "apply_ui_scale", None)
+                if callable(handler):
+                    try:
+                        handler(self._ui_scale)
+                    except Exception:  # noqa: BLE001 - a dialog must not break the window
+                        pass
         font = QtWidgets.QApplication.font()
         operator_bar = getattr(self, "operator_bar", None)
         if operator_bar is not None and hasattr(

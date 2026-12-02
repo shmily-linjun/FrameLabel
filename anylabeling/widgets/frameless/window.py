@@ -146,21 +146,35 @@ class FramelessWindow(QtWidgets.QMainWindow):
         else:
             resolved = FramelessTheme.from_mapping(theme)
         self._theme = resolved
-        self.setStyleSheet(resolved.stylesheet())
+        self._apply_chrome_theme()
+
+    def _apply_chrome_theme(self) -> None:
+        """Apply the chrome QSS and metrics at the current interface scale.
+
+        Both the stylesheet paddings and the bar metrics must follow the same
+        scale as the fonts.  If only the font grows, the menu bar's minimum
+        height exceeds the fixed title-bar height and Qt paints an empty strip
+        (fork.80 regression).
+        """
+        chrome = self._theme.scaled(self._ui_scale)
+        self.setStyleSheet(chrome.stylesheet(self._ui_scale))
         if self._title_bar is not None:
-            self._title_bar.set_theme(resolved)
+            self._title_bar.set_theme(chrome)
 
     def apply_ui_scale(self, scale: float) -> None:
-        """Match the chrome typography to the scaled application font.
+        """Match the whole chrome (text, icon, bar metrics) to the UI scale.
 
         The host changes the application font when the interface density
         changes, but Qt 6 does not propagate a later ``QApplication.setFont()``
         to widgets that already exist.  The title bar and menu bar therefore
         kept the small startup font while the toolbar (which re-applies its
         stylesheet on every scale change) grew, so the window looked
-        inconsistent.  The chrome stylesheet no longer pins a pixel font size,
-        and this method re-syncs the two widgets with the current application
-        font so any host gets consistent chrome.
+        inconsistent.
+
+        The chrome stylesheet no longer pins a pixel font size; the bar
+        height, caption buttons, icon and menu paddings follow the same scale
+        so the menus keep their room.  Hosts that only want consistent text
+        can still call this with their own density value.
         """
         self._ui_scale = float(scale or 1.0)
         font = QtWidgets.QApplication.font()
@@ -178,9 +192,8 @@ class FramelessWindow(QtWidgets.QMainWindow):
         if status_bar is not None:
             status_bar.setFont(font)
         if self._title_bar is not None:
-            self._title_bar.apply_ui_scale(self._ui_scale)
             self._title_bar.refresh_title()
-        self.setStyleSheet(self._theme.stylesheet())
+        self._apply_chrome_theme()
 
     # -- menus ---------------------------------------------------------------
     def add_menu(self, title: str):

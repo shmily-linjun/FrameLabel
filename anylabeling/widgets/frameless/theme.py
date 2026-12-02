@@ -3,6 +3,12 @@
 The host application owns theming; this module only maps its color roles to
 the chrome widgets.  Keeping the mapping here means the module can be copied
 into another project with a different palette by passing a mapping.
+
+Chrome *metrics* scale together with the chrome fonts.  A caption that only
+grows its text while keeping a fixed 30 px height squeezes the menu bar below
+its minimum height, and Qt then paints zero-height item rects: the menu bar
+looks empty even though it is visible and sized.  ``scaled()`` and
+``stylesheet(scale)`` keep the two in step.
 """
 
 from __future__ import annotations
@@ -14,6 +20,14 @@ DEFAULT_TITLE_HEIGHT = 30
 DEFAULT_WINDOW_BUTTON_WIDTH = 42
 DEFAULT_RESIZE_MARGIN = 6
 DEFAULT_ICON_SIZE = 16
+
+# Menu item padding at scale 1.0 (vertical, horizontal).
+MENU_ITEM_PADDING = (6, 8)
+
+
+def scaled(value: float, scale: float = 1.0) -> int:
+    """Scale a design pixel value, never returning a zero size."""
+    return max(1, round(value * (scale or 1.0)))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -94,8 +108,28 @@ class FramelessTheme:
             close_pressed=cls.close_pressed,
         )
 
-    def stylesheet(self) -> str:
-        """Return the QSS for the chrome widgets."""
+    def scaled(self, scale: float = 1.0) -> "FramelessTheme":
+        """Return a copy whose metric fields follow the interface scale.
+
+        Colors are untouched; the resize margin is intentionally *not*
+        scaled because the native hit test converts it with the monitor DPI
+        ratio already.
+        """
+        ratio = scale or 1.0
+        return dataclasses.replace(
+            self,
+            title_height=scaled(self.title_height, ratio),
+            window_button_width=scaled(self.window_button_width, ratio),
+            icon_size=scaled(self.icon_size, ratio),
+        )
+
+    def stylesheet(self, scale: float = 1.0) -> str:
+        """Return the QSS for the chrome widgets at an interface scale."""
+        ratio = scale or 1.0
+        item_v, item_h = MENU_ITEM_PADDING
+        item_v = scaled(item_v, ratio)
+        item_h = scaled(item_h, ratio)
+        radius = scaled(4, ratio)
         return f"""
             QWidget#FramelessTitleBar {{
                 background-color: {self.titlebar_bg};
@@ -107,7 +141,7 @@ class FramelessTheme:
             QLabel#FramelessTitleText {{
                 color: {self.titlebar_text};
                 background: transparent;
-                padding: 0 4px;
+                padding: 0 {scaled(4, ratio)}px;
             }}
             QLabel#FramelessTitleText[inactive="true"] {{
                 color: {self.titlebar_text_inactive};
@@ -120,8 +154,8 @@ class FramelessTheme:
             }}
             QMenuBar#FramelessMenuBar::item {{
                 background: transparent;
-                padding: 6px 8px;
-                border-radius: 4px;
+                padding: {item_v}px {item_h}px;
+                border-radius: {radius}px;
             }}
             QMenuBar#FramelessMenuBar::item:selected {{
                 background-color: {self.menubar_item_hover};
@@ -132,7 +166,7 @@ class FramelessTheme:
             QToolButton#FramelessWindowButton {{
                 background: transparent;
                 border: none;
-                border-radius: 4px;
+                border-radius: {radius}px;
             }}
             QToolButton#FramelessWindowButton:hover {{
                 background-color: {self.button_bg_hover};
@@ -143,7 +177,7 @@ class FramelessTheme:
             QToolButton#FramelessCloseButton {{
                 background: transparent;
                 border: none;
-                border-radius: 4px;
+                border-radius: {radius}px;
             }}
             QToolButton#FramelessCloseButton:hover {{
                 background-color: {self.close_hover};
@@ -154,8 +188,8 @@ class FramelessTheme:
             QToolButton#FramelessTitleButton {{
                 background: transparent;
                 border: 1px solid transparent;
-                border-radius: 6px;
-                padding: 2px 8px;
+                border-radius: {scaled(6, ratio)}px;
+                padding: {scaled(2, ratio)}px {item_h}px;
                 color: {self.button_text};
             }}
             QToolButton#FramelessTitleButton:hover {{

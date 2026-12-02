@@ -137,7 +137,7 @@ class TitleBar(QtWidgets.QWidget):
         if self._icon is None:
             self.icon_label.hide()
             return
-        size = max(8, round(self._theme.icon_size * self._ui_scale))
+        size = max(8, self._theme.icon_size)
         self.icon_label.setFixedSize(size, size)
         self.icon_label.setPixmap(
             self._icon.pixmap(QtCore.QSize(size, size))
@@ -145,11 +145,11 @@ class TitleBar(QtWidgets.QWidget):
         self.icon_label.show()
 
     def apply_ui_scale(self, scale: float) -> None:
-        """Scale the window icon with the rest of the interface density.
+        """Re-render the window icon after a chrome size change.
 
-        The caption keeps its 30 px height, but a 16 px icon next to a 15-18 px
-        title looked shrunken once the toolbar grew.  The icon follows the
-        interface scale within the caption instead.
+        Kept for callers of the fork.80 API: the window passes an already
+        scaled theme through :meth:`set_theme`, so this only re-renders the
+        cached icon at the theme's current size.
         """
         self._ui_scale = min(2.0, max(0.5, float(scale or 1.0)))
         self._apply_icon_pixmap()

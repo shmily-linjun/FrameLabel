@@ -227,6 +227,23 @@ class MainWindow(FramelessWindow):
                 toolbar.addAction(action)
         self.fullscreen_changed.connect(self._sync_fullscreen_button)
 
+    def apply_ui_scale(self, scale: float) -> None:
+        """Scale the chrome and the host title-bar buttons together.
+
+        The frameless window scales its own bar/metrics; the full-screen and
+        sidebar toggles live in the title bar but are created by the host, so
+        they follow here instead of staying at their 30/26 px design size.
+        """
+        super().apply_ui_scale(scale)
+        ratio = max(1.0, float(scale or 1.0))
+        button = getattr(self, "_fullscreen_button", None)
+        if button is not None:
+            button.setFixedSize(round(30 * ratio), round(24 * ratio))
+        view = getattr(self.labeling_widget, "view", None)
+        toggle = getattr(view, "sidebar_toggle_button", None)
+        if toggle is not None:
+            toggle.setFixedSize(round(26 * ratio), round(26 * ratio))
+
     def _sync_fullscreen_button(self, fullscreen: bool):
         """Reflect the full-screen state in the shared action's icon/text."""
         theme = get_theme()

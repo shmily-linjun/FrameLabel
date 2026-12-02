@@ -25,6 +25,33 @@ def scaled_px(value: float) -> int:
     return max(1, round(value * ui_scale()))
 
 
+# -- typography tokens -------------------------------------------------------
+# Design sizes (px at 1.0) for inline QSS text.  Panels and dialogs should use
+# these tokens through ``qss_font`` instead of writing ``font-size: 13px`` so a
+# single change here (plus the interface scale) reflows every surface.
+FONT_CAPTION = 10
+FONT_SMALL = 11
+FONT_BODY = 12
+FONT_TITLE = 13
+FONT_LARGE = 14
+FONT_NAV = 15
+FONT_HEADING = 16
+FONT_DISPLAY = 20
+
+
+def qss_font(size: float, weight: int = 0) -> str:
+    """Return a scale-aware ``font-size``/``font-weight`` QSS fragment.
+
+    ``size`` is a design pixel value (prefer the ``FONT_*`` tokens).  The
+    result follows the window interface scale, so a panel does not have to be
+    hand-tuned when the user resizes the window.
+    """
+    text = f"font-size: {scaled_px(size)}px;"
+    if weight:
+        text += f" font-weight: {int(weight)};"
+    return text
+
+
 def get_table_item_bg_color() -> "QColor":
     """
     Returns the appropriate QColor for editable table cell backgrounds.
