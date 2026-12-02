@@ -4,7 +4,25 @@ from anylabeling.views.labeling.utils.theme import (
     get_theme,
     _checkbox_indicator_qss,
 )
+from PyQt6 import QtWidgets
 from PyQt6.QtGui import QColor
+
+
+def ui_scale() -> float:
+    """Return the interface density scale used by the labeling window.
+
+    The window scales the application font when its size changes; inline
+    chrome that pins pixel sizes has to follow it, otherwise a compact button
+    stays small next to scaled text.
+    """
+    app = QtWidgets.QApplication.instance()
+    scale = getattr(app, "_xanylabeling_ui_scale", 1.0) or 1.0
+    return min(2.0, max(0.5, float(scale)))
+
+
+def scaled_px(value: float) -> int:
+    """Scale a design pixel value by the current interface scale."""
+    return max(1, round(value * ui_scale()))
 
 
 def get_table_item_bg_color() -> "QColor":
@@ -226,11 +244,11 @@ def get_compact_button_style(primary=False):
         border = f"1px solid {t['border_light']}"
     return f"""
         QPushButton {{
-            height: 18px;
+            height: {scaled_px(18)}px;
             min-width: 0px;
-            padding: 1px 8px;
+            padding: 1px {scaled_px(8)}px;
             border-radius: 6px;
-            font-size: 12px;
+            font-size: {scaled_px(12)}px;
             font-weight: 500;
             color: {color};
             background-color: {background};

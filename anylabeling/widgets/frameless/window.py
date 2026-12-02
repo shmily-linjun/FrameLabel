@@ -48,6 +48,7 @@ class FramelessWindow(QtWidgets.QMainWindow):
         self._title_bar = None
         self._fullscreen_restore_mode = "normal"
         self._display_title = None
+        self._ui_scale = 1.0
 
         self._fullscreen_action = QtGui.QAction(
             self.tr("Toggle Full Screen"), self
@@ -148,6 +149,38 @@ class FramelessWindow(QtWidgets.QMainWindow):
         self.setStyleSheet(resolved.stylesheet())
         if self._title_bar is not None:
             self._title_bar.set_theme(resolved)
+
+    def apply_ui_scale(self, scale: float) -> None:
+        """Match the chrome typography to the scaled application font.
+
+        The host changes the application font when the interface density
+        changes, but Qt 6 does not propagate a later ``QApplication.setFont()``
+        to widgets that already exist.  The title bar and menu bar therefore
+        kept the small startup font while the toolbar (which re-applies its
+        stylesheet on every scale change) grew, so the window looked
+        inconsistent.  The chrome stylesheet no longer pins a pixel font size,
+        and this method re-syncs the two widgets with the current application
+        font so any host gets consistent chrome.
+        """
+        self._ui_scale = float(scale or 1.0)
+        font = QtWidgets.QApplication.font()
+        for chrome in (self._title_bar, self._menu_bar):
+            if chrome is None:
+                continue
+            chrome.setFont(font)
+            style = chrome.style()
+            if style is not None:
+                style.unpolish(chrome)
+                style.polish(chrome)
+            chrome.updateGeometry()
+            chrome.update()
+        status_bar = self.findChild(QtWidgets.QStatusBar)
+        if status_bar is not None:
+            status_bar.setFont(font)
+        if self._title_bar is not None:
+            self._title_bar.apply_ui_scale(self._ui_scale)
+            self._title_bar.refresh_title()
+        self.setStyleSheet(self._theme.stylesheet())
 
     # -- menus ---------------------------------------------------------------
     def add_menu(self, title: str):

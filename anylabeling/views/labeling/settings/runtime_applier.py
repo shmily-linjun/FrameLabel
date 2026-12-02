@@ -258,6 +258,11 @@ class SettingsRuntimeApplier:
             return
         if key == "font_family":
             apply_application_font(value)
+            sync_chrome = getattr(
+                self._widget, "_sync_chrome_ui_scale", None
+            )
+            if sync_chrome is not None:
+                sync_chrome(self._widget.window())
             return
         if key in {
             "canvas.label_font_size",

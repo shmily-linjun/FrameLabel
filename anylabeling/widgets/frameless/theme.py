@@ -107,7 +107,6 @@ class FramelessTheme:
             QLabel#FramelessTitleText {{
                 color: {self.titlebar_text};
                 background: transparent;
-                font-size: 12px;
                 padding: 0 4px;
             }}
             QLabel#FramelessTitleText[inactive="true"] {{
@@ -158,7 +157,6 @@ class FramelessTheme:
                 border-radius: 6px;
                 padding: 2px 8px;
                 color: {self.button_text};
-                font-size: 12px;
             }}
             QToolButton#FramelessTitleButton:hover {{
                 background-color: {self.button_bg_hover};

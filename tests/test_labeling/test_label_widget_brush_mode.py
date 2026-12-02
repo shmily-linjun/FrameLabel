@@ -201,6 +201,7 @@ class TestLabelWidgetBrushMode(unittest.TestCase):
             hide_attributes_panel=Mock(),
             update_labeling_instruction=Mock(),
             _ensure_operator_for_edit=Mock(return_value=True),
+            _apply_operator_gate=Mock(),
         )
 
         LabelingWidget.toggle_draw_mode(

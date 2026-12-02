@@ -6,6 +6,71 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.80 — 2026-12-02
+
+### 1. 问题与原因
+
+用户反馈：界面的字体大小不一致——工具栏里工具的字体和图标都很大，而标题栏/菜单栏的字很小。
+
+实测（离屏真实 `MainWindow`，2400×1300）：
+
+| 位置 | 修复前 | 修复后 |
+|---|---|---|
+| 标题栏文字 | 12 px | 15 px |
+| 菜单栏 | 12 px | 15 px |
+| 工具栏/工具按钮 | 15 px | 15 px |
+| 算子芯片/登录按钮/浏览浮层/状态栏/右键菜单 | 12 px | 15 px |
+
+原因有三处，都是"界面缩放只推给了一部分控件"：
+
+1. `LabelingWidget._update_ui_density()` 按窗口大小把应用字体放大（如 9pt → 11.25pt），但 Qt 6 **不会**把运行时 `QApplication.setFont()` 推给已存在的控件；工具栏因为每次缩放都重设样式表而变大，标题栏/菜单栏保持启动时的小字体。
+2. 无边框模块的标题栏 QSS 把 `FramelessTitleText`、`FramelessTitleButton` 的 `font-size` 写死为 `12px`，任何缩放都覆盖不到。
+3. 算子芯片、登录按钮、浏览模式浮层、归属标签各自写死 `font-size: 12px`，与已缩放的正文不一致。
+
+### 2. 修改与关键细节
+
+- **无边框模块（`anylabeling/widgets/frameless/`，宿主通用）**：
+  - `FramelessWindow.apply_ui_scale(scale)` 新增：把标题栏、菜单栏、状态栏的字体设为当前 `QApplication.font()` 并重新 polish，随后重设标题栏 QSS、重新计算标题省略；`_ui_scale` 会被记住。
+  - `FramelessTheme.stylesheet()` 去掉标题文字与标题按钮的 `font-size: 12px`，改为继承应用字体，缩放自然生效。
+  - `TitleBar.apply_ui_scale(scale)` 新增：标题图标按 `icon_size × scale` 重绘（16→20/24 px），并缓存 `QIcon` 以便重绘；`set_theme()` 改走同一重绘路径。
+  - `TitleBar.refresh_title()` 新增公开方法，供缩放后重新省略标题。
+- **宿主（标注窗口）**：
+  - `LabelingWidget._sync_chrome_ui_scale(window)` 新增：缩放变化后调用 `window.apply_ui_scale()`，并同步 `OperatorBar`、归属标签、浏览模式浮层的字体；`_update_ui_density()` 在缩放变化时调用。
+  - `OperatorBar.apply_ui_scale()` 新增：重设紧凑按钮样式（尺寸/字号按比例）、重设芯片字体并刷新状态文案。
+  - `utils/style.py` 新增 `ui_scale()`/`scaled_px()`；`get_compact_button_style()` 的高度、内边距、字号按当前缩放取值。
+  - `_refresh_browse_mode_badge()` 去掉写死的 `font-size: 12px`，跟随应用字体。
+  - `SettingsRuntimeApplier` 处理 `font_family` 时，应用字体后调用 `_sync_chrome_ui_scale()`，运行时换字体也能同步 chrome。
+- **顺带修复**：T8 重构后 `tests/test_labeling/test_label_widget_brush_mode.py` 的 mock 缺少 `_apply_operator_gate`，导致该用例报错（与字体无关），本批补齐。
+- **版本**：`4.3.2+fork.79` → `4.3.2+fork.80`。
+
+### 3. 涉及模块与文件
+
+- `anylabeling/widgets/frameless/window.py`、`theme.py`、`title_bar.py`；
+- `anylabeling/views/labeling/label_widget.py`、`widgets/operator_bar.py`、`utils/style.py`、`settings/runtime_applier.py`；
+- `tests/test_labeling/test_label_widget_brush_mode.py`；
+- `CHANGELOG-fork.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/dev/无边框窗口模块-讨论稿.md`、版本号。
+
+### 4. 行为、接口与兼容性影响
+
+- 版本 `4.3.2+fork.79` → `4.3.2+fork.80`；无 QSettings 键、数据格式、CLI 变化。
+- 用户可观察：标题栏、菜单栏、工具栏、状态栏、右键菜单、算子芯片、浏览浮层的字号随界面缩放一起变化；窗口拉大/缩小时不再出现"工具栏大、标题小"；标题图标同步放大。
+- 模块接口：`FramelessWindow.apply_ui_scale(scale)`、`TitleBar.apply_ui_scale(scale)`、`TitleBar.refresh_title()` 新增；`TitleBar.set_icon()` 改为缓存图标；`FramelessTheme.stylesheet()` 输出中不再含标题字体 px——其他项目调用本模块时同样得到一致的缩放行为。
+
+### 5. 实际验证内容
+
+- 离屏真实 `MainWindow`，窗口 2400×1300（scale 1.25）与 1400×900（scale 1.0）来回切换后逐项测量：标题文本、菜单栏、工具栏、工具按钮、算子芯片、登录按钮、浏览浮层、状态栏文档标签、`QMenu` 弹出菜单全部为 11.25pt/15px 或 9pt/12px（修复前标题/菜单固定 12px）；标题图标 16→20px、工具栏图标 18→22px 同步。
+- 运行时改字体族：通过 `SettingsRuntimeApplier.apply_change("font_family", …)` 让应用字体变为 13pt 后，app/标题栏/菜单栏/工具栏/算子芯片均为 13pt。
+- `python -m unittest tests.test_widgets.test_frameless_window tests.test_labeling.test_operator_gate tests.test_widgets.test_toolbar_layout tests.test_labeling.test_label_widget_brush_mode`：**40 tests OK**。
+- **未执行**：真实桌面目视对比截图（数值已量化）、pytest 全量（沙箱仍限制 pytest 临时目录）。
+
+### 6. 已知限制与后续事项
+
+- 标题栏高度仍固定 30 px（Windows 标题栏常规高度），只缩放文字与图标；若希望整条标题栏随缩放变高，需要另行调整 `FramelessTheme.title_height` 与窗口按钮尺寸。
+- 应用内还有大量对话框/面板使用写死的 `font-size`（如设置页 13/16px、点云控件），本次只处理窗口 chrome 与工具栏相关部位；其余区域如需统一缩放，应另立任务。
+- 缩放上限 1.5、下限 1.0（沿用 `_update_ui_density()` 的既有策略）。
+
+---
+
 ## 4.3.2+fork.79 — 2026-12-01
 
 ### 1. 需求

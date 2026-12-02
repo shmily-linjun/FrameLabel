@@ -1439,7 +1439,6 @@ class LabelingWidget(LabelDialog):
             f" border: 1px solid {theme['warning_text']};"
             f" border-radius: 12px;"
             f" padding: 4px 10px;"
-            f" font-size: 12px;"
             f" font-weight: 600;"
             f" }}"
             f"QPushButton#BrowseModeBadge:hover {{"
@@ -1531,6 +1530,7 @@ class LabelingWidget(LabelDialog):
             apply_application_font(self._config.get("font_family"))
             self.tools.setUiScale(scale)
             self.files.update_row_height()
+            self._sync_chrome_ui_scale(window)
 
         base_width = round(self._sidebar_base_width * scale)
         min_width = round(self._sidebar_min_width * scale)
@@ -1554,6 +1554,31 @@ class LabelingWidget(LabelDialog):
                     self._right_sidebar_width,
                 ]
             )
+
+    def _sync_chrome_ui_scale(self, window):
+        """Keep window-chrome text on the same scaled font as the toolbar.
+
+        Qt 6 does not push a later ``QApplication.setFont()`` into widgets that
+        already exist, so the title bar, menu bar, operator chip, attribution
+        and browse badge would keep the small startup font while the toolbar
+        grows with the interface scale.  The frameless window handles its own
+        chrome; the app-level labels are refreshed here.
+        """
+        if hasattr(window, "apply_ui_scale"):
+            window.apply_ui_scale(self._ui_scale)
+        font = QtWidgets.QApplication.font()
+        operator_bar = getattr(self, "operator_bar", None)
+        if operator_bar is not None and hasattr(
+            operator_bar, "apply_ui_scale"
+        ):
+            operator_bar.apply_ui_scale()
+        attribution = getattr(self, "attribution_label", None)
+        if attribution is not None:
+            attribution.setFont(font)
+        badge = getattr(self, "browse_mode_badge", None)
+        if badge is not None:
+            badge.setFont(font)
+            self._refresh_browse_mode_badge()
 
     def resizeEvent(self, _):
         if hasattr(self, "_ui_resize_timer"):

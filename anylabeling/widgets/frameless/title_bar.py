@@ -45,6 +45,8 @@ class TitleBar(QtWidgets.QWidget):
         self._menu_bar = None
         self._center_widget = None
         self._right_widgets = []
+        self._icon = None
+        self._ui_scale = 1.0
 
         self.setObjectName("FramelessTitleBar")
         self.setFixedHeight(theme.title_height)
@@ -99,6 +101,10 @@ class TitleBar(QtWidgets.QWidget):
         self.title_label.setToolTip(text)
         self._update_title_text()
 
+    def refresh_title(self) -> None:
+        """Re-elide the title (the chrome font size may have changed)."""
+        self._update_title_text()
+
     def _update_title_text(self) -> None:
         """Elide long titles so they cannot squeeze the menus or buttons."""
         self.title_label.setMaximumWidth(
@@ -121,14 +127,32 @@ class TitleBar(QtWidgets.QWidget):
 
     def set_icon(self, icon) -> None:
         if icon is None or (hasattr(icon, "isNull") and icon.isNull()):
+            self._icon = None
             self.icon_label.hide()
             return
+        self._icon = icon
+        self._apply_icon_pixmap()
+
+    def _apply_icon_pixmap(self) -> None:
+        if self._icon is None:
+            self.icon_label.hide()
+            return
+        size = max(8, round(self._theme.icon_size * self._ui_scale))
+        self.icon_label.setFixedSize(size, size)
         self.icon_label.setPixmap(
-            icon.pixmap(
-                QtCore.QSize(self._theme.icon_size, self._theme.icon_size)
-            )
+            self._icon.pixmap(QtCore.QSize(size, size))
         )
         self.icon_label.show()
+
+    def apply_ui_scale(self, scale: float) -> None:
+        """Scale the window icon with the rest of the interface density.
+
+        The caption keeps its 30 px height, but a 16 px icon next to a 15-18 px
+        title looked shrunken once the toolbar grew.  The icon follows the
+        interface scale within the caption instead.
+        """
+        self._ui_scale = min(2.0, max(0.5, float(scale or 1.0)))
+        self._apply_icon_pixmap()
 
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
@@ -145,7 +169,7 @@ class TitleBar(QtWidgets.QWidget):
     def set_theme(self, theme: FramelessTheme) -> None:
         self._theme = theme
         self.setFixedHeight(theme.title_height)
-        self.icon_label.setFixedSize(theme.icon_size, theme.icon_size)
+        self._apply_icon_pixmap()
         for button in (
             self.minimize_button,
             self.maximize_button,

@@ -10,7 +10,13 @@ owns the session, the login dialog and the attribution formatting inputs.
 """
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from PyQt6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QWidget,
+)
 
 from anylabeling.services.identity.attribution import (
     AUTHOR_NONE,
@@ -21,12 +27,12 @@ from anylabeling.views.labeling.utils.style import (
 )
 from anylabeling.views.labeling.utils.theme import get_theme
 
-_ATTRIBUTION_STYLE = "font-size: 12px; color: #8a8a8a; padding-right: 8px;"
+_ATTRIBUTION_STYLE = "color: #8a8a8a; padding-right: 8px;"
 
 
 def _state_style(color, bold=False):
     weight = "font-weight: 600;" if bold else ""
-    return f"font-size: 12px; color: {color}; padding: 0px 4px; {weight}"
+    return f"color: {color}; padding: 0px 4px; {weight}"
 
 
 class OperatorBar(QWidget):
@@ -99,6 +105,17 @@ class OperatorBar(QWidget):
             self.login_button.hide()
             self.logout_button.show()
             self.setToolTip(self.tr("Annotation mode: %s") % operator.name)
+
+    def apply_ui_scale(self):
+        """Re-apply the compact button metrics for the current UI scale."""
+        self.login_button.setStyleSheet(
+            get_compact_button_style(primary=True)
+        )
+        self.logout_button.setStyleSheet(get_compact_button_style())
+        font = QApplication.font()
+        self.setFont(font)
+        self.state_label.setFont(font)
+        self.refresh()
 
     def closeEvent(self, event):
         try:
