@@ -88,6 +88,40 @@ def test_start_is_blocked_without_a_dataset(app, monkeypatch):
         host.close()
 
 
+def test_export_registers_the_auto_labeling_config(app, monkeypatch, tmp_path):
+    class FakeWidget:
+        def __init__(self):
+            self.loaded = []
+            self.visible = True
+
+        def load_custom_model_config(self, path):
+            self.loaded.append(path)
+            return True
+
+        def isVisible(self):
+            return True
+
+    host = QWidget()
+    host.dataset_root = ""
+    host.auto_labeling_widget = FakeWidget()
+    dialog = RFDETRDialog(host)
+    model_path = tmp_path / "run" / "best.onnx"
+    model_path.parent.mkdir()
+    model_path.write_bytes(b"onnx")
+    config_path = str(tmp_path / "run" / "model.yaml")
+    monkeypatch.setattr(
+        dialog_module,
+        "create_rfdetr_auto_labeling_config",
+        lambda *_args, **_kwargs: config_path,
+    )
+    try:
+        dialog._register_auto_labeling(str(model_path))
+        assert host.auto_labeling_widget.loaded == [config_path]
+    finally:
+        dialog.close()
+        host.close()
+
+
 def test_dataset_directory_is_the_folder_of_the_data_yaml(app, tmp_path):
     host, dialog = _dialog()
     data_yaml = tmp_path / "data.yaml"

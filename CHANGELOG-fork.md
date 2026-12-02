@@ -6,6 +6,338 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.83 — 2026-12-02
+
+### 12. 数据页兼容层移除（2026-12-02，不升版）
+
+#### 12.1 背景与原因
+
+P2 把“数据”页抽成 `DatasetPanel` 时，为让既有 `test_dialog.py` 继续通过，在
+`UltralyticsDialog` 上留了 `_DATA_PAGE_ALIASES` 控件别名、25 个一行委托方法和 4 个代理属性。
+用户 2026-12-02 确认现在迁移测试并删除这层兼容代码，使 RF-DETR 开始开发时面对的是一个
+已被独立验证过的面板。
+
+#### 12.2 实现
+
+- `tests/test_auto_training/test_dialog.py`：**102 处**数据页引用从 `dialog.<attr>`
+  改为 `dialog.dataset_panel.<attr>`；仍通过构造对话框拿到已配置的面板（保留原有
+  `build_database_dataset` 等夹具），断言对象改为面板。
+- `ultralytics_dialog.py`：删除 `_DATA_PAGE_ALIASES`（43 行）、25 个委托方法与
+  `dataset_snapshot`/`class_mapping`/`source_repository`/`_default_source_fallback`
+  4 个代理属性；对话框只剩 9 处直接调用面板 + `dataset_root` 属性（面板反向取宿主根）。
+- **顺手修一个资源问题**：`_prepare_to_close()` 原来 `self.clear_cache()` +
+  `getattr(self, "_close_source_database", None)`；别名删除后会跳过关闭数据库（静默泄漏），
+  且在 Qt 槽内抛 AttributeError 会让 PyQt6 fail-fast（单测曾以 `0xC0000409` 退出）。
+  现改为 `self.dataset_panel.clear_cache()` + `self.dataset_panel.close_source()`。
+- 测试同步：两个关闭流程用例的 `SimpleNamespace` 桩补 `dataset_panel` 双，
+  一个数据源下拉用例改调 `panel.refresh_dataset_picker()`。
+
+#### 12.3 涉及文件
+
+- 修改：`anylabeling/views/training/ultralytics_dialog.py`、
+  `tests/test_auto_training/test_dialog.py`、`tests/test_auto_training/test_dataset.py`
+- 文档：本文件、结构报告
+
+#### 12.4 行为、接口与兼容性
+
+- **用户可观察**：无变化。
+- **内部接口**：对话框不再代理数据页属性/方法；仓库内调用点（生产 9 处 + 测试）已迁移。
+- **资源**：关闭训练窗口时只在面板持有只读数据库连接时正确关闭（此前删除别名后会漏关）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 12.5 验证
+
+- `tests/test_auto_training + tests/test_i18n + tests/test_dataset_db`：
+  **233 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
+- 单独复现：修复前 `test_dialog.py` 运行到第 22 例时进程以 `0xC0000409` 退出；
+  修复后 35 例全部通过。
+- **未执行**：真实桌面打开/关闭训练窗口（本机无 GUI 会话）。
+
+### 13. T15：共享模型工件层，训练基座下载支持续传与校验（A1，不升版）
+
+#### 13.1 背景与原因
+
+自动标注的模型下载（fork.79）已有断点续传、`.validated` 校验缓存和 `.corrupt`
+隔离，而训练的官方 `.pt` 基座只有一句 `attempt_download_asset`：网络断了从头再来、
+没有校验、失败无提示。用户 2026-12-02 确认把这项能力抽成共享层（T15），并选择 **A1**：
+`.pt` 只校验字节长度 + `size:mtime` 缓存标记，不做 `torch.load`（慢且执行 pickle）。
+
+#### 13.2 实现
+
+- 新增 `anylabeling/services/models/artifacts.py`（Qt-free）：
+  `download_with_resume()`（Range/`If-Range`、`.part` + `.part.meta`、失败保留、
+  取消丢弃、重试）、`ensure_asset_validated()`（A1 校验 + 缓存）、
+  `is_validation_cached()`/`write_validation_marker()`、`quarantine_corrupt_file()`、
+  `total_from_content_range()` 等。
+- `services/auto_labeling/model.py`：删除本地重复实现（699 → 482 行），改为从
+  artifacts 导入并保留原公开名（`part_meta_path`/`is_validation_cached`/
+  `total_from_content_range` 等仍可 import）；`download_with_retry()` 变为薄封装，
+  只保留“模型目录内路径校验 + 自身回调”。
+- `services/auto_training/ultralytics/trainer.py` 的 `resolve_training_model_path()`：
+  `http(s)` URL 下载到 `<trainer>/weights/<文件名>` 并续传+校验；裸 `.pt` 名先查缓存，
+  未命中仍用 `attempt_download_asset` 但补做校验；本地路径拒绝空文件。
+- 顺手修 `services/auto_labeling/types.py` 的重复 `DownloadCancelledError` 定义
+  （结构报告 §13.1 记录的历史问题；artifact 层以它为准）。
+
+#### 13.3 涉及文件
+
+- 新增：`anylabeling/services/models/__init__.py`、`services/models/artifacts.py`、
+  `tests/test_models/test_artifacts.py`
+- 修改：`services/auto_labeling/model.py`、`services/auto_labeling/types.py`、
+  `services/auto_training/ultralytics/trainer.py`、`tests/test_auto_training/test_trainer.py`
+- 文档：本文件、结构报告、`docs/开始.md`（T15 标记完成）
+
+#### 13.4 行为、接口与兼容性
+
+- 自动标注：下载/校验/隔离行为不变（同一份实现搬了个位置）。
+- 训练：裸 `.pt` 名与 URL 都走 `<trainer>/weights` 缓存；URL 不再交给 Ultralytics
+  在训练进程里下载，而是在准备训练参数时由本进程续传下载并校验；空文件直接报错。
+- 本地 `.pt` 路径：只检查非空（不写标记、不看内容）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 13.5 验证
+
+- `tests/test_models/test_artifacts.py` **9 passed**（续传 206、服务器忽略 Range、未完成
+  保留 `.part`、取消丢弃、标记失效、隔离、内容长度解析）。
+- `tests/test_models/test_model_download.py`：仅 1 条既有失败（Windows 符号链接权限，
+  fork.79 已记录），其余通过。
+- `test_auto_training + test_dataset_db + test_i18n + test_models`：
+  **409 passed / 3 failed**（3 条均为既有基线：`~` 展开依赖 HOME、静默进程停止时序、
+  Windows 符号链接权限）。
+- **未执行**：真实断网续传（需要大文件与网络中断）；真实训练基座下载。
+
+#### 13.6 已知限制与后续
+
+- 裸 `.pt` 名仍依赖 Ultralytics 的 `attempt_download_asset` 解析下载地址（本机未装
+  Ultralytics，无法验证其内部是否续传）；到期的改进是把“名称 → URL”也放进工件层。
+- `.pt` 不做内容校验（A1 约定）；如果将来需要，应在训练子进程里做，而不是 UI 进程。
+
+### 14. D2：抽出通用训练运行时（第一批：解释器/进程/探针，不升版）
+
+#### 14.1 背景与原因
+
+RF-DETR 需要一个和 Ultralytics 相同的训练体验：`Env` 指定解释器、独立子进程、
+环境探针、停止时杀进程树、stdout 事件回传。这些机制目前全在
+`services/auto_training/ultralytics/environment.py`，第二个框架若直接复用会
+把 RF-DETR 绑在 Ultralytics 包上。用户 2026-12-02 确认抽
+`services/training/runtime/`。
+
+#### 14.2 实现（第一批）
+
+- 新增 `anylabeling/services/training/runtime/environment.py`（Qt-free、无翻译）：
+  `expand_training_path`/`resolve_training_python`/`resolve_training_data_directory(value, framework)`、
+  `find_worker_script(relative_path, module_file, description)`（找不到时抛
+  `WorkerScriptMissing`，不再靠错误字符串判断）、`create_worker_payload`（版本化
+  payload）、`build_worker_command`/`build_probe_command`（frozen 分支走框架的 CLI
+  命令名）、`build_worker_environment(extra)`（不再内置 `YOLO_*`）、
+  `get_worker_creation_flags`、`parse_worker_output`、`terminate_process_tree`、
+  `EnvironmentManager`（构造时注入“worker 脚本查找器 + CLI 命令 + 额外环境变量”）。
+- `services/auto_training/ultralytics/environment.py` 收缩为**绑定层**（362 → 约 110 行）：
+  声明 `WORKER_RELATIVE_PATH`/`WORKER_CLI_COMMAND`，把上述名字转发给 runtime，
+  `EnvironmentManager` 只剩 `super().__init__(...)`；原公开名全部保留，调用方
+  （`trainer.py`/`exporter.py`/对话框/测试）无需改 import。
+- 探针的 `worker_missing` 判定改为 `isinstance(exc, WorkerScriptMissing)`，
+  错误类型与文案不变。
+- 测试：`test_environment.py` 的 9 处 monkeypatch 字符串目标改到 runtime 模块。
+
+#### 14.3 涉及文件
+
+- 新增：`services/training/runtime/__init__.py`、`services/training/runtime/environment.py`
+- 修改：`services/auto_training/ultralytics/environment.py`、`tests/test_auto_training/test_environment.py`
+- 文档：本文件、结构报告、设计书 §6.6（框架边界补 runtime）
+
+#### 14.4 行为、接口与兼容性
+
+- 用户可观察：无变化。`Env` 解析、数据目录默认值、探针、进程树终止与事件解析行为不变。
+- 内部接口：Ultralytics 侧公开名不变；runtime 为框架无关实现，RF-DETR 将提供自己的
+  绑定层（不同 worker 脚本与 CLI 命令）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 14.5 验证
+
+- `tests/test_auto_training + test_dataset_db + test_i18n + test_models`：
+  **409 passed / 3 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序、
+  Windows 符号链接权限）。
+- 未执行：真实冻结包下的探针（`training-worker` CLI 分支）、真实外部解释器探针。
+
+#### 14.6 第二批（已完成）：训练进程启动与事件协议
+
+- `trainer.build_training_worker_command()` 改为调用 runtime 的
+  `build_app_worker_command(payload, "train-worker", ...)`：frozen/开发/外部解释器
+  三种启动方式只有一份实现，CLI 命令名由框架传入。
+- `trainer.emit_training_worker_event()` / `handle_training_worker_output()` 改为
+  runtime 的 `emit_worker_event(prefix, ...)` / `handle_worker_output(prefix, ...,
+  terminal_events=...)`；训练事件前缀 `__XANYLABELING_TRAIN_EVENT__=` 仍由
+  `trainer.py` 声明，**线协议不变**（worker 无需改动）。
+- 删除死代码 `trainer.kill_training_process_tree()`（无调用点；进程树终止统一走
+  runtime 的 `terminate_process_tree()`），并清掉随之无用的 `signal` 等导入。
+- 验证：`test_trainer + test_environment + test_worker + test_exporter`：
+  **46 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
+
+`trainer.py` 的 `TrainingManager`（线程、Qt 信号、事件回传）仍留在框架层：它是 Qt
+对象，运行时不引入 Qt；RF-DETR 的 manager 可按同一形态复用 runtime 的启动/解析函数。
+
+### 15. T16 第一步：RF-DETR 执行层（2026-12-02，不升版）
+
+#### 15.1 背景与原因
+
+用户 2026-12-02 确认以 **Seg 为主**开始 RF-DETR 桌面训练开发，顺序为
+①T15（已完成）→ ②训练运行时（已完成）→ ③执行层 → ④窗口 → ⑤导出注册。本批只做执行层：
+不引入 ``rfdetr`` 依赖、不碰 UI，保证可以先在用户的测试机上把训练跑通。
+
+#### 15.2 实现
+
+- 新增 `services/auto_training/rfdetr/config.py`：模型档位表（`RFDETRSegNano/Small/
+  Medium/Large/XLarge/2XLarge`、`RFDETRNano…2XLarge`，分割步长 24、`SegNano` 12、
+  检测 32）、默认超参、`validate_train_args()`（数据集/输出目录、epochs、batch
+  （含 `"auto"`）、梯度累积、分辨率步长、任务与档位匹配、CPU 不支持 `"auto"`）。
+- 新增 `services/auto_training/rfdetr/worker.py`：独立脚本（无相对导入、无 PyQt），
+  支持 `probe` / `train` / `export`；协议与前缀 `__XANYLABELING_TRAIN_EVENT__=` 不变；
+  `train` 把参数显式映射到 `model.train(**kwargs)`（`dataset_dir`/`output_dir`/
+  `epochs`/`batch_size`/`grad_accum_steps`/`resolution`/`device`/`lr`/`lr_encoder`/
+  `use_ema`/`early_stopping`/`resume` 等，空值不传），训练完找
+  `checkpoint_best_total.pth`（回退最新 `.pth`）并回报；`export` 用
+  `from_checkpoint` + `export(format="onnx")` 并回报 `.onnx`。
+- 新增 `services/auto_training/rfdetr/environment.py`：共享运行时的绑定层
+  （`rfdetr-worker` CLI、worker 脚本路径、数据根 `trainer/rfdetr`）。
+- 新增 `services/auto_training/rfdetr/trainer.py`：`RFDETRTrainingManager`（Qt 信号
+  封装）——校验参数、构造 payload、启动 `rfdetr-worker` 或外部解释器、逐行解析事件、
+  停止时终止进程树；worker 异常退出有明确报错。
+- `app.py` 增加隐藏 CLI `rfdetr-worker --payload`，冻结包与开发模式都能启动。
+
+#### 15.3 涉及文件
+
+- 新增：`services/auto_training/rfdetr/{__init__,config,worker,environment,trainer}.py`、
+  `tests/test_auto_training/test_rfdetr.py`
+- 修改：`anylabeling/app.py`（CLI 子命令与分发）
+- 文档：本文件、结构报告、`docs/开始.md`（T16 进度）
+
+#### 15.4 行为、接口与兼容性
+
+- 用户可观察：尚未接菜单，无可见变化。
+- 依赖：GUI 进程不 import `rfdetr`/`torch`；它们只出现在 worker 里，且 `probe` 在
+  缺少依赖时返回 `torch_missing`/`rfdetr_missing` 结构化错误（已用本机无 torch 的
+  环境实测 CLI）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 15.5 验证
+
+- `tests/test_auto_training/test_rfdetr.py` **11 passed**：默认任务为 Seg、档位步长、
+  参数校验（分辨率 500 被 24 步长拒绝、CPU+auto、任务/档位不匹配、缺目录/输出）、
+  数据根与 worker 脚本绑定、命令走 `rfdetr-worker`、worker 未知动作报错、探测缺栈报错。
+- CLI 实测：`python -m anylabeling.app --work-dir … rfdetr-worker --payload probe.json`
+  输出 `environment_error: PyTorch 不可用：No module named 'torch'`（符合预期）。
+- `test_auto_training` 157 passed / 2 failed；`test_dataset_db + test_i18n +
+  test_models` 263 passed / 1 failed——3 条均为既有基线。
+- **未执行**：真实 rfdetr 环境下的 probe/train/export（本机未装 rfdetr 与 torch）。
+
+### 16. T16 第二步：RFDETRDialog 与菜单入口（2026-12-02，不升版）
+
+#### 16.1 背景与原因
+
+执行层已能启动 `rfdetr-worker`，但没有窗口：菜单“RF-DETR”仍是 `planned_feature`
+占位。本批补窗口、菜单入口与文案，仍不升版本（导出注册与版本号留到最后一批）。
+
+#### 16.2 实现
+
+- 新增 `views/training/rfdetr_dialog.py`：三 tab（数据 = 复用 `DatasetPanel`；
+  配置 = 任务/档位/分辨率步长提示/输出目录/Env/device/epochs/batch/梯度累积/lr/
+  EMA/早停/TensorBoard/高级（backbone 说明 + resume）；训练 = 日志、开始/停止/
+  导出 ONNX）。`dataset_directory()` 取 `config_widgets["data"]` 的父目录（RF-DETR
+  的 `dataset_dir` 是目录、不是 data.yaml）。字号全部 `qss_font(FONT_*)`，训练目录
+  无字面量（棘轮守卫通过）。
+- `RFDETRTrainingManager` 增加 `start_export()`（`from_checkpoint` + ONNX 走 worker）
+  与 `export_completed` 信号；`is_training` 现在也覆盖导出进程。
+- 菜单：`RF-DETR` 从占位改为 `host.start_training("rfdetr")`；`SpecialWorkspaces`
+  支持 `rfdetr` 模式，`LabelingWidget` 增加 `rfdetr_dialog` 槽位与销毁回调；
+  `views/training/__init__.py` 导出 `RFDETRDialog`。
+- i18n：新增 `RFDETRDialog` 上下文 36 条文案 + 菜单提示 1 条，重新生成 4 个 `.ts`
+  并补 zh_CN 译文（qm 3020 条全部完成）；`test_training_dialog_labels_are_translated`
+  的 “Detect” 断言改为 `RFDETRDialog`（`UltralyticsDialog` 已不再出现该串）。
+
+#### 16.3 涉及文件
+
+- 新增：`views/training/rfdetr_dialog.py`、`tests/test_auto_training/test_rfdetr_dialog.py`
+- 修改：`services/auto_training/rfdetr/trainer.py`、`views/training/__init__.py`、
+  `views/labeling/actions/builder.py`、`views/labeling/special_workspaces.py`、
+  `views/labeling/label_widget.py`、`tests/test_i18n/test_translations.py`、
+  4 个 `resources/translations/*.ts` 与 `zh_CN.qm`
+- 文档：本文件、结构报告、`docs/开始.md`（T16 进度）
+
+#### 16.4 行为、接口与兼容性
+
+- 用户可观察：训练菜单“RF-DETR”现在打开真实窗口；默认任务是 **分割**
+  （`RFDETRSegSmall`），可切换检测；分辨率按档位步长提示（分割 24、SegNano 12、
+  检测 32）；“导出 ONNX”在训练完成后可用。
+- 兼容性：`DatasetPanel`、Ultralytics 窗口不受影响；新增文案已入 `.ts/.qm`。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 16.5 验证
+
+- `test_rfdetr_dialog.py` **5 passed**（三 tab、默认分割、切检测后档位/步长 32、
+  `collect_train_args`、无数据集时拒绝启动、data.yaml 父目录）。
+- `test_auto_training + test_i18n + test_dataset_db + test_widgets/test_font_tokens.py`：
+  **258 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）；
+  i18n **18 passed**（含 qm 一致性）。
+- **未执行**：真实桌面目视、真实 rfdetr 环境下的训练/导出、导出后自动标注注册。
+
+#### 16.6 待办（T16 收尾批次）
+
+自动标注注册（`type: rfdetr`/`rfdetr_seg`、`input_width/height`、1 基 `classes`）、
+外观检查、升一次 fork 版本并 push。
+
+### 17. T16 第三步：RF-DETR 导出注册（2026-12-02）
+
+#### 17.1 背景与原因
+
+“导出 ONNX”此前只产出文件，没有写自动标注配置，训练结果在自动标注里不可见。
+用户确认 T16 收尾要补上注册这一步，然后升版推送。
+
+#### 17.2 实现
+
+- 新增 `services/auto_training/rfdetr/export_auto_labeling.py`：
+  - `trained_class_names(mapping, fallback)`：从数据页 `class_mapping_plan()` 取
+    启用类别，按顺序去重（合并收敛、排除剔除）；
+  - `create_rfdetr_auto_labeling_config(output_dir, model_path, class_names, task,
+    display_name)`：写 `rfdetr_seg`/`rfdetr` 配置。`classes` 用 **0 基**索引
+    （RF-DETR 推理取 `classes[int(label)]`），`model_path` 相对配置文件，
+    `conf_threshold=0.5`；**不写** `input_width/height`（ONNX 静态形状优先，
+    动态图才回退到配置/默认值）。
+- `RFDETRDialog._on_exported()` 在导出完成后调用注册：写配置 →
+  `auto_labeling_widget.load_custom_model_config()` → 写日志；失败弹
+  “Apply Error”（复用既有译文）。
+- 重新生成 4 个 `.ts` 并重编 `.qm`（新增 2 条错误文案，翻译记忆自动回填 zh）。
+
+#### 17.3 涉及文件
+
+- 新增：`services/auto_training/rfdetr/export_auto_labeling.py`、
+  `tests/test_auto_training/test_rfdetr_export.py`
+- 修改：`views/training/rfdetr_dialog.py`、`tests/test_auto_training/test_rfdetr_dialog.py`、
+  `anylabeling/app_info.py`（版本）、4 个 `.ts` 与 `zh_CN.qm`
+- 文档：本文件、结构报告、`docs/开始.md`
+
+#### 17.4 行为、接口与兼容性
+
+- 用户可观察：训练完成 → 导出 ONNX → 自动写出自动标注配置并立即加载为当前模型
+  （自动标注面板隐藏时自动展开）。模型名形如 `<输出目录名>-<时间戳>`，显示名
+  `<输出目录名> (<模型类>)`。
+- 兼容性：不影响 Ultralytics 的注册链路；新增的是 RF-DETR 专用写盘器。
+- 版本：`4.3.2+fork.82` → **`4.3.2+fork.83`**。
+
+#### 17.5 验证
+
+- `test_rfdetr_export.py` **6 passed**（合并/排除、0 基 classes、`rfdetr_seg`/
+  `rfdetr` 类型、相对 model_path、空类别与缺文件报错）。
+- `test_rfdetr_dialog.py` **6 passed**（含导出后注册调用）。
+- `tests/test_auto_training + test_i18n + test_dataset_db + test_widgets/test_font_tokens.py`：
+  **265 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
+- **未执行**：真实 rfdetr 训练 → 导出 → 自动标注推理的完整链路（本机无 torch/rfdetr）。
+
+#### 17.6 后续
+
+用户在 rfdetr 环境跑通冒烟训练后，把导出的 ONNX 与配置在自动标注里跑一张图，确认
+`rfdetr_seg` 适配器能加载；若 ONNX 为动态输入，再按实际形状补 `input_width/height`。
+
 ## 4.3.2+fork.82 — 2026-12-02
 
 ### 1. 背景
@@ -495,284 +827,6 @@ fork.63 起训练只读磁盘数据集，但 `general.py` / `validators.py` / `u
   入口改成 `python -m anylabeling...worker`（外部训练环境需能 import 本包），属独立决策；
 - 若 T4 的训练包导出需要“从图片列表造数据集”，应新建 `services/training/export/`，
   不要复活已删的旧链路。
-
-### 12. 数据页兼容层移除（2026-12-02，不升版）
-
-#### 12.1 背景与原因
-
-P2 把“数据”页抽成 `DatasetPanel` 时，为让既有 `test_dialog.py` 继续通过，在
-`UltralyticsDialog` 上留了 `_DATA_PAGE_ALIASES` 控件别名、25 个一行委托方法和 4 个代理属性。
-用户 2026-12-02 确认现在迁移测试并删除这层兼容代码，使 RF-DETR 开始开发时面对的是一个
-已被独立验证过的面板。
-
-#### 12.2 实现
-
-- `tests/test_auto_training/test_dialog.py`：**102 处**数据页引用从 `dialog.<attr>`
-  改为 `dialog.dataset_panel.<attr>`；仍通过构造对话框拿到已配置的面板（保留原有
-  `build_database_dataset` 等夹具），断言对象改为面板。
-- `ultralytics_dialog.py`：删除 `_DATA_PAGE_ALIASES`（43 行）、25 个委托方法与
-  `dataset_snapshot`/`class_mapping`/`source_repository`/`_default_source_fallback`
-  4 个代理属性；对话框只剩 9 处直接调用面板 + `dataset_root` 属性（面板反向取宿主根）。
-- **顺手修一个资源问题**：`_prepare_to_close()` 原来 `self.clear_cache()` +
-  `getattr(self, "_close_source_database", None)`；别名删除后会跳过关闭数据库（静默泄漏），
-  且在 Qt 槽内抛 AttributeError 会让 PyQt6 fail-fast（单测曾以 `0xC0000409` 退出）。
-  现改为 `self.dataset_panel.clear_cache()` + `self.dataset_panel.close_source()`。
-- 测试同步：两个关闭流程用例的 `SimpleNamespace` 桩补 `dataset_panel` 双，
-  一个数据源下拉用例改调 `panel.refresh_dataset_picker()`。
-
-#### 12.3 涉及文件
-
-- 修改：`anylabeling/views/training/ultralytics_dialog.py`、
-  `tests/test_auto_training/test_dialog.py`、`tests/test_auto_training/test_dataset.py`
-- 文档：本文件、结构报告
-
-#### 12.4 行为、接口与兼容性
-
-- **用户可观察**：无变化。
-- **内部接口**：对话框不再代理数据页属性/方法；仓库内调用点（生产 9 处 + 测试）已迁移。
-- **资源**：关闭训练窗口时只在面板持有只读数据库连接时正确关闭（此前删除别名后会漏关）。
-- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
-
-#### 12.5 验证
-
-- `tests/test_auto_training + tests/test_i18n + tests/test_dataset_db`：
-  **233 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
-- 单独复现：修复前 `test_dialog.py` 运行到第 22 例时进程以 `0xC0000409` 退出；
-  修复后 35 例全部通过。
-- **未执行**：真实桌面打开/关闭训练窗口（本机无 GUI 会话）。
-
-### 13. T15：共享模型工件层，训练基座下载支持续传与校验（A1，不升版）
-
-#### 13.1 背景与原因
-
-自动标注的模型下载（fork.79）已有断点续传、`.validated` 校验缓存和 `.corrupt`
-隔离，而训练的官方 `.pt` 基座只有一句 `attempt_download_asset`：网络断了从头再来、
-没有校验、失败无提示。用户 2026-12-02 确认把这项能力抽成共享层（T15），并选择 **A1**：
-`.pt` 只校验字节长度 + `size:mtime` 缓存标记，不做 `torch.load`（慢且执行 pickle）。
-
-#### 13.2 实现
-
-- 新增 `anylabeling/services/models/artifacts.py`（Qt-free）：
-  `download_with_resume()`（Range/`If-Range`、`.part` + `.part.meta`、失败保留、
-  取消丢弃、重试）、`ensure_asset_validated()`（A1 校验 + 缓存）、
-  `is_validation_cached()`/`write_validation_marker()`、`quarantine_corrupt_file()`、
-  `total_from_content_range()` 等。
-- `services/auto_labeling/model.py`：删除本地重复实现（699 → 482 行），改为从
-  artifacts 导入并保留原公开名（`part_meta_path`/`is_validation_cached`/
-  `total_from_content_range` 等仍可 import）；`download_with_retry()` 变为薄封装，
-  只保留“模型目录内路径校验 + 自身回调”。
-- `services/auto_training/ultralytics/trainer.py` 的 `resolve_training_model_path()`：
-  `http(s)` URL 下载到 `<trainer>/weights/<文件名>` 并续传+校验；裸 `.pt` 名先查缓存，
-  未命中仍用 `attempt_download_asset` 但补做校验；本地路径拒绝空文件。
-- 顺手修 `services/auto_labeling/types.py` 的重复 `DownloadCancelledError` 定义
-  （结构报告 §13.1 记录的历史问题；artifact 层以它为准）。
-
-#### 13.3 涉及文件
-
-- 新增：`anylabeling/services/models/__init__.py`、`services/models/artifacts.py`、
-  `tests/test_models/test_artifacts.py`
-- 修改：`services/auto_labeling/model.py`、`services/auto_labeling/types.py`、
-  `services/auto_training/ultralytics/trainer.py`、`tests/test_auto_training/test_trainer.py`
-- 文档：本文件、结构报告、`docs/开始.md`（T15 标记完成）
-
-#### 13.4 行为、接口与兼容性
-
-- 自动标注：下载/校验/隔离行为不变（同一份实现搬了个位置）。
-- 训练：裸 `.pt` 名与 URL 都走 `<trainer>/weights` 缓存；URL 不再交给 Ultralytics
-  在训练进程里下载，而是在准备训练参数时由本进程续传下载并校验；空文件直接报错。
-- 本地 `.pt` 路径：只检查非空（不写标记、不看内容）。
-- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
-
-#### 13.5 验证
-
-- `tests/test_models/test_artifacts.py` **9 passed**（续传 206、服务器忽略 Range、未完成
-  保留 `.part`、取消丢弃、标记失效、隔离、内容长度解析）。
-- `tests/test_models/test_model_download.py`：仅 1 条既有失败（Windows 符号链接权限，
-  fork.79 已记录），其余通过。
-- `test_auto_training + test_dataset_db + test_i18n + test_models`：
-  **409 passed / 3 failed**（3 条均为既有基线：`~` 展开依赖 HOME、静默进程停止时序、
-  Windows 符号链接权限）。
-- **未执行**：真实断网续传（需要大文件与网络中断）；真实训练基座下载。
-
-#### 13.6 已知限制与后续
-
-- 裸 `.pt` 名仍依赖 Ultralytics 的 `attempt_download_asset` 解析下载地址（本机未装
-  Ultralytics，无法验证其内部是否续传）；到期的改进是把“名称 → URL”也放进工件层。
-- `.pt` 不做内容校验（A1 约定）；如果将来需要，应在训练子进程里做，而不是 UI 进程。
-
-### 14. D2：抽出通用训练运行时（第一批：解释器/进程/探针，不升版）
-
-#### 14.1 背景与原因
-
-RF-DETR 需要一个和 Ultralytics 相同的训练体验：`Env` 指定解释器、独立子进程、
-环境探针、停止时杀进程树、stdout 事件回传。这些机制目前全在
-`services/auto_training/ultralytics/environment.py`，第二个框架若直接复用会
-把 RF-DETR 绑在 Ultralytics 包上。用户 2026-12-02 确认抽
-`services/training/runtime/`。
-
-#### 14.2 实现（第一批）
-
-- 新增 `anylabeling/services/training/runtime/environment.py`（Qt-free、无翻译）：
-  `expand_training_path`/`resolve_training_python`/`resolve_training_data_directory(value, framework)`、
-  `find_worker_script(relative_path, module_file, description)`（找不到时抛
-  `WorkerScriptMissing`，不再靠错误字符串判断）、`create_worker_payload`（版本化
-  payload）、`build_worker_command`/`build_probe_command`（frozen 分支走框架的 CLI
-  命令名）、`build_worker_environment(extra)`（不再内置 `YOLO_*`）、
-  `get_worker_creation_flags`、`parse_worker_output`、`terminate_process_tree`、
-  `EnvironmentManager`（构造时注入“worker 脚本查找器 + CLI 命令 + 额外环境变量”）。
-- `services/auto_training/ultralytics/environment.py` 收缩为**绑定层**（362 → 约 110 行）：
-  声明 `WORKER_RELATIVE_PATH`/`WORKER_CLI_COMMAND`，把上述名字转发给 runtime，
-  `EnvironmentManager` 只剩 `super().__init__(...)`；原公开名全部保留，调用方
-  （`trainer.py`/`exporter.py`/对话框/测试）无需改 import。
-- 探针的 `worker_missing` 判定改为 `isinstance(exc, WorkerScriptMissing)`，
-  错误类型与文案不变。
-- 测试：`test_environment.py` 的 9 处 monkeypatch 字符串目标改到 runtime 模块。
-
-#### 14.3 涉及文件
-
-- 新增：`services/training/runtime/__init__.py`、`services/training/runtime/environment.py`
-- 修改：`services/auto_training/ultralytics/environment.py`、`tests/test_auto_training/test_environment.py`
-- 文档：本文件、结构报告、设计书 §6.6（框架边界补 runtime）
-
-#### 14.4 行为、接口与兼容性
-
-- 用户可观察：无变化。`Env` 解析、数据目录默认值、探针、进程树终止与事件解析行为不变。
-- 内部接口：Ultralytics 侧公开名不变；runtime 为框架无关实现，RF-DETR 将提供自己的
-  绑定层（不同 worker 脚本与 CLI 命令）。
-- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
-
-#### 14.5 验证
-
-- `tests/test_auto_training + test_dataset_db + test_i18n + test_models`：
-  **409 passed / 3 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序、
-  Windows 符号链接权限）。
-- 未执行：真实冻结包下的探针（`training-worker` CLI 分支）、真实外部解释器探针。
-
-#### 14.6 第二批（已完成）：训练进程启动与事件协议
-
-- `trainer.build_training_worker_command()` 改为调用 runtime 的
-  `build_app_worker_command(payload, "train-worker", ...)`：frozen/开发/外部解释器
-  三种启动方式只有一份实现，CLI 命令名由框架传入。
-- `trainer.emit_training_worker_event()` / `handle_training_worker_output()` 改为
-  runtime 的 `emit_worker_event(prefix, ...)` / `handle_worker_output(prefix, ...,
-  terminal_events=...)`；训练事件前缀 `__XANYLABELING_TRAIN_EVENT__=` 仍由
-  `trainer.py` 声明，**线协议不变**（worker 无需改动）。
-- 删除死代码 `trainer.kill_training_process_tree()`（无调用点；进程树终止统一走
-  runtime 的 `terminate_process_tree()`），并清掉随之无用的 `signal` 等导入。
-- 验证：`test_trainer + test_environment + test_worker + test_exporter`：
-  **46 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
-
-`trainer.py` 的 `TrainingManager`（线程、Qt 信号、事件回传）仍留在框架层：它是 Qt
-对象，运行时不引入 Qt；RF-DETR 的 manager 可按同一形态复用 runtime 的启动/解析函数。
-
-### 15. T16 第一步：RF-DETR 执行层（2026-12-02，不升版）
-
-#### 15.1 背景与原因
-
-用户 2026-12-02 确认以 **Seg 为主**开始 RF-DETR 桌面训练开发，顺序为
-①T15（已完成）→ ②训练运行时（已完成）→ ③执行层 → ④窗口 → ⑤导出注册。本批只做执行层：
-不引入 ``rfdetr`` 依赖、不碰 UI，保证可以先在用户的测试机上把训练跑通。
-
-#### 15.2 实现
-
-- 新增 `services/auto_training/rfdetr/config.py`：模型档位表（`RFDETRSegNano/Small/
-  Medium/Large/XLarge/2XLarge`、`RFDETRNano…2XLarge`，分割步长 24、`SegNano` 12、
-  检测 32）、默认超参、`validate_train_args()`（数据集/输出目录、epochs、batch
-  （含 `"auto"`）、梯度累积、分辨率步长、任务与档位匹配、CPU 不支持 `"auto"`）。
-- 新增 `services/auto_training/rfdetr/worker.py`：独立脚本（无相对导入、无 PyQt），
-  支持 `probe` / `train` / `export`；协议与前缀 `__XANYLABELING_TRAIN_EVENT__=` 不变；
-  `train` 把参数显式映射到 `model.train(**kwargs)`（`dataset_dir`/`output_dir`/
-  `epochs`/`batch_size`/`grad_accum_steps`/`resolution`/`device`/`lr`/`lr_encoder`/
-  `use_ema`/`early_stopping`/`resume` 等，空值不传），训练完找
-  `checkpoint_best_total.pth`（回退最新 `.pth`）并回报；`export` 用
-  `from_checkpoint` + `export(format="onnx")` 并回报 `.onnx`。
-- 新增 `services/auto_training/rfdetr/environment.py`：共享运行时的绑定层
-  （`rfdetr-worker` CLI、worker 脚本路径、数据根 `trainer/rfdetr`）。
-- 新增 `services/auto_training/rfdetr/trainer.py`：`RFDETRTrainingManager`（Qt 信号
-  封装）——校验参数、构造 payload、启动 `rfdetr-worker` 或外部解释器、逐行解析事件、
-  停止时终止进程树；worker 异常退出有明确报错。
-- `app.py` 增加隐藏 CLI `rfdetr-worker --payload`，冻结包与开发模式都能启动。
-
-#### 15.3 涉及文件
-
-- 新增：`services/auto_training/rfdetr/{__init__,config,worker,environment,trainer}.py`、
-  `tests/test_auto_training/test_rfdetr.py`
-- 修改：`anylabeling/app.py`（CLI 子命令与分发）
-- 文档：本文件、结构报告、`docs/开始.md`（T16 进度）
-
-#### 15.4 行为、接口与兼容性
-
-- 用户可观察：尚未接菜单，无可见变化。
-- 依赖：GUI 进程不 import `rfdetr`/`torch`；它们只出现在 worker 里，且 `probe` 在
-  缺少依赖时返回 `torch_missing`/`rfdetr_missing` 结构化错误（已用本机无 torch 的
-  环境实测 CLI）。
-- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
-
-#### 15.5 验证
-
-- `tests/test_auto_training/test_rfdetr.py` **11 passed**：默认任务为 Seg、档位步长、
-  参数校验（分辨率 500 被 24 步长拒绝、CPU+auto、任务/档位不匹配、缺目录/输出）、
-  数据根与 worker 脚本绑定、命令走 `rfdetr-worker`、worker 未知动作报错、探测缺栈报错。
-- CLI 实测：`python -m anylabeling.app --work-dir … rfdetr-worker --payload probe.json`
-  输出 `environment_error: PyTorch 不可用：No module named 'torch'`（符合预期）。
-- `test_auto_training` 157 passed / 2 failed；`test_dataset_db + test_i18n +
-  test_models` 263 passed / 1 failed——3 条均为既有基线。
-- **未执行**：真实 rfdetr 环境下的 probe/train/export（本机未装 rfdetr 与 torch）。
-
-### 16. T16 第二步：RFDETRDialog 与菜单入口（2026-12-02，不升版）
-
-#### 16.1 背景与原因
-
-执行层已能启动 `rfdetr-worker`，但没有窗口：菜单“RF-DETR”仍是 `planned_feature`
-占位。本批补窗口、菜单入口与文案，仍不升版本（导出注册与版本号留到最后一批）。
-
-#### 16.2 实现
-
-- 新增 `views/training/rfdetr_dialog.py`：三 tab（数据 = 复用 `DatasetPanel`；
-  配置 = 任务/档位/分辨率步长提示/输出目录/Env/device/epochs/batch/梯度累积/lr/
-  EMA/早停/TensorBoard/高级（backbone 说明 + resume）；训练 = 日志、开始/停止/
-  导出 ONNX）。`dataset_directory()` 取 `config_widgets["data"]` 的父目录（RF-DETR
-  的 `dataset_dir` 是目录、不是 data.yaml）。字号全部 `qss_font(FONT_*)`，训练目录
-  无字面量（棘轮守卫通过）。
-- `RFDETRTrainingManager` 增加 `start_export()`（`from_checkpoint` + ONNX 走 worker）
-  与 `export_completed` 信号；`is_training` 现在也覆盖导出进程。
-- 菜单：`RF-DETR` 从占位改为 `host.start_training("rfdetr")`；`SpecialWorkspaces`
-  支持 `rfdetr` 模式，`LabelingWidget` 增加 `rfdetr_dialog` 槽位与销毁回调；
-  `views/training/__init__.py` 导出 `RFDETRDialog`。
-- i18n：新增 `RFDETRDialog` 上下文 36 条文案 + 菜单提示 1 条，重新生成 4 个 `.ts`
-  并补 zh_CN 译文（qm 3020 条全部完成）；`test_training_dialog_labels_are_translated`
-  的 “Detect” 断言改为 `RFDETRDialog`（`UltralyticsDialog` 已不再出现该串）。
-
-#### 16.3 涉及文件
-
-- 新增：`views/training/rfdetr_dialog.py`、`tests/test_auto_training/test_rfdetr_dialog.py`
-- 修改：`services/auto_training/rfdetr/trainer.py`、`views/training/__init__.py`、
-  `views/labeling/actions/builder.py`、`views/labeling/special_workspaces.py`、
-  `views/labeling/label_widget.py`、`tests/test_i18n/test_translations.py`、
-  4 个 `resources/translations/*.ts` 与 `zh_CN.qm`
-- 文档：本文件、结构报告、`docs/开始.md`（T16 进度）
-
-#### 16.4 行为、接口与兼容性
-
-- 用户可观察：训练菜单“RF-DETR”现在打开真实窗口；默认任务是 **分割**
-  （`RFDETRSegSmall`），可切换检测；分辨率按档位步长提示（分割 24、SegNano 12、
-  检测 32）；“导出 ONNX”在训练完成后可用。
-- 兼容性：`DatasetPanel`、Ultralytics 窗口不受影响；新增文案已入 `.ts/.qm`。
-- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
-
-#### 16.5 验证
-
-- `test_rfdetr_dialog.py` **5 passed**（三 tab、默认分割、切检测后档位/步长 32、
-  `collect_train_args`、无数据集时拒绝启动、data.yaml 父目录）。
-- `test_auto_training + test_i18n + test_dataset_db + test_widgets/test_font_tokens.py`：
-  **258 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）；
-  i18n **18 passed**（含 qm 一致性）。
-- **未执行**：真实桌面目视、真实 rfdetr 环境下的训练/导出、导出后自动标注注册。
-
-#### 16.6 待办（T16 收尾批次）
-
-自动标注注册（`type: rfdetr`/`rfdetr_seg`、`input_width/height`、1 基 `classes`）、
-外观检查、升一次 fork 版本并 push。
 
 ## 4.3.2+fork.78 — 2026-12-01
 

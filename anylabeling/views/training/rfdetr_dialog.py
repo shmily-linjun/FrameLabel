@@ -51,6 +51,10 @@ from ...services.auto_training.rfdetr import config as rfdetr_config
 from ...services.auto_training.rfdetr.environment import (
     get_default_training_python,
 )
+from ...services.auto_training.rfdetr.export_auto_labeling import (
+    create_rfdetr_auto_labeling_config,
+    trained_class_names,
+)
 from ...services.auto_training.rfdetr.trainer import RFDETRTrainingManager
 from .dataset_panel import DatasetPanel
 
@@ -490,6 +494,58 @@ class RFDETRDialog(QDialog):
         self.append_log(
             self.tr("Exported ONNX: %1").replace("%1", model_path)
         )
+        if model_path:
+            self._register_auto_labeling(model_path)
+
+    def _register_auto_labeling(self, model_path):
+        """Write the RF-DETR auto-labeling config and load it in the app."""
+
+        args = self.collect_train_args()
+        mapping = {}
+        try:
+            mapping = self.data_panel.class_mapping_plan()
+        except Exception as error:  # noqa: BLE001 - fall back to empty mapping
+            logger.warning(f"Class mapping unavailable: {error}")
+        class_names = trained_class_names(mapping)
+        source_name = os.path.basename(
+            os.path.normpath(args.get("output_dir") or "")
+        )
+        try:
+            config_path = create_rfdetr_auto_labeling_config(
+                os.path.dirname(model_path),
+                model_path,
+                class_names,
+                args.get("task", ""),
+                display_name=f"{source_name} ({args.get('class_name', '')})",
+            )
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, self.tr("Apply Error"), str(error))
+            return
+
+        parent = self.parent()
+        widget = getattr(parent, "auto_labeling_widget", None)
+        loaded = False
+        try:
+            loaded = widget is not None and widget.load_custom_model_config(
+                config_path
+            )
+        except Exception as error:  # noqa: BLE001 - reported to the UI
+            logger.error(f"Failed to load the exported RF-DETR model: {error}")
+        if not loaded:
+            QMessageBox.warning(
+                self,
+                self.tr("Apply Error"),
+                self.tr("Failed to load the exported model"),
+            )
+            return
+        self.append_log(f"Applied model configuration: {config_path}")
+        try:
+            if not widget.isVisible() and hasattr(
+                parent, "toggle_auto_labeling_widget"
+            ):
+                parent.toggle_auto_labeling_widget()
+        except Exception as error:  # noqa: BLE001 - cosmetic only
+            logger.warning(f"Could not show the auto-labeling panel: {error}")
 
     def closeEvent(self, event):
         try:
