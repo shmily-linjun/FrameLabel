@@ -496,6 +496,51 @@ fork.63 起训练只读磁盘数据集，但 `general.py` / `validators.py` / `u
 - 若 T4 的训练包导出需要“从图片列表造数据集”，应新建 `services/training/export/`，
   不要复活已删的旧链路。
 
+### 12. 数据页兼容层移除（2026-12-02，不升版）
+
+#### 12.1 背景与原因
+
+P2 把“数据”页抽成 `DatasetPanel` 时，为让既有 `test_dialog.py` 继续通过，在
+`UltralyticsDialog` 上留了 `_DATA_PAGE_ALIASES` 控件别名、25 个一行委托方法和 4 个代理属性。
+用户 2026-12-02 确认现在迁移测试并删除这层兼容代码，使 RF-DETR 开始开发时面对的是一个
+已被独立验证过的面板。
+
+#### 12.2 实现
+
+- `tests/test_auto_training/test_dialog.py`：**102 处**数据页引用从 `dialog.<attr>`
+  改为 `dialog.dataset_panel.<attr>`；仍通过构造对话框拿到已配置的面板（保留原有
+  `build_database_dataset` 等夹具），断言对象改为面板。
+- `ultralytics_dialog.py`：删除 `_DATA_PAGE_ALIASES`（43 行）、25 个委托方法与
+  `dataset_snapshot`/`class_mapping`/`source_repository`/`_default_source_fallback`
+  4 个代理属性；对话框只剩 9 处直接调用面板 + `dataset_root` 属性（面板反向取宿主根）。
+- **顺手修一个资源问题**：`_prepare_to_close()` 原来 `self.clear_cache()` +
+  `getattr(self, "_close_source_database", None)`；别名删除后会跳过关闭数据库（静默泄漏），
+  且在 Qt 槽内抛 AttributeError 会让 PyQt6 fail-fast（单测曾以 `0xC0000409` 退出）。
+  现改为 `self.dataset_panel.clear_cache()` + `self.dataset_panel.close_source()`。
+- 测试同步：两个关闭流程用例的 `SimpleNamespace` 桩补 `dataset_panel` 双，
+  一个数据源下拉用例改调 `panel.refresh_dataset_picker()`。
+
+#### 12.3 涉及文件
+
+- 修改：`anylabeling/views/training/ultralytics_dialog.py`、
+  `tests/test_auto_training/test_dialog.py`、`tests/test_auto_training/test_dataset.py`
+- 文档：本文件、结构报告
+
+#### 12.4 行为、接口与兼容性
+
+- **用户可观察**：无变化。
+- **内部接口**：对话框不再代理数据页属性/方法；仓库内调用点（生产 9 处 + 测试）已迁移。
+- **资源**：关闭训练窗口时只在面板持有只读数据库连接时正确关闭（此前删除别名后会漏关）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 12.5 验证
+
+- `tests/test_auto_training + tests/test_i18n + tests/test_dataset_db`：
+  **233 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
+- 单独复现：修复前 `test_dialog.py` 运行到第 22 例时进程以 `0xC0000409` 退出；
+  修复后 35 例全部通过。
+- **未执行**：真实桌面打开/关闭训练窗口（本机无 GUI 会话）。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

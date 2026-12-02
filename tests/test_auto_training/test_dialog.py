@@ -82,7 +82,10 @@ def test_close_hides_running_training_and_preserves_task():
         _application_closing=False,
         tr=lambda text: text,
         hide=lambda: actions.append("hidden"),
-        clear_cache=lambda: actions.append("cleared"),
+        dataset_panel=SimpleNamespace(
+            clear_cache=lambda: actions.append("cleared"),
+            close_source=lambda: actions.append("source_closed"),
+        ),
         environment_manager=environment_manager,
         save_training_logs_to_file=lambda: actions.append("saved"),
     )
@@ -98,6 +101,7 @@ def test_close_hides_running_training_and_preserves_task():
         "ignored",
         "saved",
         "cleared",
+        "source_closed",
         "cancelled",
     ]
 
@@ -110,7 +114,10 @@ def test_close_does_not_resave_loaded_existing_training_log():
         export_manager=SimpleNamespace(is_exporting=False),
         _application_closing=False,
         _loaded_existing_model=True,
-        clear_cache=lambda: actions.append("cleared"),
+        dataset_panel=SimpleNamespace(
+            clear_cache=lambda: actions.append("cleared"),
+            close_source=lambda: actions.append("source_closed"),
+        ),
         environment_manager=SimpleNamespace(
             cancel=lambda: actions.append("cancelled")
         ),
@@ -118,7 +125,7 @@ def test_close_does_not_resave_loaded_existing_training_log():
     )
 
     assert UltralyticsDialog._prepare_to_close(dialog, SimpleNamespace())
-    assert actions == ["cleared", "cancelled"]
+    assert actions == ["cleared", "source_closed", "cancelled"]
 
 
 def test_application_close_stops_background_training(monkeypatch):
@@ -699,32 +706,32 @@ def test_data_tab_loads_a_dataset_and_exposes_the_mapping(tmp_path, monkeypatch)
         ]
         assert tabs == ["Data", "Config", "Train"]
         assert not hasattr(dialog, "load_images_button")
-        assert not dialog.export_hint.isHidden()
+        assert not dialog.dataset_panel.export_hint.isHidden()
 
-        dialog.set_dataset_path(str(data_yaml))
+        dialog.dataset_panel.set_dataset_path(str(data_yaml))
 
-        assert dialog.dataset_snapshot is not None
-        assert dialog.dataset_snapshot.total_images == 5
-        assert dialog.export_hint.isHidden()
-        assert dialog.overview_table.rowCount() >= 8
-        assert dialog.classes_table.rowCount() == 3
+        assert dialog.dataset_panel.dataset_snapshot is not None
+        assert dialog.dataset_panel.dataset_snapshot.total_images == 5
+        assert dialog.dataset_panel.export_hint.isHidden()
+        assert dialog.dataset_panel.overview_table.rowCount() >= 8
+        assert dialog.dataset_panel.classes_table.rowCount() == 3
         headers = [
-            dialog.classes_table.horizontalHeaderItem(index).text()
-            for index in range(dialog.classes_table.columnCount())
+            dialog.dataset_panel.classes_table.horizontalHeaderItem(index).text()
+            for index in range(dialog.dataset_panel.classes_table.columnCount())
         ]
         assert headers[-2:] == ["Training class", "Included"]
         # a dataset that already has train/val must not offer a ratio
         assert not dialog.config_widgets["dataset_ratio"].isEnabled()
-        assert "train" in dialog.dataset_ratio_hint.text()
+        assert "train" in dialog.dataset_panel.dataset_ratio_hint.text()
 
-        dialog.classes_table.item(0, 5).setText("fastener")
-        dialog.classes_table.item(1, 5).setText("fastener")
-        dialog.classes_table.item(2, 6).setCheckState(
+        dialog.dataset_panel.classes_table.item(0, 5).setText("fastener")
+        dialog.dataset_panel.classes_table.item(1, 5).setText("fastener")
+        dialog.dataset_panel.classes_table.item(2, 6).setCheckState(
             Qt.CheckState.Unchecked
         )
         app.processEvents()
 
-        mapping = dialog.get_current_class_mapping()
+        mapping = dialog.dataset_panel.get_current_class_mapping()
         assert mapping["bolt"] == {"target": "fastener", "enabled": True}
         assert mapping["nut"] == {"target": "fastener", "enabled": True}
         assert mapping["scratch"]["enabled"] is False
@@ -740,7 +747,7 @@ def test_task_type_moved_to_the_config_tab(tmp_path, monkeypatch):
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.set_dataset_path(str(data_yaml))
+        dialog.dataset_panel.set_dataset_path(str(data_yaml))
         dialog.go_to_specific_tab(1)
         app.processEvents()
 
@@ -777,51 +784,51 @@ def test_class_mapping_buttons_merge_exclude_and_reset(tmp_path, monkeypatch):
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.set_dataset_path(str(data_yaml))
-        dialog.dataset_tabs.setCurrentWidget(dialog.mapping_page)
+        dialog.dataset_panel.set_dataset_path(str(data_yaml))
+        dialog.dataset_panel.dataset_tabs.setCurrentWidget(dialog.dataset_panel.mapping_page)
         app.processEvents()
 
         # geometry: both editing columns stay reachable at the default width
-        assert dialog.classes_table.columnWidth(5) >= 150
-        assert dialog.classes_table.columnWidth(6) >= 96
+        assert dialog.dataset_panel.classes_table.columnWidth(5) >= 150
+        assert dialog.dataset_panel.classes_table.columnWidth(6) >= 96
         assert (
-            dialog.classes_table.selectionMode()
+            dialog.dataset_panel.classes_table.selectionMode()
             == QAbstractItemView.SelectionMode.ExtendedSelection
         )
         # the status line must not be squeezed into a clipped fragment
         assert (
-            dialog.dataset_status_label.minimumHeight()
+            dialog.dataset_panel.dataset_status_label.minimumHeight()
             >= dialog.fontMetrics().lineSpacing()
         )
 
         # merge the first two classes into one training class
-        dialog.classes_table.clearSelection()
-        dialog.classes_table.setRangeSelected(
+        dialog.dataset_panel.classes_table.clearSelection()
+        dialog.dataset_panel.classes_table.setRangeSelected(
             QTableWidgetSelectionRange(0, 0, 1, 6), True
         )
         monkeypatch.setattr(
             "anylabeling.views.training.ultralytics_dialog.QInputDialog.getText",
             lambda *_args, **_kwargs: ("fastener", True),
         )
-        dialog.merge_selected_classes()
+        dialog.dataset_panel.merge_selected_classes()
         app.processEvents()
-        mapping = dialog.get_current_class_mapping()
+        mapping = dialog.dataset_panel.get_current_class_mapping()
         assert mapping["bolt"] == {"target": "fastener", "enabled": True}
         assert mapping["nut"] == {"target": "fastener", "enabled": True}
 
         # exclude the third class
-        dialog.classes_table.clearSelection()
-        dialog.classes_table.setRangeSelected(
+        dialog.dataset_panel.classes_table.clearSelection()
+        dialog.dataset_panel.classes_table.setRangeSelected(
             QTableWidgetSelectionRange(2, 0, 2, 6), True
         )
-        dialog.exclude_selected_classes()
+        dialog.dataset_panel.exclude_selected_classes()
         app.processEvents()
-        assert dialog.get_current_class_mapping()["scratch"]["enabled"] is False
+        assert dialog.dataset_panel.get_current_class_mapping()["scratch"]["enabled"] is False
 
         # reset restores the identity mapping
-        dialog.reset_class_mapping()
+        dialog.dataset_panel.reset_class_mapping()
         app.processEvents()
-        mapping = dialog.get_current_class_mapping()
+        mapping = dialog.dataset_panel.get_current_class_mapping()
         assert mapping == {
             name: {"target": name, "enabled": True}
             for name in ("bolt", "nut", "scratch")
@@ -847,10 +854,10 @@ def test_training_class_cell_editor_fills_the_cell(tmp_path, monkeypatch):
     try:
         dialog.show()
         app.processEvents()
-        dialog.set_dataset_path(str(build_dataset(tmp_path)))
-        dialog.dataset_tabs.setCurrentWidget(dialog.mapping_page)
+        dialog.dataset_panel.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.dataset_panel.dataset_tabs.setCurrentWidget(dialog.dataset_panel.mapping_page)
         app.processEvents()
-        table = dialog.classes_table
+        table = dialog.dataset_panel.classes_table
         assert table.rowHeight(0) >= 34
 
         table.editItem(table.item(0, 5))
@@ -875,9 +882,9 @@ def test_class_mapping_merge_requires_two_selected_rows(
     dialog = UltralyticsDialog(host)
     messages = []
     try:
-        dialog.set_dataset_path(str(build_dataset(tmp_path)))
-        dialog.classes_table.clearSelection()
-        dialog.classes_table.setRangeSelected(
+        dialog.dataset_panel.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.dataset_panel.classes_table.clearSelection()
+        dialog.dataset_panel.classes_table.setRangeSelected(
             QTableWidgetSelectionRange(0, 0, 0, 6), True
         )
         monkeypatch.setattr(
@@ -885,7 +892,7 @@ def test_class_mapping_merge_requires_two_selected_rows(
             lambda _parent, _title, message: messages.append(message),
         )
 
-        dialog.merge_selected_classes()
+        dialog.dataset_panel.merge_selected_classes()
 
         assert messages == ["Select at least two classes to merge."]
     finally:
@@ -900,11 +907,11 @@ def test_training_args_consume_the_class_mapping(tmp_path, monkeypatch):
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.set_dataset_path(str(data_yaml))
+        dialog.dataset_panel.set_dataset_path(str(data_yaml))
         dialog.ensure_config_tab_initialized()
         dialog.training_data_directory = str(tmp_path / "work")
         dialog.selected_task_type = "Detect"
-        dialog.get_current_class_mapping = lambda: {
+        dialog.dataset_panel.get_current_class_mapping = lambda: {
             "bolt": {"target": "fastener", "enabled": True},
             "nut": {"target": "fastener", "enabled": True},
             "scratch": {"target": "scratch", "enabled": False},
@@ -949,12 +956,12 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.set_dataset_path(str(data_yaml))
+        dialog.dataset_panel.set_dataset_path(str(data_yaml))
         app.processEvents()
 
         assert [
-            dialog.dataset_tabs.tabText(index)
-            for index in range(dialog.dataset_tabs.count())
+            dialog.dataset_panel.dataset_tabs.tabText(index)
+            for index in range(dialog.dataset_panel.dataset_tabs.count())
         ] == [
             "Overview",
             "Class distribution",
@@ -963,7 +970,7 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
             "Class mapping",
         ]
 
-        table = dialog.class_matrix_table
+        table = dialog.dataset_panel.class_matrix_table
         headers = [
             table.horizontalHeaderItem(index).text()
             for index in range(table.columnCount())
@@ -995,7 +1002,7 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         assert "Test = 0" in table.item(bolt, 6).text()
 
         # share of the split (images): bolt 2/3 in train, 1/2 in val
-        dialog.class_metric_combo.setCurrentIndex(2)
+        dialog.dataset_panel.class_metric_combo.setCurrentIndex(2)
         app.processEvents()
         assert table.item(bolt, 1).text() == "66.7%"
         assert table.item(bolt, 2).text() == "50.0%"
@@ -1003,37 +1010,37 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         assert table.item(total_row, 1).text() == "3"
 
         # share of the class (images): bolt's images are 2/3 train, 1/3 val
-        dialog.class_metric_combo.setCurrentIndex(3)
+        dialog.dataset_panel.class_metric_combo.setCurrentIndex(3)
         app.processEvents()
         assert table.item(bolt, 1).text() == "66.7%"
         assert table.item(bolt, 2).text() == "33.3%"
         assert table.item(bolt, 5).text() == "3"
 
         # yaml source: the tag tables are database-only and say so
-        assert "Dataset database" in dialog.tags_source_label.text()
-        assert dialog.tag_matrix_table.rowCount() == 1
+        assert "Dataset database" in dialog.dataset_panel.tags_source_label.text()
+        assert dialog.dataset_panel.tag_matrix_table.rowCount() == 1
         assert (
-            dialog.tag_matrix_table.item(0, 0).text()
+            dialog.dataset_panel.tag_matrix_table.item(0, 0).text()
             == "Available in database mode only."
         )
-        assert "Dataset database" in dialog.category_tag_source_label.text()
-        assert dialog.category_tag_table.rowCount() == 1
+        assert "Dataset database" in dialog.dataset_panel.category_tag_source_label.text()
+        assert dialog.dataset_panel.category_tag_table.rowCount() == 1
 
         # fork.73: the chart view mirrors the table data and switches the stack
-        assert dialog.class_matrix_stack.currentIndex() == 0
-        chart = dialog.class_matrix_chart
+        assert dialog.dataset_panel.class_matrix_stack.currentIndex() == 0
+        chart = dialog.dataset_panel.class_matrix_chart
         assert [row[0] for row in chart._rows] == [
             "bolt",
             "nut",
             "scratch",
         ]
         assert chart._rows[0][1][0][0] == "train"
-        dialog.class_view_switch.set_mode("chart")
+        dialog.dataset_panel.class_view_switch.set_mode("chart")
         app.processEvents()
-        assert dialog.class_matrix_stack.currentIndex() == 1
-        dialog.class_view_switch.set_mode("table")
+        assert dialog.dataset_panel.class_matrix_stack.currentIndex() == 1
+        dialog.dataset_panel.class_view_switch.set_mode("table")
         app.processEvents()
-        assert dialog.class_matrix_stack.currentIndex() == 0
+        assert dialog.dataset_panel.class_matrix_stack.currentIndex() == 0
     finally:
         dialog.close()
         host.close()
@@ -1062,10 +1069,10 @@ def test_data_tab_shows_background_images_as_a_row(tmp_path, monkeypatch):
         ) as handle:
             handle.write("")
 
-        dialog.set_dataset_path(str(data_yaml))
+        dialog.dataset_panel.set_dataset_path(str(data_yaml))
         app.processEvents()
 
-        table = dialog.class_matrix_table
+        table = dialog.dataset_panel.class_matrix_table
         names = [
             table.item(row, 0).text() for row in range(table.rowCount())
         ]
@@ -1076,7 +1083,7 @@ def test_data_tab_shows_background_images_as_a_row(tmp_path, monkeypatch):
             table.item(background, column).text()
             for column in range(1, 6)
         ] == ["-", "-", "-", "-", "-"]
-        dialog.class_metric_combo.setCurrentIndex(1)
+        dialog.dataset_panel.class_metric_combo.setCurrentIndex(1)
         app.processEvents()
         assert [
             table.item(background, column).text()
@@ -1101,7 +1108,7 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
             {"name": "bolt", "tag": "tag_%02d" % index, "image_count": 1}
             for index in range(35)
         ]
-        dialog.source_repository = SimpleNamespace(
+        dialog.dataset_panel.source_repository = SimpleNamespace(
             category_tag_counts=lambda: tag_rows,
             tag_split_counts=lambda: [
                 {
@@ -1124,20 +1131,20 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
             categories=[SimpleNamespace(name="bolt", image_count=35)]
         )
 
-        dialog.load_category_tag_rows(snapshot)
+        dialog.dataset_panel.load_category_tag_rows(snapshot)
 
-        assert dialog.category_tag_table.columnCount() == 30 + 3
+        assert dialog.dataset_panel.category_tag_table.columnCount() == 30 + 3
         assert "5 more tag(s) are hidden" in (
-            dialog.category_tag_source_label.text()
+            dialog.dataset_panel.category_tag_source_label.text()
         )
 
-        dialog.show_all_tags_check.setChecked(True)
-        dialog.load_category_tag_rows(snapshot)
+        dialog.dataset_panel.show_all_tags_check.setChecked(True)
+        dialog.dataset_panel.load_category_tag_rows(snapshot)
 
-        assert dialog.category_tag_table.columnCount() == 35 + 3
-        assert "hidden" not in dialog.category_tag_source_label.text()
+        assert dialog.dataset_panel.category_tag_table.columnCount() == 35 + 3
+        assert "hidden" not in dialog.dataset_panel.category_tag_source_label.text()
     finally:
-        dialog.source_repository = None
+        dialog.dataset_panel.source_repository = None
         dialog.close()
         host.close()
 
@@ -1156,11 +1163,11 @@ def test_data_source_defaults_to_the_database_when_available(
     host.dataset_root = str(tmp_path / "db")
     dialog = UltralyticsDialog(host)
     try:
-        assert dialog.current_data_source() == "database"
-        assert dialog.dataset_picker_combo.isVisible() or True
-        dialog.restore_data_source({"data_source": "database"})
-        assert dialog.current_data_source() == "database"
-        assert dialog._default_source_fallback is False
+        assert dialog.dataset_panel.current_data_source() == "database"
+        assert dialog.dataset_panel.dataset_picker_combo.isVisible() or True
+        dialog.dataset_panel.restore_data_source({"data_source": "database"})
+        assert dialog.dataset_panel.current_data_source() == "database"
+        assert dialog.dataset_panel._default_source_fallback is False
     finally:
         dialog.close()
         host.close()
@@ -1172,11 +1179,11 @@ def test_data_source_defaults_to_the_database_when_available(
         try:
             # force the "no database anywhere" situation
             dialog.dataset_panel.dataset_center_entries = lambda: []
-            dialog.restore_data_source(
+            dialog.dataset_panel.restore_data_source(
                 {"data_source": "database", "data": ""}
             )
-            assert dialog.current_data_source() == "yaml"
-            assert dialog._default_source_fallback is True
+            assert dialog.dataset_panel.current_data_source() == "yaml"
+            assert dialog.dataset_panel._default_source_fallback is True
         finally:
             dialog.close()
     finally:
@@ -1205,22 +1212,22 @@ def test_database_picker_lists_the_dataset_center(
         )
         dialog.dataset_panel.dataset_center_entries = lambda: [entry, missing]
 
-        dialog.refresh_dataset_picker()
+        dialog.dataset_panel.refresh_dataset_picker()
 
         labels = [
-            dialog.dataset_picker_combo.itemText(index)
-            for index in range(dialog.dataset_picker_combo.count())
+            dialog.dataset_panel.dataset_picker_combo.itemText(index)
+            for index in range(dialog.dataset_panel.dataset_picker_combo.count())
         ]
         assert labels[0] == "Select a dataset from the dataset center…"
         assert labels[1] == "产线 A"
         assert labels[2] == "旧数据集 (missing)"
         assert labels[-1] == "Browse other databases…"
         assert (
-            dialog.dataset_picker_combo.itemData(1) == entry.db_path
+            dialog.dataset_panel.dataset_picker_combo.itemData(1) == entry.db_path
         )
         assert (
-            dialog.dataset_picker_combo.itemData(
-                dialog.dataset_picker_combo.count() - 1
+            dialog.dataset_panel.dataset_picker_combo.itemData(
+                dialog.dataset_panel.dataset_picker_combo.count() - 1
             )
             == "__browse__"
         )
@@ -1241,7 +1248,7 @@ def test_class_tag_table_accounts_for_background_images(
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
-        dialog.source_repository = SimpleNamespace(
+        dialog.dataset_panel.source_repository = SimpleNamespace(
             category_tag_counts=lambda: [
                 {"name": "bolt", "tag": "亮场图", "image_count": 5},
                 {"name": "nut", "tag": "亮场图", "image_count": 2},
@@ -1267,9 +1274,9 @@ def test_class_tag_table_accounts_for_background_images(
             ]
         )
 
-        dialog.load_category_tag_rows(snapshot)
+        dialog.dataset_panel.load_category_tag_rows(snapshot)
 
-        table = dialog.category_tag_table
+        table = dialog.dataset_panel.category_tag_table
         names = [
             table.item(row, 0).text() for row in range(table.rowCount())
         ]
@@ -1284,7 +1291,7 @@ def test_class_tag_table_accounts_for_background_images(
         assert table.item(footer, 1).text() == "22"
         assert table.item(footer, 2).text() == "3"
     finally:
-        dialog.source_repository = None
+        dialog.dataset_panel.source_repository = None
         dialog.close()
         host.close()
 
@@ -1349,18 +1356,18 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
     dialog = UltralyticsDialog(host)
     database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.set_data_source("database")
-        dialog.set_dataset_path(str(tmp_path / "db"))
+        dialog.dataset_panel.set_data_source("database")
+        dialog.dataset_panel.set_dataset_path(str(tmp_path / "db"))
         app.processEvents()
 
-        assert dialog.current_data_source() == "database"
-        assert dialog.dataset_snapshot.mode == "database"
-        assert dialog.dataset_snapshot.total_images == 3
-        assert dialog.dataset_snapshot.total_objects == 4
-        assert "Dataset database" in dialog.dataset_status_label.text()
+        assert dialog.dataset_panel.current_data_source() == "database"
+        assert dialog.dataset_panel.dataset_snapshot.mode == "database"
+        assert dialog.dataset_panel.dataset_snapshot.total_images == 3
+        assert dialog.dataset_panel.dataset_snapshot.total_objects == 4
+        assert "Dataset database" in dialog.dataset_panel.dataset_status_label.text()
 
         # split × class matrix comes from the database
-        table = dialog.class_matrix_table
+        table = dialog.dataset_panel.class_matrix_table
         names = [
             table.item(row, 0).text() for row in range(table.rowCount())
         ]
@@ -1371,7 +1378,7 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
         ] == ["2", "0", "0", "0", "2"]
 
         # split × tag (co-occurrence, no totals row)
-        tag_table = dialog.tag_matrix_table
+        tag_table = dialog.dataset_panel.tag_matrix_table
         tag_names = [
             tag_table.item(row, 0).text()
             for row in range(tag_table.rowCount())
@@ -1382,7 +1389,7 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
         ] == ["2", "0", "0", "0", "2"]
 
         # class × tag is a 2D grid: rows = classes, columns = tags
-        class_tag = dialog.category_tag_table
+        class_tag = dialog.dataset_panel.category_tag_table
         headers = [
             class_tag.horizontalHeaderItem(index).text()
             for index in range(class_tag.columnCount())
@@ -1399,13 +1406,13 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
         ]
 
         # share of the class: bolt appears in 2/2 blur images
-        dialog.category_tag_metric_combo.setCurrentIndex(1)
+        dialog.dataset_panel.category_tag_metric_combo.setCurrentIndex(1)
         app.processEvents()
         assert class_tag.item(0, 1).text() == "100.0%"
         assert class_tag.item(0, 2).text() == "50.0%"
 
         # swap rows and columns: rows become tags
-        dialog.transpose_tag_check.setChecked(True)
+        dialog.dataset_panel.transpose_tag_check.setChecked(True)
         app.processEvents()
         headers = [
             class_tag.horizontalHeaderItem(index).text()
@@ -1430,8 +1437,8 @@ def test_database_source_materializes_the_training_dataset(
     dialog = UltralyticsDialog(host)
     database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.set_data_source("database")
-        dialog.set_dataset_path(str(tmp_path / "db"))
+        dialog.dataset_panel.set_data_source("database")
+        dialog.dataset_panel.set_dataset_path(str(tmp_path / "db"))
         dialog.ensure_config_tab_initialized()
         dialog.selected_task_type = "Detect"
         dialog.training_data_directory = str(tmp_path / "work")

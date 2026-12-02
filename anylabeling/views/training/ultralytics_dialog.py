@@ -99,47 +99,6 @@ from anylabeling.views.file_dialogs import choose_directory, choose_open_file
 
 from .dataset_panel import DatasetPanel
 
-#: Data-page attributes the dialog used to own; see ``init_data_tab()``.
-#: Every entry resolves to the same object/method on ``self.dataset_panel``.
-_DATA_PAGE_ALIASES = (
-    # widgets
-    "export_hint",
-    "dataset_source_combo",
-    "dataset_picker_combo",
-    "select_file_btn",
-    "select_folder_btn",
-    "dataset_ratio_label",
-    "dataset_ratio_hint",
-    "dataset_status_label",
-    "dataset_tabs",
-    "overview_table",
-    "classes_table",
-    "class_metric_combo",
-    "class_matrix_hint",
-    "class_matrix_table",
-    "class_matrix_chart",
-    "class_matrix_stack",
-    "class_view_switch",
-    "tag_metric_combo",
-    "tags_source_label",
-    "tag_matrix_table",
-    "tag_matrix_chart",
-    "tag_matrix_stack",
-    "tag_view_switch",
-    "category_tag_metric_combo",
-    "transpose_tag_check",
-    "show_all_tags_check",
-    "category_tag_source_label",
-    "category_tag_table",
-    "category_tag_chart",
-    "category_tag_stack",
-    "category_tag_view_switch",
-    "merge_classes_button",
-    "exclude_classes_button",
-    "reset_mapping_button",
-    "mapping_page",
-    "class_distribution_page",
-)
 
 
 class _TrainingLogContainer(QWidget):
@@ -294,8 +253,8 @@ class UltralyticsDialog(QDialog):
 
         self.init_ui()
         self.setStyleSheet(get_ultralytics_dialog_style())
-        self.restore_data_source(saved_basic_config)
-        self.reload_dataset()
+        self.dataset_panel.restore_data_source(saved_basic_config)
+        self.dataset_panel.reload_dataset()
         self.detect_environment()
 
     def init_ui(self):
@@ -393,10 +352,8 @@ class UltralyticsDialog(QDialog):
         ] and not getattr(self, "_loaded_existing_model", False):
             self.save_training_logs_to_file()
 
-        self.clear_cache()
-        close_source = getattr(self, "_close_source_database", None)
-        if close_source is not None:
-            close_source()
+        self.dataset_panel.clear_cache()
+        self.dataset_panel.close_source()
         self.environment_manager.cancel()
         return True
 
@@ -573,40 +530,6 @@ class UltralyticsDialog(QDialog):
         layout.addWidget(self.dataset_panel)
         self.init_data_actions(layout)
         self.dataset_panel.log_message.connect(self.append_training_log)
-        for name in _DATA_PAGE_ALIASES:
-            setattr(self, name, getattr(self.dataset_panel, name))
-
-    @property
-    def dataset_snapshot(self):
-        return self.dataset_panel.dataset_snapshot
-
-    @dataset_snapshot.setter
-    def dataset_snapshot(self, value):
-        self.dataset_panel.dataset_snapshot = value
-
-    @property
-    def class_mapping(self):
-        return self.dataset_panel.class_mapping
-
-    @class_mapping.setter
-    def class_mapping(self, value):
-        self.dataset_panel.class_mapping = value
-
-    @property
-    def source_repository(self):
-        return self.dataset_panel.source_repository
-
-    @source_repository.setter
-    def source_repository(self, value):
-        self.dataset_panel.source_repository = value
-
-    @property
-    def _default_source_fallback(self):
-        return self.dataset_panel._default_source_fallback
-
-    @_default_source_fallback.setter
-    def _default_source_fallback(self, value):
-        self.dataset_panel._default_source_fallback = value
 
     @property
     def dataset_root(self):
@@ -617,84 +540,6 @@ class UltralyticsDialog(QDialog):
         """
 
         return getattr(self.parent(), "dataset_root", None)
-
-    # -- data page delegation (P2) ---------------------------------
-    # The page owns these; the dialog keeps thin wrappers because the config
-    # and train tabs call them by name and callers/tests may patch the class.
-    def current_data_source(self):
-        return self.dataset_panel.current_data_source()
-
-    def set_data_source(self, source):
-        self.dataset_panel.set_data_source(source)
-
-    def restore_data_source(self, basic_config):
-        self.dataset_panel.restore_data_source(basic_config)
-
-    def reload_dataset(self, force=False):
-        self.dataset_panel.reload_dataset(force=force)
-
-    def set_dataset_path(self, path):
-        self.dataset_panel.set_dataset_path(path)
-
-    def refresh_dataset_picker(self):
-        self.dataset_panel.refresh_dataset_picker()
-
-    def _dataset_path_for_inspection(self, path):
-        return self.dataset_panel._dataset_path_for_inspection(path)
-
-    def clear_cache(self):
-        self.dataset_panel.clear_cache()
-
-    def sync_class_mapping(self, snapshot):
-        self.dataset_panel.sync_class_mapping(snapshot)
-
-    def get_current_class_mapping(self):
-        return self.dataset_panel.get_current_class_mapping()
-
-    def load_overview_rows(self, snapshot):
-        self.dataset_panel.load_overview_rows(snapshot)
-
-    def load_mapping_rows(self, snapshot):
-        self.dataset_panel.load_mapping_rows(snapshot)
-
-    def load_class_matrix(self, snapshot):
-        self.dataset_panel.load_class_matrix(snapshot)
-
-    def load_tag_matrix(self, snapshot):
-        self.dataset_panel.load_tag_matrix(snapshot)
-
-    def load_category_tag_rows(self, snapshot):
-        self.dataset_panel.load_category_tag_rows(snapshot)
-
-    def update_ratio_state(self, snapshot):
-        self.dataset_panel.update_ratio_state(snapshot)
-
-    def on_class_item_changed(self, item):
-        self.dataset_panel.on_class_item_changed(item)
-
-    def selected_class_names(self):
-        return self.dataset_panel.selected_class_names()
-
-    def merge_selected_classes(self):
-        self.dataset_panel.merge_selected_classes()
-
-    def exclude_selected_classes(self):
-        self.dataset_panel.exclude_selected_classes()
-
-    def reset_class_mapping(self):
-        self.dataset_panel.reset_class_mapping()
-
-    def on_view_mode_changed(self, stack, mode):
-        self.dataset_panel.on_view_mode_changed(stack, mode)
-
-    def browse_dataset_file(self):
-        self.dataset_panel.browse_dataset_file()
-
-    def browse_dataset_folder(self):
-        self.dataset_panel.browse_dataset_folder()
-
-    def open_dataset_folder(self):
-        self.dataset_panel.open_dataset_folder()
 
     # Config Tab
     def browse_model_file(self):
@@ -1431,7 +1276,7 @@ class UltralyticsDialog(QDialog):
         basic_config = config.get("basic", {})
         if "env" in basic_config:
             self.configure_training_environment(basic_config["env"])
-        self.reload_dataset()
+        self.dataset_panel.reload_dataset()
 
     def import_config(self):
         file_path = choose_open_file(
@@ -1482,7 +1327,7 @@ class UltralyticsDialog(QDialog):
                 "env": get_widget_value("env").strip(),
                 "model": get_widget_value("model").strip('"'),
                 "data": get_widget_value("data").strip('"'),
-                "data_source": self.current_data_source(),
+                "data_source": self.dataset_panel.current_data_source(),
                 "device": get_widget_value("device"),
                 "dataset_ratio": (
                     get_widget_value("dataset_ratio") / 100.0
@@ -1577,7 +1422,7 @@ class UltralyticsDialog(QDialog):
                 "the Export menu, then pick data.yaml here."
             )
         snapshot = inspect_dataset(
-            self._dataset_path_for_inspection(data_path)
+            self.dataset_panel._dataset_path_for_inspection(data_path)
         )
         if not snapshot.ok:
             return None, "%s\n%s" % (
@@ -1618,7 +1463,7 @@ class UltralyticsDialog(QDialog):
                 "and OBB only; pick a classification folder for Classify."
             )
         repository = getattr(self, "source_repository", None)
-        snapshot = self.dataset_snapshot
+        snapshot = self.dataset_panel.dataset_snapshot
         if repository is None or snapshot is None:
             return None, self.tr(
                 "Select a dataset database (xanylabeling.db) first."
@@ -2307,19 +2152,19 @@ class UltralyticsDialog(QDialog):
         try:
             if config["basic"].get("data_source") == "database":
                 view = build_database_training_view(
-                    repository=self.source_repository,
+                    repository=self.dataset_panel.source_repository,
                     dest_root=self.training_data_directory,
                     task_type=self.selected_task_type or "Detect",
-                    mapping=self.get_current_class_mapping(),
+                    mapping=self.dataset_panel.get_current_class_mapping(),
                     ratio=config["basic"].get("dataset_ratio", 0.8),
                 )
             else:
                 snapshot = inspect_dataset(
-                    self._dataset_path_for_inspection(config["basic"]["data"])
+                    self.dataset_panel._dataset_path_for_inspection(config["basic"]["data"])
                 )
                 view = build_training_view(
                     snapshot=snapshot,
-                    mapping=self.get_current_class_mapping(),
+                    mapping=self.dataset_panel.get_current_class_mapping(),
                     ratio=config["basic"].get("dataset_ratio", 0.8),
                     dest_root=self.training_data_directory,
                     task_type=self.selected_task_type or "Detect",
@@ -2399,7 +2244,7 @@ class UltralyticsDialog(QDialog):
 
         try:
             snapshot = inspect_dataset(
-                self._dataset_path_for_inspection(config["basic"]["data"])
+                self.dataset_panel._dataset_path_for_inspection(config["basic"]["data"])
             )
             self.append_training_log(
                 "Dataset: %s (%d images, %d classes)"

@@ -111,7 +111,9 @@ def test_config_next_rejects_a_dataset_without_image_folder(
         environment_ready=True,
         environment_error=None,
         selected_task_type="Detect",
-        _dataset_path_for_inspection=lambda path: path,
+        dataset_panel=SimpleNamespace(
+            _dataset_path_for_inspection=lambda path: path
+        ),
         names=[],
         tr=lambda text: text,
         append_training_log=lambda _message: None,
@@ -182,8 +184,10 @@ def test_get_training_args_reuses_prepared_dataset(monkeypatch, tmp_path):
         selected_task_type="Detect",
         training_data_directory=str(tmp_path / "work"),
         append_training_log=logs.append,
-        get_current_class_mapping=lambda: {},
-        _dataset_path_for_inspection=lambda path: path,
+        dataset_panel=SimpleNamespace(
+            get_current_class_mapping=lambda: {},
+            _dataset_path_for_inspection=lambda path: path,
+        ),
     )
     config = {
         "basic": {
@@ -256,7 +260,9 @@ def test_training_logs_the_dataset_before_preparation(
                 "data": data_path,
             }
         },
-        _dataset_path_for_inspection=lambda path: path,
+        dataset_panel=SimpleNamespace(
+            _dataset_path_for_inspection=lambda path: path
+        ),
         append_training_log=logs.append,
         get_training_args=lambda _config: {},
         training_manager=SimpleNamespace(
