@@ -1,6 +1,5 @@
 import json
 import os
-import signal
 import shutil
 import subprocess
 import sys
@@ -15,18 +14,21 @@ from urllib.parse import urlparse
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from anylabeling.config import get_work_directory
 from ...models.artifacts import download_with_resume, ensure_asset_validated
 
 from .config import get_settings_config_path, get_trainer_root_dir
 from .environment import (
-    build_worker_command,
     build_worker_environment,
     create_worker_payload,
     get_worker_creation_flags,
+    get_worker_script_path,
     parse_worker_output,
-    resolve_training_python,
     terminate_process_tree,
+)
+from ...training.runtime.environment import (
+    build_app_worker_command,
+    emit_worker_event,
+    handle_worker_output,
 )
 
 TRAINING_WORKER_EVENT_PREFIX = "__XANYLABELING_TRAIN_EVENT__="
@@ -293,35 +295,15 @@ def build_training_worker_command(
     python_executable=None,
     external=False,
 ):
-    if external:
-        return build_worker_command(
-            resolve_training_python(python_executable), payload_path
-        )
-    command = [sys.executable]
-    if getattr(sys, "frozen", False):
-        command.extend(
-            [
-                "--work-dir",
-                get_work_directory(),
-                "train-worker",
-                "--payload",
-                payload_path,
-            ]
-        )
-        return command
+    """Launch the training worker; the launch rules live in the runtime."""
 
-    command.extend(
-        [
-            "-m",
-            "anylabeling.app",
-            "--work-dir",
-            get_work_directory(),
-            "train-worker",
-            "--payload",
-            payload_path,
-        ]
+    return build_app_worker_command(
+        payload_path,
+        "train-worker",
+        script_path=get_worker_script_path() if external else None,
+        python_executable=python_executable,
+        external=external,
     )
-    return command
 
 
 def create_training_payload(train_args: Dict) -> str:
@@ -338,63 +320,21 @@ def create_training_payload(train_args: Dict) -> str:
 
 
 def emit_training_worker_event(event_type: str, output_stream=None, **data):
-    payload = {"event": event_type}
-    payload.update(data)
-    stream = output_stream or sys.__stdout__ or sys.stdout
-    stream.write(
-        f"{TRAINING_WORKER_EVENT_PREFIX}"
-        f"{json.dumps(payload, ensure_ascii=False)}\n"
+    emit_worker_event(
+        event_type,
+        TRAINING_WORKER_EVENT_PREFIX,
+        output_stream=output_stream,
+        **data,
     )
-    stream.flush()
 
 
 def handle_training_worker_output(output: str, notify_callbacks) -> bool:
-    cleaned_output = output.strip()
-    if not cleaned_output:
-        return False
-
-    if not cleaned_output.startswith(TRAINING_WORKER_EVENT_PREFIX):
-        notify_callbacks("training_log", {"message": cleaned_output})
-        return False
-
-    payload_text = cleaned_output[len(TRAINING_WORKER_EVENT_PREFIX) :]
-    try:
-        payload = json.loads(payload_text)
-    except json.JSONDecodeError:
-        notify_callbacks("training_log", {"message": cleaned_output})
-        return False
-
-    event_type = payload.pop("event", "")
-    if not event_type:
-        return False
-
-    notify_callbacks(event_type, payload)
-    return event_type in {"training_completed", "training_error"}
-
-
-def kill_training_process_tree(training_process):
-    if training_process is None:
-        return
-
-    try:
-        if os.name == "nt":
-            subprocess.run(
-                [
-                    "taskkill",
-                    "/F",
-                    "/T",
-                    "/PID",
-                    str(training_process.pid),
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
-            return
-
-        os.killpg(os.getpgid(training_process.pid), signal.SIGKILL)
-    except OSError:
-        pass
+    return handle_worker_output(
+        TRAINING_WORKER_EVENT_PREFIX,
+        output,
+        notify_callbacks,
+        terminal_events=frozenset({"training_completed", "training_error"}),
+    )
 
 
 def get_training_weights_dir() -> str:

@@ -648,12 +648,22 @@ RF-DETR 需要一个和 Ultralytics 相同的训练体验：`Env` 指定解释�
   Windows 符号链接权限）。
 - 未执行：真实冻结包下的探针（`training-worker` CLI 分支）、真实外部解释器探针。
 
-#### 14.6 后续（第二批）
+#### 14.6 第二批（已完成）：训练进程启动与事件协议
 
-`trainer.py` 的“训练/导出进程驱动 + 事件处理”（`create_training_payload`、
-`handle_training_worker_output`、`TrainingManager` 的启动/停止/事件回传）仍在
-Ultralytics 侧；抽到 runtime 后 RF-DETR 才能真正复用整条子进程链路，涉及
-`test_trainer.py` 与隐藏 CLI 入口，单独一批。
+- `trainer.build_training_worker_command()` 改为调用 runtime 的
+  `build_app_worker_command(payload, "train-worker", ...)`：frozen/开发/外部解释器
+  三种启动方式只有一份实现，CLI 命令名由框架传入。
+- `trainer.emit_training_worker_event()` / `handle_training_worker_output()` 改为
+  runtime 的 `emit_worker_event(prefix, ...)` / `handle_worker_output(prefix, ...,
+  terminal_events=...)`；训练事件前缀 `__XANYLABELING_TRAIN_EVENT__=` 仍由
+  `trainer.py` 声明，**线协议不变**（worker 无需改动）。
+- 删除死代码 `trainer.kill_training_process_tree()`（无调用点；进程树终止统一走
+  runtime 的 `terminate_process_tree()`），并清掉随之无用的 `signal` 等导入。
+- 验证：`test_trainer + test_environment + test_worker + test_exporter`：
+  **46 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
+
+`trainer.py` 的 `TrainingManager`（线程、Qt 信号、事件回传）仍留在框架层：它是 Qt
+对象，运行时不引入 Qt；RF-DETR 的 manager 可按同一形态复用 runtime 的启动/解析函数。
 
 ## 4.3.2+fork.78 — 2026-12-01
 

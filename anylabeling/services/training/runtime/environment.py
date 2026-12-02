@@ -207,6 +207,91 @@ def parse_worker_output(
     )
 
 
+def build_app_worker_command(
+    payload_path: str,
+    cli_command: str,
+    script_path: str | None = None,
+    python_executable: str | None = None,
+    external: bool = False,
+    app_module: str = "anylabeling.app",
+) -> list[str]:
+    """Launch a worker through the app CLI, or through an external interpreter.
+
+    The frozen build and the development run both go through ``app.py`` (the
+    hidden ``<cli_command> --payload`` sub-command); ``external=True`` runs the
+    framework's worker script with the user-selected interpreter instead.
+    """
+
+    if external:
+        if not script_path:
+            raise ValueError("An external worker requires a script path")
+        return build_worker_command(
+            resolve_training_python(python_executable),
+            script_path,
+            payload_path,
+        )
+    if getattr(sys, "frozen", False):
+        return [
+            sys.executable,
+            "--work-dir",
+            get_work_directory(),
+            cli_command,
+            "--payload",
+            payload_path,
+        ]
+    return [
+        sys.executable,
+        "-m",
+        app_module,
+        "--work-dir",
+        get_work_directory(),
+        cli_command,
+        "--payload",
+        payload_path,
+    ]
+
+
+def emit_worker_event(
+    event_type: str,
+    prefix: str,
+    output_stream=None,
+    **data: Any,
+) -> None:
+    payload = {"event": event_type}
+    payload.update(data)
+    stream = output_stream or sys.__stdout__ or sys.stdout
+    stream.write(f"{prefix}{json.dumps(payload, ensure_ascii=False)}\n")
+    stream.flush()
+
+
+def handle_worker_output(
+    prefix: str,
+    output: str,
+    notify_callbacks: Callable[[str, dict], None],
+    terminal_events: frozenset[str] = frozenset(),
+    log_event: str = "training_log",
+) -> bool:
+    """Parse one stdout line and return whether it ends the run."""
+
+    cleaned_output = output.strip()
+    if not cleaned_output:
+        return False
+    if not cleaned_output.startswith(prefix):
+        notify_callbacks(log_event, {"message": cleaned_output})
+        return False
+    payload_text = cleaned_output[len(prefix) :]
+    try:
+        payload = json.loads(payload_text)
+    except json.JSONDecodeError:
+        notify_callbacks(log_event, {"message": cleaned_output})
+        return False
+    event_type = payload.pop("event", "")
+    if not event_type:
+        return False
+    notify_callbacks(event_type, payload)
+    return event_type in terminal_events
+
+
 def terminate_process_tree(process: subprocess.Popen | None) -> None:
     if process is None or process.poll() is not None:
         return
