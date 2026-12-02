@@ -2,6 +2,7 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout
 from .custom_widgets import CustomComboBox, PrimaryButton, SecondaryButton
 from .style import get_ultralytics_dialog_style
+from anylabeling.views.labeling.utils.style import FONT_BODY, scaled_px
 from anylabeling.views.labeling.utils.theme import get_theme
 
 
@@ -63,7 +64,7 @@ class ExportFormatDialog(QDialog):
         )
         info_label.setStyleSheet(f"""
             color: {t['warning']};
-            font-size: 12px;
+            font-size: {scaled_px(FONT_BODY)}px;
             margin-top: 8px;
             padding: 4px;
             min-height: 20px;

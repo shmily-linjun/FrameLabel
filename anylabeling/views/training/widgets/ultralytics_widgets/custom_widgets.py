@@ -26,9 +26,14 @@ from .style import *
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.labeling.utils.style import (
+    FONT_BODY,
+    FONT_HEADING,
+    FONT_TITLE,
     get_cancel_btn_style,
     get_checkbox_indicator_style,
     get_ok_btn_style,
+    qss_font,
+    scaled_px,
 )
 
 
@@ -241,7 +246,7 @@ class CustomLineEdit(QLineEdit):
                 border-radius: 8px;
                 background-color: {t["background_secondary"]};
                 color: {t["text"]};
-                font-size: 13px;
+                font-size: {scaled_px(FONT_TITLE)}px;
                 height: 36px;
                 padding-left: 4px;
             }}
@@ -345,13 +350,13 @@ class TrainingConfirmDialog(QDialog):
 
         title_label = QLabel("Ready to Start Training")
         title_label.setStyleSheet(
-            f"font-size: 16px; font-weight: bold; color: {t['text']};"
+            f"color: {t['text']}; " + qss_font(FONT_HEADING, weight=700)
         )
         layout.addWidget(title_label)
 
         desc_label = QLabel("The following command will be executed:")
         desc_label.setStyleSheet(
-            f"color: {t['text_secondary']}; font-size: 13px;"
+            f"color: {t['text_secondary']}; " + qss_font(FONT_TITLE)
         )
         layout.addWidget(desc_label)
 
@@ -365,7 +370,7 @@ class TrainingConfirmDialog(QDialog):
                 background-color: {t["surface"]};
                 color: {t["text"]};
                 font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-                font-size: 12px;
+                font-size: {scaled_px(FONT_BODY)}px;
                 border: 1px solid {t["border"]};
                 border-radius: 6px;
                 padding: 12px;

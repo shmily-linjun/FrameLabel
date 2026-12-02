@@ -48,6 +48,7 @@ from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.utils.dataset_statistics import (
     OBJECTLESS_ROW_LABEL,
 )
+from anylabeling.views.labeling.utils.style import FONT_SMALL, qss_font
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.training.widgets.ultralytics_widgets import (
     CustomCheckBox,
@@ -1206,7 +1207,7 @@ class DatasetPanel(QWidget):
         self.dataset_ratio_hint.setTextFormat(Qt.TextFormat.PlainText)
         self.dataset_ratio_hint.setMinimumHeight(line_height)
         self.dataset_ratio_hint.setStyleSheet(
-            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+            f"color: {get_theme()['text_secondary']}; " + qss_font(FONT_SMALL)
         )
         group_layout.addWidget(self.dataset_ratio_hint)
 
@@ -1254,7 +1255,7 @@ class DatasetPanel(QWidget):
         self.class_matrix_hint = QLabel()
         self.class_matrix_hint.setWordWrap(True)
         self.class_matrix_hint.setStyleSheet(
-            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+            f"color: {get_theme()['text_secondary']}; " + qss_font(FONT_SMALL)
         )
         classes_layout.addWidget(self.class_matrix_hint)
         self.class_matrix_table = CustomTable()
@@ -1297,7 +1298,7 @@ class DatasetPanel(QWidget):
         self.tags_source_label = QLabel()
         self.tags_source_label.setWordWrap(True)
         self.tags_source_label.setStyleSheet(
-            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+            f"color: {get_theme()['text_secondary']}; " + qss_font(FONT_SMALL)
         )
         tags_layout.addWidget(self.tags_source_label)
         self.tag_matrix_table = CustomTable()
@@ -1356,7 +1357,7 @@ class DatasetPanel(QWidget):
         self.category_tag_source_label = QLabel()
         self.category_tag_source_label.setWordWrap(True)
         self.category_tag_source_label.setStyleSheet(
-            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+            f"color: {get_theme()['text_secondary']}; " + qss_font(FONT_SMALL)
         )
         category_tag_layout.addWidget(self.category_tag_source_label)
         self.category_tag_table = CustomTable()
@@ -1389,7 +1390,7 @@ class DatasetPanel(QWidget):
         )
         mapping_hint.setWordWrap(True)
         mapping_hint.setStyleSheet(
-            f"color: {get_theme()['text_secondary']}; font-size: 11px;"
+            f"color: {get_theme()['text_secondary']}; " + qss_font(FONT_SMALL)
         )
         classes_layout.addWidget(mapping_hint)
 

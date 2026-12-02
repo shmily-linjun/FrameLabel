@@ -1,3 +1,11 @@
+from anylabeling.views.labeling.utils.style import (
+    FONT_BODY,
+    FONT_CAPTION,
+    FONT_LARGE,
+    FONT_SMALL,
+    FONT_TITLE,
+    scaled_px,
+)
 from anylabeling.views.labeling.utils.theme import get_theme
 
 
@@ -54,7 +62,7 @@ def get_advanced_toggle_btn_style():
             border: none;
             text-align: center;
             font-weight: bold;
-            font-size: 10px;
+            font-size: {scaled_px(FONT_CAPTION)}px;
             margin-left: 3px;
             color: {t["text"]};
         }}
@@ -80,7 +88,7 @@ def get_custom_table_style():
             border: none;
             border-bottom: 1px solid {t["border"]};
             color: {t["text"]};
-            font-size: 13px;
+            font-size: {scaled_px(FONT_TITLE)}px;
             outline: none;
         }}
         QTableWidget::item:hover {{
@@ -90,7 +98,7 @@ def get_custom_table_style():
             background-color: {t["surface"]};
             color: {t["text_secondary"]};
             font-weight: 600;
-            font-size: 12px;
+            font-size: {scaled_px(FONT_BODY)}px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: 16px;
@@ -161,7 +169,7 @@ def get_log_display_style():
             background-color: {t["surface"]};
             color: {t["text"]};
             font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-            font-size: 11px;
+            font-size: {scaled_px(FONT_SMALL)}px;
             border: 1px solid {t["border"]};
             padding: 8px;
         }}
@@ -210,7 +218,7 @@ def get_status_label_style(color=None):
     if color is None:
         color = get_theme()["text_secondary"]
     return f"""
-        font-size: 14px;
+        font-size: {scaled_px(FONT_LARGE)}px;
         font-weight: bold;
         color: {color};
     """

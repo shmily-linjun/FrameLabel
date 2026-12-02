@@ -6,6 +6,45 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.82 — 2026-12-02
+
+### 1. 背景
+
+fork.81 引入排版令牌（`FONT_*` + `qss_font`/`scaled_px`）后，`anylabeling/views` 下仍有 151 处写死 `font-size: Npx`，其中**训练界面 15 处**（`training/dataset_panel.py` 5、`ultralytics_widgets/style.py` 5、`custom_widgets.py` 4、`custom_dialogs.py` 1）。后果：窗口缩放时训练窗口里 10–14 px 的说明/表格/日志文字不跟着变，与已统一的 chrome 不一致；`DatasetPanel` 即将被 RF-DETR 复用，不改就会被第二个窗口继承这个问题。
+
+### 2. 修改
+
+- `views/training/dataset_panel.py`：5 处状态/提示标签（11 px）改为 `qss_font(FONT_SMALL)`。
+- `views/training/widgets/ultralytics_widgets/style.py`：高级选项按钮 10 px→`FONT_CAPTION`、表格项 13 px→`FONT_TITLE`、表头 12 px→`FONT_BODY`、日志 11 px→`FONT_SMALL`、状态行 14 px→`FONT_LARGE`，全部用 `scaled_px()` 在样式生成函数里求值，跟随当前界面缩放。
+- `custom_widgets.py`：输入框 13 px→`FONT_TITLE`、确认页标题 16 px→`qss_font(FONT_HEADING, 700)`、说明 13 px→`FONT_TITLE`、命令预览 12 px→`FONT_BODY`。
+- `custom_dialogs.py`：格式提示 12 px→`FONT_BODY`。
+- `tests/test_widgets/test_font_tokens.py`：棘轮基线 **151 → 136**；新增 `test_training_views_have_no_hardcoded_font_sizes`，训练目录必须保持 0 处字面量，防止后续（含 RF-DETR）回退。
+- 版本：`4.3.2+fork.81` → `4.3.2+fork.82`。
+
+### 3. 涉及文件
+
+`anylabeling/views/training/dataset_panel.py`、`views/training/widgets/ultralytics_widgets/{style,custom_widgets,custom_dialogs}.py`、`tests/test_widgets/test_font_tokens.py`、`CHANGELOG-fork.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/user/zh_cn/user_guide.md`、版本号。
+
+### 4. 行为与兼容性
+
+- 版本 `4.3.2+fork.81` → `4.3.2+fork.82`；无 QSettings 键、数据格式、CLI 或公共 API 变化。
+- 用户可观察：训练窗口的说明文字、表格、表头、日志、状态行随界面缩放一起变化（1.0 倍保持原像素值，1.375 倍按比例放大）。
+- 其他项目复用 `DatasetPanel` 时同样生效。
+
+### 5. 实际验证
+
+- 训练样式函数三档（1.0/1.25/1.375）实测字号：高级选项 10/12/14、表格项 13/16/18、表头 12/15/16、日志 11/14/15、状态行 14/18/19。
+- `DatasetPanel()` 实际构造（1.0 与 1.375）：提示标签样式 `font-size: 11px` → `15px`，字体度量 14 → 19 px，面板尺寸不变。
+- 全仓字面量计数 151 → 136，训练目录 0 处。
+- `python -m unittest tests.test_widgets.test_font_tokens tests.test_widgets.test_frameless_window`：**26 tests OK**。
+- **未执行**：训练窗口整套 pytest 用例（`tests/test_auto_training` 为 pytest 风格，本机沙箱仍无法运行 pytest）；真实桌面目视。
+
+### 6. 后续
+
+- 其余 136 处（设置/点云/PPOCR/分类器/聊天等）按批次迁移，每批下调基线；训练目录已由专项用例锁定。
+
+---
+
 ## 4.3.2+fork.81 — 2026-12-02
 
 ### 1. 事故与根因（fork.80 的回归）

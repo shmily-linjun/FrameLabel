@@ -19,7 +19,7 @@ LITERAL_FONT_SIZE = re.compile(r"font-size:\s*\d+px")
 
 #: Baseline after the fork.81 token layer.  Lower it when converting files;
 #: never raise it.
-MAX_HARDCODED_FONT_SIZES = 151
+MAX_HARDCODED_FONT_SIZES = 136
 
 try:
     from PyQt6 import QtWidgets
@@ -63,6 +63,17 @@ class TestFontTokens(unittest.TestCase):
             "`qss_font(FONT_*)` from utils/style.py instead:\n  "
             + "\n  ".join(offenders[:15]),
         )
+
+    def test_training_views_have_no_hardcoded_font_sizes(self):
+        """The training UI (reused by RF-DETR) must stay on the tokens."""
+        offenders = []
+        for path in (VIEWS / "training").rglob("*.py"):
+            for index, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1
+            ):
+                if LITERAL_FONT_SIZE.search(line):
+                    offenders.append(f"{path.relative_to(ROOT)}:{index}")
+        self.assertEqual(offenders, [], "Training views still hardcode sizes")
 
 
 @unittest.skipUnless(
