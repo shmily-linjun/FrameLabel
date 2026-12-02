@@ -1,11 +1,22 @@
+"""Validation and package helpers of the Ultralytics training window.
+
+Only the checks the window still performs live here:
+
+* ``validate_basic_config()`` — project/name/model/data are filled in and the
+  run directory is new;
+* ``install_packages_with_timeout()`` — used by the export path to install an
+  export backend on request.
+
+The former task/class-index/data-file validators (``validate_classes()``,
+``validate_data_file()``, ``validate_task_requirements()``) were removed on
+2026-12-02: they belonged to the pre-fork.63 "image list -> dataset" flow and
+had no production caller.  See ``CHANGELOG-fork.md`` fork.79 §11.
+"""
+
 import os
 import subprocess
 import sys
-from typing import Dict, List, Tuple, Union
-
-from ...formats.yaml_io import load_yaml_config
-from .utils import get_task_valid_images
-from .config import MIN_LABELED_IMAGES_THRESHOLD
+from typing import Dict, Tuple, Union
 
 
 def validate_basic_config(
@@ -52,65 +63,6 @@ def validate_basic_config(
     return True, ""
 
 
-def validate_classes(classes_str: str, names: List[str]) -> Tuple[bool, str]:
-    """Validate class indices against available class names.
-
-    Args:
-        classes_str: String containing class indices to validate, can be empty
-        names: List of available class names to validate against
-
-    Returns:
-        Tuple containing:
-            - bool: True if validation passes, False if validation fails
-            - str: Empty string if validation passes, error message if validation fails
-    """
-    if not classes_str.strip():
-        return True, ""
-
-    from .general import parse_string_to_digit_list
-
-    classes = parse_string_to_digit_list(classes_str)
-
-    if classes is None:
-        return False, "Invalid classes format"
-
-    max_index = len(names) - 1
-    for cls_idx in classes:
-        if cls_idx < 0 or cls_idx > max_index:
-            return False, f"Class index {cls_idx} out of range (0-{max_index})"
-
-    return True, ""
-
-
-def validate_data_file(file_path: str) -> Tuple[bool, Union[str, List[str]]]:
-    """Validate data YAML file.
-
-    Args:
-        file_path (str): Path to the data file.
-
-    Returns:
-        Tuple[bool, Union[str, List[str]]]: (is_valid, error_message_or_names_list)
-    """
-    data = load_yaml_config(file_path)
-    if not isinstance(data, dict):
-        return False, f"Failed to parse data file: {file_path}"
-
-    names = data.get("names")
-    if isinstance(names, dict):
-        class_names = list(names.values())
-    elif isinstance(names, list):
-        class_names = names
-    else:
-        class_names = []
-    if not class_names:
-        return (
-            False,
-            f"Data file must contain a non-empty 'names' field: {file_path}",
-        )
-
-    return True, class_names
-
-
 def install_packages_with_timeout(packages, timeout=30):
     cmd = [sys.executable, "-m", "pip", "install"] + packages
 
@@ -127,23 +79,3 @@ def install_packages_with_timeout(packages, timeout=30):
         return False, "", "Installation timed out"
     except Exception as e:
         return False, "", str(e)
-
-
-def validate_task_requirements(
-    task_type: str, image_list: List[str], output_dir: str = None
-) -> Tuple[bool, str]:
-    if not task_type:
-        return False, "Please select a task type"
-
-    if not image_list:
-        return True, ""
-
-    valid_images = get_task_valid_images(image_list, task_type, output_dir)
-
-    if valid_images < MIN_LABELED_IMAGES_THRESHOLD:
-        return (
-            False,
-            f"Need at least {MIN_LABELED_IMAGES_THRESHOLD} labeled images for {task_type} task. Found: {valid_images}",
-        )
-
-    return True, ""

@@ -65,10 +65,12 @@ from anylabeling.services.training.dataset.source import (
     ERROR_MISSING_DATABASE,
     open_dataset_source,
 )
+from anylabeling.services.auto_training.ultralytics.export_auto_labeling import (
+    create_auto_labeling_config,
+)
 from anylabeling.services.auto_training.ultralytics.exporter import (
     ExportEventRedirector,
     ExportLogRedirector,
-    create_auto_labeling_config,
     get_export_manager,
 )
 from anylabeling.services.auto_training.ultralytics.environment import (

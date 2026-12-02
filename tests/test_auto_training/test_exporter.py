@@ -3,9 +3,12 @@ import json
 import yaml
 
 from anylabeling.services.auto_training.ultralytics import exporter
+from anylabeling.services.auto_training.ultralytics import export_auto_labeling
+from anylabeling.services.auto_training.ultralytics.export_auto_labeling import (
+    create_auto_labeling_config,
+)
 from anylabeling.services.auto_training.ultralytics.exporter import (
     ExportManager,
-    create_auto_labeling_config,
 )
 
 
@@ -20,7 +23,7 @@ def test_create_auto_labeling_config_next_to_experiment(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     monkeypatch.setattr(
-        exporter,
+        export_auto_labeling,
         "_load_onnx_metadata",
         lambda _path: {"names": "{0: 'cat', 1: 'dog'}"},
     )
@@ -61,7 +64,7 @@ def test_create_auto_labeling_pose_config_uses_pose_classes(
         "has_visible: false\nclasses:\n  person:\n    - nose\n",
         encoding="utf-8",
     )
-    monkeypatch.setattr(exporter, "_load_onnx_metadata", lambda _path: {})
+    monkeypatch.setattr(export_auto_labeling, "_load_onnx_metadata", lambda _path: {})
 
     config_path = create_auto_labeling_config(
         str(project_path), str(exported_path), str(pose_config_path)

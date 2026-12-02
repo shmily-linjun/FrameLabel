@@ -257,6 +257,81 @@ P1a/P1b 把数据层拆干净后，`UltralyticsDialog` 仍有约 1.3k 行属于�
 
 - `docs/开始.md` 的文档清单把设计书正文版本写成 v1.38（实际已到 v1.54），按用户 2026-12-01 要求更正为 **v1.54（2026-12-01）**；不涉及代码、接口或数据，不升 fork 版本。
 
+### 11. 清理失效的旧工作区链路 + 导出/训练代码分离（不升版）
+
+#### 11.1 背景与原因
+
+fork.63 起训练只读磁盘数据集，但 `general.py` / `validators.py` / `utils.py` 里仍留着
+“标注窗口图片列表 + JSON → YOLO 目录”的旧链路。用户 2026-12-02 要求复核：确认这些函数
+已无生产调用方后删除；同时确认 `exporter.py` 可留在原目录，但导出代码与训练代码要拆开。
+
+#### 11.2 复核结论（逐项）
+
+| 符号 | 生产调用方 | 结论 |
+|---|---|---|
+| `general.create_yolo_dataset()`（约 265 行） | 无（仅测试） | 删除 |
+| `general.is_prepared_dataset()` | 无（仅测试） | 删除 |
+| `general.format_classes_display()` | 无 | 删除 |
+| `general.parse_string_to_digit_list()` | 仅被 `validate_classes()` 使用 | 删除 |
+| `general._link_or_copy_image()` | 仅被 `create_yolo_dataset()` 使用 | 删除 |
+| `validators.validate_classes()` | 无 | 删除 |
+| `validators.validate_data_file()` | 无（仅测试） | 删除 |
+| `validators.validate_task_requirements()` | 无（仅测试） | 删除 |
+| `utils.get_label_infos()` | 仅被 `get_statistics_table_data()` 使用 | 删除 |
+| `utils.get_statistics_table_data()` | 无 | 删除 |
+| `utils.get_task_valid_images()` | 仅被 `validate_task_requirements()` 使用 | 删除 |
+| `config.get_data_path()` / `TASK_SHAPE_MAPPINGS` / `TASK_LABEL_MAPPINGS` / `MIN_LABELED_IMAGES_THRESHOLD` | 随上述函数失效 | 删除 |
+
+保留：`resolve_prepared_dataset()`（训练窗口的 `path_resolver` 仍用）、
+`validate_basic_config()`、`install_packages_with_timeout()`、`check_package_installed()`。
+
+#### 11.3 实现
+
+- 删除上表函数、常量与对应测试（`test_dataset.py` 少 7 个用例，含 1 条既有基线失败）；
+  `test_dataset.py` 现只保留 YAML 编码、WSL 路径归一化与“数据页”相关用例。
+- 新增 `anylabeling/services/auto_training/ultralytics/export_auto_labeling.py`：
+  把 `create_auto_labeling_config()` 及其私有助手（`_load_onnx_metadata`/`_ordered_names`/
+  `_resolve_model_type`/`_MODEL_FAMILIES`/`_TASK_SUFFIXES`）从 `exporter.py` 移出。
+  `exporter.py` 只保留导出编排（`ExportManager`、事件重定向、格式校验与格式依赖），
+  由 692 行降到约 520 行。
+- **`worker.py` 保持自包含，未拆分**：它被 `environment.get_worker_script_path()` 以
+  `python -u <path>/worker.py payload.json` 直接执行（外部训练环境即如此），脚本模式下
+  相对导入不可用；拆成 `export_worker.py` + `worker_events.py` 会让子进程启动失败
+  （实测 `ModuleNotFoundError`）。因此导出动作仍留在 worker 脚本内，导出/训练的分界在
+  父进程侧：`trainer.py`（训练）与 `exporter.py`（导出）是不同模块，注册回自动标注的
+  代码再单独成 `export_auto_labeling.py`。
+
+#### 11.4 涉及文件
+
+- 修改：`services/auto_training/ultralytics/{general,validators,utils,config,exporter}.py`、
+  `views/training/ultralytics_dialog.py`（`create_auto_labeling_config` 改从新模块导入）、
+  `tests/test_auto_training/{test_dataset,test_exporter}.py`
+- 新增：`services/auto_training/ultralytics/export_auto_labeling.py`
+- 文档：本文件、结构报告
+
+#### 11.5 行为、接口与兼容性
+
+- **用户可观察**：无变化。
+- **内部接口**：`create_auto_labeling_config()` 的导入路径变为
+  `...ultralytics.export_auto_labeling`；旧路径不再提供（仓库内 2 处调用已迁移）。
+- 被删函数无生产调用方，训练流程不受影响；`worker.py` 的 payload/事件协议不变。
+- **版本**：仍为 `4.3.2+fork.79`，不升版、不 push。
+
+#### 11.6 验证
+
+- `tests/test_auto_training + tests/test_dataset_db + tests/test_i18n`：
+  **233 passed / 2 failed**（失败为既有基线：`~` 展开依赖 HOME、静默进程停止时序；
+  原第三条“正则 `match` 转义”随被删用例消失）。
+- `tests/test_auto_training/test_exporter.py`、`test_worker.py`、`test_dataset.py` 全绿。
+- **未执行**：真实桌面导出一次模型、真实外部训练环境跑 `worker.py`（本机无 GUI/训练环境）。
+
+#### 11.7 已知限制与后续
+
+- `worker.py` 仍是“探针 + 训练 + 导出”三合一的子进程脚本；若要真正拆文件，需要先把
+  入口改成 `python -m anylabeling...worker`（外部训练环境需能 import 本包），属独立决策；
+- 若 T4 的训练包导出需要“从图片列表造数据集”，应新建 `services/training/export/`，
+  不要复活已删的旧链路。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

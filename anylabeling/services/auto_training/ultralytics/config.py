@@ -19,10 +19,6 @@ def get_trainer_root_dir():
     )
 
 
-def get_data_path():
-    return os.path.join(get_trainer_root_dir(), "data.yaml")
-
-
 def get_dataset_path():
     return os.path.join(get_trainer_root_dir(), "datasets")
 
@@ -43,23 +39,8 @@ ICON_SIZE_SMALL = (16, 16)
 
 # Task configuration
 TASK_TYPES = ["Classify", "Detect", "OBB", "Segment", "Pose"]
-TASK_SHAPE_MAPPINGS = {
-    "Classify": ["flags"],
-    "Detect": ["rectangle"],
-    "OBB": ["rotation"],
-    "Segment": ["polygon"],
-    "Pose": ["point"],
-}
-TASK_LABEL_MAPPINGS = {
-    "Classify": "classify",
-    "Detect": "hbb",
-    "OBB": "obb",
-    "Segment": "seg",
-    "Pose": "pose",
-}
 
 # Training configuration
-MIN_LABELED_IMAGES_THRESHOLD = 0
 NUM_WORKERS = multiprocessing.cpu_count()
 DEFAULT_TRAINING_CONFIG = {
     "epochs": 100,

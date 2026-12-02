@@ -6,56 +6,10 @@ import pytest
 from anylabeling.services.auto_training.ultralytics import general
 from anylabeling.services.formats.yaml_io import load_yaml_config
 from anylabeling.services.auto_training.ultralytics.general import (
-    create_yolo_dataset,
-    is_prepared_dataset,
     resolve_prepared_dataset,
-)
-from anylabeling.services.auto_training.ultralytics.validators import (
-    validate_data_file,
-    validate_task_requirements,
 )
 from anylabeling.views.training.dataset_panel import DatasetPanel
 from anylabeling.views.training.ultralytics_dialog import UltralyticsDialog
-
-
-def test_windows_image_staging_prefers_symlink(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        general.os,
-        "symlink",
-        lambda source, destination: calls.append(
-            ("symlink", source, destination)
-        ),
-    )
-    monkeypatch.setattr(
-        general.shutil,
-        "copy2",
-        lambda *_args: pytest.fail("image was copied"),
-    )
-
-    general._link_or_copy_image("source.jpg", "destination.jpg")
-
-    assert calls == [("symlink", "source.jpg", "destination.jpg")]
-
-
-def test_windows_image_staging_falls_back_to_copy(monkeypatch):
-    calls = []
-
-    def raise_symlink_error(_source, _destination):
-        raise OSError
-
-    monkeypatch.setattr(general.os, "symlink", raise_symlink_error)
-    monkeypatch.setattr(
-        general.shutil,
-        "copy2",
-        lambda source, destination: calls.append(
-            ("copy", source, destination)
-        ),
-    )
-
-    general._link_or_copy_image("source.jpg", "destination.jpg")
-
-    assert calls == [("copy", "source.jpg", "destination.jpg")]
 
 
 @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-8", "gbk"])
@@ -64,57 +18,6 @@ def test_load_yaml_config_supports_dataset_encodings(tmp_path, encoding):
     data_path.write_bytes("names:\n  0: 中文标签\n".encode(encoding))
 
     assert load_yaml_config(str(data_path)) == {"names": {0: "中文标签"}}
-
-
-def test_validate_data_file_reports_path_for_invalid_yaml(tmp_path):
-    data_path = tmp_path / "data.yaml"
-    data_path.write_text("", encoding="utf-8")
-
-    is_valid, message = validate_data_file(str(data_path))
-
-    assert not is_valid
-    assert str(data_path) in message
-
-
-def test_validate_data_file_accepts_list_names(tmp_path):
-    data_path = tmp_path / "data.yaml"
-    data_path.write_text("names: [cat, dog]\n", encoding="utf-8")
-
-    assert validate_data_file(str(data_path)) == (True, ["cat", "dog"])
-
-
-def test_dataset_preparation_reports_invalid_yaml_path(tmp_path):
-    data_path = tmp_path / "data.yaml"
-    data_path.write_text("", encoding="utf-8")
-
-    with pytest.raises(ValueError, match=str(data_path)):
-        create_yolo_dataset([], "Detect", 0.8, str(data_path))
-
-
-def test_is_prepared_dataset_resolves_relative_split_directories(tmp_path):
-    dataset_root = tmp_path / "dataset"
-    (dataset_root / "images" / "train").mkdir(parents=True)
-    (dataset_root / "images" / "val").mkdir(parents=True)
-    data_path = tmp_path / "data.yaml"
-    data_path.write_text(
-        "path: dataset\n"
-        "train: images/train\n"
-        "val: images/val\n"
-        "names: [cat]\n",
-        encoding="utf-8",
-    )
-
-    assert is_prepared_dataset(str(data_path))
-
-    (dataset_root / "images" / "val").rmdir()
-    assert not is_prepared_dataset(str(data_path))
-
-
-def test_data_yaml_without_dataset_root_uses_automatic_preparation(tmp_path):
-    data_path = tmp_path / "data.yaml"
-    data_path.write_text("names: [cat]\n", encoding="utf-8")
-
-    assert not is_prepared_dataset(str(data_path))
 
 
 def test_wsl_dataset_paths_are_normalized_for_windows(monkeypatch, tmp_path):
@@ -170,23 +73,6 @@ def test_wsl_dataset_reports_checked_mapped_path(monkeypatch):
     assert resolved_path is None
     assert "/home/user/missing" in error
     assert "//wsl.localhost/Ubuntu-24.04/home/user/missing" in error
-
-
-def test_task_validation_allows_existing_dataset_flow_without_images(
-    monkeypatch,
-):
-    assert validate_task_requirements("Detect", []) == (True, "")
-    assert not validate_task_requirements(None, ["image.jpg"])[0]
-
-    monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.validators.MIN_LABELED_IMAGES_THRESHOLD",
-        20,
-    )
-    monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.validators.get_task_valid_images",
-        lambda *_args: 19,
-    )
-    assert not validate_task_requirements("Detect", ["image.jpg"])[0]
 
 
 def test_reload_dataset_without_a_path_shows_export_guidance():
