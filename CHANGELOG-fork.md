@@ -600,6 +600,61 @@ P2 把“数据”页抽成 `DatasetPanel` 时，为让既有 `test_dialog.py` �
   Ultralytics，无法验证其内部是否续传）；到期的改进是把“名称 → URL”也放进工件层。
 - `.pt` 不做内容校验（A1 约定）；如果将来需要，应在训练子进程里做，而不是 UI 进程。
 
+### 14. D2：抽出通用训练运行时（第一批：解释器/进程/探针，不升版）
+
+#### 14.1 背景与原因
+
+RF-DETR 需要一个和 Ultralytics 相同的训练体验：`Env` 指定解释器、独立子进程、
+环境探针、停止时杀进程树、stdout 事件回传。这些机制目前全在
+`services/auto_training/ultralytics/environment.py`，第二个框架若直接复用会
+把 RF-DETR 绑在 Ultralytics 包上。用户 2026-12-02 确认抽
+`services/training/runtime/`。
+
+#### 14.2 实现（第一批）
+
+- 新增 `anylabeling/services/training/runtime/environment.py`（Qt-free、无翻译）：
+  `expand_training_path`/`resolve_training_python`/`resolve_training_data_directory(value, framework)`、
+  `find_worker_script(relative_path, module_file, description)`（找不到时抛
+  `WorkerScriptMissing`，不再靠错误字符串判断）、`create_worker_payload`（版本化
+  payload）、`build_worker_command`/`build_probe_command`（frozen 分支走框架的 CLI
+  命令名）、`build_worker_environment(extra)`（不再内置 `YOLO_*`）、
+  `get_worker_creation_flags`、`parse_worker_output`、`terminate_process_tree`、
+  `EnvironmentManager`（构造时注入“worker 脚本查找器 + CLI 命令 + 额外环境变量”）。
+- `services/auto_training/ultralytics/environment.py` 收缩为**绑定层**（362 → 约 110 行）：
+  声明 `WORKER_RELATIVE_PATH`/`WORKER_CLI_COMMAND`，把上述名字转发给 runtime，
+  `EnvironmentManager` 只剩 `super().__init__(...)`；原公开名全部保留，调用方
+  （`trainer.py`/`exporter.py`/对话框/测试）无需改 import。
+- 探针的 `worker_missing` 判定改为 `isinstance(exc, WorkerScriptMissing)`，
+  错误类型与文案不变。
+- 测试：`test_environment.py` 的 9 处 monkeypatch 字符串目标改到 runtime 模块。
+
+#### 14.3 涉及文件
+
+- 新增：`services/training/runtime/__init__.py`、`services/training/runtime/environment.py`
+- 修改：`services/auto_training/ultralytics/environment.py`、`tests/test_auto_training/test_environment.py`
+- 文档：本文件、结构报告、设计书 §6.6（框架边界补 runtime）
+
+#### 14.4 行为、接口与兼容性
+
+- 用户可观察：无变化。`Env` 解析、数据目录默认值、探针、进程树终止与事件解析行为不变。
+- 内部接口：Ultralytics 侧公开名不变；runtime 为框架无关实现，RF-DETR 将提供自己的
+  绑定层（不同 worker 脚本与 CLI 命令）。
+- **版本**：不升 fork 版本（仍 `4.3.2+fork.82`），不 push。
+
+#### 14.5 验证
+
+- `tests/test_auto_training + test_dataset_db + test_i18n + test_models`：
+  **409 passed / 3 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序、
+  Windows 符号链接权限）。
+- 未执行：真实冻结包下的探针（`training-worker` CLI 分支）、真实外部解释器探针。
+
+#### 14.6 后续（第二批）
+
+`trainer.py` 的“训练/导出进程驱动 + 事件处理”（`create_training_payload`、
+`handle_training_worker_output`、`TrainingManager` 的启动/停止/事件回传）仍在
+Ultralytics 侧；抽到 runtime 后 RF-DETR 才能真正复用整条子进程链路，涉及
+`test_trainer.py` 与隐藏 CLI 入口，单独一批。
+
 ## 4.3.2+fork.78 — 2026-12-01
 
 ### 1. 需求

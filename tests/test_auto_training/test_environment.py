@@ -60,7 +60,7 @@ def test_expand_training_path_supports_tilde_and_unicode(
 
 def test_empty_python_and_data_paths_preserve_defaults(monkeypatch):
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.get_work_directory",
+        "anylabeling.services.training.runtime.environment.get_work_directory",
         lambda: "/work",
     )
 
@@ -86,7 +86,7 @@ def test_prepare_training_data_directory_creates_expected_unicode_paths(
 
 def test_default_data_directory_preserves_existing_location(monkeypatch):
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.get_work_directory",
+        "anylabeling.services.training.runtime.environment.get_work_directory",
         lambda: "/work",
     )
     assert resolve_training_data_directory(None) == os.path.join(
@@ -145,7 +145,7 @@ def test_windows_workers_hide_console_without_losing_process_group(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.os",
+        "anylabeling.services.training.runtime.environment.os",
         SimpleNamespace(name="nt"),
     )
     monkeypatch.setattr(
@@ -234,16 +234,16 @@ def test_environment_probe_timeout_terminates_process_and_cleans_payload(
 
     process = TimedOutProcess()
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.create_worker_payload",
+        "anylabeling.services.training.runtime.environment.create_worker_payload",
         lambda _action: str(payload_path),
     )
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.build_probe_command",
+        "anylabeling.services.training.runtime.environment.build_probe_command",
         lambda *_args: [sys.executable],
     )
     monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.terminate_process_tree",
+        "anylabeling.services.training.runtime.environment.terminate_process_tree",
         lambda target: terminated.set() if target is process else None,
     )
     completed = threading.Event()
@@ -278,11 +278,11 @@ def test_environment_process_exit_preserves_diagnostic_output(
             return "环境启动失败\n".encode(), None
 
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.create_worker_payload",
+        "anylabeling.services.training.runtime.environment.create_worker_payload",
         lambda _action: str(payload_path),
     )
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.build_probe_command",
+        "anylabeling.services.training.runtime.environment.build_probe_command",
         lambda *_args: [sys.executable],
     )
     monkeypatch.setattr(
@@ -327,7 +327,7 @@ def test_environment_cancel_does_not_wait_for_process_cleanup(monkeypatch):
         allow_cleanup.wait(timeout=1)
 
     monkeypatch.setattr(
-        "anylabeling.services.auto_training.ultralytics.environment.terminate_process_tree",
+        "anylabeling.services.training.runtime.environment.terminate_process_tree",
         delayed_cleanup,
     )
     manager = EnvironmentManager()
