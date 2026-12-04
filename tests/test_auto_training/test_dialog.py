@@ -3,28 +3,28 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt, QTranslator
-from PyQt6.QtGui import QPixmap, QWheelEvent
+from PyQt6.QtCore import Qt, QTranslator
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QComboBox,
-    QDialog,
-    QFrame,
-    QGroupBox,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QTableWidgetSelectionRange,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 import anylabeling.resources.resources  # noqa: F401
-from anylabeling.views.labeling.utils.qt import new_icon
 from anylabeling.views.labeling.label_widget import LabelingWidget
+from anylabeling.views.training import ultralytics_controller as controller_module
+from anylabeling.views.training.ultralytics_controller import (
+    UltralyticsController,
+    UltralyticsSignals,
+)
 from anylabeling.views.training.ultralytics_dialog import UltralyticsDialog
+from anylabeling.views.training.ultralytics_page import UltralyticsConfigPage
 from anylabeling.views.training.widgets.ultralytics_widgets import (
     ExportFormatDialog,
 )
@@ -41,7 +41,7 @@ def test_compiled_chinese_training_translations_are_available():
 
 def test_redetect_resets_state_and_starts_new_probe():
     probe_calls = []
-    dialog = SimpleNamespace(
+    page = SimpleNamespace(
         environment_result={"cpu_available": True},
         environment_error="old error",
         environment_error_type="process_exit",
@@ -49,18 +49,22 @@ def test_redetect_resets_state_and_starts_new_probe():
         training_python="/training/python",
         auto_install_packages=False,
         external_environment=True,
-        environment_manager=SimpleNamespace(
-            probe=lambda *args, **kwargs: probe_calls.append((args, kwargs))
+        controller=SimpleNamespace(
+            environment_manager=SimpleNamespace(
+                probe=lambda *args, **kwargs: probe_calls.append(
+                    (args, kwargs)
+                )
+            )
         ),
         apply_environment_result=lambda: None,
     )
 
-    UltralyticsDialog.detect_environment(dialog)
+    UltralyticsConfigPage.detect_environment(page)
 
-    assert dialog.environment_result is None
-    assert dialog.environment_error is None
-    assert dialog.environment_error_type is None
-    assert dialog.environment_ready is False
+    assert page.environment_result is None
+    assert page.environment_error is None
+    assert page.environment_error_type is None
+    assert page.environment_ready is False
     assert probe_calls == [
         (
             ("/training/python", False),
@@ -69,36 +73,27 @@ def test_redetect_resets_state_and_starts_new_probe():
     ]
 
 
-def test_close_hides_running_training_and_preserves_task():
+def test_close_saves_completed_logs_and_releases_the_dataset():
     actions = []
-    event = SimpleNamespace(ignore=lambda: actions.append("ignored"))
-    environment_manager = SimpleNamespace(
-        cancel=lambda: actions.append("cancelled")
-    )
-    dialog = SimpleNamespace(
-        training_status="training",
-        training_manager=SimpleNamespace(is_training=True),
-        export_manager=SimpleNamespace(is_exporting=False),
-        _application_closing=False,
-        tr=lambda text: text,
-        hide=lambda: actions.append("hidden"),
-        dataset_panel=SimpleNamespace(
+    window = SimpleNamespace(
+        data_panel=SimpleNamespace(
             clear_cache=lambda: actions.append("cleared"),
             close_source=lambda: actions.append("source_closed"),
+        )
+    )
+    controller = SimpleNamespace(
+        training_status="completed",
+        _loaded_existing_model=False,
+        window=window,
+        environment_manager=SimpleNamespace(
+            cancel=lambda: actions.append("cancelled")
         ),
-        environment_manager=environment_manager,
         save_training_logs_to_file=lambda: actions.append("saved"),
     )
 
-    assert not UltralyticsDialog._prepare_to_close(dialog, event)
-    assert actions == ["hidden", "ignored"]
+    UltralyticsController.prepare_close(controller)
 
-    dialog.training_manager.is_training = False
-    dialog.training_status = "completed"
-    assert UltralyticsDialog._prepare_to_close(dialog, event)
     assert actions == [
-        "hidden",
-        "ignored",
         "saved",
         "cleared",
         "source_closed",
@@ -108,29 +103,30 @@ def test_close_hides_running_training_and_preserves_task():
 
 def test_close_does_not_resave_loaded_existing_training_log():
     actions = []
-    dialog = SimpleNamespace(
-        training_status="completed",
-        training_manager=SimpleNamespace(is_training=False),
-        export_manager=SimpleNamespace(is_exporting=False),
-        _application_closing=False,
-        _loaded_existing_model=True,
-        dataset_panel=SimpleNamespace(
+    window = SimpleNamespace(
+        data_panel=SimpleNamespace(
             clear_cache=lambda: actions.append("cleared"),
             close_source=lambda: actions.append("source_closed"),
-        ),
+        )
+    )
+    controller = SimpleNamespace(
+        training_status="completed",
+        _loaded_existing_model=True,
+        window=window,
         environment_manager=SimpleNamespace(
             cancel=lambda: actions.append("cancelled")
         ),
         save_training_logs_to_file=lambda: actions.append("saved"),
     )
 
-    assert UltralyticsDialog._prepare_to_close(dialog, SimpleNamespace())
+    UltralyticsController.prepare_close(controller)
+
     assert actions == ["cleared", "source_closed", "cancelled"]
 
 
 def test_application_close_stops_background_training(monkeypatch):
     actions = []
-    dialog = SimpleNamespace(
+    controller = SimpleNamespace(
         training_status="training",
         training_manager=SimpleNamespace(
             is_training=True,
@@ -140,18 +136,19 @@ def test_application_close_stops_background_training(monkeypatch):
         ),
         export_manager=SimpleNamespace(is_exporting=False),
         _application_closing=False,
-        parent=lambda: None,
-        tr=lambda text: text,
+        window=None,
+        _tr=lambda text: text,
     )
     monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.QMessageBox.question",
+        controller_module.QMessageBox,
+        "question",
         lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
     )
 
-    assert UltralyticsDialog.prepare_for_application_close(dialog)
+    assert UltralyticsController.prepare_for_application_close(controller)
     assert actions == [("training_stopped", True)]
-    assert dialog.training_status == "stop"
-    assert dialog._application_closing is True
+    assert controller.training_status == "stop"
+    assert controller._application_closing is True
 
 
 def test_training_window_is_modeless_and_reused(monkeypatch):
@@ -208,50 +205,48 @@ def test_load_latest_training_log_uses_newest_saved_file(tmp_path):
     os.utime(old_log, (1, 1))
     os.utime(new_log, (2, 2))
     displayed_logs = []
-    dialog = SimpleNamespace(
+    controller = SimpleNamespace(
         current_project_path=str(tmp_path),
-        log_display=SimpleNamespace(setPlainText=displayed_logs.append),
+        window=SimpleNamespace(
+            log_view=SimpleNamespace(setPlainText=displayed_logs.append)
+        ),
     )
 
-    assert UltralyticsDialog.load_latest_training_log(dialog)
+    assert UltralyticsController.load_latest_training_log(controller)
     assert displayed_logs == [
         "Loaded existing model from: /runs/exp/weights/best.pt"
     ]
 
 
 def test_new_training_reenables_log_saving_after_loading_existing_model():
-    dialog = SimpleNamespace(
+    emitted = []
+    controller = SimpleNamespace(
         _loaded_existing_model=True,
         training_status="completed",
         total_epochs=0,
         current_epochs=3,
-        progress_bar=SimpleNamespace(
-            setValue=lambda _value: None,
-            setFormat=lambda _value: None,
+        append_log=lambda _value: None,
+        _tr=lambda text: text,
+        signals=SimpleNamespace(
+            training_started=SimpleNamespace(emit=emitted.append)
         ),
-        update_training_status_display=lambda: None,
-        start_training_button=SimpleNamespace(setVisible=lambda _value: None),
-        stop_training_button=SimpleNamespace(setVisible=lambda _value: None),
-        export_button=SimpleNamespace(setVisible=lambda _value: None),
-        previous_button=SimpleNamespace(setVisible=lambda _value: None),
-        progress_timer=SimpleNamespace(start=lambda _value: None),
-        image_timer=SimpleNamespace(start=lambda _value: None),
-        append_training_log=lambda _value: None,
-        tr=lambda text: text,
     )
 
-    UltralyticsDialog.on_training_event(
-        dialog, "training_started", {"total_epochs": 10}
+    UltralyticsController._on_training_event(
+        controller, "training_started", {"total_epochs": 10}
     )
 
-    assert dialog._loaded_existing_model is False
+    assert controller._loaded_existing_model is False
+    assert controller.training_status == "training"
+    assert controller.total_epochs == 10
+    assert emitted == [{"total_epochs": 10}]
 
 
 def test_redetect_falls_back_to_cpu_when_previous_gpu_is_unavailable():
     app = QApplication.instance() or QApplication([])
     device = QComboBox()
     configured_gpu_selections = []
-    dialog = SimpleNamespace(
+    page = SimpleNamespace(
         config_widgets={"device": device},
         environment_ready=True,
         environment_result={
@@ -275,39 +270,31 @@ def test_redetect_falls_back_to_cpu_when_previous_gpu_is_unavailable():
         on_device_changed=lambda _text: None,
     )
 
-    UltralyticsDialog.apply_environment_result(dialog)
+    UltralyticsConfigPage.apply_environment_result(page)
     app.processEvents()
 
     assert device.currentText() == "cpu"
     assert configured_gpu_selections == [None]
-    assert dialog._pending_device_selection is None
+    assert page._pending_device_selection is None
 
 
-def test_external_export_reuses_export_button_for_stop_action():
-    app = QApplication.instance() or QApplication([])
-    export_button = QPushButton("Export")
+def test_export_start_and_stop_are_forwarded_to_the_shell_log():
     logs = []
-    dialog = SimpleNamespace(
-        external_environment=True,
-        export_button=export_button,
-        append_training_log=logs.append,
-        tr=lambda text: text,
-    )
-    dialog.reset_export_button = lambda: (
-        UltralyticsDialog.reset_export_button(dialog)
+    controller = SimpleNamespace(
+        append_log=logs.append,
+        _tr=lambda text: text,
+        window=None,
+        exported_onnx_path=None,
+        signals=SimpleNamespace(),
     )
 
-    UltralyticsDialog.on_export_event(dialog, "export_started", {})
-    app.processEvents()
+    UltralyticsController._on_export_event(
+        controller, "export_started", {}
+    )
+    UltralyticsController._on_export_event(
+        controller, "export_stopped", {}
+    )
 
-    assert export_button.text() == "Stop Export"
-    assert export_button.isEnabled()
-
-    UltralyticsDialog.on_export_event(dialog, "export_stopped", {})
-    app.processEvents()
-
-    assert export_button.text() == "Export"
-    assert export_button.isEnabled()
     assert logs == ["Export started...", "Export stopped by user"]
 
 
@@ -338,177 +325,197 @@ def test_export_dialog_reuses_primary_button_for_export_stop_and_apply():
     dialog.close()
 
 
-def test_onnx_export_completion_keeps_dialog_open_for_apply():
+def test_onnx_export_completion_reaches_the_shell_and_remembers_the_model():
     app = QApplication.instance() or QApplication([])
-    export_button = QPushButton("Stop Export")
-    export_dialog = ExportFormatDialog()
-    export_dialog.set_exporting()
-    export_dialog.show()
+    emitted = []
     logs = []
-    dialog = SimpleNamespace(
-        export_button=export_button,
-        export_dialog=export_dialog,
+    controller = SimpleNamespace(
         exported_onnx_path=None,
-        append_training_log=logs.append,
-        tr=lambda text: text,
-    )
-    dialog.reset_export_button = lambda: (
-        UltralyticsDialog.reset_export_button(dialog)
+        append_log=logs.append,
+        _tr=lambda text: text,
+        window=None,
+        signals=SimpleNamespace(
+            export_completed=SimpleNamespace(emit=emitted.append)
+        ),
     )
 
-    UltralyticsDialog.on_export_event(
-        dialog,
+    UltralyticsController._on_export_event(
+        controller,
         "export_completed",
         {"exported_path": "/runs/exp/weights/best.onnx", "format": "onnx"},
     )
     app.processEvents()
 
-    assert export_dialog.action_state == "apply"
-    assert export_dialog.isVisible()
-    assert dialog.exported_onnx_path == "/runs/exp/weights/best.onnx"
-    assert export_button.text() == "Export"
-    export_dialog.close()
-
-
-def test_apply_exported_model_loads_config_and_returns_to_main_panel(
-    monkeypatch,
-):
-    actions = []
-    export_dialog = SimpleNamespace(
-        accept=lambda: actions.append("export_dialog_closed")
-    )
-    auto_labeling_widget = SimpleNamespace(
-        load_custom_model_config=lambda path: actions.append(("load", path))
-        or True,
-        isVisible=lambda: False,
-    )
-    parent = SimpleNamespace(
-        auto_labeling_widget=auto_labeling_widget,
-        toggle_auto_labeling_widget=lambda: actions.append("panel_shown"),
-    )
-    dialog = SimpleNamespace(
-        exported_onnx_path="/runs/exp/weights/best.onnx",
-        current_project_path="/runs/exp",
-        export_dialog=export_dialog,
-        get_current_config=lambda: {"basic": {"pose_config": ""}},
-        parent=lambda: parent,
-        append_training_log=lambda message: actions.append(("log", message)),
-        close=lambda: actions.append("training_dialog_closed"),
-        tr=lambda text: text,
-    )
-    monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.create_auto_labeling_config",
-        lambda *_args: "/runs/exp/exp.yaml",
-    )
-
-    UltralyticsDialog.apply_exported_model(dialog)
-
-    assert actions == [
-        ("load", "/runs/exp/exp.yaml"),
-        ("log", "Applied model configuration: /runs/exp/exp.yaml"),
-        "export_dialog_closed",
-        "training_dialog_closed",
-        "panel_shown",
+    assert controller.exported_onnx_path == "/runs/exp/weights/best.onnx"
+    assert emitted == [
+        {
+            "exported_path": "/runs/exp/weights/best.onnx",
+            "format": "onnx",
+            "model_path": "/runs/exp/weights/best.onnx",
+        }
+    ]
+    assert logs == [
+        "Export completed successfully! File saved to: "
+        "/runs/exp/weights/best.onnx"
     ]
 
 
-def test_training_status_keeps_original_compact_layout():
-    app = QApplication.instance() or QApplication([])
-    host = QWidget()
-    layout = QVBoxLayout(host)
-    dialog = SimpleNamespace(tr=lambda text: text)
-
-    UltralyticsDialog.init_training_status(dialog, layout)
-    app.processEvents()
-
-    status_group = host.findChild(QGroupBox)
-    assert status_group is not None
-    assert status_group.layout().count() == 2
-    assert status_group.findChildren(QPushButton) == []
-    host.close()
-
-
-def test_train_tab_is_initialized_before_first_navigation():
-    app = QApplication.instance() or QApplication([])
-    dialog = QDialog()
-    calls = []
-    dialog.init_data_tab = lambda: calls.append("data")
-    dialog.ensure_train_tab_initialized = lambda: calls.append("train")
-    dialog._on_tab_changed = lambda _index: None
-    dialog._build_action_bar = lambda _layout: None
-
-    UltralyticsDialog.init_ui(dialog)
-    app.processEvents()
-
-    assert calls == ["data", "train"]
-    dialog.close()
-
-
-def test_training_logs_use_hover_icon_actions():
-    app = QApplication.instance() or QApplication([])
-    host = QWidget()
-    layout = QVBoxLayout(host)
-    dialog = SimpleNamespace(
-        tr=lambda text: text,
-        clear_training_logs=lambda: None,
-        copy_training_logs=lambda: None,
-    )
-
-    UltralyticsDialog.init_training_logs(dialog, layout)
-    app.processEvents()
-
-    assert dialog.copy_logs_button.text() == ""
-    assert dialog.copy_logs_button.toolTip() == "Copy"
-    assert not dialog.copy_logs_button.icon().isNull()
-    assert dialog.clear_logs_button.text() == ""
-    assert dialog.clear_logs_button.toolTip() == "Clear"
-    assert not dialog.clear_logs_button.icon().isNull()
-    assert dialog.training_log_actions.isHidden()
-
-    QApplication.sendEvent(
-        dialog.training_log_container, QEvent(QEvent.Type.Enter)
-    )
-    assert not dialog.training_log_actions.isHidden()
-
-    QApplication.sendEvent(
-        dialog.training_log_container, QEvent(QEvent.Type.Leave)
-    )
-    assert dialog.training_log_actions.isHidden()
-    host.close()
-
-
-def test_copy_training_logs_shows_temporary_checkmark(monkeypatch):
-    app = QApplication.instance() or QApplication([])
-    callbacks = []
-    log_display = QTextEdit()
-    log_display.setPlainText("training output")
-    copy_button = QPushButton()
-    copy_button.setIcon(new_icon("copy", "svg"))
-    copy_image = copy_button.icon().pixmap(16, 16).toImage()
-    dialog = SimpleNamespace(
-        log_display=log_display,
-        copy_logs_button=copy_button,
-    )
-    dialog.reset_copy_logs_button = lambda: (
-        UltralyticsDialog.reset_copy_logs_button(dialog)
-    )
+def test_register_export_writes_the_auto_labeling_config(monkeypatch):
+    captured = {}
     monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.QTimer.singleShot",
-        lambda _delay, callback: callbacks.append(callback),
+        controller_module,
+        "create_auto_labeling_config",
+        lambda *args: captured.setdefault("args", args)
+        and "/runs/exp/exp.yaml",
+    )
+    controller = SimpleNamespace(
+        current_project_path="/runs/exp",
+        _current_config={"basic": {"pose_config": "/runs/pose.yaml"}},
+        page=None,
+        _tr=lambda text: text,
+    )
+    controller._export_project_path = lambda _args: "/runs/exp"
+
+    config_path = UltralyticsController.register_export(
+        controller,
+        {"model_path": "/runs/exp/weights/best.onnx"},
+        {},
     )
 
-    UltralyticsDialog.copy_training_logs(dialog)
-
-    assert QApplication.clipboard().text() == "training output"
-    assert copy_button.icon().pixmap(16, 16).toImage() != copy_image
-    assert len(callbacks) == 1
-
-    callbacks[0]()
-    assert copy_button.icon().pixmap(16, 16).toImage() == copy_image
+    assert config_path == "/runs/exp/exp.yaml"
+    assert captured["args"] == (
+        "/runs/exp",
+        "/runs/exp/weights/best.onnx",
+        "/runs/pose.yaml",
+    )
 
 
-def test_training_images_keep_first_six_and_scroll_for_remaining(tmp_path):
+def test_training_events_update_state_and_forward_to_the_shell():
+    logs = []
+    completed = []
+    errors = []
+    stopped = []
+    controller = SimpleNamespace(
+        training_status="idle",
+        _loaded_existing_model=True,
+        current_project_path="/runs/exp",
+        total_epochs=0,
+        current_epochs=3,
+        append_log=logs.append,
+        _tr=lambda text: text,
+        signals=SimpleNamespace(
+            training_started=SimpleNamespace(emit=lambda _data: None),
+            training_completed=SimpleNamespace(emit=completed.append),
+            training_error=SimpleNamespace(emit=errors.append),
+            training_stopped=SimpleNamespace(emit=lambda: stopped.append(True)),
+        ),
+    )
+
+    UltralyticsController._on_training_event(
+        controller, "training_started", {"total_epochs": 5}
+    )
+    assert controller.training_status == "training"
+    assert controller._loaded_existing_model is False
+    assert controller.total_epochs == 5
+
+    UltralyticsController._on_training_event(
+        controller, "training_completed", {"results": "ok"}
+    )
+    assert controller.training_status == "completed"
+    assert completed == [
+        {
+            "results": "ok",
+            "best_weights": os.path.join(
+                "/runs/exp", "weights", "best.pt"
+            ),
+        }
+    ]
+
+    UltralyticsController._on_training_event(
+        controller, "training_error", {"error": "boom"}
+    )
+    assert controller.training_status == "error"
+    assert errors == ["boom"]
+
+    UltralyticsController._on_training_event(
+        controller, "training_stopped", {}
+    )
+    assert controller.training_status == "stop"
+    assert stopped == [True]
+    assert logs == [
+        "Training is about to start...",
+        "Training completed successfully!",
+        "ERROR: boom",
+        "Training stopped by user",
+    ]
+
+
+def test_shell_builds_the_three_tabs_and_the_controller_page(
+    tmp_path, monkeypatch
+):
     app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(
+        UltralyticsConfigPage, "detect_environment", lambda self: None
+    )
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        tabs = [
+            dialog.tab_widget.tabText(index)
+            for index in range(dialog.tab_widget.count())
+        ]
+        assert tabs == ["Data", "Config", "Train"]
+        assert dialog.config_page is dialog.controller.page
+        assert dialog.config_widgets is dialog.config_page.config_widgets
+        assert dialog.training_manager is dialog.controller.signals
+    finally:
+        dialog.close()
+        host.close()
+
+
+def test_training_log_cleans_ansi_codes_before_reaching_the_shell():
+    emitted = []
+    controller = SimpleNamespace(
+        signals=SimpleNamespace(
+            training_log=SimpleNamespace(emit=emitted.append)
+        )
+    )
+
+    UltralyticsController.append_log(
+        controller, "\x1b[31mtraining output\x1b[0m"
+    )
+    UltralyticsController.append_log(controller, "   ")
+
+    assert emitted == ["training output"]
+
+
+def test_manager_adapter_proxies_the_shell_contract():
+    app = QApplication.instance() or QApplication([])
+    calls = []
+    controller = SimpleNamespace(
+        training_manager=SimpleNamespace(
+            is_training=True,
+            stop_training=lambda wait=False: calls.append(
+                ("training", wait)
+            )
+            or True,
+        ),
+        export_manager=SimpleNamespace(
+            is_exporting=False,
+            stop_export=lambda wait=False: calls.append(("export", wait))
+            or True,
+        ),
+    )
+
+    manager = UltralyticsSignals(controller)
+
+    assert manager.is_training is True
+    assert manager.is_exporting is False
+    assert manager.stop_training(wait=True) is True
+    assert calls == [("training", True)]
+
+
+def test_preview_images_collects_the_training_run_artifacts(tmp_path):
     filenames = [
         "train_batch0.jpg",
         "train_batch1.jpg",
@@ -523,143 +530,96 @@ def test_training_images_keep_first_six_and_scroll_for_remaining(tmp_path):
         "val_batch0_labels.jpg",
     ]
     for filename in filenames:
-        pixmap = QPixmap(10, 10)
-        pixmap.fill(Qt.GlobalColor.white)
-        assert pixmap.save(str(tmp_path / filename))
+        (tmp_path / filename).write_bytes(b"\xff\xd8\xff")
 
-    host = QWidget()
-    host.resize(1100, 300)
-    layout = QVBoxLayout(host)
-    dialog = SimpleNamespace(
-        tr=lambda text: text,
-        selected_task_type="Detect",
+    controller = SimpleNamespace(
         current_project_path=str(tmp_path),
-        on_image_clicked=lambda _index: None,
-    )
-    dialog.create_training_image_slot = lambda: (
-        UltralyticsDialog.create_training_image_slot(dialog)
-    )
-    dialog.set_training_image_slot_count = lambda count: (
-        UltralyticsDialog.set_training_image_slot_count(dialog, count)
-    )
-    dialog.update_training_image_layout = lambda: (
-        UltralyticsDialog.update_training_image_layout(dialog)
+        page=SimpleNamespace(selected_task_type="Detect"),
     )
 
-    UltralyticsDialog.init_training_images(dialog, layout)
-    host.show()
-    app.processEvents()
-    UltralyticsDialog.update_training_images(dialog)
-    app.processEvents()
+    preview = UltralyticsController.preview_images(controller, 100)
+    assert [os.path.basename(path) for path in preview] == filenames
+    assert [
+        os.path.basename(path)
+        for path in UltralyticsController.preview_images(controller, 6)
+    ] == filenames[:6]
 
-    assert [label.toolTip() for label in dialog.image_labels[:6]] == filenames[
-        :6
-    ]
-    assert len(dialog.image_labels) == len(filenames)
-    assert (
-        dialog.training_images_scroll_area.horizontalScrollBarPolicy()
-        == Qt.ScrollBarPolicy.ScrollBarAsNeeded
-    )
-    assert (
-        dialog.training_images_scroll_area.horizontalScrollBar().maximum() > 0
-    )
-    assert dialog.training_images_scroll_area.height() == 162
-    assert all(label.height() == 150 for label in dialog.image_labels)
-    assert (
-        dialog.training_images_scroll_area.frameShape() == QFrame.Shape.NoFrame
-    )
-
-    scroll_bar = dialog.training_images_scroll_area.horizontalScrollBar()
-    scroll_bar.setValue(0)
-    wheel_event = QWheelEvent(
-        QPointF(20, 20),
-        QPointF(20, 20),
-        QPoint(),
-        QPoint(0, -120),
-        Qt.MouseButton.NoButton,
-        Qt.KeyboardModifier.NoModifier,
-        Qt.ScrollPhase.ScrollUpdate,
-        False,
-    )
-    dialog.training_images_scroll_area.wheelEvent(wheel_event)
-    assert scroll_bar.value() == 120
-    host.close()
+    controller.current_project_path = str(tmp_path / "missing")
+    assert UltralyticsController.preview_images(controller, 6) == []
 
 
-def test_training_actions_use_single_export_button():
+def test_training_actions_use_single_export_button(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
-    host = QWidget()
-    layout = QVBoxLayout(host)
-    dialog = SimpleNamespace(
-        tr=lambda text: text,
-        environment_ready=True,
-        import_config=lambda: None,
-        save_current_config=lambda: None,
-        proceed_to_config=lambda: None,
-        go_to_specific_tab=lambda _index: None,
-        stop_training=lambda: None,
-        start_training_from_train_tab=lambda: None,
-        on_export_button_clicked=lambda: None,
-        close=lambda: None,
+    monkeypatch.setattr(
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
-
-    UltralyticsDialog._build_action_bar(dialog, layout)
-    app.processEvents()
-
-    button_texts = [button.text() for button in host.findChildren(QPushButton)]
-    assert button_texts.count("Export") == 1
-    assert "Stop Export" not in button_texts
-    host.close()
+    host = QWidget()
+    dialog = UltralyticsDialog(host)
+    try:
+        button_texts = [
+            button.text() for button in dialog.findChildren(QPushButton)
+        ]
+        assert button_texts.count("Export") == 1
+        assert "Stop Export" not in button_texts
+        assert dialog.export_btn.text() == "Export"
+        assert dialog.controller.export_label == "Export"
+    finally:
+        dialog.close()
+        host.close()
 
 
 def test_basic_settings_adds_editable_project_and_environment():
     app = QApplication.instance() or QApplication([])
     host = QWidget()
     layout = QVBoxLayout(host)
-    dialog = SimpleNamespace(
-        tr=lambda text: text,
+    page = SimpleNamespace(
+        _tr=lambda text: text,
         selected_task_type="Detect",
         training_python_setting="/training/python",
         config_widgets={},
         browse_training_environment=lambda: None,
         configure_training_environment=lambda _value: None,
         browse_model_file=lambda: None,
-        browse_data_file=lambda: None,
         browse_pose_config_file=lambda: None,
         on_device_changed=lambda _value: None,
         apply_environment_result=lambda: None,
         _on_project_edited=lambda _text: None,
+        _on_env_edited=lambda: None,
     )
 
-    UltralyticsDialog.init_basic_settings(dialog, layout)
+    UltralyticsConfigPage.init_basic_settings(page, layout)
     app.processEvents()
 
-    assert not dialog.config_widgets["project"].isReadOnly()
-    assert dialog.config_widgets["env"].text() == "/training/python"
+    assert not page.config_widgets["project"].isReadOnly()
+    assert page.config_widgets["env"].text() == "/training/python"
     host.close()
 
 
 def test_configuring_environment_updates_training_and_export_managers():
     calls = []
-    dialog = SimpleNamespace(
+    page = SimpleNamespace(
         training_python_setting="/old/python",
         auto_install_packages=True,
-        training_manager=SimpleNamespace(
-            configure_environment=lambda *args: calls.append(
-                ("training", args)
-            )
-        ),
-        export_manager=SimpleNamespace(
-            configure_environment=lambda *args: calls.append(("export", args))
+        controller=SimpleNamespace(
+            training_manager=SimpleNamespace(
+                configure_environment=lambda *args: calls.append(
+                    ("training", args)
+                )
+            ),
+            export_manager=SimpleNamespace(
+                configure_environment=lambda *args: calls.append(
+                    ("export", args)
+                )
+            ),
         ),
         detect_environment=lambda: calls.append(("detect", ())),
     )
 
-    assert UltralyticsDialog.configure_training_environment(
-        dialog, " /new/python "
+    assert UltralyticsConfigPage.configure_training_environment(
+        page, " /new/python "
     )
-    assert dialog.training_python_setting == "/new/python"
-    assert dialog.external_environment is True
+    assert page.training_python_setting == "/new/python"
+    assert page.external_environment is True
     assert calls == [
         ("training", ("/new/python", True)),
         ("export", ("/new/python", True)),
@@ -699,7 +659,7 @@ def build_dataset(tmp_path):
 
 def test_data_tab_loads_a_dataset_and_exposes_the_mapping(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setattr(UltralyticsDialog, "detect_environment", lambda self: None)
+    monkeypatch.setattr(UltralyticsConfigPage, "detect_environment", lambda self: None)
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
@@ -711,32 +671,32 @@ def test_data_tab_loads_a_dataset_and_exposes_the_mapping(tmp_path, monkeypatch)
         ]
         assert tabs == ["Data", "Config", "Train"]
         assert not hasattr(dialog, "load_images_button")
-        assert not dialog.dataset_panel.export_hint.isHidden()
+        assert not dialog.data_panel.export_hint.isHidden()
 
-        dialog.dataset_panel.set_dataset_path(str(data_yaml))
+        dialog.data_panel.set_dataset_path(str(data_yaml))
 
-        assert dialog.dataset_panel.dataset_snapshot is not None
-        assert dialog.dataset_panel.dataset_snapshot.total_images == 5
-        assert dialog.dataset_panel.export_hint.isHidden()
-        assert dialog.dataset_panel.overview_table.rowCount() >= 8
-        assert dialog.dataset_panel.classes_table.rowCount() == 3
+        assert dialog.data_panel.dataset_snapshot is not None
+        assert dialog.data_panel.dataset_snapshot.total_images == 5
+        assert dialog.data_panel.export_hint.isHidden()
+        assert dialog.data_panel.overview_table.rowCount() >= 8
+        assert dialog.data_panel.classes_table.rowCount() == 3
         headers = [
-            dialog.dataset_panel.classes_table.horizontalHeaderItem(index).text()
-            for index in range(dialog.dataset_panel.classes_table.columnCount())
+            dialog.data_panel.classes_table.horizontalHeaderItem(index).text()
+            for index in range(dialog.data_panel.classes_table.columnCount())
         ]
         assert headers[-2:] == ["Training class", "Included"]
         # a dataset that already has train/val must not offer a ratio
         assert not dialog.config_widgets["dataset_ratio"].isEnabled()
-        assert "train" in dialog.dataset_panel.dataset_ratio_hint.text()
+        assert "train" in dialog.data_panel.dataset_ratio_hint.text()
 
-        dialog.dataset_panel.classes_table.item(0, 5).setText("fastener")
-        dialog.dataset_panel.classes_table.item(1, 5).setText("fastener")
-        dialog.dataset_panel.classes_table.item(2, 6).setCheckState(
+        dialog.data_panel.classes_table.item(0, 5).setText("fastener")
+        dialog.data_panel.classes_table.item(1, 5).setText("fastener")
+        dialog.data_panel.classes_table.item(2, 6).setCheckState(
             Qt.CheckState.Unchecked
         )
         app.processEvents()
 
-        mapping = dialog.dataset_panel.get_current_class_mapping()
+        mapping = dialog.data_panel.get_current_class_mapping()
         assert mapping["bolt"] == {"target": "fastener", "enabled": True}
         assert mapping["nut"] == {"target": "fastener", "enabled": True}
         assert mapping["scratch"]["enabled"] is False
@@ -747,16 +707,16 @@ def test_data_tab_loads_a_dataset_and_exposes_the_mapping(tmp_path, monkeypatch)
 
 def test_task_type_moved_to_the_config_tab(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setattr(UltralyticsDialog, "detect_environment", lambda self: None)
+    monkeypatch.setattr(UltralyticsConfigPage, "detect_environment", lambda self: None)
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.dataset_panel.set_dataset_path(str(data_yaml))
-        dialog.go_to_specific_tab(1)
+        dialog.data_panel.set_dataset_path(str(data_yaml))
+        dialog.tab_widget.setCurrentIndex(1)
         app.processEvents()
 
-        assert set(dialog.task_type_buttons) == {
+        assert set(dialog.config_page.task_type_buttons) == {
             "Classify",
             "Detect",
             "OBB",
@@ -766,9 +726,9 @@ def test_task_type_moved_to_the_config_tab(tmp_path, monkeypatch):
         # opening the config tab must not silently restore another dataset
         assert dialog.config_widgets["data"].text() == str(data_yaml)
 
-        dialog.on_task_type_selected("Detect")
+        dialog.config_page.on_task_type_selected("Detect")
         app.processEvents()
-        assert dialog.selected_task_type == "Detect"
+        assert dialog.config_page.selected_task_type == "Detect"
         assert dialog.config_widgets["project"].text().endswith("detect")
         # the data file widget no longer lives in the config tab
         assert "data" in dialog.config_widgets
@@ -783,57 +743,57 @@ def test_class_mapping_buttons_merge_exclude_and_reset(tmp_path, monkeypatch):
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.dataset_panel.set_dataset_path(str(data_yaml))
-        dialog.dataset_panel.dataset_tabs.setCurrentWidget(dialog.dataset_panel.mapping_page)
+        dialog.data_panel.set_dataset_path(str(data_yaml))
+        dialog.data_panel.dataset_tabs.setCurrentWidget(dialog.data_panel.mapping_page)
         app.processEvents()
 
         # geometry: both editing columns stay reachable at the default width
-        assert dialog.dataset_panel.classes_table.columnWidth(5) >= 150
-        assert dialog.dataset_panel.classes_table.columnWidth(6) >= 96
+        assert dialog.data_panel.classes_table.columnWidth(5) >= 150
+        assert dialog.data_panel.classes_table.columnWidth(6) >= 96
         assert (
-            dialog.dataset_panel.classes_table.selectionMode()
+            dialog.data_panel.classes_table.selectionMode()
             == QAbstractItemView.SelectionMode.ExtendedSelection
         )
         # the status line must not be squeezed into a clipped fragment
         assert (
-            dialog.dataset_panel.dataset_status_label.minimumHeight()
+            dialog.data_panel.dataset_status_label.minimumHeight()
             >= dialog.fontMetrics().lineSpacing()
         )
 
         # merge the first two classes into one training class
-        dialog.dataset_panel.classes_table.clearSelection()
-        dialog.dataset_panel.classes_table.setRangeSelected(
+        dialog.data_panel.classes_table.clearSelection()
+        dialog.data_panel.classes_table.setRangeSelected(
             QTableWidgetSelectionRange(0, 0, 1, 6), True
         )
         monkeypatch.setattr(
-            "anylabeling.views.training.ultralytics_dialog.QInputDialog.getText",
+            "anylabeling.views.training.dataset_panel.QInputDialog.getText",
             lambda *_args, **_kwargs: ("fastener", True),
         )
-        dialog.dataset_panel.merge_selected_classes()
+        dialog.data_panel.merge_selected_classes()
         app.processEvents()
-        mapping = dialog.dataset_panel.get_current_class_mapping()
+        mapping = dialog.data_panel.get_current_class_mapping()
         assert mapping["bolt"] == {"target": "fastener", "enabled": True}
         assert mapping["nut"] == {"target": "fastener", "enabled": True}
 
         # exclude the third class
-        dialog.dataset_panel.classes_table.clearSelection()
-        dialog.dataset_panel.classes_table.setRangeSelected(
+        dialog.data_panel.classes_table.clearSelection()
+        dialog.data_panel.classes_table.setRangeSelected(
             QTableWidgetSelectionRange(2, 0, 2, 6), True
         )
-        dialog.dataset_panel.exclude_selected_classes()
+        dialog.data_panel.exclude_selected_classes()
         app.processEvents()
-        assert dialog.dataset_panel.get_current_class_mapping()["scratch"]["enabled"] is False
+        assert dialog.data_panel.get_current_class_mapping()["scratch"]["enabled"] is False
 
         # reset restores the identity mapping
-        dialog.dataset_panel.reset_class_mapping()
+        dialog.data_panel.reset_class_mapping()
         app.processEvents()
-        mapping = dialog.dataset_panel.get_current_class_mapping()
+        mapping = dialog.data_panel.get_current_class_mapping()
         assert mapping == {
             name: {"target": name, "enabled": True}
             for name in ("bolt", "nut", "scratch")
@@ -852,17 +812,17 @@ def test_training_class_cell_editor_fills_the_cell(tmp_path, monkeypatch):
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
         dialog.show()
         app.processEvents()
-        dialog.dataset_panel.set_dataset_path(str(build_dataset(tmp_path)))
-        dialog.dataset_panel.dataset_tabs.setCurrentWidget(dialog.dataset_panel.mapping_page)
+        dialog.data_panel.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.data_panel.dataset_tabs.setCurrentWidget(dialog.data_panel.mapping_page)
         app.processEvents()
-        table = dialog.dataset_panel.classes_table
+        table = dialog.data_panel.classes_table
         assert table.rowHeight(0) >= 34
 
         table.editItem(table.item(0, 5))
@@ -881,23 +841,23 @@ def test_class_mapping_merge_requires_two_selected_rows(
 ):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     messages = []
     try:
-        dialog.dataset_panel.set_dataset_path(str(build_dataset(tmp_path)))
-        dialog.dataset_panel.classes_table.clearSelection()
-        dialog.dataset_panel.classes_table.setRangeSelected(
+        dialog.data_panel.set_dataset_path(str(build_dataset(tmp_path)))
+        dialog.data_panel.classes_table.clearSelection()
+        dialog.data_panel.classes_table.setRangeSelected(
             QTableWidgetSelectionRange(0, 0, 0, 6), True
         )
         monkeypatch.setattr(
-            "anylabeling.views.training.ultralytics_dialog.QMessageBox.information",
+            "anylabeling.views.training.dataset_panel.QMessageBox.information",
             lambda _parent, _title, message: messages.append(message),
         )
 
-        dialog.dataset_panel.merge_selected_classes()
+        dialog.data_panel.merge_selected_classes()
 
         assert messages == ["Select at least two classes to merge."]
     finally:
@@ -907,21 +867,21 @@ def test_class_mapping_merge_requires_two_selected_rows(
 
 def test_training_args_consume_the_class_mapping(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setattr(UltralyticsDialog, "detect_environment", lambda self: None)
+    monkeypatch.setattr(UltralyticsConfigPage, "detect_environment", lambda self: None)
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.dataset_panel.set_dataset_path(str(data_yaml))
-        dialog.ensure_config_tab_initialized()
-        dialog.training_data_directory = str(tmp_path / "work")
-        dialog.selected_task_type = "Detect"
-        dialog.dataset_panel.get_current_class_mapping = lambda: {
+        dialog.data_panel.set_dataset_path(str(data_yaml))
+        dialog.tab_widget.setCurrentIndex(1)
+        dialog.config_page.training_data_directory = str(tmp_path / "work")
+        dialog.config_page.selected_task_type = "Detect"
+        dialog.data_panel.get_current_class_mapping = lambda: {
             "bolt": {"target": "fastener", "enabled": True},
             "nut": {"target": "fastener", "enabled": True},
             "scratch": {"target": "scratch", "enabled": False},
         }
-        config = dialog.get_current_config()
+        config = dialog.config_page.get_current_config()
         config["basic"].update(
             {
                 "model": "yolo11n.pt",
@@ -931,7 +891,7 @@ def test_training_args_consume_the_class_mapping(tmp_path, monkeypatch):
             }
         )
 
-        args = dialog.get_training_args(config)
+        args = dialog.config_page.get_training_args(config)
 
         assert "views" in args["data"]
         assert os.path.isfile(args["data"])
@@ -955,18 +915,18 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
         data_yaml = build_dataset(tmp_path)
-        dialog.dataset_panel.set_dataset_path(str(data_yaml))
+        dialog.data_panel.set_dataset_path(str(data_yaml))
         app.processEvents()
 
         assert [
-            dialog.dataset_panel.dataset_tabs.tabText(index)
-            for index in range(dialog.dataset_panel.dataset_tabs.count())
+            dialog.data_panel.dataset_tabs.tabText(index)
+            for index in range(dialog.data_panel.dataset_tabs.count())
         ] == [
             "Overview",
             "Class distribution",
@@ -975,7 +935,7 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
             "Class mapping",
         ]
 
-        table = dialog.dataset_panel.class_matrix_table
+        table = dialog.data_panel.class_matrix_table
         headers = [
             table.horizontalHeaderItem(index).text()
             for index in range(table.columnCount())
@@ -1007,7 +967,7 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         assert "Test = 0" in table.item(bolt, 6).text()
 
         # share of the split (images): bolt 2/3 in train, 1/2 in val
-        dialog.dataset_panel.class_metric_combo.setCurrentIndex(2)
+        dialog.data_panel.class_metric_combo.setCurrentIndex(2)
         app.processEvents()
         assert table.item(bolt, 1).text() == "66.7%"
         assert table.item(bolt, 2).text() == "50.0%"
@@ -1015,37 +975,37 @@ def test_data_tab_shows_the_split_by_class_and_tag_matrices(
         assert table.item(total_row, 1).text() == "3"
 
         # share of the class (images): bolt's images are 2/3 train, 1/3 val
-        dialog.dataset_panel.class_metric_combo.setCurrentIndex(3)
+        dialog.data_panel.class_metric_combo.setCurrentIndex(3)
         app.processEvents()
         assert table.item(bolt, 1).text() == "66.7%"
         assert table.item(bolt, 2).text() == "33.3%"
         assert table.item(bolt, 5).text() == "3"
 
         # yaml source: the tag tables are database-only and say so
-        assert "Dataset database" in dialog.dataset_panel.tags_source_label.text()
-        assert dialog.dataset_panel.tag_matrix_table.rowCount() == 1
+        assert "Dataset database" in dialog.data_panel.tags_source_label.text()
+        assert dialog.data_panel.tag_matrix_table.rowCount() == 1
         assert (
-            dialog.dataset_panel.tag_matrix_table.item(0, 0).text()
+            dialog.data_panel.tag_matrix_table.item(0, 0).text()
             == "Available in database mode only."
         )
-        assert "Dataset database" in dialog.dataset_panel.category_tag_source_label.text()
-        assert dialog.dataset_panel.category_tag_table.rowCount() == 1
+        assert "Dataset database" in dialog.data_panel.category_tag_source_label.text()
+        assert dialog.data_panel.category_tag_table.rowCount() == 1
 
         # fork.73: the chart view mirrors the table data and switches the stack
-        assert dialog.dataset_panel.class_matrix_stack.currentIndex() == 0
-        chart = dialog.dataset_panel.class_matrix_chart
+        assert dialog.data_panel.class_matrix_stack.currentIndex() == 0
+        chart = dialog.data_panel.class_matrix_chart
         assert [row[0] for row in chart._rows] == [
             "bolt",
             "nut",
             "scratch",
         ]
         assert chart._rows[0][1][0][0] == "train"
-        dialog.dataset_panel.class_view_switch.set_mode("chart")
+        dialog.data_panel.class_view_switch.set_mode("chart")
         app.processEvents()
-        assert dialog.dataset_panel.class_matrix_stack.currentIndex() == 1
-        dialog.dataset_panel.class_view_switch.set_mode("table")
+        assert dialog.data_panel.class_matrix_stack.currentIndex() == 1
+        dialog.data_panel.class_view_switch.set_mode("table")
         app.processEvents()
-        assert dialog.dataset_panel.class_matrix_stack.currentIndex() == 0
+        assert dialog.data_panel.class_matrix_stack.currentIndex() == 0
     finally:
         dialog.close()
         host.close()
@@ -1056,7 +1016,7 @@ def test_data_tab_shows_background_images_as_a_row(tmp_path, monkeypatch):
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
@@ -1074,10 +1034,10 @@ def test_data_tab_shows_background_images_as_a_row(tmp_path, monkeypatch):
         ) as handle:
             handle.write("")
 
-        dialog.dataset_panel.set_dataset_path(str(data_yaml))
+        dialog.data_panel.set_dataset_path(str(data_yaml))
         app.processEvents()
 
-        table = dialog.dataset_panel.class_matrix_table
+        table = dialog.data_panel.class_matrix_table
         names = [
             table.item(row, 0).text() for row in range(table.rowCount())
         ]
@@ -1088,7 +1048,7 @@ def test_data_tab_shows_background_images_as_a_row(tmp_path, monkeypatch):
             table.item(background, column).text()
             for column in range(1, 6)
         ] == ["-", "-", "-", "-", "-"]
-        dialog.dataset_panel.class_metric_combo.setCurrentIndex(1)
+        dialog.data_panel.class_metric_combo.setCurrentIndex(1)
         app.processEvents()
         assert [
             table.item(background, column).text()
@@ -1104,7 +1064,7 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
@@ -1113,7 +1073,7 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
             {"name": "bolt", "tag": "tag_%02d" % index, "image_count": 1}
             for index in range(35)
         ]
-        dialog.dataset_panel.source_repository = SimpleNamespace(
+        dialog.data_panel.source_repository = SimpleNamespace(
             category_tag_counts=lambda: tag_rows,
             tag_split_counts=lambda: [
                 {
@@ -1136,20 +1096,20 @@ def test_class_tag_table_limits_the_tag_columns(tmp_path, monkeypatch):
             categories=[SimpleNamespace(name="bolt", image_count=35)]
         )
 
-        dialog.dataset_panel.load_category_tag_rows(snapshot)
+        dialog.data_panel.load_category_tag_rows(snapshot)
 
-        assert dialog.dataset_panel.category_tag_table.columnCount() == 30 + 3
+        assert dialog.data_panel.category_tag_table.columnCount() == 30 + 3
         assert "5 more tag(s) are hidden" in (
-            dialog.dataset_panel.category_tag_source_label.text()
+            dialog.data_panel.category_tag_source_label.text()
         )
 
-        dialog.dataset_panel.show_all_tags_check.setChecked(True)
-        dialog.dataset_panel.load_category_tag_rows(snapshot)
+        dialog.data_panel.show_all_tags_check.setChecked(True)
+        dialog.data_panel.load_category_tag_rows(snapshot)
 
-        assert dialog.dataset_panel.category_tag_table.columnCount() == 35 + 3
-        assert "hidden" not in dialog.dataset_panel.category_tag_source_label.text()
+        assert dialog.data_panel.category_tag_table.columnCount() == 35 + 3
+        assert "hidden" not in dialog.data_panel.category_tag_source_label.text()
     finally:
-        dialog.dataset_panel.source_repository = None
+        dialog.data_panel.source_repository = None
         dialog.close()
         host.close()
 
@@ -1161,18 +1121,18 @@ def test_data_source_defaults_to_the_database_when_available(
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     database, _repository = build_database_dataset(tmp_path / "db")
     host = QWidget()
     host.dataset_root = str(tmp_path / "db")
     dialog = UltralyticsDialog(host)
     try:
-        assert dialog.dataset_panel.current_data_source() == "database"
-        assert dialog.dataset_panel.dataset_picker_combo.isVisible() or True
-        dialog.dataset_panel.restore_data_source({"data_source": "database"})
-        assert dialog.dataset_panel.current_data_source() == "database"
-        assert dialog.dataset_panel._default_source_fallback is False
+        assert dialog.data_panel.current_data_source() == "database"
+        assert dialog.data_panel.dataset_picker_combo.isVisible() or True
+        dialog.data_panel.restore_data_source({"data_source": "database"})
+        assert dialog.data_panel.current_data_source() == "database"
+        assert dialog.data_panel._default_source_fallback is False
     finally:
         dialog.close()
         host.close()
@@ -1183,12 +1143,12 @@ def test_data_source_defaults_to_the_database_when_available(
         dialog = UltralyticsDialog(host)
         try:
             # force the "no database anywhere" situation
-            dialog.dataset_panel.dataset_center_entries = lambda: []
-            dialog.dataset_panel.restore_data_source(
+            dialog.data_panel.dataset_center_entries = lambda: []
+            dialog.data_panel.restore_data_source(
                 {"data_source": "database", "data": ""}
             )
-            assert dialog.dataset_panel.current_data_source() == "yaml"
-            assert dialog.dataset_panel._default_source_fallback is True
+            assert dialog.data_panel.current_data_source() == "yaml"
+            assert dialog.data_panel._default_source_fallback is True
         finally:
             dialog.close()
     finally:
@@ -1200,7 +1160,7 @@ def test_database_picker_lists_the_dataset_center(
 ):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
@@ -1215,24 +1175,24 @@ def test_database_picker_lists_the_dataset_center(
             display_name="旧数据集",
             state="missing",
         )
-        dialog.dataset_panel.dataset_center_entries = lambda: [entry, missing]
+        dialog.data_panel.dataset_center_entries = lambda: [entry, missing]
 
-        dialog.dataset_panel.refresh_dataset_picker()
+        dialog.data_panel.refresh_dataset_picker()
 
         labels = [
-            dialog.dataset_panel.dataset_picker_combo.itemText(index)
-            for index in range(dialog.dataset_panel.dataset_picker_combo.count())
+            dialog.data_panel.dataset_picker_combo.itemText(index)
+            for index in range(dialog.data_panel.dataset_picker_combo.count())
         ]
         assert labels[0] == "Select a dataset from the dataset center…"
         assert labels[1] == "产线 A"
         assert labels[2] == "旧数据集 (missing)"
         assert labels[-1] == "Browse other databases…"
         assert (
-            dialog.dataset_panel.dataset_picker_combo.itemData(1) == entry.db_path
+            dialog.data_panel.dataset_picker_combo.itemData(1) == entry.db_path
         )
         assert (
-            dialog.dataset_panel.dataset_picker_combo.itemData(
-                dialog.dataset_panel.dataset_picker_combo.count() - 1
+            dialog.data_panel.dataset_picker_combo.itemData(
+                dialog.data_panel.dataset_picker_combo.count() - 1
             )
             == "__browse__"
         )
@@ -1248,12 +1208,12 @@ def test_class_tag_table_accounts_for_background_images(
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     try:
-        dialog.dataset_panel.source_repository = SimpleNamespace(
+        dialog.data_panel.source_repository = SimpleNamespace(
             category_tag_counts=lambda: [
                 {"name": "bolt", "tag": "亮场图", "image_count": 5},
                 {"name": "nut", "tag": "亮场图", "image_count": 2},
@@ -1279,9 +1239,9 @@ def test_class_tag_table_accounts_for_background_images(
             ]
         )
 
-        dialog.dataset_panel.load_category_tag_rows(snapshot)
+        dialog.data_panel.load_category_tag_rows(snapshot)
 
-        table = dialog.dataset_panel.category_tag_table
+        table = dialog.data_panel.category_tag_table
         names = [
             table.item(row, 0).text() for row in range(table.rowCount())
         ]
@@ -1296,7 +1256,7 @@ def test_class_tag_table_accounts_for_background_images(
         assert table.item(footer, 1).text() == "22"
         assert table.item(footer, 2).text() == "3"
     finally:
-        dialog.dataset_panel.source_repository = None
+        dialog.data_panel.source_repository = None
         dialog.close()
         host.close()
 
@@ -1355,24 +1315,24 @@ def build_database_dataset(root):
 def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.dataset_panel.set_data_source("database")
-        dialog.dataset_panel.set_dataset_path(str(tmp_path / "db"))
+        dialog.data_panel.set_data_source("database")
+        dialog.data_panel.set_dataset_path(str(tmp_path / "db"))
         app.processEvents()
 
-        assert dialog.dataset_panel.current_data_source() == "database"
-        assert dialog.dataset_panel.dataset_snapshot.mode == "database"
-        assert dialog.dataset_panel.dataset_snapshot.total_images == 3
-        assert dialog.dataset_panel.dataset_snapshot.total_objects == 4
-        assert "Dataset database" in dialog.dataset_panel.dataset_status_label.text()
+        assert dialog.data_panel.current_data_source() == "database"
+        assert dialog.data_panel.dataset_snapshot.mode == "database"
+        assert dialog.data_panel.dataset_snapshot.total_images == 3
+        assert dialog.data_panel.dataset_snapshot.total_objects == 4
+        assert "Dataset database" in dialog.data_panel.dataset_status_label.text()
 
         # split × class matrix comes from the database
-        table = dialog.dataset_panel.class_matrix_table
+        table = dialog.data_panel.class_matrix_table
         names = [
             table.item(row, 0).text() for row in range(table.rowCount())
         ]
@@ -1383,7 +1343,7 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
         ] == ["2", "0", "0", "0", "2"]
 
         # split × tag (co-occurrence, no totals row)
-        tag_table = dialog.dataset_panel.tag_matrix_table
+        tag_table = dialog.data_panel.tag_matrix_table
         tag_names = [
             tag_table.item(row, 0).text()
             for row in range(tag_table.rowCount())
@@ -1394,7 +1354,7 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
         ] == ["2", "0", "0", "0", "2"]
 
         # class × tag is a 2D grid: rows = classes, columns = tags
-        class_tag = dialog.dataset_panel.category_tag_table
+        class_tag = dialog.data_panel.category_tag_table
         headers = [
             class_tag.horizontalHeaderItem(index).text()
             for index in range(class_tag.columnCount())
@@ -1411,13 +1371,13 @@ def test_database_source_loads_all_four_tables(tmp_path, monkeypatch):
         ]
 
         # share of the class: bolt appears in 2/2 blur images
-        dialog.dataset_panel.category_tag_metric_combo.setCurrentIndex(1)
+        dialog.data_panel.category_tag_metric_combo.setCurrentIndex(1)
         app.processEvents()
         assert class_tag.item(0, 1).text() == "100.0%"
         assert class_tag.item(0, 2).text() == "50.0%"
 
         # swap rows and columns: rows become tags
-        dialog.dataset_panel.transpose_tag_check.setChecked(True)
+        dialog.data_panel.transpose_tag_check.setChecked(True)
         app.processEvents()
         headers = [
             class_tag.horizontalHeaderItem(index).text()
@@ -1436,20 +1396,20 @@ def test_database_source_materializes_the_training_dataset(
 ):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
-        UltralyticsDialog, "detect_environment", lambda self: None
+        UltralyticsConfigPage, "detect_environment", lambda self: None
     )
     host = QWidget()
     dialog = UltralyticsDialog(host)
     database, _repository = build_database_dataset(tmp_path / "db")
     try:
-        dialog.dataset_panel.set_data_source("database")
-        dialog.dataset_panel.set_dataset_path(str(tmp_path / "db"))
-        dialog.ensure_config_tab_initialized()
-        dialog.selected_task_type = "Detect"
-        dialog.training_data_directory = str(tmp_path / "work")
+        dialog.data_panel.set_data_source("database")
+        dialog.data_panel.set_dataset_path(str(tmp_path / "db"))
+        dialog.tab_widget.setCurrentIndex(1)
+        dialog.config_page.selected_task_type = "Detect"
+        dialog.config_page.training_data_directory = str(tmp_path / "work")
         app.processEvents()
 
-        config = dialog.get_current_config()
+        config = dialog.config_page.get_current_config()
         config["basic"].update(
             {
                 "model": "yolo11n.pt",
@@ -1458,7 +1418,7 @@ def test_database_source_materializes_the_training_dataset(
                 "device": "cpu",
             }
         )
-        args = dialog.get_training_args(config)
+        args = dialog.config_page.get_training_args(config)
 
         assert config["basic"]["data_source"] == "database"
         assert os.path.isfile(args["data"])

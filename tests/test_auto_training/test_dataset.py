@@ -9,7 +9,10 @@ from anylabeling.services.auto_training.ultralytics.general import (
     resolve_prepared_dataset,
 )
 from anylabeling.views.training.dataset_panel import DatasetPanel
-from anylabeling.views.training.ultralytics_dialog import UltralyticsDialog
+from anylabeling.views.training.ultralytics_controller import (
+    UltralyticsController,
+)
+from anylabeling.views.training.ultralytics_page import UltralyticsConfigPage
 
 
 @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-8", "gbk"])
@@ -96,67 +99,100 @@ def test_reload_dataset_without_a_path_shows_export_guidance():
     assert calls[-2:] == [True, "ratio"]
 
 
-def test_config_next_rejects_a_dataset_without_image_folder(
-    monkeypatch, tmp_path
-):
+def test_config_next_rejects_a_dataset_without_image_folder(tmp_path):
     data_path = tmp_path / "data.yaml"
     data_path.write_text("names: [cat]\n", encoding="utf-8")
-    warnings = []
-    dialog = SimpleNamespace(
-        training_status="idle",
-        get_current_config=lambda: {
-            "basic": {"env": "", "data": str(data_path)}
-        },
-        configure_training_environment=lambda _value: None,
+    started_calls = []
+    page = SimpleNamespace(
         environment_ready=True,
         environment_error=None,
         selected_task_type="Detect",
-        dataset_panel=SimpleNamespace(
-            _dataset_path_for_inspection=lambda path: path
-        ),
+        external_environment=False,
+        training_data_directory=str(tmp_path / "work"),
         names=[],
-        tr=lambda text: text,
+        _tr=lambda text: text,
         append_training_log=lambda _message: None,
+        window=SimpleNamespace(
+            data_panel=SimpleNamespace(
+                current_data_source=lambda: "yaml",
+                _dataset_path_for_inspection=lambda path: path,
+            )
+        ),
     )
-    dialog.validate_training_dataset = lambda path: (
-        UltralyticsDialog.validate_training_dataset(dialog, path)
+    page.validate_training_dataset = lambda path: (
+        UltralyticsConfigPage.validate_training_dataset(page, path)
     )
-    monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.QMessageBox.warning",
-        lambda _parent, _title, message: warnings.append(message),
+    page._data_panel = lambda: page.window.data_panel
+    controller = SimpleNamespace(
+        page=page,
+        _current_config={
+            "basic": {
+                "env": "",
+                "data": str(data_path),
+                "project": str(tmp_path),
+                "name": "exp",
+            }
+        },
+        _apply_training_environment=lambda *_args: None,
+        _tr=lambda text: text,
+        append_log=lambda _message: None,
+        total_epochs=0,
+        training_manager=SimpleNamespace(
+            start_training=lambda args: started_calls.append(args)
+            or (True, "")
+        ),
     )
 
-    UltralyticsDialog.start_training(dialog)
+    started, message = UltralyticsController.start(
+        controller, controller.training_manager, {}, "", False
+    )
 
-    assert len(warnings) == 1
-    assert warnings[0].startswith("The selected dataset is not usable.")
-    assert "no image folder" in warnings[0]
+    assert started is False
+    assert message.startswith("The selected dataset is not usable.")
+    assert "no image folder" in message
+    assert started_calls == []
 
 
-def test_config_next_requires_a_task_type(monkeypatch, tmp_path):
-    warnings = []
-    dialog = SimpleNamespace(
-        training_status="idle",
-        get_current_config=lambda: {"basic": {"env": "", "data": "x"}},
-        configure_training_environment=lambda _value: None,
+def test_config_next_requires_a_task_type(tmp_path):
+    page = SimpleNamespace(
         environment_ready=True,
         environment_error=None,
         selected_task_type=None,
+        external_environment=False,
+        training_data_directory=str(tmp_path / "work"),
         names=[],
-        tr=lambda text: text,
+        _tr=lambda text: text,
         append_training_log=lambda _message: None,
     )
-    dialog.validate_training_dataset = lambda path: (
-        UltralyticsDialog.validate_training_dataset(dialog, path)
+    page.validate_training_dataset = lambda path: (
+        UltralyticsConfigPage.validate_training_dataset(page, path)
     )
-    monkeypatch.setattr(
-        "anylabeling.views.training.ultralytics_dialog.QMessageBox.warning",
-        lambda _parent, _title, message: warnings.append(message),
+    page._data_panel = lambda: None
+    controller = SimpleNamespace(
+        page=page,
+        _current_config={
+            "basic": {
+                "env": "",
+                "data": "x",
+                "project": str(tmp_path),
+                "name": "exp",
+            }
+        },
+        _apply_training_environment=lambda *_args: None,
+        _tr=lambda text: text,
+        append_log=lambda _message: None,
+        total_epochs=0,
+        training_manager=SimpleNamespace(
+            start_training=lambda _args: (True, "")
+        ),
     )
 
-    UltralyticsDialog.start_training(dialog)
+    started, message = UltralyticsController.start(
+        controller, controller.training_manager, {}, "", False
+    )
 
-    assert warnings == ["Please select a task type first"]
+    assert started is False
+    assert message == "Please select a task type first"
 
 
 def test_get_training_args_reuses_prepared_dataset(monkeypatch, tmp_path):
@@ -180,15 +216,18 @@ def test_get_training_args_reuses_prepared_dataset(monkeypatch, tmp_path):
             "0 0.5 0.5 0.2 0.2\n", encoding="utf-8"
         )
     logs = []
-    dialog = SimpleNamespace(
+    page = SimpleNamespace(
         selected_task_type="Detect",
         training_data_directory=str(tmp_path / "work"),
         append_training_log=logs.append,
-        dataset_panel=SimpleNamespace(
-            get_current_class_mapping=lambda: {},
-            _dataset_path_for_inspection=lambda path: path,
+        window=SimpleNamespace(
+            data_panel=SimpleNamespace(
+                get_current_class_mapping=lambda: {},
+                _dataset_path_for_inspection=lambda path: path,
+            )
         ),
     )
+    page._data_panel = lambda: page.window.data_panel
     config = {
         "basic": {
             "data": str(data_path),
@@ -202,7 +241,7 @@ def test_get_training_args_reuses_prepared_dataset(monkeypatch, tmp_path):
         "checkpoint": {},
     }
 
-    train_args = UltralyticsDialog.get_training_args(dialog, config)
+    train_args = UltralyticsConfigPage.get_training_args(page, config)
 
     assert train_args["data"] == str(data_path)
     assert not any("Training view" in log for log in logs)
@@ -250,29 +289,63 @@ def test_training_logs_the_dataset_before_preparation(
             + "names: [cat]\n"
         )
     logs = []
-    dialog = SimpleNamespace(
+    snapshot = SimpleNamespace(
+        data_yaml=data_path,
+        root=dataset_root,
+        total_images=2,
+        names=["cat"],
+    )
+    config = {
+        "basic": {
+            "project": str(tmp_path),
+            "name": "exp",
+            "data": data_path,
+            "model": "yolo11n.pt",
+            "pose_config": "",
+        }
+    }
+    page = SimpleNamespace(
         environment_ready=True,
         environment_error=None,
-        get_current_config=lambda: {
-            "basic": {
-                "project": str(tmp_path),
-                "name": "exp",
-                "data": data_path,
-            }
-        },
-        dataset_panel=SimpleNamespace(
-            _dataset_path_for_inspection=lambda path: path
-        ),
+        selected_task_type="Detect",
+        external_environment=True,
+        training_data_directory=str(tmp_path / "work"),
+        names=[],
+        get_current_config=lambda: config,
+        validate_training_dataset=lambda _path: (snapshot, ""),
         append_training_log=logs.append,
         get_training_args=lambda _config: {},
+    )
+    controller = SimpleNamespace(
+        page=page,
+        _current_config=config,
+        _apply_training_environment=lambda *_args: None,
+        _log_training_start=lambda snapshot: (
+            logs.append(
+                "Dataset: %s (%d images, %d classes)"
+                % (
+                    snapshot.data_yaml or snapshot.root,
+                    snapshot.total_images,
+                    len(snapshot.names),
+                )
+            ),
+            logs.append("Preparing training..."),
+        ),
+        current_project_path=None,
+        total_epochs=0,
+        append_log=logs.append,
+        _tr=lambda text: text,
+        signals=SimpleNamespace(),
         training_manager=SimpleNamespace(
             start_training=lambda _args: (True, "")
         ),
-        tr=lambda text: text,
     )
 
-    UltralyticsDialog.start_training_from_train_tab(dialog)
+    started, _message = UltralyticsController.start(
+        controller, controller.training_manager, {}, "", True
+    )
 
+    assert started is True
     assert logs[0].startswith("Dataset: ")
     assert "images, 1 classes" in logs[0]
     assert logs[1] == "Preparing training..."

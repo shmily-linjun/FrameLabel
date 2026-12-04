@@ -317,6 +317,67 @@ runtime，但“环境探测、日志、开始/停止状态机、关闭即停、
 并接到 `TrainingWindow`（消除最后一份窗口壳/状态机重复，删除隐藏的向导控件与兼容
 属性）。这是纯结构重构，风险集中在约 20 条测试与 i18n 上下文，单独批次做。
 
+### 7. T18 2b-2：Ultralytics 训练页/控制器拆分（2026-12-04）
+
+#### 7.1 背景与原因
+
+2b-1 已把 Ultralytics 窗口的可见结构对齐到壳（tab + 底部动作条），但 2495 行仍在
+一个对话框类里，窗口壳/状态机仍有两份实现，2b-1 还留了隐藏的 next/previous 兼容
+属性。用户要求彻底消除重复壳。
+
+#### 7.2 实现
+
+- 新增 `views/training/ultralytics_page.py`（1375 行）：`UltralyticsConfigPage(QWidget)`
+  承接任务类型、基础/模型/训练/高级设置、Pose 配置、环境字段 + CUDA 选择 + 探测/应用、
+  配置导入/保存、`get_current_config`、`load_config_to_ui`、`validate_training_dataset`、
+  `get_training_args`；通过 `self.window`（壳）取 `data_panel`/`config_widgets`，不 import 壳。
+- 新增 `views/training/ultralytics_controller.py`（881 行）：`UltralyticsController`
+  持有 `TrainingManager`/`ExportManager`/重定向器/环境管理器，实现壳协议
+  （`build_config_page/collect_args/validate_args/collect_settings/apply_settings/
+  default_python/create_environment_manager/create_manager/start/start_export/
+  register_export/preview_images`）。`UltralyticsSignals(QObject)` 把 manager 回调
+  映射为壳需要的 6 个信号；`UltralyticsEnvironmentManager` 让壳探测与页面状态共享
+  同一实例；`UltralyticsTrainingWindow` 保留旧窗口契约（`prepare_for_application_close`、
+  `WA_DeleteOnClose`、关闭时保存日志/释放数据集）。
+- `ultralytics_dialog.py` 缩为 32 行工厂：`UltralyticsDialog(parent)` 返回
+  `UltralyticsTrainingWindow`，菜单/SpecialWorkspaces 无需改动。
+- 删除隐藏的 next/previous 兼容属性与向导时代控件（进度条/训练图条/日志悬停按钮
+  由壳统一提供；训练图改由 `preview_images()` 供给壳的预览条）。
+- 壳 `closeEvent` 补 `data_panel.clear_cache()/close_source()`，所有框架关闭时都释放
+  只读数据库句柄。
+
+#### 7.3 涉及文件
+
+- 新增：`views/training/ultralytics_page.py`、`views/training/ultralytics_controller.py`
+- 修改：`views/training/ultralytics_dialog.py`（工厂）、`views/training/training_window.py`
+  （关闭释放）、`tests/test_auto_training/test_dialog.py`、`test_dataset.py`、结构报告、
+  `docs/开始.md`、设计书 v1.60
+- 无文案变更：页面/控制器用 `_tr` + `TRANSLATION_CONTEXT = "UltralyticsDialog"`，译文
+  上下文不变（i18n 扫描 120 条、0 未解析）。
+
+#### 7.4 行为、接口与兼容性
+
+- 用户可观察：Ultralytics 与 RF-DETR 现在是同一个窗口实现（同一壳、同一动作条/
+  设置/探测/日志/预览位置），不再有第二套窗口。
+- 行为变化：①关闭窗口统一为“停止训练并关闭”（旧行为是训练中隐藏、后台继续）；
+  ②导出格式选择器暂不可达，壳的导出按钮默认 ONNX（`args["export_format"]` 可覆盖），
+  多格式导出留待 T19 后单独恢复。
+- 兼容性：`UltralyticsDialog(parent)` 仍是工厂；`window.config_page/controller/data_panel/
+  config_widgets` 为测试与后续功能的新入口。
+- 版本：沿用 `4.3.2+fork.84`。
+
+#### 7.5 验证
+
+- `test_dialog.py + test_dataset.py + test_rfdetr_dialog.py` **54 passed**（9 条旧用例
+  按新结构改写、未删除）。
+- `test_auto_training` **180 passed / 2 failed**；`+ test_i18n` **198 passed / 2 failed**
+  （2 条既有基线：`~` 展开依赖 HOME、静默进程停止时序）。
+- **未执行**：真实桌面目视、真实训练/导出/注册链路。
+
+#### 7.6 后续
+
+T19 训练监控（KPI + loss/mAP 图表 + 日志过滤/落盘），图表与日志面板都在壳里，两框架
+同时获得；之后再恢复多格式导出选择。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

@@ -442,6 +442,12 @@ class TrainingWindow(QDialog):
             self.training_manager.stop_training(wait=True)
         except Exception as error:  # noqa: BLE001 - closing must not fail
             logger.warning(f"Failed to stop the training process: {error}")
+        try:
+            # The panel may hold a read-only dataset-database handle.
+            self.data_panel.clear_cache()
+            self.data_panel.close_source()
+        except Exception as error:  # noqa: BLE001 - closing must not fail
+            logger.warning(f"Failed to release the dataset source: {error}")
         self._save_settings()
         super().closeEvent(event)
 
