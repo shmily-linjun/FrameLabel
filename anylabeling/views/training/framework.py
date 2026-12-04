@@ -26,6 +26,11 @@ class TrainingFrameworkController:
     export_label = "Export"
 
     # -- configuration page -------------------------------------------
+    def prepare_window(self, window) -> None:
+        """Hook called before the shell builds its tabs (optional)."""
+
+        return None
+
     def build_config_page(self, parent) -> QWidget:
         """Return the framework's config tab widget."""
 
@@ -85,6 +90,14 @@ class TrainingFrameworkController:
         """Return the framework's QObject process manager."""
 
         raise NotImplementedError
+
+    def expected_epochs(self, args: dict) -> int:
+        """Total epochs for the KPI progress (0 when unknown)."""
+
+        try:
+            return max(0, int((args or {}).get("epochs") or 0))
+        except (TypeError, ValueError):
+            return 0
 
     def start(self, manager, args: dict, python: str | None, external: bool):
         """Start training; return ``(ok, message)``."""

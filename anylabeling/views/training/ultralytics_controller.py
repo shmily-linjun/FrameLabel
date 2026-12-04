@@ -105,6 +105,7 @@ class UltralyticsSignals(QObject):
     training_error = pyqtSignal(str)
     training_stopped = pyqtSignal()
     export_completed = pyqtSignal(dict)
+    training_metrics = pyqtSignal(dict)
 
     def __init__(self, controller):
         super().__init__()
@@ -223,6 +224,12 @@ class UltralyticsController(TrainingFrameworkController):
         self.append_log(text)
 
     # -- shell contract: page -----------------------------------------
+    def prepare_window(self, window):
+        """Expose the labeling window's dataset root before the panel exists."""
+
+        parent = window.parent() if hasattr(window, "parent") else None
+        window.dataset_root = getattr(parent, "dataset_root", None)
+
     def build_config_page(self, parent):
         self.window = parent
         panel = getattr(parent, "data_panel", None)
@@ -244,6 +251,19 @@ class UltralyticsController(TrainingFrameworkController):
         except (AttributeError, RuntimeError):  # pragma: no cover - Qt guard
             pass
         self.page = UltralyticsConfigPage(self, parent)
+        saved = load_config()
+        basic = saved.get("basic", {})
+        try:
+            panel = getattr(parent, "data_panel", None)
+            if panel is not None:
+                panel.restore_data_source(basic)
+                panel.reload_dataset()
+        except Exception as error:  # noqa: BLE001 - empty registry is normal
+            logger.warning(f"Could not restore the training dataset: {error}")
+        try:
+            self.page.detect_environment()
+        except Exception as error:  # noqa: BLE001 - probe is best effort
+            logger.warning(f"Could not start the environment probe: {error}")
         return self.page
 
     def _log_training_start(self, snapshot):
@@ -772,6 +792,9 @@ class UltralyticsController(TrainingFrameworkController):
     # -- manager event mapping -----------------------------------------
     def _on_training_event(self, event_type, data):
         data = data or {}
+        if event_type == "training_metrics":
+            self.signals.training_metrics.emit(dict(data))
+            return
         if event_type in ("environment_detected", "environment_error"):
             if self.page is not None:
                 try:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import importlib.metadata
 import importlib.util
 import json
@@ -45,6 +46,65 @@ def emit(event: str, **data) -> None:
     stream = sys.__stdout__ or sys.stdout
     stream.write(f"{EVENT_PREFIX}{json.dumps(payload, ensure_ascii=False)}\n")
     stream.flush()
+
+
+def _results_csv_path(train_args: dict) -> str:
+    project = str(train_args.get("project") or "").strip()
+    name = str(train_args.get("name") or "").strip()
+    if not project or not name:
+        return ""
+    return os.path.join(project, name, "results.csv")
+
+
+def _read_results_rows(path: str, start: int = 0):
+    try:
+        with open(
+            path, newline="", encoding="utf-8", errors="replace"
+        ) as handle:
+            rows = list(csv.DictReader(handle))
+    except OSError:
+        return [], start
+    return rows, start
+
+
+def _emit_results_rows(rows, start):
+    emitted = start
+    for row in rows[start:]:
+        emitted += 1
+        metrics = {}
+        for key, value in row.items():
+            if not key or key in ("epoch", "time") or value in ("", None):
+                continue
+            try:
+                metrics[key] = float(value)
+            except (TypeError, ValueError):
+                continue
+        try:
+            epoch = int(float(row.get("epoch", 0))) + 1
+        except (TypeError, ValueError):
+            epoch = emitted
+        if metrics:
+            emit("training_metrics", epoch=epoch, metrics=metrics)
+    return emitted
+
+
+def stream_results_metrics(path: str, stop_event) -> None:
+    """Emit a ``training_metrics`` line whenever ``results.csv`` grows.
+
+    Ultralytics writes one row per epoch; the UI aggregates the raw column names
+    (``train/box_loss``, ``metrics/mAP50-95(B)`` ...) into canonical metrics.
+    """
+
+    emitted = 0
+    while not stop_event.wait(2.0):
+        rows, emitted_now = _read_results_rows(path, emitted)
+        if len(rows) > emitted_now:
+            emitted = _emit_results_rows(rows, emitted_now)
+
+
+def emit_final_results(path: str, start: int = 0) -> int:
+    rows, emitted = _read_results_rows(path, start)
+    return _emit_results_rows(rows, emitted)
 
 
 class EventLogStream:
@@ -289,6 +349,16 @@ def run_train(payload: dict) -> None:
     from ultralytics import YOLO
 
     emit("training_started", total_epochs=train_args.get("epochs", 100))
+    results_csv = _results_csv_path(train_args)
+    metrics_stop = threading.Event()
+    metrics_thread = None
+    if results_csv:
+        metrics_thread = threading.Thread(
+            target=stream_results_metrics,
+            args=(results_csv, metrics_stop),
+            daemon=True,
+        )
+        metrics_thread.start()
     log_stream = EventLogStream("training_log")
     original_stdout, original_stderr = sys.stdout, sys.stderr
     try:
@@ -301,6 +371,10 @@ def run_train(payload: dict) -> None:
     finally:
         log_stream.flush()
         sys.stdout, sys.stderr = original_stdout, original_stderr
+        if metrics_thread is not None:
+            metrics_stop.set()
+            metrics_thread.join(timeout=3)
+            emit_final_results(results_csv)
     emit("training_completed", results="Training completed successfully")
 
 

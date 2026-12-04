@@ -502,3 +502,205 @@ def rows_or_empty(rows):
     """Iterate ``rows`` defensively (``None`` behaves like an empty list)."""
 
     return rows or ()
+
+
+#: Line colours for multi-series charts (loss / mAP / learning rate).
+LINE_COLORS = ("#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#8b5cf6")
+
+
+def _axis_label(value):
+    """Compact axis tick text (handles very small learning rates)."""
+
+    if value == 0:
+        return "0"
+    magnitude = abs(value)
+    if magnitude >= 1000 or magnitude < 0.001:
+        return f"{value:.1e}"
+    if magnitude >= 10:
+        return f"{value:.0f}"
+    if magnitude >= 1:
+        return f"{value:.1f}"
+    return f"{value:.3f}"
+
+
+class LineChart(QtWidgets.QWidget):
+    """Simple line chart (X = epoch, Y = metric) with legend and grid.
+
+    Deliberately small: no zoom/pan/tooltip state, just what a training run
+    needs to be read at a glance.  ``series`` is ``{name: [(x, y), ...]}`` and
+    may be empty (the chart then shows an empty-state hint).
+    """
+
+    def __init__(
+        self,
+        parent=None,
+        title="",
+        x_label="Epoch",
+        y_label="",
+        empty_hint="",
+    ):
+        super().__init__(parent)
+        self._title = title
+        self._x_label = x_label
+        self._y_label = y_label
+        self._empty_hint = empty_hint
+        self._series = []
+        self._log_y = False
+        self.setMinimumHeight(180)
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Expanding,
+        )
+
+    def set_series(self, series, colors=None, log_y=False):
+        palette = tuple(colors or LINE_COLORS)
+        self._log_y = bool(log_y)
+        self._series = [
+            (str(name), QtGui.QColor(palette[index % len(palette)]), list(points))
+            for index, (name, points) in enumerate((series or {}).items())
+        ]
+        self.update()
+
+    def clear(self):
+        self._series = []
+        self.update()
+
+    def _bounds(self):
+        xs = [x for _n, _c, points in self._series for x, _y in points]
+        ys = [y for _n, _c, points in self._series for _x, y in points]
+        if not xs or not ys:
+            return 0.0, 1.0, 0.0, 1.0
+        x_min, x_max = min(xs), max(xs)
+        y_min, y_max = min(ys), max(ys)
+        if x_max == x_min:
+            x_max = x_min + 1
+        if y_max == y_min:
+            pad = abs(y_max) * 0.1 or 1.0
+            y_min -= pad
+            y_max += pad
+        else:
+            pad = (y_max - y_min) * 0.05
+            y_min -= pad
+            y_max += pad
+        if self._log_y:
+            y_min = max(y_min, 1e-9)
+        return x_min, x_max, y_min, y_max
+
+    def paintEvent(self, event):  # noqa: N802 - Qt API
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        theme = get_theme()
+        painter.fillRect(self.rect(), QtGui.QColor(theme["surface"]))
+        font_metrics = self.fontMetrics()
+
+        left = 56
+        right = self.width() - 12
+        top = 26
+        bottom = self.height() - 26
+        if right <= left or bottom <= top:
+            return
+
+        painter.setPen(QtGui.QColor(theme["text"]))
+        painter.drawText(
+            QtCore.QRect(8, 2, self.width() - 16, 20),
+            int(
+                QtCore.Qt.AlignmentFlag.AlignLeft
+                | QtCore.Qt.AlignmentFlag.AlignVCenter
+            ),
+            font_metrics.elidedText(
+                self._title, QtCore.Qt.TextElideMode.ElideRight, self.width() - 16
+            ),
+        )
+        self._paint_legend(painter, font_metrics, theme, right)
+
+        if not any(points for _n, _c, points in self._series):
+            painter.setPen(QtGui.QColor(theme["text_secondary"]))
+            painter.drawText(
+                QtCore.QRect(left, top, right - left, bottom - top),
+                int(QtCore.Qt.AlignmentFlag.AlignCenter),
+                self._empty_hint or "",
+            )
+            return
+
+        x_min, x_max, y_min, y_max = self._bounds()
+        if self._log_y:
+            import math
+
+            y_min_log = math.log10(y_min)
+            y_max_log = math.log10(max(y_max, y_min * 10))
+
+            def to_y(value):
+                if value <= 0:
+                    return bottom
+                ratio = (math.log10(value) - y_min_log) / (
+                    y_max_log - y_min_log or 1
+                )
+                return bottom - ratio * (bottom - top)
+
+        else:
+
+            def to_y(value):
+                return bottom - (value - y_min) / (y_max - y_min or 1) * (
+                    bottom - top
+                )
+
+        def to_x(value):
+            return left + (value - x_min) / (x_max - x_min or 1) * (right - left)
+
+        painter.setPen(QtGui.QPen(QtGui.QColor(theme["border"]), 1))
+        for step in range(5):
+            ratio = step / 4
+            y = top + ratio * (bottom - top)
+            painter.setPen(QtGui.QPen(QtGui.QColor(theme["border"]), 1))
+            painter.drawLine(int(left), int(y), int(right), int(y))
+            value = y_max - ratio * (y_max - y_min)
+            painter.setPen(QtGui.QColor(theme["text_secondary"]))
+            painter.drawText(
+                QtCore.QRect(0, int(y) - 8, left - 6, 16),
+                int(
+                    QtCore.Qt.AlignmentFlag.AlignRight
+                    | QtCore.Qt.AlignmentFlag.AlignVCenter
+                ),
+                _axis_label(value),
+            )
+
+        painter.setPen(QtGui.QColor(theme["text_secondary"]))
+        painter.drawText(
+            QtCore.QRect(left, bottom + 4, right - left, 18),
+            int(QtCore.Qt.AlignmentFlag.AlignCenter),
+            self._x_label,
+        )
+
+        for name, color, points in self._series:
+            if len(points) < 1:
+                continue
+            pen = QtGui.QPen(color, 2)
+            painter.setPen(pen)
+            previous = None
+            for x, y in points:
+                point = QtCore.QPointF(to_x(x), to_y(y))
+                if previous is not None:
+                    painter.drawLine(previous, point)
+                previous = point
+            if len(points) <= 80:
+                painter.setBrush(color)
+                painter.setPen(QtCore.Qt.PenStyle.NoPen)
+                for x, y in points:
+                    painter.drawEllipse(
+                        QtCore.QPointF(to_x(x), to_y(y)), 2.5, 2.5
+                    )
+
+    def _paint_legend(self, painter, font_metrics, theme, right):
+        if not self._series:
+            return
+        x = right
+        y = 4
+        for name, color, _points in reversed(self._series):
+            text_width = font_metrics.horizontalAdvance(name)
+            x -= text_width + 22
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRect(x, y + 4, 10, 10)
+            painter.setPen(QtGui.QColor(theme["text_secondary"]))
+            painter.drawText(x + 14, y + 13, name)
+            x -= 8

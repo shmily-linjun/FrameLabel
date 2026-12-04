@@ -20,6 +20,7 @@ import importlib.metadata
 import json
 import os
 import sys
+import threading
 import traceback
 
 EVENT_PREFIX = "__XANYLABELING_TRAIN_EVENT__="
@@ -160,6 +161,62 @@ def find_best_weights(output_dir):
     return max(candidates, key=os.path.getmtime)
 
 
+def _latest_event_file(output_dir):
+    files = glob.glob(
+        os.path.join(output_dir, "**", "events.out.tfevents.*"), recursive=True
+    )
+    if not files:
+        return ""
+    return max(files, key=os.path.getmtime)
+
+
+def stream_tensorboard_metrics(output_dir, stop_event):
+    """Emit ``training_metrics`` from the Lightning TensorBoard scalars (T19).
+
+    RF-DETR trains through PyTorch Lightning and writes scalars (loss, mAP, lr)
+    to TensorBoard.  ``tensorboard`` ships with ``rfdetr[train,loggers]``; when
+    it is missing the chart simply stays empty and training is unaffected.
+    """
+
+    try:
+        from tensorboard.backend.event_processing.event_accumulator import (
+            EventAccumulator,
+        )
+    except Exception:  # noqa: BLE001 - metrics are optional
+        return
+
+    seen = set()
+    while not stop_event.wait(3.0):
+        path = _latest_event_file(output_dir)
+        if not path:
+            continue
+        try:
+            accumulator = EventAccumulator(
+                path, size_guidance={"scalars": 0}
+            )
+            accumulator.Reload()
+            tags = accumulator.Tags().get("scalars", [])
+        except Exception:  # noqa: BLE001 - a half-written file is normal
+            continue
+        for tag in tags:
+            try:
+                events = accumulator.Scalars(tag)
+            except Exception:  # noqa: BLE001 - tag vanished mid-read
+                continue
+            for event in events:
+                key = (tag, int(event.step))
+                if key in seen:
+                    continue
+                seen.add(key)
+                emit(
+                    "training_metrics",
+                    epoch=int(event.step) + 1,
+                    metrics={tag: float(event.value)},
+                )
+        if len(seen) > 20000:
+            seen.clear()
+
+
 def train(payload):
     args = dict(payload.get("args") or {})
     paths = dict(payload.get("paths") or {})
@@ -184,8 +241,19 @@ def train(payload):
     kwargs = _build_train_kwargs(args, output_dir)
     emit("training_log", message=f"训练参数：{json.dumps(kwargs, ensure_ascii=False, default=str)}")
 
+    metrics_stop = threading.Event()
+    metrics_thread = threading.Thread(
+        target=stream_tensorboard_metrics,
+        args=(output_dir, metrics_stop),
+        daemon=True,
+    )
+    metrics_thread.start()
     model = model_class()
-    model.train(**kwargs)
+    try:
+        model.train(**kwargs)
+    finally:
+        metrics_stop.set()
+        metrics_thread.join(timeout=3)
 
     best_weights = find_best_weights(output_dir)
     emit(

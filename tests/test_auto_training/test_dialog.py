@@ -35,8 +35,9 @@ def test_compiled_chinese_training_translations_are_available():
     assert translator.load("anylabeling/resources/translations/zh_CN.qm")
 
     assert (
-        translator.translate("UltralyticsDialog", "Stop Export") == "停止导出"
+        translator.translate("TrainingWindow", "Start Training") == "开始训练"
     )
+    assert translator.translate("TrainingMetricsPanel", "Loss") == "损失"
 
 
 def test_redetect_resets_state_and_starts_new_probe():
@@ -1122,6 +1123,12 @@ def test_data_source_defaults_to_the_database_when_available(
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(
         UltralyticsConfigPage, "detect_environment", lambda self: None
+    )
+    # The dialog restores the saved data source; keep the test hermetic from
+    # the developer's own .xanylabelingrc.
+    monkeypatch.setattr(
+        "anylabeling.views.training.ultralytics_controller.load_config",
+        lambda: {},
     )
     database, _repository = build_database_dataset(tmp_path / "db")
     host = QWidget()

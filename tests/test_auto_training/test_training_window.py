@@ -23,6 +23,7 @@ class FakeManager(QObject):
     training_error = pyqtSignal(str)
     training_stopped = pyqtSignal()
     export_completed = pyqtSignal(dict)
+    training_metrics = pyqtSignal(dict)
 
     def __init__(self):
         super().__init__()
@@ -244,6 +245,19 @@ def test_export_completion_registers_and_loads_the_model(app, tmp_path):
         window._on_exported({"model_path": "C:/out/best.onnx"})
         assert controller.registered is not None
         assert host.auto_labeling_widget.loaded == ["C:/out/model.yaml"]
+    finally:
+        window.close()
+        host.close()
+
+
+def test_manager_metrics_reach_the_monitor_panel(app, tmp_path):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        controller.manager.training_metrics.emit(
+            {"event": "training_metrics", "epoch": 1, "metrics": {"loss": 2.0}}
+        )
+        assert window.metrics_panel.aggregator.series("loss") == [(1, 2.0)]
     finally:
         window.close()
         host.close()

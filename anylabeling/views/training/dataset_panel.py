@@ -213,8 +213,15 @@ class DatasetPanel(QWidget):
             return True
         if self.dataset_center_entries():
             return True
-        root = getattr(self.parent(), "dataset_root", None)
-        return bool(root and locate_dataset_database(root))
+        # The panel is reparented into the data tab once it is added to a
+        # layout, so look up the widget tree for the host's dataset root.
+        widget = self.parent()
+        while widget is not None:
+            root = getattr(widget, "dataset_root", None)
+            if root:
+                return bool(locate_dataset_database(root))
+            widget = widget.parent() if hasattr(widget, "parent") else None
+        return False
 
     def on_dataset_source_changed(self, _index=None):
         self._apply_data_source_labels()

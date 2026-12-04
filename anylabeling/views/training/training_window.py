@@ -40,6 +40,7 @@ from ...services.training.runtime.settings import (
     save_training_settings,
 )
 from .dataset_panel import DatasetPanel
+from .metrics_panel import TrainingMetricsPanel
 from .sample_preview import TrainingPreview
 
 
@@ -56,6 +57,7 @@ class TrainingWindow(QDialog):
         self._last_args = {}
         self.setWindowTitle(controller.window_title)
         self.resize(1200, 800)
+        self.controller.prepare_window(self)
         self._build_ui()
         self._connect_signals()
         self._restore_settings()
@@ -67,6 +69,12 @@ class TrainingWindow(QDialog):
         layout.addWidget(self.tab_widget, 1)
 
         self.data_panel = DatasetPanel(self, self.config_widgets)
+        try:
+            # Database is the default source; a framework can override it from
+            # its saved config in build_config_page().
+            self.data_panel.restore_data_source({})
+        except Exception as error:  # noqa: BLE001 - empty registry is normal
+            logger.warning(f"Could not restore the dataset source: {error}")
         data_page = QWidget()
         data_layout = QVBoxLayout(data_page)
         data_layout.setContentsMargins(0, 0, 0, 0)
@@ -107,15 +115,13 @@ class TrainingWindow(QDialog):
         layout.addWidget(self.probe_status)
 
         status_row = QHBoxLayout()
-        self.status_label = QLabel(self.tr("Ready"))
-        self.status_label.setStyleSheet(qss_font(FONT_LARGE))
-        status_row.addWidget(self.status_label, 1)
+        status_row.addStretch(1)
         layout.addLayout(status_row)
 
-        self.log_view = QTextEdit()
-        self.log_view.setReadOnly(True)
-        self.log_view.setStyleSheet(qss_font(FONT_CAPTION))
-        layout.addWidget(self.log_view, 1)
+        self.metrics_panel = TrainingMetricsPanel()
+        self.status_label = self.metrics_panel.status_label
+        self.log_view = self.metrics_panel.log_view
+        layout.addWidget(self.metrics_panel, 1)
         return page
 
     def _build_action_bar(self):
@@ -147,6 +153,11 @@ class TrainingWindow(QDialog):
         self.training_manager.training_error.connect(self._on_error)
         self.training_manager.training_stopped.connect(self._on_stopped)
         self.training_manager.export_completed.connect(self._on_exported)
+        metrics_signal = getattr(
+            self.training_manager, "training_metrics", None
+        )
+        if metrics_signal is not None:
+            metrics_signal.connect(self.metrics_panel.ingest)
 
         self.env_btn.clicked.connect(self._choose_environment)
         self.probe_btn.clicked.connect(self._probe_environment)
@@ -368,17 +379,21 @@ class TrainingWindow(QDialog):
     # -- manager events ------------------------------------------------
     def append_log(self, message):
         if message:
-            self.log_view.append(message)
+            self.metrics_panel.append_log(message)
 
     def _on_started(self, _data):
-        self.status_label.setText(self.tr("Training"))
+        self.metrics_panel.clear()
+        self.metrics_panel.set_total_epochs(
+            self.controller.expected_epochs(self._last_args)
+        )
+        self.metrics_panel.set_status(self.tr("Training"))
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.export_btn.setEnabled(False)
 
     def _on_completed(self, data):
         self.best_weights = data.get("best_weights", "")
-        self.status_label.setText(self.tr("Completed"))
+        self.metrics_panel.set_status(self.tr("Completed"))
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.export_btn.setEnabled(bool(self.best_weights))
@@ -389,13 +404,13 @@ class TrainingWindow(QDialog):
         self._refresh_preview()
 
     def _on_error(self, message):
-        self.status_label.setText(self.tr("Error"))
+        self.metrics_panel.set_status(self.tr("Error"))
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.append_log(message)
 
     def _on_stopped(self):
-        self.status_label.setText(self.tr("Stopped"))
+        self.metrics_panel.set_status(self.tr("Stopped"))
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
 

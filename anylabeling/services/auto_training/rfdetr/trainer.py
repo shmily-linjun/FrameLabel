@@ -56,6 +56,7 @@ class RFDETRTrainingManager(QObject):
     training_error = pyqtSignal(str)
     training_stopped = pyqtSignal()
     export_completed = pyqtSignal(dict)
+    training_metrics = pyqtSignal(dict)
 
     def __init__(self) -> None:
         super().__init__()
@@ -207,6 +208,8 @@ class RFDETRTrainingManager(QObject):
             self.training_completed.emit(data)
         elif event_type == "export_completed":
             self.export_completed.emit(data)
+        elif event_type == "training_metrics":
+            self.training_metrics.emit(dict(data))
         elif event_type == "training_error":
             self.training_error.emit(str(data.get("error", "Training failed")))
         else:

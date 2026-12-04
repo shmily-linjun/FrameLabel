@@ -18,6 +18,7 @@ from ...models.artifacts import download_with_resume, ensure_asset_validated
 
 from .config import get_settings_config_path, get_trainer_root_dir
 from .environment import (
+    WORKER_EVENT_PREFIX,
     build_worker_environment,
     create_worker_payload,
     get_worker_creation_flags,
@@ -329,6 +330,11 @@ def emit_training_worker_event(event_type: str, output_stream=None, **data):
 
 
 def handle_training_worker_output(output: str, notify_callbacks) -> bool:
+    cleaned_output = (output or "").strip()
+    if cleaned_output.startswith(WORKER_EVENT_PREFIX):
+        # The worker emits the versioned protocol; the frozen/local launch path
+        # historically used the training prefix, so accept both.
+        return parse_worker_output(output, notify_callbacks)
     return handle_worker_output(
         TRAINING_WORKER_EVENT_PREFIX,
         output,

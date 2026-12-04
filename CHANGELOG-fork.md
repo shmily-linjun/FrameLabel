@@ -378,6 +378,74 @@ runtime，但“环境探测、日志、开始/停止状态机、关闭即停、
 
 T19 训练监控（KPI + loss/mAP 图表 + 日志过滤/落盘），图表与日志面板都在壳里，两框架
 同时获得；之后再恢复多格式导出选择。
+### 8. T19：训练监控（KPI + loss/mAP 折线图 + 日志面板，2026-12-04）
+
+#### 8.1 背景与原因
+
+训练页此前只有一个 textBrowser 显示 stdout，操作员无法判断收敛/进度，工程师也只能
+翻日志。用户要求用图表表达轮次、loss、mAP 等关键信息，保留文本区显示报错/告警，
+并让 YOLO/RF-DETR/第三框架复用同一套 UI（不写三份）。
+
+#### 8.2 实现
+
+- 新增 `services/training/runtime/metrics.py`（Qt-free）：`MetricPoint`、
+  `MetricsAggregator`（按指标聚合、best/latest/progress/elapsed、错误列表、
+  最多 2000 点等距降采样且保留首尾）；`normalise_metrics()` 把框架列名
+  （`train/box_loss`、`metrics/mAP50-95(B)`、`lr/pg0`、`val/segm_mAP` 等）映射为
+  `loss/map/map50/lr/speed`，未知列原样保留。
+- `views/common/charts.py` 新增 `LineChart`（自绘 QPainter，多序列、图例、网格、
+  空状态提示；与既有 Bar/Heatmap 同风格，不引入 matplotlib/QtCharts）。
+- 新增 `views/training/metrics_panel.py`：KPI 条（轮次/进度、最新 loss、最佳 mAP +
+  轮次、lr、速度、耗时）、两张折线图（loss 可含 val_loss；mAP 可含 mAP50）、
+  日志面板（默认“全部”，可切“警告与错误/仅错误”，完整 stdout 保留 5000 行）、
+  “最近错误”置顶；1 Hz 节流刷新。
+- 壳 `TrainingWindow`：训练页改为承载该面板；新增 `training_metrics` 信号连接；
+  “开始训练”时清空面板并按控制器 `expected_epochs()` 设置总轮次；关闭窗口仍停止
+  训练并保存设置。`append_log`/状态更新改为委托面板。
+- 框架适配：
+  - Ultralytics worker 在训练时后台尾随 `results.csv`（每 2 秒），每新增一行发一条
+    `training_metrics`（原始列名，聚合器归一化），训练结束做最后一次补读；
+    `handle_training_worker_output` 同时接受版本化 WORKER 前缀与旧 TRAIN 前缀。
+  - RF-DETR worker 在训练时尾随 Lightning 的 TensorBoard 事件（`tensorboard` 随
+    `rfdetr[train,loggers]` 提供），按 `(tag, step)` 去重后发 `training_metrics`；
+    缺少 tensorboard 时静默跳过，不影响训练。
+  - RF-DETR/Ultralytics 的 manager 适配层都增加 `training_metrics` 信号。
+
+#### 8.3 涉及文件
+
+- 新增：`services/training/runtime/metrics.py`、`views/training/metrics_panel.py`、
+  `tests/test_auto_training/test_metrics.py`、`test_metrics_panel.py`
+- 修改：`views/common/charts.py`、`views/training/training_window.py`、
+  `views/training/framework.py`（`prepare_window`/`expected_epochs`）、
+  `views/training/ultralytics_controller.py`、`services/auto_training/ultralytics/trainer.py`、
+  `ultralytics/worker.py`、`rfdetr/worker.py`、`rfdetr/trainer.py`、
+  `views/training/dataset_panel.py`（数据集根沿父链查找）、
+  `tests/test_auto_training/test_training_window.py`、`test_dialog.py`、
+  4 个 `.ts` 与 `en_US.qm`/`zh_CN.qm`、结构报告、`docs/开始.md`、设计书 v1.61
+
+#### 8.4 行为、接口与兼容性
+
+- 用户可观察：训练页现在是“KPI + 两张图 + 日志”；日志默认全部，错误置顶；训练
+  完成后图表保留本次曲线。YOLO 与 RF-DETR 完全一致（同一面板）。
+- 兼容性：日志/状态接口（`append_log`、`status_label`、`log_view`）保留为面板别名；
+  无 metrics 的框架/版本只显示空状态，日志与训练不受影响。
+- 版本：沿用 `4.3.2+fork.84`。
+
+#### 8.5 验证
+
+- `test_metrics.py` **5 passed**（归一化、聚合、降采样、错误边界）；
+  `test_metrics_panel.py` **5 passed**（KPI/图表、日志过滤、错误置顶、CSV 行解析）；
+  `test_training_window.py` 新增“manager 指标到面板”1 例。
+- `tests/test_auto_training + test_i18n + test_dataset_db + test_settings +
+  test_font_tokens`：**336 passed / 2 failed / 1 skipped**（既有基线：`~` 展开依赖
+  HOME、静默进程停止时序）。
+- **未执行**：真实 YOLO/RF-DETR 训练下的曲线目视（本机无 torch/rfdetr），
+  TensorBoard 标签映射仅按文档/常见命名实现，需在用户环境冒烟后微调。
+
+#### 8.6 后续
+
+- 按真实训练日志核对 TensorBoard tag → `loss/map` 的映射（必要时补 ALIASES）。
+- 多格式导出选择器恢复（2b-2 暂以 ONNX 默认）。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）
