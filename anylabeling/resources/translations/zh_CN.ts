@@ -11426,158 +11426,158 @@ The main application remains available.</source>
 </context><context>
     <name>RFDETRConfigPage</name>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="59" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="60" />
         <source>Dataset</source>
         <translation>数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="256" />
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="61" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="257" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="62" />
         <source>Not selected</source>
         <translation>未选择</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="65" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="66" />
         <source>Dataset directory</source>
         <translation>数据集目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="70" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="71" />
         <source>Browse</source>
         <translation>浏览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="72" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="73" />
         <source>Output directory</source>
         <translation>输出目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="75" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="76" />
         <source>Model</source>
         <translation>模型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="78" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="79" />
         <source>Segment</source>
         <translation>分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="78" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="79" />
         <source>Detect</source>
         <translation>检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="80" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="81" />
         <source>Segmentation is the primary task; Detect uses the same data page and pipeline</source>
         <translation>分割为首要任务；检测复用同一数据页与流程</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="85" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="86" />
         <source>Task</source>
         <translation>任务</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="87" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="88" />
         <source>Model variant</source>
         <translation>模型档位</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="90" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="91" />
         <source>Resolution</source>
         <translation>分辨率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="97" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="98" />
         <source>Training</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="101" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="102" />
         <source>Auto</source>
         <translation>自动</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="102" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="103" />
         <source>Device</source>
         <translation>设备</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="109" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="110" />
         <source>Epochs</source>
         <translation>训练轮数</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="116" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="117" />
         <source>Batch size</source>
         <translation>批次大小</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="123" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="124" />
         <source>Gradient accumulation</source>
         <translation>梯度累积</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="130" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="131" />
         <source>Learning rate</source>
         <translation>学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="140" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="141" />
         <source>Encoder learning rate</source>
         <translation>编码器学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="143" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="144" />
         <source>Use EMA weights</source>
         <translation>使用 EMA 权重</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="146" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="147" />
         <source>Early stopping</source>
         <translation>早停</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="148" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="149" />
         <source>TensorBoard logs</source>
         <translation>TensorBoard 日志</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="153" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="154" />
         <source>Advanced</source>
         <translation>高级</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="160" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="161" />
         <source>Backbone</source>
         <translation>骨干网络</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="163" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="164" />
         <source>Optional checkpoint (.pth/.ckpt) to resume from</source>
         <translation>可选的断点文件（.pth/.ckpt），用于继续训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="165" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="166" />
         <source>Resume</source>
         <translation>断点续训</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="209" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="210" />
         <source>Model default</source>
         <translation>模型默认</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="215" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="216" />
         <source>Must be divisible by %1; empty uses the model default</source>
         <translation>必须能被 %1 整除；留空使用模型默认值</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="220" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="221" />
         <source>Determined by the model variant (%1); pick another variant to change it</source>
         <translation>由模型档位决定（%1）；切换档位即可更换</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="228" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="229" />
         <source>Select Output Directory</source>
         <translation>选择输出目录</translation>
     </message>
@@ -13580,156 +13580,201 @@ You can download the models again in the new directory.</source>
         <translation>快捷键</translation>
     </message>
 </context><context>
+    <name>TrainingPreview</name>
+    <message>
+        <location filename="..\..\views\training\sample_preview.py" line="69" />
+        <source>Sample preview</source>
+        <translation>样本预览</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\sample_preview.py" line="120" />
+        <location filename="..\..\views\training\sample_preview.py" line="114" />
+        <source>No image</source>
+        <translation>无图像</translation>
+    </message>
+</context><context>
     <name>TrainingWindow</name>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="73" />
+        <location filename="..\..\views\training\training_window.py" line="78" />
         <source>Data</source>
         <translation>数据</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="76" />
+        <location filename="..\..\views\training\training_window.py" line="81" />
         <source>Config</source>
         <translation>配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="77" />
+        <location filename="..\..\views\training\training_window.py" line="82" />
         <source>Train</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="81" />
-        <source>Close</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="90" />
+        <location filename="..\..\views\training\training_window.py" line="91" />
         <source>Python environment</source>
         <translation>Python 环境</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="95" />
+        <location filename="..\..\views\training\training_window.py" line="96" />
         <source>Python executable that has the training stack installed</source>
         <translation>已安装训练依赖的 Python 解释器</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="98" />
+        <location filename="..\..\views\training\training_window.py" line="99" />
         <source>Browse</source>
         <translation>浏览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="99" />
+        <location filename="..\..\views\training\training_window.py" line="100" />
         <source>Check environment</source>
         <translation>检测环境</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="103" />
+        <location filename="..\..\views\training\training_window.py" line="104" />
         <source>Not checked</source>
         <translation>未检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="109" />
+        <location filename="..\..\views\training\training_window.py" line="110" />
         <source>Ready</source>
         <translation>就绪</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="112" />
+        <location filename="..\..\views\training\training_window.py" line="241" />
+        <location filename="..\..\views\training\training_window.py" line="125" />
+        <source>Import Config</source>
+        <translation>导入配置</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="220" />
+        <location filename="..\..\views\training\training_window.py" line="126" />
+        <source>Export Config</source>
+        <translation>导出配置</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="130" />
         <source>Start Training</source>
         <translation>开始训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="113" />
+        <location filename="..\..\views\training\training_window.py" line="131" />
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="172" />
-        <source>Select Python Executable</source>
-        <translation>选择 Python 可执行文件</translation>
+        <location filename="..\..\views\training\training_window.py" line="135" />
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="192" />
-        <source>Not available</source>
-        <translation>不可用</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="196" />
-        <source>Checking environment...</source>
-        <translation>正在检测环境…</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="210" />
-        <source>Environment ready: %1</source>
-        <translation>环境可用：%1</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="217" />
-        <source>Environment error: %1</source>
-        <translation>环境异常：%1</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="228" />
-        <source>Invalid Configuration</source>
-        <translation>配置有误</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="237" />
-        <source>Training Error</source>
-        <translation>训练错误</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="243" />
-        <source>Stopping training...</source>
-        <translation>正在停止训练...</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="258" />
-        <location filename="..\..\views\training\training_window.py" line="248" />
-        <source>Export</source>
-        <translation>导出</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="248" />
-        <source>Train a model before exporting</source>
-        <translation>请先训练模型再导出</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="266" />
-        <source>Training</source>
-        <translation>训练</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="273" />
-        <source>Completed</source>
-        <translation>已完成</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="278" />
-        <source>Training finished: %1</source>
-        <translation>训练结束：%1</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\training_window.py" line="283" />
+        <location filename="..\..\views\training\training_window.py" line="392" />
+        <location filename="..\..\views\training\training_window.py" line="268" />
+        <location filename="..\..\views\training\training_window.py" line="261" />
+        <location filename="..\..\views\training\training_window.py" line="252" />
+        <location filename="..\..\views\training\training_window.py" line="235" />
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="289" />
+        <location filename="..\..\views\training\training_window.py" line="235" />
+        <source>Failed to export config</source>
+        <translation>导出配置失败</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="253" />
+        <source>This config belongs to %1</source>
+        <translation>该配置属于 %1</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="268" />
+        <location filename="..\..\views\training\training_window.py" line="261" />
+        <source>Failed to import config</source>
+        <translation>导入配置失败</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="280" />
+        <source>Select Python Executable</source>
+        <translation>选择 Python 可执行文件</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="300" />
+        <source>Not available</source>
+        <translation>不可用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="304" />
+        <source>Checking environment...</source>
+        <translation>正在检测环境…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="318" />
+        <source>Environment ready: %1</source>
+        <translation>环境可用：%1</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="325" />
+        <source>Environment error: %1</source>
+        <translation>环境异常：%1</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="336" />
+        <source>Invalid Configuration</source>
+        <translation>配置有误</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="345" />
+        <source>Training Error</source>
+        <translation>训练错误</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="351" />
+        <source>Stopping training...</source>
+        <translation>正在停止训练...</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="366" />
+        <location filename="..\..\views\training\training_window.py" line="356" />
+        <source>Export</source>
+        <translation>导出</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="356" />
+        <source>Train a model before exporting</source>
+        <translation>请先训练模型再导出</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="374" />
+        <source>Training</source>
+        <translation>训练</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="381" />
+        <source>Completed</source>
+        <translation>已完成</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="386" />
+        <source>Training finished: %1</source>
+        <translation>训练结束：%1</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="398" />
         <source>Stopped</source>
         <translation>已停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="296" />
+        <location filename="..\..\views\training\training_window.py" line="405" />
         <source>Exported model: %1</source>
         <translation>已导出模型：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="318" />
-        <location filename="..\..\views\training\training_window.py" line="304" />
+        <location filename="..\..\views\training\training_window.py" line="427" />
+        <location filename="..\..\views\training\training_window.py" line="413" />
         <source>Apply Error</source>
         <translation>应用失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="319" />
+        <location filename="..\..\views\training\training_window.py" line="428" />
         <source>Failed to load the exported model</source>
         <translation>无法加载导出的模型</translation>
     </message>
@@ -15616,6 +15661,13 @@ Response preview:
         <source>Password</source>
         <translation>口令</translation>
     </message>
+</context><context>
+    <name>_Thumbnail</name>
+    <message>
+        <location filename="..\..\views\training\sample_preview.py" line="43" />
+        <source>No image</source>
+        <translation>无图像</translation>
+    </message>
 </context>  <context>
     <name>LabelManagerPanel</name>
     <message>
@@ -15782,12 +15834,12 @@ Response preview:
   <context>
     <name>RFDETRDialog</name>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="360" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="361" />
         <source>RF-DETR Training</source>
         <translation>RF-DETR 训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="361" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="362" />
         <source>Export ONNX</source>
         <translation>导出 ONNX</translation>
     </message>

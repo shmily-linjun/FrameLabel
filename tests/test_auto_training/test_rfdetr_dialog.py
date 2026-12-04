@@ -8,8 +8,8 @@ from anylabeling.views.training import training_window as shell_module
 from anylabeling.views.training.rfdetr_dialog import (
     RFDETRConfigPage,
     RFDETRController,
-    RFDETRDialog,
 )
+from anylabeling.views.training.training_window import TrainingWindow
 
 
 @pytest.fixture(scope="module")
@@ -17,15 +17,19 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def _dialog():
+def _dialog(tmp_path):
     host = QWidget()
     host.dataset_root = ""
-    dialog = RFDETRDialog(host)
+    dialog = TrainingWindow(
+        RFDETRController(),
+        settings_path=str(tmp_path / "settings.json"),
+        parent=host,
+    )
     return host, dialog, dialog.config_page
 
 
-def test_window_has_the_three_tabs_and_defaults_to_segmentation(app):
-    host, dialog, page = _dialog()
+def test_window_has_the_three_tabs_and_defaults_to_segmentation(app, tmp_path):
+    host, dialog, page = _dialog(tmp_path)
     try:
         tabs = [
             dialog.tab_widget.tabText(index)
@@ -40,8 +44,8 @@ def test_window_has_the_three_tabs_and_defaults_to_segmentation(app):
         host.close()
 
 
-def test_switching_to_detect_offers_detection_variants_and_step_32(app):
-    host, dialog, page = _dialog()
+def test_switching_to_detect_offers_detection_variants_and_step_32(app, tmp_path):
+    host, dialog, page = _dialog(tmp_path)
     try:
         page.task_combo.setCurrentIndex(1)
         assert page.variant_combo.currentData() == "det_small"
@@ -56,8 +60,8 @@ def test_switching_to_detect_offers_detection_variants_and_step_32(app):
         host.close()
 
 
-def test_collect_train_args_carries_the_variant_and_class(app):
-    host, dialog, page = _dialog()
+def test_collect_train_args_carries_the_variant_and_class(app, tmp_path):
+    host, dialog, page = _dialog(tmp_path)
     try:
         args = page.collect_args()
         assert args["task"] == "Segment"
@@ -70,8 +74,8 @@ def test_collect_train_args_carries_the_variant_and_class(app):
         host.close()
 
 
-def test_start_is_blocked_without_a_dataset(app, monkeypatch):
-    host, dialog, _page = _dialog()
+def test_start_is_blocked_without_a_dataset(app, monkeypatch, tmp_path):
+    host, dialog, _page = _dialog(tmp_path)
     warnings = []
     monkeypatch.setattr(
         shell_module.QMessageBox,
@@ -89,7 +93,7 @@ def test_start_is_blocked_without_a_dataset(app, monkeypatch):
 
 
 def test_dataset_directory_is_the_folder_of_the_data_yaml(app, tmp_path):
-    host, dialog, page = _dialog()
+    host, dialog, page = _dialog(tmp_path)
     data_yaml = tmp_path / "data.yaml"
     data_yaml.write_text("names: [bolt]\n", encoding="utf-8")
     try:

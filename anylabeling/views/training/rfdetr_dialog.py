@@ -6,6 +6,7 @@ only supplies the RF-DETR config page and the controller that binds it to the
 RF-DETR process manager, exporter and auto-labeling registration.
 """
 
+import glob
 import os
 import sys
 
@@ -359,9 +360,33 @@ class RFDETRController(TrainingFrameworkController):
     key = "rfdetr"
     window_title = QCoreApplication.translate(_TR, "RF-DETR Training")
     export_label = QCoreApplication.translate(_TR, "Export ONNX")
+    supports_preview = True
 
     def __init__(self):
         self.page = None
+
+    def preview_images(self, limit=6):
+        """Dataset samples (the shell's optional preview strip)."""
+
+        dataset = self.page.dataset_directory() if self.page else ""
+        if not dataset:
+            return []
+        extensions = {".bmp", ".jpeg", ".jpg", ".png", ".webp"}
+        found = []
+        for pattern in (
+            "images/train/*",
+            "train/images/*",
+            "train/*",
+            "images/val/*",
+            "val/images/*",
+            "valid/images/*",
+        ):
+            for path in sorted(glob.glob(os.path.join(dataset, pattern))):
+                if os.path.splitext(path)[1].lower() in extensions:
+                    found.append(path)
+            if len(found) >= limit:
+                break
+        return found[:limit]
 
     def build_config_page(self, parent):
         self.page = RFDETRConfigPage(self, parent)

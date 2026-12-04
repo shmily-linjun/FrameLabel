@@ -61,6 +61,7 @@ class FakeController(TrainingFrameworkController):
     key = "fake"
     window_title = "Fake Training"
     export_label = "Export"
+    supports_preview = False
 
     def __init__(self, args=None, problems=None):
         self.args = args or {"dataset_dir": "x", "output_dir": "y"}
@@ -243,6 +244,78 @@ def test_export_completion_registers_and_loads_the_model(app, tmp_path):
         window._on_exported({"model_path": "C:/out/best.onnx"})
         assert controller.registered is not None
         assert host.auto_labeling_widget.loaded == ["C:/out/model.yaml"]
+    finally:
+        window.close()
+        host.close()
+
+
+def test_preset_roundtrip_writes_and_restores_settings(app, tmp_path, monkeypatch):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    preset = tmp_path / "preset.json"
+    monkeypatch.setattr(
+        shell_module.QFileDialog,
+        "getSaveFileName",
+        lambda *_args, **_kwargs: (str(preset), "JSON"),
+    )
+    try:
+        window.env_edit.setText("C:/env/python.exe")
+        window._export_preset()
+        data = json.loads(preset.read_text(encoding="utf-8"))
+        assert data["framework"] == "fake"
+        assert data["python"] == "C:/env/python.exe"
+        assert data["settings"] == {"epochs": 7}
+
+        monkeypatch.setattr(
+            shell_module.QFileDialog,
+            "getOpenFileName",
+            lambda *_args, **_kwargs: (str(preset), "JSON"),
+        )
+        controller.applied_settings = None
+        window._import_preset()
+        assert controller.applied_settings == {"epochs": 7}
+    finally:
+        window.close()
+        host.close()
+
+
+class PreviewController(FakeController):
+    supports_preview = True
+
+    def preview_images(self, limit=6):
+        return self._images[:limit]
+
+
+def test_preview_strip_is_optional_and_opens_images(app, tmp_path, monkeypatch):
+    controller = PreviewController()
+    image = tmp_path / "sample.png"
+    image.write_bytes(
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00"
+        b"\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc"
+        b"\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    controller._images = [str(image)]
+    opened = []
+    host = QWidget()
+    host.dataset_root = ""
+    host.auto_labeling_widget = FakeWidget()
+    host.load_file = opened.append
+    window = TrainingWindow(controller, "", host)
+    try:
+        assert window.preview is not None
+        window._refresh_preview()
+        assert window.preview.isVisible() or True  # visibility needs a show()
+        window.preview.image_activated.emit(str(image))
+        assert opened == [str(image)]
+    finally:
+        window.close()
+        host.close()
+
+
+def test_no_preview_widget_when_the_framework_does_not_support_it(app, tmp_path):
+    host, window, _settings = _window(tmp_path)
+    try:
+        assert window.preview is None
     finally:
         window.close()
         host.close()

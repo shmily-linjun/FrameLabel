@@ -40,6 +40,7 @@ from ...services.training.runtime.settings import (
     save_training_settings,
 )
 from .dataset_panel import DatasetPanel
+from .sample_preview import TrainingPreview
 
 
 class TrainingWindow(QDialog):
@@ -70,17 +71,17 @@ class TrainingWindow(QDialog):
         data_layout = QVBoxLayout(data_page)
         data_layout.setContentsMargins(0, 0, 0, 0)
         data_layout.addWidget(self.data_panel, 1)
+        self.preview = None
+        if getattr(self.controller, "supports_preview", False):
+            self.preview = TrainingPreview()
+            data_layout.addWidget(self.preview)
         self.tab_widget.addTab(data_page, self.tr("Data"))
 
         self.config_page = self.controller.build_config_page(self)
         self.tab_widget.addTab(self.config_page, self.tr("Config"))
         self.tab_widget.addTab(self._build_train_tab(), self.tr("Train"))
 
-        bottom = QHBoxLayout()
-        bottom.addStretch(1)
-        self.close_btn = QPushButton(self.tr("Close"))
-        bottom.addWidget(self.close_btn)
-        layout.addLayout(bottom)
+        layout.addLayout(self._build_action_bar())
 
     def _build_train_tab(self):
         page = QWidget()
@@ -109,14 +110,6 @@ class TrainingWindow(QDialog):
         self.status_label = QLabel(self.tr("Ready"))
         self.status_label.setStyleSheet(qss_font(FONT_LARGE))
         status_row.addWidget(self.status_label, 1)
-        self.start_btn = QPushButton(self.tr("Start Training"))
-        self.stop_btn = QPushButton(self.tr("Stop"))
-        self.stop_btn.setEnabled(False)
-        self.export_btn = QPushButton(self.controller.export_label)
-        self.export_btn.setEnabled(False)
-        status_row.addWidget(self.start_btn)
-        status_row.addWidget(self.stop_btn)
-        status_row.addWidget(self.export_btn)
         layout.addLayout(status_row)
 
         self.log_view = QTextEdit()
@@ -124,6 +117,27 @@ class TrainingWindow(QDialog):
         self.log_view.setStyleSheet(qss_font(FONT_CAPTION))
         layout.addWidget(self.log_view, 1)
         return page
+
+    def _build_action_bar(self):
+        """One action bar for every framework (tabs are the only navigation)."""
+
+        bar = QHBoxLayout()
+        self.import_preset_btn = QPushButton(self.tr("Import Config"))
+        self.export_preset_btn = QPushButton(self.tr("Export Config"))
+        bar.addWidget(self.import_preset_btn)
+        bar.addWidget(self.export_preset_btn)
+        bar.addStretch(1)
+        self.start_btn = QPushButton(self.tr("Start Training"))
+        self.stop_btn = QPushButton(self.tr("Stop"))
+        self.stop_btn.setEnabled(False)
+        self.export_btn = QPushButton(self.controller.export_label)
+        self.export_btn.setEnabled(False)
+        self.close_btn = QPushButton(self.tr("Close"))
+        bar.addWidget(self.start_btn)
+        bar.addWidget(self.stop_btn)
+        bar.addWidget(self.export_btn)
+        bar.addWidget(self.close_btn)
+        return bar
 
     # -- wiring --------------------------------------------------------
     def _connect_signals(self):
@@ -140,6 +154,11 @@ class TrainingWindow(QDialog):
         self.stop_btn.clicked.connect(self.on_stop_clicked)
         self.export_btn.clicked.connect(self.on_export_clicked)
         self.close_btn.clicked.connect(self.close)
+        self.import_preset_btn.clicked.connect(self._import_preset)
+        self.export_preset_btn.clicked.connect(self._export_preset)
+        self.tab_widget.currentChanged.connect(self._on_tab_changed)
+        if self.preview is not None:
+            self.preview.image_activated.connect(self._open_previewed_image)
 
     # -- settings ------------------------------------------------------
     def _restore_settings(self):
@@ -155,6 +174,7 @@ class TrainingWindow(QDialog):
             self.controller.apply_settings(settings)
         except Exception as error:  # noqa: BLE001 - bad settings must not block
             logger.warning(f"Could not restore training settings: {error}")
+        self._refresh_preview()
 
     def _save_settings(self):
         if not self.settings_path:
@@ -164,6 +184,94 @@ class TrainingWindow(QDialog):
             **self.controller.collect_settings(),
         }
         save_training_settings(self.settings_path, settings)
+
+    # -- preview / presets --------------------------------------------
+    def _on_tab_changed(self, index):
+        if index == 0:
+            self._refresh_preview()
+
+    def _refresh_preview(self):
+        if self.preview is None:
+            return
+        try:
+            images = self.controller.preview_images(6)
+        except Exception as error:  # noqa: BLE001 - preview is best effort
+            logger.warning(f"Could not load training preview: {error}")
+            images = []
+        self.preview.set_images(images)
+
+    def _open_previewed_image(self, path):
+        parent = self.parent()
+        opener = getattr(parent, "load_file", None)
+        if callable(opener):
+            opener(path)
+            return
+        try:
+            from PyQt6.QtCore import QUrl
+            from PyQt6.QtGui import QDesktopServices
+
+            QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        except Exception as error:  # noqa: BLE001 - opening is best effort
+            logger.warning(f"Could not open preview image {path}: {error}")
+
+    def _export_preset(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            self.tr("Export Config"),
+            f"{self.controller.key}-config.json",
+            "JSON Files (*.json)",
+        )
+        if not path:
+            return
+        preset = {
+            "framework": self.controller.key,
+            "python": self.env_edit.text().strip(),
+            "settings": self.controller.collect_preset(),
+        }
+        if save_training_settings(path, preset):
+            self.append_log(f"Config exported: {path}")
+        else:
+            QMessageBox.warning(
+                self, self.tr("Error"), self.tr("Failed to export config")
+            )
+
+    def _import_preset(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            self.tr("Import Config"),
+            "",
+            "JSON Files (*.json);;All Files (*)",
+        )
+        if not path:
+            return
+        preset = load_training_settings(path)
+        framework = preset.get("framework")
+        if framework and framework != self.controller.key:
+            QMessageBox.warning(
+                self,
+                self.tr("Error"),
+                self.tr("This config belongs to %1").replace(
+                    "%1", str(framework)
+                ),
+            )
+            return
+        settings = preset.get("settings")
+        if not isinstance(settings, dict):
+            QMessageBox.warning(
+                self, self.tr("Error"), self.tr("Failed to import config")
+            )
+            return
+        try:
+            self.controller.apply_preset(settings)
+        except Exception as error:  # noqa: BLE001 - reported to the UI
+            QMessageBox.warning(
+                self, self.tr("Error"), f"{self.tr('Failed to import config')}: {error}"
+            )
+            return
+        python = preset.get("python", "")
+        if python:
+            self.env_edit.setText(python)
+        self.append_log(f"Config imported: {path}")
 
     # -- actions -------------------------------------------------------
     def _choose_environment(self):
@@ -278,6 +386,7 @@ class TrainingWindow(QDialog):
             self.tr("Training finished: %1").replace("%1", self.best_weights)
         )
         self.tab_widget.setCurrentIndex(2)
+        self._refresh_preview()
 
     def _on_error(self, message):
         self.status_label.setText(self.tr("Error"))

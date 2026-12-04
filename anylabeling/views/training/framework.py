@@ -52,6 +52,26 @@ class TrainingFrameworkController:
 
         return None
 
+    # -- configuration presets ----------------------------------------
+    def collect_preset(self) -> dict:
+        """Values written to an exported preset (defaults to settings)."""
+
+        return self.collect_settings()
+
+    def apply_preset(self, settings: dict) -> None:
+        """Apply an imported preset (defaults to settings)."""
+
+        self.apply_settings(settings)
+
+    # -- run-artifact preview -----------------------------------------
+    #: Whether the shell shows the thumbnail strip in the data tab.
+    supports_preview = False
+
+    def preview_images(self, limit: int = 6) -> list:
+        """Images produced by the run (batch mosaics, curves, ...)."""
+
+        return []
+
     # -- environment / process ----------------------------------------
     def default_python(self) -> str | None:
         return None
