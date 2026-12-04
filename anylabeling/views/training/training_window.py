@@ -1,0 +1,340 @@
+"""Shared training window shell (T17).
+
+Every training framework shows the same window: data tab, environment field
+with a probe, log, start/stop/export state machine and the "register the
+exported model for auto-labeling" step.  Only the config page and the
+framework-specific wiring come from a
+:class:`~anylabeling.views.training.framework.TrainingFrameworkController`.
+
+The shell deliberately knows no framework: it talks to the controller only
+through that contract, so adding a model family never touches this file.
+"""
+
+import os
+import sys
+
+from PyQt6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTabWidget,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
+
+from anylabeling.views.labeling.logger import logger
+from anylabeling.views.labeling.utils.style import (
+    FONT_CAPTION,
+    FONT_LARGE,
+    FONT_SMALL,
+    qss_font,
+)
+
+from ...services.training.runtime.settings import (
+    load_training_settings,
+    save_training_settings,
+)
+from .dataset_panel import DatasetPanel
+
+
+class TrainingWindow(QDialog):
+    """One window, one framework page."""
+
+    def __init__(self, controller, settings_path="", parent=None):
+        super().__init__(parent)
+        self.controller = controller
+        self.settings_path = settings_path
+        self.training_manager = controller.create_manager()
+        self.config_widgets = {}
+        self.best_weights = ""
+        self._last_args = {}
+        self.setWindowTitle(controller.window_title)
+        self.resize(1200, 800)
+        self._build_ui()
+        self._connect_signals()
+        self._restore_settings()
+
+    # -- UI ------------------------------------------------------------
+    def _build_ui(self):
+        layout = QVBoxLayout(self)
+        self.tab_widget = QTabWidget()
+        layout.addWidget(self.tab_widget, 1)
+
+        self.data_panel = DatasetPanel(self, self.config_widgets)
+        data_page = QWidget()
+        data_layout = QVBoxLayout(data_page)
+        data_layout.setContentsMargins(0, 0, 0, 0)
+        data_layout.addWidget(self.data_panel, 1)
+        self.tab_widget.addTab(data_page, self.tr("Data"))
+
+        self.config_page = self.controller.build_config_page(self)
+        self.tab_widget.addTab(self.config_page, self.tr("Config"))
+        self.tab_widget.addTab(self._build_train_tab(), self.tr("Train"))
+
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        self.close_btn = QPushButton(self.tr("Close"))
+        bottom.addWidget(self.close_btn)
+        layout.addLayout(bottom)
+
+    def _build_train_tab(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        env_row = QHBoxLayout()
+        env_row.addWidget(QLabel(self.tr("Python environment")))
+        self.env_edit = QLineEdit(
+            self.controller.default_python() or sys.executable
+        )
+        self.env_edit.setPlaceholderText(
+            self.tr("Python executable that has the training stack installed")
+        )
+        env_row.addWidget(self.env_edit, 1)
+        self.env_btn = QPushButton(self.tr("Browse"))
+        self.probe_btn = QPushButton(self.tr("Check environment"))
+        env_row.addWidget(self.env_btn)
+        env_row.addWidget(self.probe_btn)
+        layout.addLayout(env_row)
+        self.probe_status = QLabel(self.tr("Not checked"))
+        self.probe_status.setWordWrap(True)
+        self.probe_status.setStyleSheet(qss_font(FONT_SMALL))
+        layout.addWidget(self.probe_status)
+
+        status_row = QHBoxLayout()
+        self.status_label = QLabel(self.tr("Ready"))
+        self.status_label.setStyleSheet(qss_font(FONT_LARGE))
+        status_row.addWidget(self.status_label, 1)
+        self.start_btn = QPushButton(self.tr("Start Training"))
+        self.stop_btn = QPushButton(self.tr("Stop"))
+        self.stop_btn.setEnabled(False)
+        self.export_btn = QPushButton(self.controller.export_label)
+        self.export_btn.setEnabled(False)
+        status_row.addWidget(self.start_btn)
+        status_row.addWidget(self.stop_btn)
+        status_row.addWidget(self.export_btn)
+        layout.addLayout(status_row)
+
+        self.log_view = QTextEdit()
+        self.log_view.setReadOnly(True)
+        self.log_view.setStyleSheet(qss_font(FONT_CAPTION))
+        layout.addWidget(self.log_view, 1)
+        return page
+
+    # -- wiring --------------------------------------------------------
+    def _connect_signals(self):
+        self.training_manager.training_log.connect(self.append_log)
+        self.training_manager.training_started.connect(self._on_started)
+        self.training_manager.training_completed.connect(self._on_completed)
+        self.training_manager.training_error.connect(self._on_error)
+        self.training_manager.training_stopped.connect(self._on_stopped)
+        self.training_manager.export_completed.connect(self._on_exported)
+
+        self.env_btn.clicked.connect(self._choose_environment)
+        self.probe_btn.clicked.connect(self._probe_environment)
+        self.start_btn.clicked.connect(self.on_start_clicked)
+        self.stop_btn.clicked.connect(self.on_stop_clicked)
+        self.export_btn.clicked.connect(self.on_export_clicked)
+        self.close_btn.clicked.connect(self.close)
+
+    # -- settings ------------------------------------------------------
+    def _restore_settings(self):
+        if not self.settings_path:
+            return
+        settings = load_training_settings(self.settings_path)
+        if not settings:
+            return
+        python = settings.get("python", "")
+        if python:
+            self.env_edit.setText(python)
+        try:
+            self.controller.apply_settings(settings)
+        except Exception as error:  # noqa: BLE001 - bad settings must not block
+            logger.warning(f"Could not restore training settings: {error}")
+
+    def _save_settings(self):
+        if not self.settings_path:
+            return
+        settings = {
+            "python": self.env_edit.text().strip(),
+            **self.controller.collect_settings(),
+        }
+        save_training_settings(self.settings_path, settings)
+
+    # -- actions -------------------------------------------------------
+    def _choose_environment(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            self.tr("Select Python Executable"),
+            self.env_edit.text(),
+            "Python (python.exe python)",
+        )
+        if path:
+            self.env_edit.setText(path)
+
+    def _training_environment(self):
+        configured = self.env_edit.text().strip()
+        if not configured:
+            return None, False
+        if getattr(sys, "frozen", False) and os.path.normcase(
+            configured
+        ) == os.path.normcase(sys.executable):
+            return None, False
+        return configured, True
+
+    def _probe_environment(self):
+        manager = self.controller.create_environment_manager()
+        if manager is None:
+            self.probe_status.setText(self.tr("Not available"))
+            return
+        python, external = self._training_environment()
+        manager.callbacks = [self._on_probe_event]
+        self.probe_status.setText(self.tr("Checking environment..."))
+        self.probe_btn.setEnabled(False)
+        manager.probe(
+            python or sys.executable,
+            auto_install_packages=False,
+            external_environment=external,
+        )
+
+    def _on_probe_event(self, event_type, data):
+        self.probe_btn.setEnabled(True)
+        if event_type == "environment_detected":
+            device = data.get("device_name") or data.get("executable") or ""
+            detail = data.get("framework", "")
+            self.probe_status.setText(
+                self.tr("Environment ready: %1").replace(
+                    "%1", f"{detail} {device}".strip()
+                )
+            )
+            self.append_log(f"Environment detected: {data}")
+        elif event_type == "environment_error":
+            self.probe_status.setText(
+                self.tr("Environment error: %1").replace(
+                    "%1", str(data.get("error", ""))
+                )
+            )
+            self.append_log(f"Environment error: {data}")
+
+    def on_start_clicked(self):
+        args = self.controller.collect_args()
+        problems = self.controller.validate_args(args)
+        if problems:
+            QMessageBox.warning(
+                self, self.tr("Invalid Configuration"), "\n".join(problems)
+            )
+            return
+        python, external = self._training_environment()
+        self._last_args = args
+        started, message = self.controller.start(
+            self.training_manager, args, python, external
+        )
+        if not started:
+            QMessageBox.warning(self, self.tr("Training Error"), message)
+            return
+        self._save_settings()
+
+    def on_stop_clicked(self):
+        if self.training_manager.stop_training():
+            self.append_log(self.tr("Stopping training..."))
+
+    def on_export_clicked(self):
+        if not self.best_weights:
+            QMessageBox.warning(
+                self, self.tr("Export"), self.tr("Train a model before exporting")
+            )
+            return
+        args = dict(self._last_args or self.controller.collect_args())
+        args["weights"] = self.best_weights
+        python, external = self._training_environment()
+        started, message = self.controller.start_export(
+            self.training_manager, args, python, external
+        )
+        if not started:
+            QMessageBox.warning(self, self.tr("Export"), message)
+
+    # -- manager events ------------------------------------------------
+    def append_log(self, message):
+        if message:
+            self.log_view.append(message)
+
+    def _on_started(self, _data):
+        self.status_label.setText(self.tr("Training"))
+        self.start_btn.setEnabled(False)
+        self.stop_btn.setEnabled(True)
+        self.export_btn.setEnabled(False)
+
+    def _on_completed(self, data):
+        self.best_weights = data.get("best_weights", "")
+        self.status_label.setText(self.tr("Completed"))
+        self.start_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+        self.export_btn.setEnabled(bool(self.best_weights))
+        self.append_log(
+            self.tr("Training finished: %1").replace("%1", self.best_weights)
+        )
+        self.tab_widget.setCurrentIndex(2)
+
+    def _on_error(self, message):
+        self.status_label.setText(self.tr("Error"))
+        self.start_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+        self.append_log(message)
+
+    def _on_stopped(self):
+        self.status_label.setText(self.tr("Stopped"))
+        self.start_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+
+    def _on_exported(self, data):
+        model_path = data.get("model_path", "")
+        self.append_log(
+            self.tr("Exported model: %1").replace("%1", model_path)
+        )
+        if not model_path:
+            return
+        args = dict(self._last_args or self.controller.collect_args())
+        try:
+            config_path = self.controller.register_export(data, args)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, self.tr("Apply Error"), str(error))
+            return
+        parent = self.parent()
+        widget = getattr(parent, "auto_labeling_widget", None)
+        loaded = False
+        try:
+            loaded = widget is not None and widget.load_custom_model_config(
+                config_path
+            )
+        except Exception as error:  # noqa: BLE001 - reported to the UI
+            logger.error(f"Failed to load the exported model: {error}")
+        if not loaded:
+            QMessageBox.warning(
+                self,
+                self.tr("Apply Error"),
+                self.tr("Failed to load the exported model"),
+            )
+            return
+        self.append_log(f"Applied model configuration: {config_path}")
+        try:
+            if not widget.isVisible() and hasattr(
+                parent, "toggle_auto_labeling_widget"
+            ):
+                parent.toggle_auto_labeling_widget()
+        except Exception as error:  # noqa: BLE001 - cosmetic only
+            logger.warning(f"Could not show the auto-labeling panel: {error}")
+
+    def closeEvent(self, event):
+        try:
+            self.training_manager.stop_training(wait=True)
+        except Exception as error:  # noqa: BLE001 - closing must not fail
+            logger.warning(f"Failed to stop the training process: {error}")
+        self._save_settings()
+        super().closeEvent(event)
+
+
+__all__ = ["TrainingWindow"]

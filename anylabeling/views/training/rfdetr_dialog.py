@@ -1,27 +1,18 @@
-"""RF-DETR training dialog (T16).
+"""RF-DETR training UI: config page + shell controller (T17).
 
-Three tabs, same shape as the Ultralytics window so the two feel alike:
-
-* **数据** — the shared :class:`DatasetPanel` (database / YOLO / COCO source,
-  class mapping, split preview); it writes the dataset path into
-  ``config_widgets["data"]``.
-* **配置** — RF-DETR specifics from :mod:`config`: task, variant (segmentation
-  by default), resolution with the variant's step, epochs/batch/accumulation,
-  Env (external interpreter), device and learning rates.
-* **训练** — log, start/stop and ONNX export.
-
-The GUI process never imports ``rfdetr``; the manager starts ``rfdetr-worker``
-in the selected environment.
+The window itself is the shared
+:class:`~anylabeling.views.training.training_window.TrainingWindow`; this module
+only supplies the RF-DETR config page and the controller that binds it to the
+RF-DETR process manager, exporter and auto-labeling registration.
 """
 
 import os
 import sys
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QCoreApplication
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -29,72 +20,39 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
-    QTabWidget,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.style import (
-    FONT_CAPTION,
-    FONT_LARGE,
-    FONT_SMALL,
-    qss_font,
-)
+from anylabeling.views.labeling.utils.style import FONT_SMALL, qss_font
 
 from ...services.auto_training.rfdetr import config as rfdetr_config
-from ...services.auto_training.rfdetr.environment import (
-    get_default_training_python,
-)
+from ...services.auto_training.rfdetr import environment as rfdetr_env
 from ...services.auto_training.rfdetr.export_auto_labeling import (
     create_rfdetr_auto_labeling_config,
     trained_class_names,
 )
 from ...services.auto_training.rfdetr.trainer import RFDETRTrainingManager
-from .dataset_panel import DatasetPanel
+from .framework import TrainingFrameworkController
+from .training_window import TrainingWindow
+
+_TR = "RFDETRDialog"
 
 
-class RFDETRDialog(QDialog):
-    def __init__(self, parent=None):
+class RFDETRConfigPage(QWidget):
+    """RF-DETR specific form (task/variant/resolution/hyper-parameters)."""
+
+    def __init__(self, controller, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(self.tr("RF-DETR Training"))
-        self.resize(1200, 800)
-        self.training_manager = RFDETRTrainingManager()
-        self.config_widgets = {}
-        self.training_data_directory = ""
-        self.best_weights = ""
+        self.controller = controller
+        self.window = parent
         self._build_ui()
-        self._connect_signals()
-        self._refresh_dataset_directory()
 
     # -- UI ------------------------------------------------------------
     def _build_ui(self):
-        layout = QVBoxLayout(self)
-        self.tab_widget = QTabWidget()
-        layout.addWidget(self.tab_widget, 1)
-
-        self.data_panel = DatasetPanel(self, self.config_widgets)
-        data_page = QWidget()
-        data_layout = QVBoxLayout(data_page)
-        data_layout.setContentsMargins(0, 0, 0, 0)
-        data_layout.addWidget(self.data_panel, 1)
-        self.tab_widget.addTab(data_page, self.tr("Data"))
-
-        self.tab_widget.addTab(self._build_config_tab(), self.tr("Config"))
-        self.tab_widget.addTab(self._build_train_tab(), self.tr("Train"))
-
-        bottom = QHBoxLayout()
-        bottom.addStretch(1)
-        self.close_btn = QPushButton(self.tr("Close"))
-        bottom.addWidget(self.close_btn)
-        layout.addLayout(bottom)
-
-    def _build_config_tab(self):
         page = QWidget()
         outer = QVBoxLayout(page)
 
@@ -103,8 +61,9 @@ class RFDETRDialog(QDialog):
         self.dataset_dir_label = QLabel(self.tr("Not selected"))
         self.dataset_dir_label.setWordWrap(True)
         self.dataset_dir_label.setStyleSheet(qss_font(FONT_SMALL))
-        dataset_form.addRow(self.tr("Dataset directory"), self.dataset_dir_label)
-
+        dataset_form.addRow(
+            self.tr("Dataset directory"), self.dataset_dir_label
+        )
         self.output_edit = QLineEdit(rfdetr_config.get_default_project_dir())
         output_row = QHBoxLayout()
         output_row.addWidget(self.output_edit, 1)
@@ -116,9 +75,7 @@ class RFDETRDialog(QDialog):
         model_group = QGroupBox(self.tr("Model"))
         model_form = QFormLayout(model_group)
         self.task_combo = QComboBox()
-        self.task_combo.addItems(
-            [self.tr("Segment"), self.tr("Detect")]
-        )
+        self.task_combo.addItems([self.tr("Segment"), self.tr("Detect")])
         self.task_combo.setToolTip(
             self.tr(
                 "Segmentation is the primary task; Detect uses the same "
@@ -126,10 +83,8 @@ class RFDETRDialog(QDialog):
             )
         )
         model_form.addRow(self.tr("Task"), self.task_combo)
-
         self.variant_combo = QComboBox()
         model_form.addRow(self.tr("Model variant"), self.variant_combo)
-
         self.resolution_combo = QComboBox()
         self.resolution_combo.setEditable(True)
         model_form.addRow(self.tr("Resolution"), self.resolution_combo)
@@ -141,28 +96,16 @@ class RFDETRDialog(QDialog):
 
         train_group = QGroupBox(self.tr("Training"))
         train_form = QFormLayout(train_group)
-        self.env_edit = QLineEdit(
-            get_default_training_python() or sys.executable
-        )
-        self.env_edit.setPlaceholderText(
-            self.tr("Python executable that has rfdetr installed")
-        )
-        env_row = QHBoxLayout()
-        env_row.addWidget(self.env_edit, 1)
-        self.env_btn = QPushButton(self.tr("Browse"))
-        env_row.addWidget(self.env_btn)
-        train_form.addRow(self.tr("Python environment"), env_row)
-
         self.device_combo = QComboBox()
         for device in rfdetr_config.DEVICE_OPTIONS:
-            self.device_combo.addItem(
-                device or self.tr("Auto"), device
-            )
+            self.device_combo.addItem(device or self.tr("Auto"), device)
         train_form.addRow(self.tr("Device"), self.device_combo)
 
         self.epochs_spin = QSpinBox()
         self.epochs_spin.setRange(1, 10000)
-        self.epochs_spin.setValue(rfdetr_config.DEFAULT_TRAINING_CONFIG["epochs"])
+        self.epochs_spin.setValue(
+            rfdetr_config.DEFAULT_TRAINING_CONFIG["epochs"]
+        )
         train_form.addRow(self.tr("Epochs"), self.epochs_spin)
 
         self.batch_combo = QComboBox()
@@ -193,7 +136,9 @@ class RFDETRDialog(QDialog):
         self.lr_encoder_spin.setValue(
             rfdetr_config.DEFAULT_TRAINING_CONFIG["lr_encoder"]
         )
-        train_form.addRow(self.tr("Encoder learning rate"), self.lr_encoder_spin)
+        train_form.addRow(
+            self.tr("Encoder learning rate"), self.lr_encoder_spin
+        )
 
         self.ema_check = QCheckBox(self.tr("Use EMA weights"))
         self.ema_check.setChecked(True)
@@ -225,68 +170,27 @@ class RFDETRDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(page)
-        return scroll
-
-    def _build_train_tab(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-
-        status_row = QHBoxLayout()
-        self.status_label = QLabel(self.tr("Ready"))
-        self.status_label.setStyleSheet(qss_font(FONT_LARGE))
-        status_row.addWidget(self.status_label, 1)
-        self.start_btn = QPushButton(self.tr("Start Training"))
-        self.stop_btn = QPushButton(self.tr("Stop"))
-        self.stop_btn.setEnabled(False)
-        self.export_btn = QPushButton(self.tr("Export ONNX"))
-        self.export_btn.setEnabled(False)
-        status_row.addWidget(self.start_btn)
-        status_row.addWidget(self.stop_btn)
-        status_row.addWidget(self.export_btn)
-        layout.addLayout(status_row)
-
-        self.log_view = QTextEdit()
-        self.log_view.setReadOnly(True)
-        self.log_view.setStyleSheet(qss_font(FONT_CAPTION))
-        layout.addWidget(self.log_view, 1)
-        return page
-
-    # -- wiring --------------------------------------------------------
-    def _connect_signals(self):
-        self.training_manager.training_log.connect(self.append_log)
-        self.training_manager.training_started.connect(self._on_started)
-        self.training_manager.training_completed.connect(self._on_completed)
-        self.training_manager.training_error.connect(self._on_error)
-        self.training_manager.training_stopped.connect(self._on_stopped)
-        self.training_manager.export_completed.connect(self._on_exported)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(scroll)
 
         self.task_combo.currentIndexChanged.connect(self._on_task_changed)
         self.variant_combo.currentIndexChanged.connect(
             self._on_variant_changed
         )
         self.output_btn.clicked.connect(self._choose_output_dir)
-        self.env_btn.clicked.connect(self._choose_environment)
-        self.start_btn.clicked.connect(self.on_start_clicked)
-        self.stop_btn.clicked.connect(self.on_stop_clicked)
-        self.export_btn.clicked.connect(self.on_export_clicked)
-        self.close_btn.clicked.connect(self.close)
-        self.tab_widget.currentChanged.connect(self._on_tab_changed)
-
         self._on_task_changed()
-        self._on_variant_changed()
 
-    def _on_tab_changed(self, index):
-        if index == 1:
-            self._refresh_dataset_directory()
-
+    # -- variant/resolution -------------------------------------------
     def _on_task_changed(self):
         task = "Segment" if self.task_combo.currentIndex() == 0 else "Detect"
         self.variant_combo.blockSignals(True)
         self.variant_combo.clear()
         for variant in rfdetr_config.variants_for_task(task):
             self.variant_combo.addItem(variant.display_name, variant.key)
-        default_key = rfdetr_config.DEFAULT_VARIANTS[task]
-        index = self.variant_combo.findData(default_key)
+        index = self.variant_combo.findData(
+            rfdetr_config.DEFAULT_VARIANTS[task]
+        )
         self.variant_combo.setCurrentIndex(max(index, 0))
         self.variant_combo.blockSignals(False)
         self._on_variant_changed()
@@ -299,8 +203,7 @@ class RFDETRDialog(QDialog):
         variant = self._current_variant()
         if variant is None:
             return
-        task = variant.task
-        presets = rfdetr_config.SUGGESTED_RESOLUTIONS.get(task, [])
+        presets = rfdetr_config.SUGGESTED_RESOLUTIONS.get(variant.task, [])
         self.resolution_combo.blockSignals(True)
         self.resolution_combo.clear()
         self.resolution_combo.addItem(self.tr("Model default"), "")
@@ -319,38 +222,7 @@ class RFDETRDialog(QDialog):
                 "to change it"
             ).replace("%1", variant.class_name)
         )
-        if self.resolution_combo.currentIndex() < 0:
-            self.resolution_combo.setEditText("")
 
-    def _refresh_dataset_directory(self):
-        self.training_data_directory = self.dataset_directory()
-        if self.training_data_directory:
-            self.dataset_dir_label.setText(self.training_data_directory)
-        else:
-            self.dataset_dir_label.setText(self.tr("Not selected"))
-
-    def dataset_directory(self):
-        """The directory RF-DETR receives: the folder that holds data.yaml.
-
-        ``DatasetPanel`` writes the picked ``data.yaml`` (or a COCO folder)
-        into ``config_widgets["data"]``; RF-DETR's ``dataset_dir`` is the
-        folder itself.
-        """
-
-        path = ""
-        field = self.config_widgets.get("data")
-        if field is not None:
-            try:
-                path = field.text().strip()
-            except AttributeError:
-                path = ""
-        if not path:
-            return ""
-        if os.path.isdir(path):
-            return path
-        return os.path.dirname(os.path.abspath(path))
-
-    # -- actions -------------------------------------------------------
     def _choose_output_dir(self):
         directory = QFileDialog.getExistingDirectory(
             self, self.tr("Select Output Directory"), self.output_edit.text()
@@ -358,17 +230,34 @@ class RFDETRDialog(QDialog):
         if directory:
             self.output_edit.setText(directory)
 
-    def _choose_environment(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            self.tr("Select Python Executable"),
-            self.env_edit.text(),
-            "Python (python.exe python)",
-        )
-        if path:
-            self.env_edit.setText(path)
+    # -- data path -----------------------------------------------------
+    def dataset_directory(self):
+        """The folder RF-DETR receives: the folder that holds data.yaml."""
 
-    def collect_train_args(self):
+        path = ""
+        if self.window is not None and getattr(
+            self.window, "config_widgets", None
+        ):
+            field = self.window.config_widgets.get("data")
+            if field is not None:
+                try:
+                    path = field.text().strip()
+                except AttributeError:
+                    path = ""
+        if not path:
+            return ""
+        if os.path.isdir(path):
+            return path
+        return os.path.dirname(os.path.abspath(path))
+
+    def refresh_dataset_directory(self):
+        directory = self.dataset_directory()
+        self.dataset_dir_label.setText(
+            directory or self.tr("Not selected")
+        )
+
+    # -- args/settings -------------------------------------------------
+    def collect_args(self):
         variant = self._current_variant()
         resolution = 0
         data = self.resolution_combo.currentData()
@@ -402,157 +291,149 @@ class RFDETRDialog(QDialog):
             else "",
         }
 
-    def on_start_clicked(self):
-        args = self.collect_train_args()
-        problems = rfdetr_config.validate_train_args(args)
-        if problems:
-            QMessageBox.warning(
-                self, self.tr("Invalid Configuration"), "\n".join(problems)
-            )
-            return
-        python_executable, external = self._training_environment()
-        started, message = self.training_manager.start_training(
-            args,
-            python_executable=python_executable,
+    def collect_settings(self):
+        return {
+            "task": self.task_combo.currentIndex(),
+            "variant": self.variant_combo.currentData(),
+            "resolution": self.resolution_combo.currentData() or "",
+            "output_dir": self.output_edit.text().strip(),
+            "device": self.device_combo.currentData() or "",
+            "epochs": self.epochs_spin.value(),
+            "batch_size": self.batch_combo.currentText().strip(),
+            "grad_accum_steps": self.accum_spin.value(),
+            "lr": self.lr_spin.value(),
+            "lr_encoder": self.lr_encoder_spin.value(),
+            "use_ema": self.ema_check.isChecked(),
+            "early_stopping": self.early_check.isChecked(),
+            "tensorboard": self.tensorboard_check.isChecked(),
+        }
+
+    def apply_settings(self, settings):
+        task = settings.get("task")
+        if isinstance(task, int) and 0 <= task <= 1:
+            self.task_combo.setCurrentIndex(task)
+        variant = settings.get("variant")
+        if variant:
+            index = self.variant_combo.findData(variant)
+            if index >= 0:
+                self.variant_combo.setCurrentIndex(index)
+        resolution = settings.get("resolution")
+        if resolution:
+            index = self.resolution_combo.findData(str(resolution))
+            if index >= 0:
+                self.resolution_combo.setCurrentIndex(index)
+        if settings.get("output_dir"):
+            self.output_edit.setText(settings["output_dir"])
+        device_index = self.device_combo.findData(settings.get("device") or "")
+        if device_index >= 0:
+            self.device_combo.setCurrentIndex(device_index)
+        for key, widget in (
+            ("epochs", self.epochs_spin),
+            ("grad_accum_steps", self.accum_spin),
+        ):
+            value = settings.get(key)
+            if isinstance(value, int) and value >= 1:
+                widget.setValue(value)
+        batch_size = settings.get("batch_size")
+        if batch_size:
+            self.batch_combo.setCurrentText(str(batch_size))
+        for key, widget, caster in (
+            ("lr", self.lr_spin, float),
+            ("lr_encoder", self.lr_encoder_spin, float),
+        ):
+            value = settings.get(key)
+            if isinstance(value, (int, float)):
+                widget.setValue(caster(value))
+        for key, widget in (
+            ("use_ema", self.ema_check),
+            ("early_stopping", self.early_check),
+            ("tensorboard", self.tensorboard_check),
+        ):
+            if isinstance(settings.get(key), bool):
+                widget.setChecked(settings[key])
+
+
+class RFDETRController(TrainingFrameworkController):
+    """Binds the RF-DETR page to its manager, exporter and registration."""
+
+    key = "rfdetr"
+    window_title = QCoreApplication.translate(_TR, "RF-DETR Training")
+    export_label = QCoreApplication.translate(_TR, "Export ONNX")
+
+    def __init__(self):
+        self.page = None
+
+    def build_config_page(self, parent):
+        self.page = RFDETRConfigPage(self, parent)
+        return self.page
+
+    def collect_args(self):
+        self.page.refresh_dataset_directory()
+        return self.page.collect_args()
+
+    def validate_args(self, args):
+        return rfdetr_config.validate_train_args(args)
+
+    def collect_settings(self):
+        return self.page.collect_settings()
+
+    def apply_settings(self, settings):
+        self.page.apply_settings(settings)
+
+    def default_python(self):
+        return rfdetr_env.get_default_training_python()
+
+    def create_environment_manager(self):
+        return rfdetr_env.get_environment_manager()
+
+    def create_manager(self):
+        return RFDETRTrainingManager()
+
+    def start(self, manager, args, python, external):
+        return manager.start_training(
+            args, python_executable=python, external=external
+        )
+
+    def start_export(self, manager, args, python, external):
+        return manager.start_export(
+            args.get("class_name", ""),
+            args.get("weights", ""),
+            args.get("output_dir", ""),
+            python_executable=python,
             external=external,
         )
-        if not started:
-            QMessageBox.warning(
-                self, self.tr("Training Error"), message
-            )
 
-    def _training_environment(self):
-        configured = self.env_edit.text().strip()
-        if not configured:
-            return None, False
-        if getattr(sys, "frozen", False) and os.path.normcase(
-            configured
-        ) == os.path.normcase(sys.executable):
-            # The frozen app cannot run worker.py itself; use the CLI.
-            return None, False
-        return configured, True
-
-    def on_stop_clicked(self):
-        if self.training_manager.stop_training():
-            self.append_log(self.tr("Stopping training..."))
-
-    def on_export_clicked(self):
-        if not self.best_weights:
-            QMessageBox.warning(
-                self,
-                self.tr("Export"),
-                self.tr("Train a model before exporting"),
-            )
-            return
-        args = self.collect_train_args()
-        python_executable, external = self._training_environment()
-        started, message = self.training_manager.start_export(
-            args["class_name"],
-            self.best_weights,
-            args["output_dir"],
-            python_executable=python_executable,
-            external=external,
-        )
-        if not started:
-            QMessageBox.warning(self, self.tr("Export"), message)
-
-    # -- manager events ------------------------------------------------
-    def append_log(self, message):
-        if message:
-            self.log_view.append(message)
-
-    def _on_started(self, _args):
-        self.status_label.setText(self.tr("Training"))
-        self.start_btn.setEnabled(False)
-        self.stop_btn.setEnabled(True)
-        self.export_btn.setEnabled(False)
-
-    def _on_completed(self, data):
-        self.best_weights = data.get("best_weights", "")
-        self.status_label.setText(self.tr("Completed"))
-        self.start_btn.setEnabled(True)
-        self.stop_btn.setEnabled(False)
-        self.export_btn.setEnabled(bool(self.best_weights))
-        self.append_log(
-            self.tr("Training finished: %1").replace("%1", self.best_weights)
-        )
-        self.tab_widget.setCurrentIndex(2)
-
-    def _on_error(self, message):
-        self.status_label.setText(self.tr("Error"))
-        self.start_btn.setEnabled(True)
-        self.stop_btn.setEnabled(False)
-        self.append_log(message)
-
-    def _on_stopped(self):
-        self.status_label.setText(self.tr("Stopped"))
-        self.start_btn.setEnabled(True)
-        self.stop_btn.setEnabled(False)
-
-    def _on_exported(self, data):
-        model_path = data.get("model_path", "")
-        self.append_log(
-            self.tr("Exported ONNX: %1").replace("%1", model_path)
-        )
-        if model_path:
-            self._register_auto_labeling(model_path)
-
-    def _register_auto_labeling(self, model_path):
-        """Write the RF-DETR auto-labeling config and load it in the app."""
-
-        args = self.collect_train_args()
+    def register_export(self, export_data, args):
         mapping = {}
-        try:
-            mapping = self.data_panel.class_mapping_plan()
-        except Exception as error:  # noqa: BLE001 - fall back to empty mapping
-            logger.warning(f"Class mapping unavailable: {error}")
+        if self.page is not None and self.page.window is not None:
+            panel = getattr(self.page.window, "data_panel", None)
+            if panel is not None:
+                try:
+                    mapping = panel.class_mapping_plan()
+                except Exception:  # noqa: BLE001 - fall back to no classes
+                    mapping = {}
         class_names = trained_class_names(mapping)
         source_name = os.path.basename(
             os.path.normpath(args.get("output_dir") or "")
         )
-        try:
-            config_path = create_rfdetr_auto_labeling_config(
-                os.path.dirname(model_path),
-                model_path,
-                class_names,
-                args.get("task", ""),
-                display_name=f"{source_name} ({args.get('class_name', '')})",
-            )
-        except (OSError, ValueError) as error:
-            QMessageBox.warning(self, self.tr("Apply Error"), str(error))
-            return
-
-        parent = self.parent()
-        widget = getattr(parent, "auto_labeling_widget", None)
-        loaded = False
-        try:
-            loaded = widget is not None and widget.load_custom_model_config(
-                config_path
-            )
-        except Exception as error:  # noqa: BLE001 - reported to the UI
-            logger.error(f"Failed to load the exported RF-DETR model: {error}")
-        if not loaded:
-            QMessageBox.warning(
-                self,
-                self.tr("Apply Error"),
-                self.tr("Failed to load the exported model"),
-            )
-            return
-        self.append_log(f"Applied model configuration: {config_path}")
-        try:
-            if not widget.isVisible() and hasattr(
-                parent, "toggle_auto_labeling_widget"
-            ):
-                parent.toggle_auto_labeling_widget()
-        except Exception as error:  # noqa: BLE001 - cosmetic only
-            logger.warning(f"Could not show the auto-labeling panel: {error}")
-
-    def closeEvent(self, event):
-        try:
-            self.training_manager.stop_training(wait=True)
-        except Exception as error:  # noqa: BLE001 - closing must not fail
-            logger.warning(f"Failed to stop RF-DETR training: {error}")
-        super().closeEvent(event)
+        model_path = export_data.get("model_path", "")
+        return create_rfdetr_auto_labeling_config(
+            os.path.dirname(model_path),
+            model_path,
+            class_names,
+            args.get("task", ""),
+            display_name=f"{source_name} ({args.get('class_name', '')})",
+        )
 
 
-__all__ = ["RFDETRDialog"]
+def RFDETRDialog(parent=None):
+    """Backwards-compatible factory: build the shell with the RF-DETR page."""
+
+    return TrainingWindow(
+        RFDETRController(),
+        settings_path=rfdetr_config.get_settings_config_path(),
+        parent=parent,
+    )
+
+
+__all__ = ["RFDETRConfigPage", "RFDETRController", "RFDETRDialog"]

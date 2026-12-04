@@ -1,0 +1,85 @@
+"""Contract between the training shell and one framework's config page (T17).
+
+The shell (:class:`views.training.training_window.TrainingWindow`) owns what is
+identical for every framework: the data tab, the environment field and probe,
+the log, the start/stop/export state machine and the auto-labeling registration
+call.  A framework controller owns what differs: its config page, argument
+collection/validation, its process manager, and how an exported model is turned
+into an auto-labeling config.
+
+Composition, not inheritance: the shell never imports a framework, and a
+framework never imports another framework.  Adding a model family means adding
+one controller + one menu entry.
+"""
+
+from PyQt6.QtWidgets import QWidget
+
+
+class TrainingFrameworkController:
+    """Base class for one training framework (YOLO, RF-DETR, ...)."""
+
+    #: Stable identifier used for settings and logs ("rfdetr").
+    key = ""
+    #: Window title; the shell prefixes nothing, the controller translates it.
+    window_title = ""
+    #: Button label for the export action ("Export ONNX").
+    export_label = "Export"
+
+    # -- configuration page -------------------------------------------
+    def build_config_page(self, parent) -> QWidget:
+        """Return the framework's config tab widget."""
+
+        raise NotImplementedError
+
+    def collect_args(self) -> dict:
+        """Read the page into the arguments the worker receives."""
+
+        raise NotImplementedError
+
+    def validate_args(self, args: dict) -> list:
+        """Return human-readable problems; empty means start."""
+
+        return []
+
+    # -- settings persistence -----------------------------------------
+    def collect_settings(self) -> dict:
+        """Values the shell persists next to the framework's data root."""
+
+        return {}
+
+    def apply_settings(self, settings: dict) -> None:
+        """Restore values from :meth:`collect_settings` (may be empty)."""
+
+        return None
+
+    # -- environment / process ----------------------------------------
+    def default_python(self) -> str | None:
+        return None
+
+    def create_environment_manager(self):
+        """Return an ``EnvironmentManager`` for the probe, or ``None``."""
+
+        return None
+
+    def create_manager(self):
+        """Return the framework's QObject process manager."""
+
+        raise NotImplementedError
+
+    def start(self, manager, args: dict, python: str | None, external: bool):
+        """Start training; return ``(ok, message)``."""
+
+        raise NotImplementedError
+
+    def start_export(
+        self, manager, args: dict, python: str | None, external: bool
+    ):
+        """Export the trained artifact; return ``(ok, message)``."""
+
+        raise NotImplementedError
+
+    # -- auto-labeling registration -----------------------------------
+    def register_export(self, export_data: dict, args: dict) -> str:
+        """Write the auto-labeling config for ``export_data``; return its path."""
+
+        raise NotImplementedError

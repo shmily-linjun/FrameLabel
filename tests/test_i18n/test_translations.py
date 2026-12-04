@@ -369,8 +369,8 @@ def test_training_dialog_labels_are_translated():
             ("DatasetPanel", "Dataset Ratio:"): "划分比例：",
             ("UltralyticsDialog", "Training Strategy"): "训练策略",
             ("DatasetPanel", "Training class"): "训练类别",
-            ("RFDETRDialog", "Detect"): "检测",
-            ("RFDETRDialog", "Segment"): "分割",
+            ("RFDETRConfigPage", "Detect"): "检测",
+            ("RFDETRConfigPage", "Segment"): "分割",
             ("UltralyticsDialog", "Browse"): "浏览",
         }
         untranslated = {

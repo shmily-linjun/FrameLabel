@@ -1,0 +1,248 @@
+"""Training shell tests (T17).
+
+The shell must be framework-agnostic: these tests drive it with a fake
+controller/manager and check tabs, settings persistence, the start/stop/export
+state machine, the environment probe and the auto-labeling registration.
+"""
+
+import json
+
+import pytest
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWidgets import QApplication, QLabel, QWidget
+
+from anylabeling.views.training.framework import TrainingFrameworkController
+from anylabeling.views.training import training_window as shell_module
+from anylabeling.views.training.training_window import TrainingWindow
+
+
+class FakeManager(QObject):
+    training_log = pyqtSignal(str)
+    training_started = pyqtSignal(dict)
+    training_completed = pyqtSignal(dict)
+    training_error = pyqtSignal(str)
+    training_stopped = pyqtSignal()
+    export_completed = pyqtSignal(dict)
+
+    def __init__(self):
+        super().__init__()
+        self.is_training = False
+        self.stopped = []
+        self.started = []
+        self.exported = []
+
+    def stop_training(self, wait=False):
+        self.stopped.append(wait)
+        return True
+
+    def start_training(self, args, python_executable=None, external=False):
+        self.started.append((args, python_executable, external))
+        self.is_training = True
+        self.training_started.emit(args)
+        return True, ""
+
+    def start_export(self, class_name, weights, output_dir, **kwargs):
+        self.exported.append((class_name, weights, output_dir))
+        return True, ""
+
+
+class FakeProbeManager:
+    def __init__(self):
+        self.callbacks = []
+        self.calls = []
+
+    def probe(self, python, **kwargs):
+        self.calls.append((python, kwargs))
+        for callback in self.callbacks:
+            callback("environment_detected", {"device_name": "Fake GPU"})
+
+
+class FakeController(TrainingFrameworkController):
+    key = "fake"
+    window_title = "Fake Training"
+    export_label = "Export"
+
+    def __init__(self, args=None, problems=None):
+        self.args = args or {"dataset_dir": "x", "output_dir": "y"}
+        self.problems = problems or []
+        self.manager = FakeManager()
+        self.probe_manager = FakeProbeManager()
+        self.saved_settings = None
+        self.applied_settings = None
+        self.registered = None
+        self.page = None
+
+    def build_config_page(self, parent):
+        self.page = QLabel("config page")
+        return self.page
+
+    def collect_args(self):
+        return dict(self.args)
+
+    def validate_args(self, args):
+        return list(self.problems)
+
+    def collect_settings(self):
+        return {"epochs": 7}
+
+    def apply_settings(self, settings):
+        self.applied_settings = settings
+
+    def default_python(self):
+        return "C:/python.exe"
+
+    def create_environment_manager(self):
+        return self.probe_manager
+
+    def create_manager(self):
+        return self.manager
+
+    def start(self, manager, args, python, external):
+        return manager.start_training(
+            args, python_executable=python, external=external
+        )
+
+    def start_export(self, manager, args, python, external):
+        return manager.start_export(
+            args.get("class_name", ""),
+            args.get("weights", ""),
+            args.get("output_dir", ""),
+        )
+
+    def register_export(self, export_data, args):
+        self.registered = (export_data, args)
+        return "C:/out/model.yaml"
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+class FakeWidget:
+    def __init__(self):
+        self.loaded = []
+        self.visible = True
+
+    def load_custom_model_config(self, path):
+        self.loaded.append(path)
+        return True
+
+    def isVisible(self):
+        return self.visible
+
+
+def _window(tmp_path, controller=None):
+    controller = controller or FakeController()
+    host = QWidget()
+    host.auto_labeling_widget = FakeWidget()
+    settings = tmp_path / "settings.json"
+    window = TrainingWindow(controller, str(settings), host)
+    return host, window, settings
+
+
+def test_shell_has_three_tabs_with_the_controller_page(app, tmp_path):
+    host, window, _settings = _window(tmp_path)
+    try:
+        tabs = [
+            window.tab_widget.tabText(index)
+            for index in range(window.tab_widget.count())
+        ]
+        assert tabs == ["Data", "Config", "Train"]
+        assert window.config_page is window.controller.page
+    finally:
+        window.close()
+        host.close()
+
+
+def test_settings_are_restored_and_saved(app, tmp_path):
+    settings = tmp_path / "settings.json"
+    settings.write_text(
+        json.dumps({"python": "D:/env/python.exe", "epochs": 3}),
+        encoding="utf-8",
+    )
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        assert window.env_edit.text() == "D:/env/python.exe"
+        assert controller.applied_settings["epochs"] == 3
+    finally:
+        window.close()
+        host.close()
+
+
+def test_start_blocks_on_validation_problems(app, tmp_path, monkeypatch):
+    warnings = []
+    controller = FakeController(problems=["no dataset"])
+    host, window, settings = _window(tmp_path, controller)
+    monkeypatch.setattr(
+        shell_module.QMessageBox,
+        "warning",
+        lambda _parent, _title, message: warnings.append(message),
+    )
+    try:
+        window.on_start_clicked()
+        assert warnings == ["no dataset"]
+        assert controller.manager.started == []
+    finally:
+        window.close()
+        host.close()
+
+
+def test_start_passes_the_external_interpreter_and_saves_settings(
+    app, tmp_path
+):
+    controller = FakeController()
+    host, window, settings = _window(tmp_path, controller)
+    try:
+        window.env_edit.setText("C:/rfdetr/python.exe")
+        window.on_start_clicked()
+        assert controller.manager.started
+        args, python, external = controller.manager.started[0]
+        assert python == "C:/rfdetr/python.exe"
+        assert external is True
+        saved = json.loads(settings.read_text(encoding="utf-8"))
+        assert saved["python"] == "C:/rfdetr/python.exe"
+        assert saved["epochs"] == 7
+    finally:
+        window.close()
+        host.close()
+
+
+def test_stop_and_close_stop_the_manager(app, tmp_path):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        window.on_start_clicked()
+        window.on_stop_clicked()
+        passed_wait = controller.manager.stopped
+        assert passed_wait == [False]
+        window.close()
+        assert controller.manager.stopped[-1] is True
+    finally:
+        host.close()
+
+
+def test_environment_probe_updates_the_status_label(app, tmp_path):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        window._probe_environment()
+        assert controller.probe_manager.calls
+        assert "Fake GPU" in window.probe_status.text()
+    finally:
+        window.close()
+        host.close()
+
+
+def test_export_completion_registers_and_loads_the_model(app, tmp_path):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        window.best_weights = "C:/out/best.onnx"
+        window._on_exported({"model_path": "C:/out/best.onnx"})
+        assert controller.registered is not None
+        assert host.auto_labeling_widget.loaded == ["C:/out/model.yaml"]
+    finally:
+        window.close()
+        host.close()
