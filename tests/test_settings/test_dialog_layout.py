@@ -361,6 +361,19 @@ class TestSettingsDialogLayout(unittest.TestCase):
             "Ctrl+Alt+C",
         )
 
+    def test_toolbar_checkboxes_use_high_contrast_indicator(self):
+        dialog = self._create_dialog()
+        dialog._render_primary("Toolbar")
+        self.app.processEvents()
+
+        checks = dialog.content_body.findChildren(QtWidgets.QCheckBox)
+        self.assertGreaterEqual(len(checks), 2)
+        for check in checks:
+            style = check.styleSheet()
+            self.assertIn("QCheckBox::indicator", style)
+            self.assertIn("checkmark-white.svg", style)
+            self.assertIn(":checked", style)
+
     def test_close_discards_unsaved_changes(self):
         dialog = self._create_dialog()
         controller = dialog._controller

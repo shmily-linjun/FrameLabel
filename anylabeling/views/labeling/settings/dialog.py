@@ -14,7 +14,6 @@ from anylabeling.views.labeling.utils.style import (
     FONT_LARGE,
     FONT_NAV,
     FONT_TITLE,
-    get_checkbox_indicator_style,
     get_double_spinbox_style,
     get_settings_combo_style,
     get_spinbox_style,
@@ -361,6 +360,54 @@ class SettingsDialog(QtWidgets.QDialog):
                     stop: {dot_stop + 0.01} transparent,
                     stop: 1 transparent
                 );
+            }}
+        """
+
+    def _checkbox_style(self, spacing: int = 8) -> str:
+        """Return a high-contrast checkbox style for the settings palette.
+
+        The toolbar page creates plain ``QCheckBox`` widgets instead of the
+        shared settings boolean editor.  Without an explicit indicator style
+        the platform default renders as a faint square on the settings card
+        in both light and dark mode.  Keep the checked state explicit: the
+        accent fill plus the white checkmark is legible on both backgrounds.
+        """
+        accent = self._rgb("left_active_text")
+        text = self._rgb("title_text")
+        border = self._rgb("left_text")
+        fill = self._rgb("shortcut_middle_bg")
+        return f"""
+            QCheckBox {{
+                color: {text};
+                spacing: {spacing}px;
+                background: transparent;
+            }}
+            QCheckBox::indicator {{
+                width: 16px;
+                height: 16px;
+                min-width: 16px;
+                min-height: 16px;
+                max-width: 16px;
+                max-height: 16px;
+                border-radius: 4px;
+                border: 1px solid {border};
+                background: {fill};
+            }}
+            QCheckBox::indicator:hover {{
+                border: 1px solid {accent};
+            }}
+            QCheckBox::indicator:checked {{
+                background: {accent};
+                border: 1px solid {accent};
+                image: url(:/images/images/checkmark-white.svg);
+            }}
+            QCheckBox::indicator:checked:hover {{
+                background: {accent};
+                border: 1px solid {accent};
+            }}
+            QCheckBox::indicator:disabled {{
+                border: 1px solid {border};
+                background: transparent;
             }}
         """
 
@@ -901,6 +948,7 @@ class SettingsDialog(QtWidgets.QDialog):
             self.tr("Show Tool Labels"), container
         )
         self._toolbar_labels_check.setChecked(bool(show_labels))
+        self._toolbar_labels_check.setStyleSheet(self._checkbox_style())
         layout.addWidget(self._toolbar_labels_check)
         hint = QtWidgets.QLabel(
             self.tr(
@@ -917,12 +965,14 @@ class SettingsDialog(QtWidgets.QDialog):
             self.tr("Select All"), container
         )
         self._toolbar_all_check.setChecked(not hidden)
+        self._toolbar_all_check.setStyleSheet(self._checkbox_style())
         layout.addWidget(self._toolbar_all_check)
 
         self._toolbar_checks = {}
         for key, name, tip in entries:
             check = QtWidgets.QCheckBox(name, container)
             check.setChecked(key not in hidden)
+            check.setStyleSheet(self._checkbox_style())
             if tip:
                 check.setToolTip(tip)
             layout.addWidget(check)
@@ -1087,10 +1137,7 @@ class SettingsDialog(QtWidgets.QDialog):
     ]:
         editor = QtWidgets.QCheckBox(self.content_body)
         editor.setText("")
-        editor.setStyleSheet(
-            "QCheckBox { background: transparent; spacing: 0; }"
-            + get_checkbox_indicator_style()
-        )
+        editor.setStyleSheet(self._checkbox_style(spacing=0))
         editor.setFixedWidth(22)
         editor.toggled.connect(
             lambda checked, f=field: self._on_editor_value_changed(

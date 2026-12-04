@@ -4,6 +4,9 @@ Build from the repository root on the target operating system with the matching 
 
 For a reproducible CPU/GPU Conda environment on another machine, use [`environment-cpu.yml`](../environment-cpu.yml) / [`environment-gpu.yml`](../environment-gpu.yml); detailed steps are in [`docs/dev/打包环境-conda.md`](../docs/dev/打包环境-conda.md).
 
+A Windows 11 CPU build and installer walkthrough is in
+[`docs/dev/Windows-CPU打包与安装包教程.md`](../docs/dev/Windows-CPU打包与安装包教程.md).
+
 ## Build
 
 ```bash

@@ -6,6 +6,317 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.84 — 2026-12-04
+
+### 1. 启动导入优化：OpenAI SDK 改为按需加载
+
+#### 1.1 背景与原因
+
+Windows 单文件 exe 的冷启动分为两段：PyInstaller bootloader 先把约 931 MB
+内容解压到 `%TEMP%`，之后才进入 Python 并导入 `MainWindow`。本机离屏测量
+`import anylabeling.views.mainwindow` 约 **2.40 s**，其中 `openai` 包占约
+**1.43 s**；导入链是 `widgets/__init__.py` → `ChatbotDialog` → `chatbot` →
+`provider` → `openai`，即使用户从不打开聊天窗口也要支付这笔成本。
+
+#### 1.2 实现
+
+- `anylabeling/views/labeling/chatbot/provider.py`：删除顶层
+  `from openai import OpenAI`，只在 `get_models_raw_data()` 真正请求模型列表时
+  局部导入。
+- `anylabeling/views/labeling/widgets/chatbot_dialog.py`：删除顶层导入，在
+  `process_single_image()` 与 `stream_generation()` 创建客户端前局部导入。
+- `anylabeling/views/labeling/widgets/about_dialog.py`：`convert_markdown_to_html`
+  延迟到“关于/更新说明”实际使用 WebEngine 时导入，避免把 chatbot 包带进启动链。
+- 聊天窗口的请求、模型刷新和错误处理行为不变；OpenAI SDK 仍由同一环境提供。
+
+#### 1.3 涉及文件
+
+- `anylabeling/views/labeling/chatbot/provider.py`
+- `anylabeling/views/labeling/widgets/chatbot_dialog.py`
+- `anylabeling/views/labeling/widgets/about_dialog.py`
+
+#### 1.4 行为、接口与兼容性
+
+- **用户可观察**：源码/目录版启动时 `MainWindow` 导入从约 2.40 s 降到约
+  **1.02 s**（同一台机器、offscreen、仅测导入段）。单文件 exe 的解压段不受
+  此改动影响，仍需 onedir 或 bootloader splash 才能显著改善。
+- **内部接口**：`provider.OpenAI` 不再是模块级属性；仓库内没有外部调用点，
+  聊天功能使用的仍是 `openai.OpenAI`。若后续有代码依赖
+  `provider.OpenAI` 做 monkeypatch，应改为 patch `openai.OpenAI`。
+- **版本**：`4.3.2+fork.83` → **`4.3.2+fork.84`**。
+
+#### 1.5 验证
+
+- `python -c "import anylabeling.views.mainwindow, sys; print('openai' in sys.modules)"`
+  → `False`。
+- 同机测量 `MainWindow` 导入：`2.397 s` → `1.017 s`。
+- `import anylabeling.views.labeling.widgets.chatbot_dialog` 冒烟通过，且
+  `openai` 未进入 `sys.modules`。
+- **未执行**：完整 exe 冷启动对比（当前环境没有 PyInstaller，且未重新打包）。
+
+### 2. 设置页“工具栏”复选框对比度
+
+#### 2.1 背景与原因
+
+设置窗口“工具栏”页由 `_render_toolbar_page()` 直接创建 `QCheckBox`，没有
+应用设置页统一的 indicator 样式；在浅色卡片和深色卡片上，平台默认方框与
+背景对比不足。其他布尔设置项走 `_build_bool_editor()`，但它原来的浅色
+checked 态是白底 + 蓝勾，在浅色卡片上也不够醒目。
+
+#### 2.2 实现
+
+- `SettingsDialog` 新增 `_checkbox_style()`：16 px 圆角方框，未选中使用
+  卡片内白/深色底 + `left_text` 边框，选中使用主题主色填充 +
+  `checkmark-white.svg`，hover 使用主色边框；浅色/深色主题共用。
+- “显示工具标签”“全选”和每个工具项都应用该样式；`_build_bool_editor()`
+  改用同一份样式，保证设置页所有 checkbox 一致。
+- 移除不再使用的 `get_checkbox_indicator_style` 导入。
+
+#### 2.3 涉及文件
+
+- `anylabeling/views/labeling/settings/dialog.py`
+- `tests/test_settings/test_dialog_layout.py`（新增样式回归用例）
+
+#### 2.4 行为、接口与兼容性
+
+- **用户可观察**：浅色/深色主题下工具栏复选框的选中态为实心主色 + 白色勾，
+  未选中态有清晰边框；不影响配置键、保存逻辑或工具栏显隐行为。
+- **接口**：仅对话框内部样式方法新增，无公共 API 变化。
+
+#### 2.5 验证
+
+- `tests/test_settings/test_dialog_layout.py`：**16 passed**。
+- 离屏渲染 `settings-toolbar.png` 人工核对：选中项为蓝色实心方框，边框清晰。
+- **未执行**：真实 Windows 桌面浅色/深色主题人工点击（本机无 GUI 会话）。
+
+### 3. 打包 exe 中文翻译缺失（数据集中心等）
+
+#### 3.1 背景与原因
+
+`DatasetCenterWindow` 的 `.ts` 条目与 `zh_CN.qm` 均已包含“数据集中心”等译文，
+源码运行可正常翻译；但 Windows 单文件 exe 中整个数据集中心显示英文。原因是
+`x-anylabeling-win-cpu.spec` / `x-anylabeling-win-gpu.spec` 的 `datas` 没有
+包含 `anylabeling/resources/translations/*.qm`。打包后
+`app.py` 查找 `_MEIPASS/anylabeling/resources/translations/zh_CN.qm` 失败，
+回退到 `resources.py` 里的嵌入副本；该文件停留在 2026-11-23，而数据集中心
+（fork.53，2026-11-25）和当前 `.qm`（2026-12-02）都更晚，因此新增文案全部
+回退英文。
+
+#### 3.2 实现
+
+- Windows CPU/GPU 两个 spec 的 `datas` 增加：
+
+  ```python
+  (_p('anylabeling', 'resources', 'translations', '*.qm'), 'anylabeling/resources/translations'),
+  ```
+
+- 打包后 `app.py` 会优先加载 `_MEIPASS` 中的当前 `.qm`，不再依赖旧的
+  `resources.py` 嵌入副本。
+- `resources.py` 本身未在本次改动中重建；它仍作为 Qt 图标/资源的兜底。发布前
+  仍建议按既有流程执行 `python scripts/compile_languages.py`，把当前 `.qm`
+  和图标重新嵌入，但本次 spec 修复已经能让打包版加载当前翻译。
+
+#### 3.3 涉及文件
+
+- `packaging/pyinstaller/specs/x-anylabeling-win-cpu.spec`
+- `packaging/pyinstaller/specs/x-anylabeling-win-gpu.spec`
+
+#### 3.4 行为、接口与兼容性
+
+- **用户可观察**：重新打包后，数据集中心、`Dataset Center…` 菜单等新增文案
+  在中文界面显示中文；其他语言同样从当前 `.qm` 加载。
+- **构建要求**：必须用修改后的 spec 重新打包；旧 exe 不会自动修复。
+- **接口**：无代码接口变化；只增加打包数据。
+
+#### 3.5 验证
+
+- 用 `QTranslator` 加载当前 `zh_CN.qm`，抽查
+  `DatasetCenterWindow / "Dataset Center"`、`"Add Folder…"`、`"Refresh"`、
+  `LabelingWidget / "Dataset Center…"` 均返回中文。
+- `tests/test_i18n`：**17 passed**，另有 1 个 `test_scanner_resolves_dynamic_translation_patterns`
+  因本机沙箱对 `temporary/runs/.../fixtures/pytest-of-Gingam` 的
+  `PermissionError` 未能完成（环境限制，与翻译内容无关）。
+- **未执行**：重新构建 exe 后在目标机打开数据集中心的人工验证（当前环境没有
+  PyInstaller，未重新打包）。
+
+### 4. 验证汇总与已知限制
+
+- 启动：`MainWindow` 导入 **2.397 s → 1.017 s**（源码、offscreen）。
+- 设置：`tests/test_settings/test_dialog_layout.py` **16 passed**。
+- 翻译：`QTranslator` 抽查通过；`tests/test_i18n` **17 passed / 1 环境错误**。
+- 聊天：`chatbot_dialog` 冒烟导入通过，OpenAI 不再进入启动 `sys.modules`。
+- **未验证**：完整 exe 冷启动、真实浅色/深色桌面视觉、重新打包后的数据集中心；
+  需要在有 PyInstaller 和 GUI 会话的机器上补测。
+- 单文件 exe 的主要启动耗时仍是每次解压约 931 MB；本次只削掉约 1.4 s 的
+  Python 导入成本。若目标是显著缩短冷启动，优先使用 onedir，或在 PyInstaller
+  层使用原生 splash；`QSplashScreen` 只能覆盖 Python/Qt 启动后的阶段，无法覆盖
+  解压段。
+
+### 5. 文档：Windows 打包教程重写
+
+- 原 `docs/dev/Windows-CPU单文件exe打包教程.md` 把本机环境检查结果、产物哈希
+  和一次性修环境步骤写进教程，偏离了“可复用流程”的定位；本次重写为
+  [`docs/dev/Windows-CPU打包与安装包教程.md`](docs/dev/Windows-CPU打包与安装包教程.md)。
+- 新教程以 **Inno Setup 安装包（onedir + Setup.exe）** 为主路径，补充 CPU/GPU
+  环境自检、`onnxruntime`/`onnxruntime-gpu` 互斥检查、Inno Setup/Git Bash
+  前置条件、自动更新对 `Setup.exe` 的复用、更新公钥/签名/feed 配置，以及
+  便携文件夹和单文件的取舍。
+- `packaging/README.md` 的链接同步到新文件名。
+- 旧文件已重命名，不保留重复教程。
+
+### 4. T17 Phase 1：训练窗口壳 + RF-DETR 迁入（2026-12-04）
+
+#### 4.1 背景与原因
+
+训练菜单已有 Ultralytics 与 RF-DETR 两个窗口，它们共享 `DatasetPanel` 与训练
+runtime，但“环境探测、日志、开始/停止状态机、关闭即停、导出后注册到自动标注、
+设置持久化”这 6 件事仍各写一份，且已出现漂移：RF-DETR 没有设置持久化、没有环境
+探测状态，Env 填错只能等 worker 报错。用户 2026-12-04 确认方案 C：菜单仍按模型族
+分入口，代码上收敛为一个训练壳 + 每框架配置页/控制器。
+
+#### 4.2 实现
+
+- 新增 `views/training/framework.py`：`TrainingFrameworkController` 协议（配置页、
+  参数收集/校验、设置快照、管理器、启动训练/导出、写自动标注配置）；组合而非继承。
+- 新增 `views/training/training_window.py`：`TrainingWindow` 壳——三 tab、环境输入 +
+  **检测环境**（状态标签与事件回填）、日志、开始/停止/导出状态机、关闭即停、
+  设置读写、导出完成后 `load_custom_model_config()` 注册并自动展开自动标注面板。
+- 新增 `services/training/runtime/settings.py`：Qt-free 的 JSON 设置读写（原子替换）。
+- `views/training/rfdetr_dialog.py` 重写为 `RFDETRConfigPage`（原表单）+ 
+  `RFDETRController`（绑定 RF-DETR 管理器/导出/注册）+ `RFDETRDialog` 工厂
+  （返回 `TrainingWindow`，菜单与 `SpecialWorkspaces` 无需改动）。
+- RF-DETR 现具备：Env/device/超参/输出目录**持久化**（`trainer/rfdetr/settings.json`）、
+  **环境探测**（复用 `rfdetr-worker probe`，显示设备与错误类型）。
+- 新增 `tests/test_auto_training/test_training_window.py` 8 例；`test_rfdetr_dialog.py`
+  改为页面/控制器测试；i18n 新增 8 条 `TrainingWindow` 文案并补 zh。
+
+#### 4.3 涉及文件
+
+- 新增：`views/training/framework.py`、`views/training/training_window.py`、
+  `services/training/runtime/settings.py`、`tests/test_auto_training/test_training_window.py`
+- 修改：`views/training/rfdetr_dialog.py`、`views/training/__init__.py`、
+  `tests/test_auto_training/test_rfdetr_dialog.py`、`tests/test_i18n/test_translations.py`、
+  4 个 `.ts` 与 `zh_CN.qm`、设计书 §6.6.5（v1.57）、结构报告、`docs/开始.md`（T17）
+- 版本：沿用用户已升的 `4.3.2+fork.84`，不额外升版。
+
+#### 4.4 行为、接口与兼容性
+
+- 用户可观察：RF-DETR 窗口多出“检测环境”“环境状态”、设置自动保存/恢复；其余交互
+  与布局不变；Ultralytics 窗口完全不变。
+- 内部接口：`RFDETRDialog(parent)` 仍是工厂函数，返回 `TrainingWindow`；菜单与
+  `SpecialWorkspaces` 无需改动。
+- **版本**：`4.3.2+fork.84`（本批与用户同一次发布）。
+
+#### 4.5 验证
+
+- `tests/test_auto_training + test_i18n + test_dataset_db + test_widgets/test_font_tokens.py`：
+  **273 passed / 2 failed**（既有基线：`~` 展开依赖 HOME、静默进程停止时序）；
+  `test_training_window.py` 8 例覆盖 tabs、设置恢复/保存、校验拦截、外部解释器、
+  停止/关闭、探测状态、导出注册。
+- **未执行**：真实桌面目视；rfdetr 环境下的探测与训练（用户环境已确认 probe 输出）。
+
+### 5. T18 2a：壳动作条、配置预设、样本预览（2026-12-04）
+
+#### 5.1 背景与原因
+
+训练窗口仍是两套结构：RF-DETR 走 T17 壳（tab + 动作按钮），Ultralytics 仍是
+“上一页/下一页”向导 + 训练页内按钮 + 只有它有的“导入配置/训练图预览”。用户
+2026-12-04 确认：导航统一为 tab + 底部动作条；训练图预览保留为所有框架可选的
+样本预览；配置导入/导出提升为壳级配置预设；先做 2a+2b 再加指标图表。
+
+#### 5.2 实现（2a）
+
+- `TrainingWindow` 增加**底部动作条**：左侧“导入配置/导出配置”，右侧“开始训练/
+  停止/导出/关闭”；开始/停止/导出从训练页移出，状态机不变。
+- `TrainingWindow` 增加**配置预设**：导出 JSON 含 `framework/python/settings`，
+  导入时校验框架归属（不一致直接拒绝），按控制器 schema 应用；协议新增
+  `collect_preset()/apply_preset()`（默认复用设置快照）。
+- 新增 `views/training/sample_preview.py` 的 `TrainingPreview`：数据页下的可选
+  缩略图条（6 格、点击在标注窗口打开图片、无图显示占位）；控制器开关
+  `supports_preview` + `preview_images(limit)`。RF-DETR 已启用（取数据集
+  `images/train` 等目录的样本），Ultralytics 在 2b 接壳后复用。
+- 新增 8 条壳/预览文案，重生成 4 个 `.ts` 并补 zh（qm 3038 条全完成）。
+
+#### 5.3 涉及文件
+
+- 新增：`views/training/sample_preview.py`
+- 修改：`views/training/training_window.py`、`views/training/framework.py`、
+  `views/training/rfdetr_dialog.py`、`tests/test_auto_training/test_training_window.py`、
+  `tests/test_auto_training/test_rfdetr_dialog.py`、4 个 `.ts` 与 `zh_CN.qm`、
+  设计书 §6.6.5（v1.58）、结构报告、`docs/开始.md`（T18/T19）
+
+#### 5.4 行为、接口与兼容性
+
+- 用户可观察：RF-DETR 窗口底部出现统一的动作条与配置预设；数据页出现样本预览;
+  训练页只保留状态与日志（指标图表在 T19 加入）。
+- Ultralytics 窗口本批**未改动**（2b 搬迁单独做），因此两窗暂时仍不一致；2b 完成后
+  由同一个壳承载。
+- 版本：沿用 `4.3.2+fork.84`。
+
+#### 5.5 验证
+
+- `tests/test_auto_training + test_i18n + test_dataset_db + test_widgets/test_font_tokens.py`：
+  **276 passed / 2 failed**（既有基线）；`test_training_window.py` 新增预设往返/
+  预览可选/无预览三条用例（共 11 例）。
+- **未执行**：真实桌面目视（动作条布局、预览缩略图清晰度）。
+
+#### 5.6 后续
+
+- **2b**：把 Ultralytics 的配置页搬进 `UltralyticsConfigPage + UltralyticsController`，
+  删除向导式上一页/下一页；这是 2511 行文件的机械搬迁 + 约 20 条 `test_dialog.py`
+  迁移 + i18n 上下文变化，单独批次并配目视回归。
+- **T19**：训练监控（KPI + loss/mAP 折线图 + 日志落盘/过滤）。
+
+### 6. T18 2b-1：Ultralytics 窗口结构对齐（2026-12-04）
+
+#### 6.1 背景与原因
+
+2a 之后 RF-DETR 已是“tab + 底部动作条”，但 Ultralytics 仍是旧结构：tab bar 被禁用、
+靠“上一页/下一页”向导推进；开始/停止/导出按钮分散在配置页与训练页；训练图预览只在
+训练页。用户明确指出这种不一致会让使用者以为 UI 写了两份、增加学习成本。
+
+#### 6.2 实现（2b-1，可见层对齐）
+
+- `init_ui`：tab bar 改为可点击，新增 `_on_tab_changed()` 做懒加载（点“配置/训练”
+  自动构建页面），彻底移除向导式推进。
+- 新增 `_build_action_bar()`：底部统一动作条——左“导入配置 / 保存配置”，右
+  “停止训练 / 开始训练 / 导出 / 关闭”；开始/停止/导出的启用状态仍由原有状态机控制。
+- 删除 `init_data_actions`、`init_config_buttons`、`init_training_actions` 三个
+  向导时代的按钮构建器（-16 行），避免再出现第二套按钮。
+- “训练图预览”从训练页移到**数据页**（`init_data_tab` 内），与 RF-DETR 的样本预览
+  位置一致；训练页只保留状态与日志。
+- 为兼容既有状态机保留隐藏的 `next_button/previous_button`（`setVisible` 置空，
+  不可见、不可用），后续类级拆分时删除。
+- 无新增文案（复用 Import/Save/Start/Stop/Export/Close），仅重生成 `.ts` 使
+  `PointCloudDialog` 的一条历史条目回到已翻译状态。
+
+#### 6.3 涉及文件
+
+- `anylabeling/views/training/ultralytics_dialog.py`（2495 行）
+- `tests/test_auto_training/test_dialog.py`（两个向导时代用例改为动作条/懒加载断言）
+- 4 个 `.ts` 与 `en_US.qm`/`zh_CN.qm`、结构报告、`docs/开始.md`（T18 进度）
+
+#### 6.4 行为、接口与兼容性
+
+- 用户可观察：Ultralytics 窗口可以点 tab 切换；底部动作条与 RF-DETR 同位；训练图
+  预览移到数据页；无“上一页/下一页”。
+- 兼容性：所有既有方法（`start_training`、`apply_exported_model` 等）与测试接口不变；
+  `dialog.training_manager`/`config_widgets`/`exported_onnx_path` 仍在。
+- 版本：沿用 `4.3.2+fork.84`。
+
+#### 6.5 验证
+
+- `tests/test_auto_training + test_i18n + test_dataset_db + test_font_tokens + test_settings`：
+  **325 passed / 2 failed / 1 skipped**（2 条既有基线：`~` 展开依赖 HOME、静默进程
+  停止时序）；`test_dialog.py` 35 条全过。
+- **未执行**：真实桌面目视（动作条顺序、tab 切换、训练图预览位置）。
+
+#### 6.6 后续（2b-2）
+
+把 `ultralytics_dialog.py` 按职责拆成 `UltralyticsConfigPage` + `UltralyticsController`
+并接到 `TrainingWindow`（消除最后一份窗口壳/状态机重复，删除隐藏的向导控件与兼容
+属性）。这是纯结构重构，风险集中在约 20 条测试与 i18n 上下文，单独批次做。
+
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

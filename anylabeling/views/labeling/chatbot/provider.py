@@ -5,8 +5,6 @@ import time
 import urllib.error
 import urllib.request
 
-from openai import OpenAI
-
 from anylabeling.views.labeling.chatbot.config import *
 from anylabeling.views.labeling.chatbot.utils import (
     EventTracker,
@@ -244,6 +242,11 @@ def get_models_raw_data(base_url: str, api_key: str, timeout: int = 5) -> list:
                 f"Anthropic models fetch failed: {type(e).__name__}: {e}"
             )
             return []
+
+    # Imported lazily: the OpenAI SDK is heavy and must not load while the
+    # main window starts up (the chatbot package is imported by the widget
+    # package even when the user never opens the chatbot).
+    from openai import OpenAI
 
     client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
     return [_model_to_dict(model) for model in client.models.list()]

@@ -266,12 +266,65 @@ class UltralyticsDialog(QDialog):
         self.tab_widget.addTab(self.data_tab, self.tr("Data"))
         self.tab_widget.addTab(self.config_tab, self.tr("Config"))
         self.tab_widget.addTab(self.train_tab, self.tr("Train"))
-        self.tab_widget.tabBar().setEnabled(False)
+        self.tab_widget.tabBar().setEnabled(True)
+        self.tab_widget.currentChanged.connect(self._on_tab_changed)
         main_layout = QVBoxLayout(self)
         main_layout.addWidget(self.tab_widget)
+        self._build_action_bar(main_layout)
 
         self.init_data_tab()
         self.ensure_train_tab_initialized()
+
+    def _on_tab_changed(self, index):
+        """Lazy tabs: switching with the tab bar must build the page."""
+
+        if index >= 1:
+            self.ensure_config_tab_initialized()
+        if index >= 2:
+            self.ensure_train_tab_initialized()
+
+    def _build_action_bar(self, parent_layout):
+        """One bottom action bar (T18 2b): tabs are the only navigation."""
+
+        # Hidden compatibility buttons: the wizard navigation is gone, but the
+        # state machine still toggles these attributes.
+        self.next_button = PrimaryButton(self.tr("Next"))
+        self.next_button.clicked.connect(self.proceed_to_config)
+        self.previous_button = SecondaryButton(self.tr("Previous"))
+        self.previous_button.clicked.connect(lambda: self.go_to_specific_tab(0))
+        for button in (self.next_button, self.previous_button):
+            button.setVisible(False)
+            button.setVisible = lambda *_args, **_kwargs: None
+
+        self.start_training_button = PrimaryButton(
+            self.tr("Start Training")
+        )
+        self.start_training_button.clicked.connect(
+            self.start_training_from_train_tab
+        )
+        self.start_training_button.setEnabled(self.environment_ready)
+        self.stop_training_button = SecondaryButton(self.tr("Stop Training"))
+        self.stop_training_button.clicked.connect(self.stop_training)
+        self.stop_training_button.setVisible(False)
+        self.export_button = PrimaryButton(self.tr("Export"))
+        self.export_button.clicked.connect(self.on_export_button_clicked)
+        self.export_button.setVisible(False)
+
+        bar = QHBoxLayout()
+        import_btn = SecondaryButton(self.tr("Import Config"))
+        import_btn.clicked.connect(self.import_config)
+        save_btn = SecondaryButton(self.tr("Save Config"))
+        save_btn.clicked.connect(self.save_current_config)
+        bar.addWidget(import_btn)
+        bar.addWidget(save_btn)
+        bar.addStretch(1)
+        bar.addWidget(self.stop_training_button)
+        bar.addWidget(self.start_training_button)
+        bar.addWidget(self.export_button)
+        close_btn = SecondaryButton(self.tr("Close"))
+        close_btn.clicked.connect(self.close)
+        bar.addWidget(close_btn)
+        parent_layout.addLayout(bar)
 
     def ensure_config_tab_initialized(self):
         if self._config_tab_initialized:
@@ -502,15 +555,6 @@ class UltralyticsDialog(QDialog):
         self.ensure_config_tab_initialized()
         self.go_to_specific_tab(1)
 
-    def init_data_actions(self, parent_layout):
-        actions_layout = QHBoxLayout()
-        actions_layout.addStretch()
-
-        self.next_button = PrimaryButton(self.tr("Next"))
-        self.next_button.clicked.connect(self.proceed_to_config)
-        actions_layout.addWidget(self.next_button)
-        parent_layout.addLayout(actions_layout)
-
     def init_data_tab(self):
         """Compose the reusable data page (P2).
 
@@ -528,7 +572,7 @@ class UltralyticsDialog(QDialog):
         )
         layout = QVBoxLayout(self.data_tab)
         layout.addWidget(self.dataset_panel)
-        self.init_data_actions(layout)
+        self.init_training_images(layout)
         self.dataset_panel.log_message.connect(self.append_training_log)
 
     @property
@@ -1621,28 +1665,6 @@ class UltralyticsDialog(QDialog):
         save_config(config)
         self.go_to_specific_tab(2)
 
-    def init_config_buttons(self, parent_layout):
-        button_layout = QHBoxLayout()
-
-        import_btn = SecondaryButton(self.tr("Import Config"))
-        import_btn.clicked.connect(self.import_config)
-        button_layout.addWidget(import_btn)
-
-        save_btn = SecondaryButton(self.tr("Save Config"))
-        save_btn.clicked.connect(self.save_current_config)
-        button_layout.addWidget(save_btn)
-        button_layout.addStretch()
-
-        previous_btn = SecondaryButton(self.tr("Previous"))
-        previous_btn.clicked.connect(lambda: self.go_to_specific_tab(0))
-        button_layout.addWidget(previous_btn)
-
-        train_btn = PrimaryButton(self.tr("Next"))
-        train_btn.clicked.connect(self.start_training)
-        button_layout.addWidget(train_btn)
-
-        parent_layout.addLayout(button_layout)
-
     def load_default_config(self):
         config = load_config()
         # The dataset is picked in the "Data" tab, which the operator may have
@@ -1672,7 +1694,6 @@ class UltralyticsDialog(QDialog):
         scroll_area.setWidgetResizable(True)
         layout.addWidget(scroll_area)
 
-        self.init_config_buttons(layout)
         self.load_default_config()
 
     # Train tab
@@ -2269,40 +2290,6 @@ class UltralyticsDialog(QDialog):
             self.append_training_log(f"ERROR: {error_msg}")
             QMessageBox.critical(self, self.tr("Training Error"), error_msg)
 
-    def init_training_actions(self, parent_layout):
-        actions_layout = QHBoxLayout()
-
-        self.open_dir_button = SecondaryButton(self.tr("Open Directory"))
-        self.open_dir_button.clicked.connect(self.open_training_directory)
-        actions_layout.addWidget(self.open_dir_button)
-        actions_layout.addStretch()
-
-        self.stop_training_button = SecondaryButton(self.tr("Stop Training"))
-        self.stop_training_button.clicked.connect(self.stop_training)
-        self.stop_training_button.setVisible(False)
-        actions_layout.addWidget(self.stop_training_button)
-
-        self.previous_button = SecondaryButton(self.tr("Previous"))
-        self.previous_button.clicked.connect(
-            lambda: self.go_to_specific_tab(1)
-        )
-        self.previous_button.setVisible(True)
-        actions_layout.addWidget(self.previous_button)
-
-        self.start_training_button = PrimaryButton(self.tr("Start Training"))
-        self.start_training_button.clicked.connect(
-            self.start_training_from_train_tab
-        )
-        actions_layout.addWidget(self.start_training_button)
-        self.start_training_button.setEnabled(self.environment_ready)
-
-        self.export_button = PrimaryButton(self.tr("Export"))
-        self.export_button.clicked.connect(self.on_export_button_clicked)
-        self.export_button.setVisible(False)
-        actions_layout.addWidget(self.export_button)
-
-        parent_layout.addLayout(actions_layout)
-
     def init_train_tab(self):
         layout = QVBoxLayout(self.train_tab)
 
@@ -2317,13 +2304,10 @@ class UltralyticsDialog(QDialog):
 
         self.init_training_status(scroll_layout)
         self.init_training_logs(scroll_layout)
-        self.init_training_images(scroll_layout)
 
         scroll_layout.addStretch()
         scroll_area.setWidget(scroll_widget)
         layout.addWidget(scroll_area)
-
-        self.init_training_actions(layout)
 
     def on_export_event(self, event_type, data):
         if event_type == "export_started":

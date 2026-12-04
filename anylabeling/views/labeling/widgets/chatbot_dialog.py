@@ -7,7 +7,6 @@ import shutil
 import threading
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from openai import OpenAI
 from PIL import Image
 
 from PyQt6.QtCore import QTimer, Qt, QSize, QPoint, QEvent
@@ -1633,6 +1632,10 @@ class ChatbotDialog(QDialog):
             else:
                 messages.append({"role": "user", "content": self.batch_prompt})
 
+            # Imported lazily so the main window does not pay for the OpenAI
+            # SDK unless the user actually starts a batch request.
+            from openai import OpenAI
+
             client = OpenAI(
                 base_url=self.current_api_address,
                 api_key=self.current_api_key,
@@ -2279,8 +2282,11 @@ class ChatbotDialog(QDialog):
             if max_tokens:
                 api_params["max_tokens"] = max_tokens
 
-            # Create client and prepare API call parameters
+            # Create client and prepare API call parameters.
+            # Imported lazily so startup does not import the OpenAI SDK.
             # Use longer timeout for models that may take more time to respond
+            from openai import OpenAI
+
             client = OpenAI(base_url=api_address, api_key=api_key, timeout=300)
 
             # Create a secondary thread to periodically check for cancellation

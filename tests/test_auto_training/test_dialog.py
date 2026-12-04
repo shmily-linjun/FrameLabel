@@ -434,6 +434,8 @@ def test_train_tab_is_initialized_before_first_navigation():
     calls = []
     dialog.init_data_tab = lambda: calls.append("data")
     dialog.ensure_train_tab_initialized = lambda: calls.append("train")
+    dialog._on_tab_changed = lambda _index: None
+    dialog._build_action_bar = lambda _layout: None
 
     UltralyticsDialog.init_ui(dialog)
     app.processEvents()
@@ -591,14 +593,17 @@ def test_training_actions_use_single_export_button():
     dialog = SimpleNamespace(
         tr=lambda text: text,
         environment_ready=True,
-        open_training_directory=lambda: None,
-        stop_training=lambda: None,
+        import_config=lambda: None,
+        save_current_config=lambda: None,
+        proceed_to_config=lambda: None,
         go_to_specific_tab=lambda _index: None,
+        stop_training=lambda: None,
         start_training_from_train_tab=lambda: None,
         on_export_button_clicked=lambda: None,
+        close=lambda: None,
     )
 
-    UltralyticsDialog.init_training_actions(dialog, layout)
+    UltralyticsDialog._build_action_bar(dialog, layout)
     app.processEvents()
 
     button_texts = [button.text() for button in host.findChildren(QPushButton)]

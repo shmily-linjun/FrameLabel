@@ -37,7 +37,6 @@ from anylabeling.views.labeling.utils.update_checker import (
 )
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.labeling.widgets.popup import Popup
-from anylabeling.views.labeling.chatbot.render import convert_markdown_to_html
 
 
 class AboutDialog(QDialog):
@@ -377,6 +376,10 @@ class AboutDialog(QDialog):
         layout.addWidget(title_label)
 
         if _WEBENGINE_AVAILABLE:
+            from anylabeling.views.labeling.chatbot.render import (
+                convert_markdown_to_html,
+            )
+
             web_view = QWebEngineView()
             web_view.setMinimumHeight(350)
             web_view.setSizePolicy(
