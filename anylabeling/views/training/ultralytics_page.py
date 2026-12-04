@@ -124,7 +124,6 @@ class UltralyticsConfigPage(QWidget):
         if panel is not None:
             panel.restore_data_source(saved_basic_config)
             panel.reload_dataset()
-            self.detect_environment()
 
     # -- shell access --------------------------------------------------
     def _tr(self, text):
@@ -512,17 +511,13 @@ class UltralyticsConfigPage(QWidget):
         self.config_widgets["name"].setText("exp")
         layout.addRow(self._tr("Name:"), self.config_widgets["name"])
 
-        env_layout = QHBoxLayout()
-        self.config_widgets["env"] = CustomLineEdit()
-        self.config_widgets["env"].setText(self.training_python_setting or "")
-        self.config_widgets["env"].editingFinished.connect(
-            self._on_env_edited
+        # The environment field is shell-owned (one place for every framework);
+        # the page only reads/writes the same widget so config save/load keeps
+        # working.
+        window = getattr(self, "window", None)
+        self.config_widgets["env"] = getattr(
+            window, "env_edit", CustomLineEdit()
         )
-        env_browse_btn = SecondaryButton(self._tr("Browse"))
-        env_browse_btn.clicked.connect(self.browse_training_environment)
-        env_layout.addWidget(self.config_widgets["env"])
-        env_layout.addWidget(env_browse_btn)
-        layout.addRow(self._tr("Env:"), env_layout)
 
         model_layout = QHBoxLayout()
         self.config_widgets["model"] = CustomLineEdit()

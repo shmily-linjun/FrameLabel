@@ -251,6 +251,13 @@ class UltralyticsController(TrainingFrameworkController):
         except (AttributeError, RuntimeError):  # pragma: no cover - Qt guard
             pass
         self.page = UltralyticsConfigPage(self, parent)
+        python_edit = getattr(parent, "env_edit", None)
+        if python_edit is not None:
+            value = python_edit.text().strip() or None
+            self.page.training_python_setting = value
+            self.page.external_environment = bool(value)
+            self.page.training_python = resolve_training_python(value)
+            self._apply_training_environment(value, bool(value))
         saved = load_config()
         basic = saved.get("basic", {})
         try:

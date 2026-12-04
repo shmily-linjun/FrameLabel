@@ -13,24 +13,23 @@ through that contract, so adding a model family never touches this file.
 import os
 import sys
 
+from PyQt6.QtCore import QCoreApplication
 from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QTabWidget,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.utils.style import (
-    FONT_CAPTION,
-    FONT_LARGE,
     FONT_SMALL,
     qss_font,
 )
@@ -42,6 +41,10 @@ from ...services.training.runtime.settings import (
 from .dataset_panel import DatasetPanel
 from .metrics_panel import TrainingMetricsPanel
 from .sample_preview import TrainingPreview
+
+#: Explicit translation context: subclasses (UltralyticsTrainingWindow) must
+#: translate the inherited shell UI exactly like the base class does.
+TRANSLATION_CONTEXT = "TrainingWindow"
 
 
 class TrainingWindow(QDialog):
@@ -55,12 +58,21 @@ class TrainingWindow(QDialog):
         self.config_widgets = {}
         self.best_weights = ""
         self._last_args = {}
+        self._settings = (
+            load_training_settings(settings_path) if settings_path else {}
+        )
         self.setWindowTitle(controller.window_title)
         self.resize(1200, 800)
         self.controller.prepare_window(self)
         self._build_ui()
         self._connect_signals()
         self._restore_settings()
+
+    # -- translation ---------------------------------------------------
+    def _tr(self, text):
+        """Translate in the shell context, independent of the subclass."""
+
+        return QCoreApplication.translate(TRANSLATION_CONTEXT, text)
 
     # -- UI ------------------------------------------------------------
     def _build_ui(self):
@@ -83,40 +95,50 @@ class TrainingWindow(QDialog):
         if getattr(self.controller, "supports_preview", False):
             self.preview = TrainingPreview()
             data_layout.addWidget(self.preview)
-        self.tab_widget.addTab(data_page, self.tr("Data"))
+        self.tab_widget.addTab(data_page, self._tr("Data"))
 
+        env_group = self._build_environment_group()
         self.config_page = self.controller.build_config_page(self)
-        self.tab_widget.addTab(self.config_page, self.tr("Config"))
-        self.tab_widget.addTab(self._build_train_tab(), self.tr("Train"))
+        config_container = QWidget()
+        config_layout = QVBoxLayout(config_container)
+        config_layout.setContentsMargins(0, 0, 0, 0)
+        config_layout.addWidget(env_group)
+        config_layout.addWidget(self.config_page, 1)
+        self.tab_widget.addTab(config_container, self._tr("Config"))
+        self.tab_widget.addTab(self._build_train_tab(), self._tr("Train"))
 
         layout.addLayout(self._build_action_bar())
+
+    def _build_environment_group(self):
+        """Framework-neutral environment block, at the top of the Config tab."""
+
+        group = QGroupBox(self._tr("Training environment"))
+        group.setObjectName("trainingEnvironmentGroup")
+        layout = QVBoxLayout(group)
+        row = QHBoxLayout()
+        self.env_edit = QLineEdit(
+            self._settings.get("python")
+            or self.controller.default_python()
+            or sys.executable
+        )
+        self.env_edit.setPlaceholderText(
+            self._tr("Python executable that has the training stack installed")
+        )
+        row.addWidget(self.env_edit, 1)
+        self.env_btn = QPushButton(self._tr("Browse"))
+        self.probe_btn = QPushButton(self._tr("Check environment"))
+        row.addWidget(self.env_btn)
+        row.addWidget(self.probe_btn)
+        layout.addLayout(row)
+        self.probe_status = QLabel(self._tr("Not checked"))
+        self.probe_status.setWordWrap(True)
+        self.probe_status.setStyleSheet(qss_font(FONT_SMALL))
+        layout.addWidget(self.probe_status)
+        return group
 
     def _build_train_tab(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-
-        env_row = QHBoxLayout()
-        env_row.addWidget(QLabel(self.tr("Python environment")))
-        self.env_edit = QLineEdit(
-            self.controller.default_python() or sys.executable
-        )
-        self.env_edit.setPlaceholderText(
-            self.tr("Python executable that has the training stack installed")
-        )
-        env_row.addWidget(self.env_edit, 1)
-        self.env_btn = QPushButton(self.tr("Browse"))
-        self.probe_btn = QPushButton(self.tr("Check environment"))
-        env_row.addWidget(self.env_btn)
-        env_row.addWidget(self.probe_btn)
-        layout.addLayout(env_row)
-        self.probe_status = QLabel(self.tr("Not checked"))
-        self.probe_status.setWordWrap(True)
-        self.probe_status.setStyleSheet(qss_font(FONT_SMALL))
-        layout.addWidget(self.probe_status)
-
-        status_row = QHBoxLayout()
-        status_row.addStretch(1)
-        layout.addLayout(status_row)
 
         self.metrics_panel = TrainingMetricsPanel()
         self.status_label = self.metrics_panel.status_label
@@ -128,17 +150,17 @@ class TrainingWindow(QDialog):
         """One action bar for every framework (tabs are the only navigation)."""
 
         bar = QHBoxLayout()
-        self.import_preset_btn = QPushButton(self.tr("Import Config"))
-        self.export_preset_btn = QPushButton(self.tr("Export Config"))
+        self.import_preset_btn = QPushButton(self._tr("Import Config"))
+        self.export_preset_btn = QPushButton(self._tr("Export Config"))
         bar.addWidget(self.import_preset_btn)
         bar.addWidget(self.export_preset_btn)
         bar.addStretch(1)
-        self.start_btn = QPushButton(self.tr("Start Training"))
-        self.stop_btn = QPushButton(self.tr("Stop"))
+        self.start_btn = QPushButton(self._tr("Start Training"))
+        self.stop_btn = QPushButton(self._tr("Stop"))
         self.stop_btn.setEnabled(False)
         self.export_btn = QPushButton(self.controller.export_label)
         self.export_btn.setEnabled(False)
-        self.close_btn = QPushButton(self.tr("Close"))
+        self.close_btn = QPushButton(self._tr("Close"))
         bar.addWidget(self.start_btn)
         bar.addWidget(self.stop_btn)
         bar.addWidget(self.export_btn)
@@ -173,13 +195,11 @@ class TrainingWindow(QDialog):
 
     # -- settings ------------------------------------------------------
     def _restore_settings(self):
-        if not self.settings_path:
-            return
-        settings = load_training_settings(self.settings_path)
+        settings = self._settings
         if not settings:
             return
         python = settings.get("python", "")
-        if python:
+        if python and self.env_edit.text().strip() != python:
             self.env_edit.setText(python)
         try:
             self.controller.apply_settings(settings)
@@ -228,7 +248,7 @@ class TrainingWindow(QDialog):
     def _export_preset(self):
         path, _ = QFileDialog.getSaveFileName(
             self,
-            self.tr("Export Config"),
+            self._tr("Export Config"),
             f"{self.controller.key}-config.json",
             "JSON Files (*.json)",
         )
@@ -243,13 +263,13 @@ class TrainingWindow(QDialog):
             self.append_log(f"Config exported: {path}")
         else:
             QMessageBox.warning(
-                self, self.tr("Error"), self.tr("Failed to export config")
+                self, self._tr("Error"), self._tr("Failed to export config")
             )
 
     def _import_preset(self):
         path, _ = QFileDialog.getOpenFileName(
             self,
-            self.tr("Import Config"),
+            self._tr("Import Config"),
             "",
             "JSON Files (*.json);;All Files (*)",
         )
@@ -260,8 +280,8 @@ class TrainingWindow(QDialog):
         if framework and framework != self.controller.key:
             QMessageBox.warning(
                 self,
-                self.tr("Error"),
-                self.tr("This config belongs to %1").replace(
+                self._tr("Error"),
+                self._tr("This config belongs to %1").replace(
                     "%1", str(framework)
                 ),
             )
@@ -269,14 +289,14 @@ class TrainingWindow(QDialog):
         settings = preset.get("settings")
         if not isinstance(settings, dict):
             QMessageBox.warning(
-                self, self.tr("Error"), self.tr("Failed to import config")
+                self, self._tr("Error"), self._tr("Failed to import config")
             )
             return
         try:
             self.controller.apply_preset(settings)
         except Exception as error:  # noqa: BLE001 - reported to the UI
             QMessageBox.warning(
-                self, self.tr("Error"), f"{self.tr('Failed to import config')}: {error}"
+                self, self._tr("Error"), f"{self._tr('Failed to import config')}: {error}"
             )
             return
         python = preset.get("python", "")
@@ -288,7 +308,7 @@ class TrainingWindow(QDialog):
     def _choose_environment(self):
         path, _ = QFileDialog.getOpenFileName(
             self,
-            self.tr("Select Python Executable"),
+            self._tr("Select Python Executable"),
             self.env_edit.text(),
             "Python (python.exe python)",
         )
@@ -308,11 +328,11 @@ class TrainingWindow(QDialog):
     def _probe_environment(self):
         manager = self.controller.create_environment_manager()
         if manager is None:
-            self.probe_status.setText(self.tr("Not available"))
+            self.probe_status.setText(self._tr("Not available"))
             return
         python, external = self._training_environment()
         manager.callbacks = [self._on_probe_event]
-        self.probe_status.setText(self.tr("Checking environment..."))
+        self.probe_status.setText(self._tr("Checking environment..."))
         self.probe_btn.setEnabled(False)
         manager.probe(
             python or sys.executable,
@@ -326,14 +346,14 @@ class TrainingWindow(QDialog):
             device = data.get("device_name") or data.get("executable") or ""
             detail = data.get("framework", "")
             self.probe_status.setText(
-                self.tr("Environment ready: %1").replace(
+                self._tr("Environment ready: %1").replace(
                     "%1", f"{detail} {device}".strip()
                 )
             )
             self.append_log(f"Environment detected: {data}")
         elif event_type == "environment_error":
             self.probe_status.setText(
-                self.tr("Environment error: %1").replace(
+                self._tr("Environment error: %1").replace(
                     "%1", str(data.get("error", ""))
                 )
             )
@@ -344,7 +364,7 @@ class TrainingWindow(QDialog):
         problems = self.controller.validate_args(args)
         if problems:
             QMessageBox.warning(
-                self, self.tr("Invalid Configuration"), "\n".join(problems)
+                self, self._tr("Invalid Configuration"), "\n".join(problems)
             )
             return
         python, external = self._training_environment()
@@ -353,18 +373,18 @@ class TrainingWindow(QDialog):
             self.training_manager, args, python, external
         )
         if not started:
-            QMessageBox.warning(self, self.tr("Training Error"), message)
+            QMessageBox.warning(self, self._tr("Training Error"), message)
             return
         self._save_settings()
 
     def on_stop_clicked(self):
         if self.training_manager.stop_training():
-            self.append_log(self.tr("Stopping training..."))
+            self.append_log(self._tr("Stopping training..."))
 
     def on_export_clicked(self):
         if not self.best_weights:
             QMessageBox.warning(
-                self, self.tr("Export"), self.tr("Train a model before exporting")
+                self, self._tr("Export"), self._tr("Train a model before exporting")
             )
             return
         args = dict(self._last_args or self.controller.collect_args())
@@ -374,7 +394,7 @@ class TrainingWindow(QDialog):
             self.training_manager, args, python, external
         )
         if not started:
-            QMessageBox.warning(self, self.tr("Export"), message)
+            QMessageBox.warning(self, self._tr("Export"), message)
 
     # -- manager events ------------------------------------------------
     def append_log(self, message):
@@ -386,38 +406,38 @@ class TrainingWindow(QDialog):
         self.metrics_panel.set_total_epochs(
             self.controller.expected_epochs(self._last_args)
         )
-        self.metrics_panel.set_status(self.tr("Training"))
+        self.metrics_panel.set_status(self._tr("Training"))
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.export_btn.setEnabled(False)
 
     def _on_completed(self, data):
         self.best_weights = data.get("best_weights", "")
-        self.metrics_panel.set_status(self.tr("Completed"))
+        self.metrics_panel.set_status(self._tr("Completed"))
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.export_btn.setEnabled(bool(self.best_weights))
         self.append_log(
-            self.tr("Training finished: %1").replace("%1", self.best_weights)
+            self._tr("Training finished: %1").replace("%1", self.best_weights)
         )
         self.tab_widget.setCurrentIndex(2)
         self._refresh_preview()
 
     def _on_error(self, message):
-        self.metrics_panel.set_status(self.tr("Error"))
+        self.metrics_panel.set_status(self._tr("Error"))
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.append_log(message)
 
     def _on_stopped(self):
-        self.metrics_panel.set_status(self.tr("Stopped"))
+        self.metrics_panel.set_status(self._tr("Stopped"))
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
 
     def _on_exported(self, data):
         model_path = data.get("model_path", "")
         self.append_log(
-            self.tr("Exported model: %1").replace("%1", model_path)
+            self._tr("Exported model: %1").replace("%1", model_path)
         )
         if not model_path:
             return
@@ -425,7 +445,7 @@ class TrainingWindow(QDialog):
         try:
             config_path = self.controller.register_export(data, args)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, self.tr("Apply Error"), str(error))
+            QMessageBox.warning(self, self._tr("Apply Error"), str(error))
             return
         parent = self.parent()
         widget = getattr(parent, "auto_labeling_widget", None)
@@ -439,8 +459,8 @@ class TrainingWindow(QDialog):
         if not loaded:
             QMessageBox.warning(
                 self,
-                self.tr("Apply Error"),
-                self.tr("Failed to load the exported model"),
+                self._tr("Apply Error"),
+                self._tr("Failed to load the exported model"),
             )
             return
         self.append_log(f"Applied model configuration: {config_path}")

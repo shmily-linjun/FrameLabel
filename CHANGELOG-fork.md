@@ -446,6 +446,57 @@ T19 训练监控（KPI + loss/mAP 图表 + 日志过滤/落盘），图表与日
 
 - 按真实训练日志核对 TensorBoard tag → `loss/map` 的映射（必要时补 ALIASES）。
 - 多格式导出选择器恢复（2b-2 暂以 ONNX 默认）。
+### 9. 训练壳一致性修复：翻译上下文与环境归位（2026-12-04）
+
+#### 9.1 背景与现象
+
+用户反馈：YOLO 训练窗口的 tab/按钮未翻译，RF-DETR 已翻译；两个窗口的“配置”页仍不
+一样；YOLO 的“配置”和“训练”页各有一处环境配置，而 RF-DETR 只有“训练”页有。
+
+#### 9.2 根因
+
+- **翻译**：壳 `TrainingWindow` 用 `self.tr(...)`，PyQt 以**实例类名**作为上下文。YOLO
+  的窗口是子类 `UltralyticsTrainingWindow`，于是所有继承自壳的文案都去
+  `UltralyticsTrainingWindow` 上下文查译文（不存在）→ 整窗英文；RF-DETR 直接用
+  `TrainingWindow`，所以正常。
+- **环境重复**：2b-2 时保留了 Ultralytics 配置页里的 Env 输入/浏览/探测，而壳的训练页
+  也有环境输入；RF-DETR 只有壳的。
+- **配置页差异**：环境块属于壳的能力，却仍留在 YOLO 的页面里，导致两窗结构不同。
+
+#### 9.3 修复
+
+- 壳新增 `TRANSLATION_CONTEXT = "TrainingWindow"` 与 `_tr()`（`QCoreApplication.translate`），
+  壳内 43 处 `self.tr` 全部改为 `_tr`；子类继承后仍按壳上下文翻译。翻译在
+  `TrainingWindow` 上下文一次性维护。
+- 环境块归壳：新增 `_build_environment_group()`（QGroupBox，objectName
+  `trainingEnvironmentGroup`），放在**配置页顶部**；训练页只保留 KPI/图表/日志。
+- Ultralytics 配置页删除 Env 行与浏览按钮，`config_widgets["env"]` 直接绑定壳的
+  `env_edit`；控制器在构建页面时把壳的环境同步到 page/managers 再启动探测。
+  RF-DETR 页面本来只有 device（属框架参数），保持不变。
+- 设置恢复提前到壳构建前读取（`_settings`），环境输入在探测前就是保存值。
+- 新增回归用例 `test_training_windows.py`：两个窗口都是 `TrainingWindow`、tab 标签一致、
+  环境组只在配置页、YOLO 窗口在 zh_CN 下显示“数据/配置/训练/开始训练/浏览/检测环境”。
+
+#### 9.4 涉及文件
+
+- `views/training/training_window.py`、`views/training/ultralytics_page.py`、
+  `views/training/ultralytics_controller.py`、`tests/test_auto_training/test_dialog.py`、
+  `tests/test_auto_training/test_training_windows.py`（新增）、4 个 `.ts` 与
+  `en_US.qm`/`zh_CN.qm`、结构报告、`docs/开始.md`、设计书 v1.62
+
+#### 9.5 验证
+
+- `test_training_windows.py` **3 passed**（同壳结构、环境只在配置页、YOLO 中文标签）。
+- `tests/test_auto_training + test_i18n + test_dataset_db + test_settings +
+  test_font_tokens`：**339 passed / 2 failed / 1 skipped**（既有基线）。
+- **未执行**：真实桌面目视（需确认“配置”页顶部环境组与页面滚动区的布局）。
+
+#### 9.6 仍需说明的差异
+
+两个配置页**内容**仍不同：YOLO 是任务类型 + Project/Name/Model + 40 项超参，RF-DETR 是
+档位 + 输出目录 + 12 项超参。这是框架事实，不应强行合并；壳保证的是“数据/配置/训练 +
+环境块 + 动作条”的结构一致。若要进一步降低学习成本，可把两页的分区标题与顺序统一为
+“数据与输出 / 模型 / 训练参数 / 高级”，作为后续独立任务（不改行为）。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

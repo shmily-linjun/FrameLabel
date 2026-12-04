@@ -573,10 +573,12 @@ def test_basic_settings_adds_editable_project_and_environment():
     app = QApplication.instance() or QApplication([])
     host = QWidget()
     layout = QVBoxLayout(host)
+    env_widget = QLineEdit("/training/python")
     page = SimpleNamespace(
         _tr=lambda text: text,
         selected_task_type="Detect",
         training_python_setting="/training/python",
+        window=SimpleNamespace(env_edit=env_widget),
         config_widgets={},
         browse_training_environment=lambda: None,
         configure_training_environment=lambda _value: None,
@@ -592,6 +594,8 @@ def test_basic_settings_adds_editable_project_and_environment():
     app.processEvents()
 
     assert not page.config_widgets["project"].isReadOnly()
+    # The environment field is shell-owned: the page binds to the same widget.
+    assert page.config_widgets["env"] is env_widget
     assert page.config_widgets["env"].text() == "/training/python"
     host.close()
 
