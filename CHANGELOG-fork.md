@@ -497,6 +497,58 @@ T19 训练监控（KPI + loss/mAP 图表 + 日志过滤/落盘），图表与日
 档位 + 输出目录 + 12 项超参。这是框架事实，不应强行合并；壳保证的是“数据/配置/训练 +
 环境块 + 动作条”的结构一致。若要进一步降低学习成本，可把两页的分区标题与顺序统一为
 “数据与输出 / 模型 / 训练参数 / 高级”，作为后续独立任务（不改行为）。
+### 10. 训练监控修正：真实 epoch、KPI 每指标取值、进度条与开始按钮门控（2026-12-05）
+
+#### 10.1 现象（用户截图）
+
+RF-DETR 训练日志显示 `Epoch 10/10000`，但训练页 KPI 显示 `1450/10000`；“损失/学习率/
+速度”三项不更新；训练页无进度条；“开始训练”在任意 tab 都可点。
+
+#### 10.2 根因
+
+- **轮次错位**：RF-DETR 经 Lightning 写 TensorBoard，scalar 的 `step` 是全局 batch step
+  （1450），worker 直接 `step+1` 当 epoch。YOLO 读 `results.csv` 的 `epoch` 列，无此问题。
+- **损失 KPI 为空**：KPI 取“最后一个点”的 metrics，而最后一个点常只有 val 指标（map），
+  不含 loss。YOLO 同样会中招。
+- **学习率缺失**：TB tag 命名（`lr-Adam`、`train/lr` 等）不在 `ALIASES` 里，保留原列名，
+  KPI 读不到 `lr`。
+- **速度缺失**：RF-DETR/Lightning 默认不记录 speed scalar。
+- **开始按钮**：壳的动作条常驻，`start_btn` 只在训练状态切换，未与当前 tab 绑定。
+
+#### 10.3 修复
+
+- RF-DETR worker 用 `ProgressTap` 包装训练期 stdout，解析 `Epoch N/M`（兼容 `\n` 与
+  tqdm 的 `\r`），指标点改用真实 epoch；没有解析到时才回退 `step+1`。
+- 聚合器：同一 epoch 的多个 scalar 合并为一个点（TF 每个 tag 一条事件，否则 X 轴重复）；
+  新增 `latest_value(name)`，KPI 的 loss/lr/speed 各取“该指标最新值”而非“最新点的值”。
+- `ALIASES` 补齐 `lr-Adam/lr-AdamW/train/lr/train/loss_ce/...` 与 `val/mAP_50`。
+- 速度：RF-DETR 用同一 tag 相邻事件的 `(Δstep, Δwall_time)` 算出 it/s 作为 `speed`；
+  YOLO 的 `results.csv` 无速度列，保持 “-”（文档说明，不伪造）。
+- 面板新增 `QProgressBar`（细条，KPI 下方），并用日志里的 `Epoch N/M` 兜底刷新进度，
+  即使 TensorBoard 指标缺失，轮次/总数也可读。
+- “开始训练”只在**训练 tab** 可用，其他 tab 置灰并提示“请在‘训练’页开始训练”；
+  停止/导出/关闭不受影响。YOLO 与 RF-DETR 共用该逻辑。
+
+#### 10.4 涉及文件
+
+- `services/training/runtime/metrics.py`、`views/training/metrics_panel.py`、
+  `views/training/training_window.py`、`services/auto_training/rfdetr/worker.py`、
+  `tests/test_auto_training/test_metrics.py`、`test_metrics_panel.py`、
+  `test_training_windows.py`、4 个 `.ts` 与 `en_US.qm`/`zh_CN.qm`、结构报告、
+  `docs/开始.md`、设计书 v1.63
+
+#### 10.5 验证
+
+- 新增用例：同 epoch 合并 + 每指标最新值、进度条（指标 + 日志兜底）、开始按钮门控；
+  `test_auto_training + test_i18n + test_dataset_db + test_settings + test_font_tokens`
+  **342 passed / 2 failed / 1 skipped**（既有基线）。
+- **未执行**：真实 RF-DETR 训练复测（需用户环境确认 `Epoch N/M` 行确实被 ProgressTap
+  解析；若日志格式不同，只需调整 `_EPOCH_RE`）。
+
+#### 10.6 评估后暂缓的两项
+
+- **T20 配置页分区标题/顺序统一**：值得做，但会同时改两个页面、大量文案与测试，单独一批。
+- **多格式导出选择器**：需要壳按框架能力提供格式列表并改两个控制器的导出参数，单独一批。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

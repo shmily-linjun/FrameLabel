@@ -119,3 +119,20 @@ def test_results_path_only_for_explicit_project_and_name(tmp_path):
 
     assert yolo_worker._results_csv_path(args).endswith("results.csv")
     assert yolo_worker._results_csv_path({"project": "", "name": "exp"}) == ""
+
+
+def test_progress_bar_uses_metrics_and_log_epoch(app):
+    panel = _panel()
+    try:
+        panel.set_total_epochs(100)
+        panel.ingest(
+            {"event": "training_metrics", "epoch": 10, "metrics": {"loss": 2.0}}
+        )
+        panel.append_log("Epoch 12/100: 50%|#####     | 50/100")
+        panel._refresh()
+
+        assert panel.progress_bar.maximum() == 100
+        assert panel.progress_bar.value() == 12
+        assert panel._kpi_values["loss"].text() == "2"
+    finally:
+        panel.close()

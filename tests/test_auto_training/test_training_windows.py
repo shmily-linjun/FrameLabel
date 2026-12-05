@@ -102,3 +102,18 @@ def test_ultralytics_labels_use_the_shell_translation_context(
         window.close()
         host.close()
         app.removeTranslator(translator)
+
+
+def test_start_is_enabled_only_on_the_train_tab(app, monkeypatch, tmp_path):
+    host, window = _ultralytics(monkeypatch)
+    try:
+        assert not window.start_btn.isEnabled()
+        window.tab_widget.setCurrentIndex(1)
+        assert not window.start_btn.isEnabled()
+        window.tab_widget.setCurrentIndex(2)
+        assert window.start_btn.isEnabled()
+        window.tab_widget.setCurrentIndex(0)
+        assert not window.start_btn.isEnabled()
+    finally:
+        window.close()
+        host.close()

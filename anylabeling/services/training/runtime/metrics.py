@@ -44,7 +44,18 @@ ALIASES = {
     "val/mAP50": "map50",
     "val/loss": "val_loss",
     "lr/pg0": "lr",
+    "lr/pg1": "lr",
+    "lr/pg2": "lr",
+    "lr-Adam": "lr",
+    "lr-AdamW": "lr",
+    "train/lr": "lr",
     "learning_rate": "lr",
+    "train/loss_mask": "loss",
+    "train/loss_ce": "loss",
+    "train/loss_bbox": "loss",
+    "train/loss_giou": "loss",
+    "val/mAP_50": "map50",
+    "val/mAP_75": "map50",
 }
 
 
@@ -101,7 +112,16 @@ class MetricsAggregator:
             metrics=metrics,
             ts=float(data.get("ts") or time.time()),
         )
-        self._points.append(point)
+        if self._points and self._points[-1].epoch == epoch:
+            # TensorBoard logs several scalars for the same epoch; they are one
+            # point, not several points on the same X.
+            merged = dict(self._points[-1].metrics)
+            merged.update(metrics)
+            self._points[-1] = MetricPoint(
+                epoch=epoch, metrics=merged, ts=point.ts
+            )
+        else:
+            self._points.append(point)
         self._points = self._decimate(self._points)
         return True
 
@@ -123,6 +143,14 @@ class MetricsAggregator:
 
     def latest(self):
         return self._points[-1] if self._points else None
+
+    def latest_value(self, name):
+        """Newest value of one metric (not "the newest point's value")."""
+
+        for point in reversed(self._points):
+            if name in point.metrics:
+                return point.metrics[name]
+        return None
 
     def series(self, name):
         return [

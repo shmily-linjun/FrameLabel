@@ -19,6 +19,7 @@ import glob
 import importlib.metadata
 import json
 import os
+import re
 import sys
 import threading
 import traceback
@@ -170,6 +171,44 @@ def _latest_event_file(output_dir):
     return max(files, key=os.path.getmtime)
 
 
+_PROGRESS = {"epoch": 0, "total": 0}
+_PROGRESS_LOCK = threading.Lock()
+_EPOCH_RE = re.compile(r"Epoch\s+(\d+)\s*/\s*(\d+)")
+
+
+def current_epoch():
+    with _PROGRESS_LOCK:
+        return int(_PROGRESS["epoch"])
+
+
+class ProgressTap:
+    """Forward stdout while parsing `Epoch N/M` from the framework output."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._buffer = ""
+
+    def write(self, text):
+        if not text:
+            return 0
+        self._stream.write(text)
+        self._stream.flush()
+        # tqdm uses \r and Lightning uses \n; scan the tail for both.
+        self._buffer = (self._buffer + text)[-4096:]
+        match = _EPOCH_RE.search(self._buffer)
+        if match:
+            with _PROGRESS_LOCK:
+                _PROGRESS["epoch"] = int(match.group(1))
+                _PROGRESS["total"] = int(match.group(2))
+        return len(text)
+
+    def flush(self):
+        self._stream.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
 def stream_tensorboard_metrics(output_dir, stop_event):
     """Emit ``training_metrics`` from the Lightning TensorBoard scalars (T19).
 
@@ -203,15 +242,24 @@ def stream_tensorboard_metrics(output_dir, stop_event):
                 events = accumulator.Scalars(tag)
             except Exception:  # noqa: BLE001 - tag vanished mid-read
                 continue
-            for event in events:
+            for index, event in enumerate(events):
                 key = (tag, int(event.step))
                 if key in seen:
                     continue
                 seen.add(key)
+                metrics = {tag: float(event.value)}
+                if index:
+                    previous = events[index - 1]
+                    seconds = float(event.wall_time) - float(
+                        previous.wall_time
+                    )
+                    steps = int(event.step) - int(previous.step)
+                    if seconds > 0 and steps > 0:
+                        metrics["speed"] = steps / seconds
                 emit(
                     "training_metrics",
-                    epoch=int(event.step) + 1,
-                    metrics={tag: float(event.value)},
+                    epoch=current_epoch() or int(event.step) + 1,
+                    metrics=metrics,
                 )
         if len(seen) > 20000:
             seen.clear()
@@ -249,9 +297,14 @@ def train(payload):
     )
     metrics_thread.start()
     model = model_class()
+    original_stdout = sys.stdout
+    progress_tap = ProgressTap(original_stdout)
+    sys.stdout = progress_tap
     try:
         model.train(**kwargs)
     finally:
+        sys.stdout = original_stdout
+        progress_tap.flush()
         metrics_stop.set()
         metrics_thread.join(timeout=3)
 

@@ -156,6 +156,8 @@ class TrainingWindow(QDialog):
         bar.addWidget(self.export_preset_btn)
         bar.addStretch(1)
         self.start_btn = QPushButton(self._tr("Start Training"))
+        self.start_btn.setEnabled(False)
+        self.start_btn.setToolTip(self._tr("Open the Train tab to start"))
         self.stop_btn = QPushButton(self._tr("Stop"))
         self.stop_btn.setEnabled(False)
         self.export_btn = QPushButton(self.controller.export_label)
@@ -218,8 +220,23 @@ class TrainingWindow(QDialog):
 
     # -- preview / presets --------------------------------------------
     def _on_tab_changed(self, index):
+        self._update_start_enabled()
         if index == 0:
             self._refresh_preview()
+
+    def _update_start_enabled(self):
+        """Start is only valid from the Train tab (avoids accidental runs)."""
+
+        training = bool(
+            getattr(self.training_manager, "is_training", False)
+        )
+        on_train_tab = self.tab_widget.currentIndex() == 2
+        self.start_btn.setEnabled(on_train_tab and not training)
+        self.start_btn.setToolTip(
+            ""
+            if on_train_tab and not training
+            else self._tr("Open the Train tab to start")
+        )
 
     def _refresh_preview(self):
         if self.preview is None:
@@ -414,7 +431,7 @@ class TrainingWindow(QDialog):
     def _on_completed(self, data):
         self.best_weights = data.get("best_weights", "")
         self.metrics_panel.set_status(self._tr("Completed"))
-        self.start_btn.setEnabled(True)
+        self._update_start_enabled()
         self.stop_btn.setEnabled(False)
         self.export_btn.setEnabled(bool(self.best_weights))
         self.append_log(
@@ -425,13 +442,13 @@ class TrainingWindow(QDialog):
 
     def _on_error(self, message):
         self.metrics_panel.set_status(self._tr("Error"))
-        self.start_btn.setEnabled(True)
+        self._update_start_enabled()
         self.stop_btn.setEnabled(False)
         self.append_log(message)
 
     def _on_stopped(self):
         self.metrics_panel.set_status(self._tr("Stopped"))
-        self.start_btn.setEnabled(True)
+        self._update_start_enabled()
         self.stop_btn.setEnabled(False)
 
     def _on_exported(self, data):

@@ -83,3 +83,24 @@ def test_errors_are_bounded_and_cleared():
     aggregator.clear()
     assert aggregator.errors == []
     assert aggregator.points == []
+
+
+def test_same_epoch_merges_and_latest_value_is_per_metric():
+    aggregator = MetricsAggregator()
+    aggregator.ingest(
+        {"event": "training_metrics", "epoch": 10, "metrics": {"loss": 2.0}}
+    )
+    aggregator.ingest(
+        {"event": "training_metrics", "epoch": 10, "metrics": {"map": 0.3}}
+    )
+    aggregator.ingest(
+        {"event": "training_metrics", "epoch": 11, "metrics": {"map": 0.4}}
+    )
+
+    # Two epochs -> two points; the two epoch-10 scalars were merged.
+    assert len(aggregator.points) == 2
+    assert aggregator.points[0].metrics == {"loss": 2.0, "map": 0.3}
+    # The newest point only has map, but loss keeps its latest value.
+    assert aggregator.latest_value("loss") == 2.0
+    assert aggregator.latest_value("map") == 0.4
+    assert aggregator.latest_value("lr") is None

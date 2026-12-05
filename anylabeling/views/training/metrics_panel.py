@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
+    QProgressBar,
     QVBoxLayout,
     QWidget,
 )
@@ -56,6 +57,8 @@ class TrainingMetricsPanel(QWidget):
         self._log_lines = []
         self._errors = []
         self._dirty = False
+        self._log_epoch = 0
+        self._log_total = 0
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setInterval(1000)
         self._refresh_timer.timeout.connect(self._refresh_if_dirty)
@@ -88,6 +91,12 @@ class TrainingMetricsPanel(QWidget):
             kpi.addWidget(value_label, 1, column)
             self._kpi_values[key] = value_label
         layout.addLayout(kpi)
+
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setObjectName("trainingProgressBar")
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setFixedHeight(6)
+        layout.addWidget(self.progress_bar)
 
         self.status_label = QLabel(self.tr("Ready"))
         self.status_label.setStyleSheet(qss_font(FONT_SMALL))
@@ -137,6 +146,9 @@ class TrainingMetricsPanel(QWidget):
         self._log_lines = []
         self._errors = []
         self._dirty = False
+        self._log_epoch = 0
+        self._log_total = 0
+        self.progress_bar.setValue(0)
         self.log_view.clear()
         self.error_label.setText("")
         self.error_label.setVisible(False)
@@ -166,6 +178,11 @@ class TrainingMetricsPanel(QWidget):
         if not text:
             return
         self._log_lines.extend(text.splitlines())
+        match = re.search(r"Epoch\s+(\d+)\s*/\s*(\d+)", text)
+        if match:
+            self._log_epoch = int(match.group(1))
+            self._log_total = int(match.group(2))
+            self._dirty = True
         if len(self._log_lines) > 5000:
             self._log_lines = self._log_lines[-5000:]
         if _ERROR_RE.search(text):
@@ -209,23 +226,29 @@ class TrainingMetricsPanel(QWidget):
     def _refresh(self):
         aggregator = self.aggregator
         current, total = aggregator.progress()
+        if self._log_epoch:
+            current = max(current, self._log_epoch)
+        if self._log_total:
+            total = self._log_total
         self._kpi_values["epoch"].setText(
             f"{current}/{total}" if total else str(current)
         )
-        latest = aggregator.latest()
-        metrics = latest.metrics if latest else {}
+        if total:
+            self.progress_bar.setRange(0, total)
+            self.progress_bar.setValue(min(current, total))
+        loss = aggregator.latest_value("loss")
         self._kpi_values["loss"].setText(
-            f"{metrics['loss']:.4g}" if "loss" in metrics else "-"
+            f"{loss:.4g}" if loss is not None else "-"
         )
         best_map = aggregator.best("map")
         self._kpi_values["map"].setText(
             f"{best_map[1]:.4f} (ep {best_map[0]})" if best_map else "-"
         )
-        self._kpi_values["lr"].setText(
-            f"{metrics['lr']:.2e}" if "lr" in metrics else "-"
-        )
+        lr = aggregator.latest_value("lr")
+        self._kpi_values["lr"].setText(f"{lr:.2e}" if lr is not None else "-")
+        speed = aggregator.latest_value("speed")
         self._kpi_values["speed"].setText(
-            f"{metrics['speed']:.2f}" if "speed" in metrics else "-"
+            f"{speed:.2f}" if speed is not None else "-"
         )
         elapsed = aggregator.elapsed()
         self._kpi_values["elapsed"].setText(
