@@ -769,6 +769,107 @@ class LabelingWidget(LabelDialog):
     def start_training(self, mode):
         return SpecialWorkspaces(self).start_training(mode)
 
+    def attach_training_window(self, window):
+        """Track a training window in the status bar (T22)."""
+
+        from PyQt6.QtWidgets import (
+            QHBoxLayout,
+            QLabel,
+            QProgressBar,
+            QPushButton,
+            QWidget,
+        )
+
+        windows = getattr(self, "_training_windows", [])
+        if window not in windows:
+            windows.append(window)
+            window.state_changed.connect(self._on_training_state)
+        self._training_windows = windows
+        if getattr(self, "training_status_widget", None) is None:
+            container = QWidget(self)
+            layout = QHBoxLayout(container)
+            layout.setContentsMargins(0, 0, 0, 0)
+            self.training_status_label = QLabel(self.tr("Training"))
+            self.training_status_label.setCursor(
+                Qt.CursorShape.PointingHandCursor
+            )
+            self.training_status_label.mousePressEvent = (
+                lambda _event: self.show_training_window()
+            )
+            self.training_progress = QProgressBar()
+            self.training_progress.setFixedHeight(10)
+            self.training_progress.setTextVisible(False)
+            self.training_progress.setFixedWidth(120)
+            self.training_stop_btn = QPushButton(self.tr("Stop Training"))
+            self.training_stop_btn.clicked.connect(self._stop_active_training)
+            layout.addWidget(self.training_status_label)
+            layout.addWidget(self.training_progress)
+            layout.addWidget(self.training_stop_btn)
+            container.setVisible(False)
+            self.statusBar().addPermanentWidget(container)
+            self.training_status_widget = container
+
+    def _active_training_window(self):
+        windows = getattr(self, "_training_windows", [])
+        for window in windows:
+            if window.isVisible() and window.is_busy():
+                return window
+        for window in windows:
+            if window.is_busy():
+                return window
+        return windows[-1] if windows else None
+
+    def _stop_active_training(self):
+        window = self._active_training_window()
+        if window is not None:
+            window.stop_training()
+
+    def _on_training_state(self, payload):
+        widget = getattr(self, "training_status_widget", None)
+        if widget is None:
+            return
+        window = self.sender()
+        if window is not None:
+            self._last_training_window = window
+        state = (payload or {}).get("state", "")
+        epoch = (payload or {}).get("epoch", 0)
+        total = (payload or {}).get("total", 0)
+        if state == "running":
+            text = self.tr("Training: %1/%2") % (epoch, total)
+        elif state == "completed":
+            text = self.tr("Training finished")
+        elif state == "error":
+            text = self.tr("Training failed")
+        elif state == "stopped":
+            text = self.tr("Training stopped")
+        else:
+            return
+        self.training_status_label.setText(text)
+        if total:
+            self.training_progress.setRange(0, total)
+            self.training_progress.setValue(min(epoch, total))
+        self.training_stop_btn.setEnabled(state == "running")
+        widget.setVisible(True)
+
+    def show_training_window(self):
+        windows = getattr(self, "_training_windows", [])
+        target = getattr(self, "_last_training_window", None)
+        if target is None and windows:
+            target = windows[-1]
+        if target is not None:
+            target.focus_window()
+        else:
+            self.status(self.tr("No training window is open"))
+
+    def has_active_training(self, exclude=None):
+        for attr in ("training_dialog", "rfdetr_dialog"):
+            window = getattr(self, attr, None)
+            if window is None or window is exclude:
+                continue
+            if getattr(window, "is_busy", lambda: False)():
+                return True
+        return False
+
     def on_training_dialog_destroyed(self, _dialog=None):
         return SpecialWorkspaces(self).on_training_dialog_destroyed(_dialog)
 
@@ -1631,11 +1732,14 @@ class LabelingWidget(LabelDialog):
             if not self.pointcloud_window.can_close():
                 event.ignore()
                 return
-        if event.isAccepted() and self.training_dialog is not None:
-            if not self.training_dialog.prepare_for_application_close():
+        for attr in ("training_dialog", "rfdetr_dialog"):
+            window = getattr(self, attr, None)
+            if window is None:
+                continue
+            if not window.prepare_for_application_close():
                 event.ignore()
                 return
-            self.training_dialog.close()
+            window.close()
         if event.isAccepted() and hasattr(self, "video_classifier_window"):
             if self.video_classifier_window is not None:
                 self.video_classifier_window.close()

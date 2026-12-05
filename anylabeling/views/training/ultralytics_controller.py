@@ -890,10 +890,12 @@ class UltralyticsTrainingWindow(TrainingWindow):
         super().__init__(
             controller, settings_path=settings_path, parent=parent
         )
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        # T22: closing hides the window so training keeps running; the host
+        # keeps the instance and reopens it from the menu/status bar.
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
 
     def prepare_for_application_close(self):
-        return self.controller.prepare_for_application_close()
+        return super().prepare_for_application_close()
 
     def closeEvent(self, event):
         try:

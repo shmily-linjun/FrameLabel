@@ -780,6 +780,11 @@ def build_actions(host):  # noqa: C901
             host.tr("%s is planned but not implemented yet.") % name
         )
 
+    show_training = action(
+        host.tr("Show Training Window"),
+        host.show_training_window,
+        tip=host.tr("Restore a background training window"),
+    )
     training_analysis = action(
         host.tr("Training Result Analysis"),
         planned_feature(host.tr("Training Result Analysis")),
@@ -1673,6 +1678,7 @@ def build_actions(host):  # noqa: C901
     actions.shape_converter = shape_converter
     actions.sponsor = sponsor
     actions.ultralytics_train = ultralytics_train
+    actions.show_training = show_training
     actions.training_analysis = training_analysis
     actions.sam_tool = sam_tool
     actions.rf_detr_tool = rf_detr_tool

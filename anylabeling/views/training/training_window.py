@@ -13,7 +13,7 @@ through that contract, so adding a model family never touches this file.
 import os
 import sys
 
-from PyQt6.QtCore import QCoreApplication
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -48,7 +48,11 @@ TRANSLATION_CONTEXT = "TrainingWindow"
 
 
 class TrainingWindow(QDialog):
-    """One window, one framework page."""
+    """One window, one framework page (top-level, background-capable)."""
+
+    #: Background-training state for the host status bar:
+    #: `{"state": "running|completed|error|stopped", "epoch": n, "total": m}`
+    state_changed = pyqtSignal(dict)
 
     def __init__(self, controller, settings_path="", parent=None):
         super().__init__(parent)
@@ -56,12 +60,17 @@ class TrainingWindow(QDialog):
         self.settings_path = settings_path
         self.training_manager = controller.create_manager()
         self.config_widgets = {}
+        self.host = parent
         self.best_weights = ""
         self._last_args = {}
         self._settings = (
             load_training_settings(settings_path) if settings_path else {}
         )
         self.setWindowTitle(controller.window_title)
+        # A top-level window gets a taskbar button, so the user can minimize
+        # training, keep labeling, and restore it from the taskbar or menu.
+        self.setWindowFlag(Qt.WindowType.Window, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
         self.resize(1200, 800)
         self.controller.prepare_window(self)
         self._build_ui()
@@ -181,7 +190,7 @@ class TrainingWindow(QDialog):
             self.training_manager, "training_metrics", None
         )
         if metrics_signal is not None:
-            metrics_signal.connect(self.metrics_panel.ingest)
+            metrics_signal.connect(self._on_metrics)
 
         self.env_btn.clicked.connect(self._choose_environment)
         self.probe_btn.clicked.connect(self._probe_environment)
@@ -418,12 +427,17 @@ class TrainingWindow(QDialog):
         if message:
             self.metrics_panel.append_log(message)
 
+    def _on_metrics(self, data):
+        self.metrics_panel.ingest(data)
+        self._emit_state("running")
+
     def _on_started(self, _data):
         self.metrics_panel.clear()
         self.metrics_panel.set_total_epochs(
             self.controller.expected_epochs(self._last_args)
         )
         self.metrics_panel.set_status(self._tr("Training"))
+        self._emit_state("running")
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.export_btn.setEnabled(False)
@@ -431,6 +445,7 @@ class TrainingWindow(QDialog):
     def _on_completed(self, data):
         self.best_weights = data.get("best_weights", "")
         current, total, early = self.metrics_panel.finish_training()
+        self._emit_state("completed", early=early)
         if early:
             self.metrics_panel.set_status(
                 self._tr("Finished early at %1/%2")
@@ -450,11 +465,13 @@ class TrainingWindow(QDialog):
 
     def _on_error(self, message):
         self.metrics_panel.set_status(self._tr("Error"))
+        self._emit_state("error", message=message)
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
         self.append_log(message)
 
     def _on_stopped(self):
+        self._emit_state("stopped")
         current, total, _early = self.metrics_panel.finish_training(
             stopped=True
         )
@@ -507,19 +524,71 @@ class TrainingWindow(QDialog):
         except Exception as error:  # noqa: BLE001 - cosmetic only
             logger.warning(f"Could not show the auto-labeling panel: {error}")
 
-    def closeEvent(self, event):
+    def is_busy(self):
+        export_manager = getattr(
+            getattr(self, "controller", None), "export_manager", None
+        )
+        return bool(
+            getattr(self.training_manager, "is_training", False)
+            or getattr(export_manager, "is_exporting", False)
+        )
+
+    def focus_window(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def stop_training(self):
         try:
-            self.training_manager.stop_training(wait=True)
-        except Exception as error:  # noqa: BLE001 - closing must not fail
+            self.training_manager.stop_training(wait=False)
+        except Exception as error:  # noqa: BLE001 - stop is best effort
             logger.warning(f"Failed to stop the training process: {error}")
+
+    def _emit_state(self, state, **extra):
+        current, total = self.metrics_panel._progress_values()
+        payload = {"state": state, "epoch": current, "total": total}
+        payload.update(extra)
+        self.state_changed.emit(payload)
+
+    def closeEvent(self, event):
+        """Closing hides the window; training keeps running in the background."""
+
+        self._save_settings()
+        if self.is_busy():
+            self.hide()
+            event.ignore()
+            return
         try:
             # The panel may hold a read-only dataset-database handle.
             self.data_panel.clear_cache()
             self.data_panel.close_source()
         except Exception as error:  # noqa: BLE001 - closing must not fail
             logger.warning(f"Failed to release the dataset source: {error}")
-        self._save_settings()
-        super().closeEvent(event)
+        self.hide()
+        event.ignore()
+
+    def prepare_for_application_close(self):
+        """Ask before the application stops a background task."""
+
+        if not self.is_busy():
+            return True
+        parent = getattr(self, "host", None) or self
+        reply = QMessageBox.question(
+            parent,
+            self._tr("Background Task Running"),
+            self._tr(
+                "A training or export task is still running. Stop it and exit?"
+            ),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return False
+        try:
+            self.training_manager.stop_training(wait=True)
+        except Exception as error:  # noqa: BLE001 - exit must continue
+            logger.warning(f"Failed to stop the training process: {error}")
+        return True
 
 
 __all__ = ["TrainingWindow"]

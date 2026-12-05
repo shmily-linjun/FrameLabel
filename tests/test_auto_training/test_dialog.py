@@ -180,6 +180,7 @@ def test_training_window_is_modeless_and_reused(monkeypatch):
     widget = SimpleNamespace(
         training_dialog=None,
         on_training_dialog_destroyed=lambda: None,
+        attach_training_window=lambda _window: None,
         error_message=lambda *_args: None,
     )
 

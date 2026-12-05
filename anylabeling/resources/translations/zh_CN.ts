@@ -5231,62 +5231,97 @@ Continue?</source>
         <translation>新标签保存失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="887" />
+        <location filename="..\..\views\labeling\label_widget.py" line="792" />
+        <source>Training</source>
+        <translation>训练</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="803" />
+        <source>Stop Training</source>
+        <translation>停止训练</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="838" />
+        <source>Training: %1/%2</source>
+        <translation>训练中：%1/%2</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="840" />
+        <source>Training finished</source>
+        <translation>训练完成</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="842" />
+        <source>Training failed</source>
+        <translation>训练失败</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="844" />
+        <source>Training stopped</source>
+        <translation>训练已停止</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="862" />
+        <source>No training window is open</source>
+        <translation>当前没有训练窗口</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\label_widget.py" line="988" />
         <source>Open Last Dir: %s</source>
         <translation>打开上一次文件夹：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1010" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1111" />
         <source>Copy Successful</source>
         <translation>复制成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1274" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1375" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | 总计: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1278" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1379" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1282" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1383" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | 周长: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1294" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1395" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1438" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1539" />
         <source>Login to edit annotations</source>
         <translation>登录后可编辑标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1768" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1872" />
         <source>Please open an image first</source>
         <translation>请先打开一张图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1773" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1877" />
         <source>Select Compare Image Directory</source>
         <translation>选择对比图像目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1782" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1886" />
         <source>Invalid compare directory</source>
         <translation>无效的对比目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1793" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1897" />
         <source>Close Compare View</source>
         <translation>关闭对比视图</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1794" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1898" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>确定要关闭对比视图吗？</translation>
     </message>
@@ -6362,556 +6397,566 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="784" />
+        <source>Show Training Window</source>
+        <translation>显示训练窗口</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="786" />
+        <source>Restore a background training window</source>
+        <translation>恢复后台训练窗口</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="789" />
         <source>Training Result Analysis</source>
         <translation>训练结果分析</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="787" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="792" />
         <source>Planned: analyze training runs and metrics</source>
         <translation>规划中：分析训练运行与指标</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="793" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="798" />
         <source>Planned: SAM prompt segmentation tool</source>
         <translation>规划中：SAM 提示分割工具</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="799" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="804" />
         <source>Train RF-DETR detection and segmentation models</source>
         <translation>训练 RF-DETR 检测与分割模型</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="805" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="810" />
         <source>Planned: Efficient model family support</source>
         <translation>规划中：Efficient 模型族支持</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="812" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="817" />
         <source>Zoom in or out of the image. Also accessible with {} and {} from the canvas.</source>
         <translation>放大或缩小图像。也可从画布上使用 {} 和 {} 进行访问</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="820" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="825" />
         <source>Wheel</source>
         <translation>滚轮</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="826" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="831" />
         <source>Zoom In</source>
         <translation>放大</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="830" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="835" />
         <source>Increase zoom level</source>
         <translation>增加缩放级别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="834" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="839" />
         <source>Zoom Out</source>
         <translation>缩小</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="838" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="843" />
         <source>Decrease zoom level</source>
         <translation>减小缩放级别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="842" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="847" />
         <source>Original Size</source>
         <translation>原始大小</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="846" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="851" />
         <source>Zoom to original size</source>
         <translation>缩放到原始大小</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="850" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="855" />
         <source>Keep Previous Scale</source>
         <translation>保持上一次缩放</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="852" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="857" />
         <source>Keep previous zoom scale</source>
         <translation>保留先前的缩放比例</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="858" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="863" />
         <source>Keep Previous Brightness</source>
         <translation>保持上一次亮度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="860" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="865" />
         <source>Keep previous brightness</source>
         <translation>保持当前亮度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="866" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="871" />
         <source>Keep Previous Contrast</source>
         <translation>保持上一次对比度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="868" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="873" />
         <source>Keep previous contrast</source>
         <translation>保持当前对比度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="882" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="887" />
         <source>Fit Window</source>
         <translation>适应窗口</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="886" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="891" />
         <source>Zoom follows window size</source>
         <translation>缩放跟随窗口大小</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="892" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="897" />
         <source>Fit Width</source>
         <translation>适应宽度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="896" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="901" />
         <source>Zoom follows window width</source>
         <translation>缩放跟随窗口宽度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="901" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="906" />
         <source>Show Groups</source>
         <translation>显示群组编号</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="903" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="908" />
         <source>Show shape groups</source>
         <translation>显示对象分组</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="911" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="916" />
         <source>Show Masks</source>
         <translation>显示掩码</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="914" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="919" />
         <source>Show semi-transparent masks for shapes</source>
         <translation>显示对象的半透明掩码</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="922" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="927" />
         <source>Show Texts</source>
         <translation>显示文本</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="925" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="930" />
         <source>Show text above shapes</source>
         <translation>在对象上方显示文本</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="933" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="938" />
         <source>Show Labels</source>
         <translation>显示标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="936" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="941" />
         <source>Show label inside shapes</source>
         <translation>显示标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="944" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="949" />
         <source>Show Scores</source>
         <translation>显示置信度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="946" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="951" />
         <source>Show score inside shapes</source>
         <translation>在对象内部显示置信度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="954" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="959" />
         <source>Show Attributes</source>
         <translation>显示属性</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="957" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="962" />
         <source>Show attribute inside shapes</source>
         <translation>在对象内显示属性</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="965" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="970" />
         <source>Show Degress</source>
         <translation>显示旋转角度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="967" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="972" />
         <source>Show degrees above rotated shapes</source>
         <translation>显示旋转框上方的角度。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="975" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="980" />
         <source>Show KIE Linking</source>
         <translation>显示KIE连接</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="978" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="983" />
         <source>Show KIE linking between key and value</source>
         <translation>显示键值之间的KIE链接</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1024" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1029" />
         <source>System</source>
         <translation>跟随系统</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1025" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1030" />
         <source>Light</source>
         <translation>浅色主题</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1026" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1031" />
         <source>Dark</source>
         <translation>深色主题</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1042" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1047" />
         <source>Image Flags</source>
         <translation>图像标记</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1046" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1051" />
         <source>Upload Custom Image Flags File</source>
         <translation>上传自定义图像标记文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1049" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1054" />
         <source>Label Flags</source>
         <translation>标签标记</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1053" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1058" />
         <source>Upload Custom Label Flags File</source>
         <translation>上传自定义标签标记文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1056" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1061" />
         <source>Attributes</source>
         <translation>属性</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1060" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1065" />
         <source>Upload Custom Attributes File</source>
         <translation>导入自定义属性文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1063" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1068" />
         <source>Label Classes</source>
         <translation>标签类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1067" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1072" />
         <source>Upload Custom Label Classes File</source>
         <translation>上传自定义标签类别文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1070" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1075" />
         <source>YOLO HBB</source>
         <translation>YOLO HBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1074" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1079" />
         <source>Upload Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>导入 YOLO 水平框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1079" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1084" />
         <source>YOLO OBB</source>
         <translation>YOLO OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1083" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1088" />
         <source>Upload Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>导入 YOLO 旋转框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1088" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1093" />
         <source>YOLO Seg</source>
         <translation>YOLO Seg</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1092" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1097" />
         <source>Upload Custom YOLO Segmentation Annotations</source>
         <translation>导入 YOLO 分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1095" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1100" />
         <source>YOLO Pose</source>
         <translation>YOLO Pose</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1099" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1104" />
         <source>Upload Custom YOLO Pose Annotations</source>
         <translation>导入自定义 YOLO 关键点标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1102" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1107" />
         <source>VOC Detection</source>
         <translation>VOC 检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1106" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1111" />
         <source>Upload Custom Pascal VOC Detection Annotations</source>
         <translation>导入自定义 VOC 检测框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1109" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1114" />
         <source>VOC Segmentation</source>
         <translation>VOC 分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1113" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1118" />
         <source>Upload Custom Pascal VOC Segmentation Annotations</source>
         <translation>导入自定义 VOC 分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1116" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1121" />
         <source>COCO Detection</source>
         <translation>COCO 检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1120" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1125" />
         <source>Upload Custom COCO Detection Annotations</source>
         <translation>导入自定义 COCO 检测框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1123" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1128" />
         <source>COCO Segmentation</source>
         <translation>COCO 分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1127" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1132" />
         <source>Upload Custom COCO Instance Segmentation Annotations</source>
         <translation>上传自定义 COCO 实例分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1132" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1137" />
         <source>COCO Keypoints</source>
         <translation>COCO 关键点</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1136" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1141" />
         <source>Upload Custom COCO Keypoint Annotations</source>
         <translation>导入自定义 COCO 关键点标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1139" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1144" />
         <source>DOTA</source>
         <translation>DOTA</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1143" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1148" />
         <source>Upload Custom DOTA Annotations</source>
         <translation>导入自定义 DOTA 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1146" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1151" />
         <source>MASK</source>
         <translation>MASK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1150" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1155" />
         <source>Upload Custom MASK Annotations</source>
         <translation>导入自定义 MASK 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1153" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1158" />
         <source>MOT</source>
         <translation>MOT</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1157" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1162" />
         <source>Upload Custom Multi-Object-Tracking Annotations</source>
         <translation>导入自定义 MOT 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1160" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1165" />
         <source>ODVG</source>
         <translation>ODVG</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1164" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1169" />
         <source>Upload Custom Object Detection Visual Grounding Annotations</source>
         <translation>导入自定义目标检测视觉 Grounding 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1169" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1174" />
         <source>MM-Grounding-DINO</source>
         <translation>MM-Grounding-DINO</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1173" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1178" />
         <source>Upload Custom MM-Grounding-DINO Annotations</source>
         <translation>导入自定义 MM-Grounding-DINO 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1176" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1181" />
         <source>PPOCR Rec</source>
         <translation>PPOCR Rec</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1180" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1185" />
         <source>Upload Custom PPOCR Recognition Annotations</source>
         <translation>导入自定义 PPOCR 识别标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1183" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1188" />
         <source>PPOCR KIE</source>
         <translation>PPOCR KIE</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1187" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1192" />
         <source>Upload Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>导入自定义 PPOCR 关键信息提取标签（包含语义实体识别和关系提取）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1192" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1197" />
         <source>VLM-R1 OVD</source>
         <translation>VLM-R1 OVD</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1196" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1201" />
         <source>Upload Custom VLM-R1 OVD Annotations</source>
         <translation>导入自定义 VLM-R1 OVD 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1205" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1210" />
         <source>Export Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>导入自定义 YOLO 水平边界框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1214" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1219" />
         <source>Export Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>导入自定义 YOLO 有向边界框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1223" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1228" />
         <source>Export Custom YOLO Segmentation Annotations</source>
         <translation>导出自定义 YOLO 分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1230" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1235" />
         <source>Export Custom YOLO Pose Annotations</source>
         <translation>导出自定义 YOLO 关键点标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1237" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1242" />
         <source>Export Custom PASCAL VOC Detection Annotations</source>
         <translation>导出自定义 VOC 检测框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1244" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1249" />
         <source>Export Custom PASCAL VOC Segmentation Annotations</source>
         <translation>导出自定义 PASCAL VOC 分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1251" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1256" />
         <source>Export Custom COCO Rectangle Annotations</source>
         <translation>导出自定义 COCO 检测框标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1258" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1263" />
         <source>Export Custom COCO Instance Segmentation Annotations</source>
         <translation>导出自定义 COCO 实例分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1267" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1272" />
         <source>Export Custom COCO Keypoint Annotations</source>
         <translation>导出自定义 COCO 关键点标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1274" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1279" />
         <source>Export Custom DOTA Annotations</source>
         <translation>导出自定义 DOTA 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1281" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1286" />
         <source>Export Custom MASK Annotations - RGB/Gray</source>
         <translation>导出自定义掩码标签（支持彩色和灰度图）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1288" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1293" />
         <source>Export Custom Multi-Object-Tracking Annotations</source>
         <translation>导出自定义 MOT 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1291" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1296" />
         <source>MOTS</source>
         <translation>MOTS</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1295" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1300" />
         <source>Export Custom Multi-Object-Tracking-Segmentation Annotations</source>
         <translation>导出自定义多目标追踪分割标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1304" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1309" />
         <source>Export Custom Object Detection Visual Grounding Annotations</source>
         <translation>导出自定义目标检测视觉 Grounding 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1313" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1318" />
         <source>Export Custom PPOCR Recognition Annotations</source>
         <translation>导出自定义 PPOCR 识别标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1320" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1325" />
         <source>Export Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>导出自定义 PPOCR 关键信息提取标签（包括语义实体识别和关系提取）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1329" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1334" />
         <source>Export Custom VLM-R1 OVD Annotations</source>
         <translation>导出自定义 VLM-R1 OVD 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1351" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1356" />
         <source>Edit Label</source>
         <translation>编辑标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1355" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1360" />
         <source>Modify the label of the selected polygon</source>
         <translation>修改所选多边形的标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1360" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1365" />
         <source>Fill Drawing Polygon</source>
         <translation>填充绘制的多边形</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1364" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1369" />
         <source>Fill polygon while drawing</source>
         <translation>绘制时填充多边形</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1371" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1376" />
         <source>Navigator</source>
         <translation>导航器</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1375" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1380" />
         <source>Show/hide the navigator window</source>
         <translation>显示/隐藏导航器窗口</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1381" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1386" />
         <source>Image Tags</source>
         <translation>图片标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1384" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1389" />
         <source>Edit image tags</source>
         <translation>编辑图片标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1398" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1403" />
         <source>Auto Labeling</source>
         <translation>自动标注</translation>
     </message>
@@ -7791,32 +7836,32 @@ You can download the models again in the new directory.</source>
         <translation>描述</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="131" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="135" />
         <source>No images loaded</source>
         <translation>未加载图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="132" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="136" />
         <source>Please load an image folder before opening the VQA dialog.</source>
         <translation>请在打开视觉问答窗口前加载图像文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="158" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="162" />
         <source>Point cloud unavailable</source>
         <translation>点云功能不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="159" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="163" />
         <source>Unable to open the point cloud workspace: %s</source>
         <translation>无法打开点云工作区：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="190" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="194" />
         <source>Video Classifier requires QtMultimedia, which this Qt build does not provide.</source>
         <translation>视频分类器需要 QtMultimedia，但当前 Qt 构建未提供该组件。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="221" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="225" />
         <source>Please load an image folder before opening the Classification dialog.</source>
         <translation>请在打开图像分类对话框之前加载图片文件夹。</translation>
     </message>
@@ -13367,33 +13412,33 @@ You can download the models again in the new directory.</source>
 </context><context>
     <name>SpecialWorkspaces</name>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="220" />
-        <location filename="..\..\views\labeling\special_workspaces.py" line="131" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="224" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="135" />
         <source>No images loaded</source>
         <translation>未加载图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="132" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="136" />
         <source>Please load an image folder before opening the VQA dialog.</source>
         <translation>请在打开视觉问答窗口前加载图像文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="158" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="162" />
         <source>Point cloud unavailable</source>
         <translation>点云功能不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="159" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="163" />
         <source>Unable to open the point cloud workspace: %s</source>
         <translation>无法打开点云工作区：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="190" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="194" />
         <source>Video Classifier requires QtMultimedia, which this Qt build does not provide.</source>
         <translation>视频分类器需要 QtMultimedia，但当前 Qt 构建未提供该组件。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\special_workspaces.py" line="221" />
+        <location filename="..\..\views\labeling\special_workspaces.py" line="225" />
         <source>Please load an image folder before opening the Classification dialog.</source>
         <translation>请在打开图像分类对话框之前加载图片文件夹。</translation>
     </message>
@@ -14962,189 +15007,199 @@ Response preview:
   <context>
     <name>TrainingWindow</name>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="98" />
+        <location filename="..\..\views\training\training_window.py" line="107" />
         <source>Data</source>
         <translation>数据</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="107" />
+        <location filename="..\..\views\training\training_window.py" line="116" />
         <source>Config</source>
         <translation>配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="108" />
+        <location filename="..\..\views\training\training_window.py" line="117" />
         <source>Train</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="115" />
+        <location filename="..\..\views\training\training_window.py" line="124" />
         <source>Training environment</source>
         <translation>训练环境</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="125" />
+        <location filename="..\..\views\training\training_window.py" line="134" />
         <source>Python executable that has the training stack installed</source>
         <translation>已安装训练依赖的 Python 解释器</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="128" />
+        <location filename="..\..\views\training\training_window.py" line="137" />
         <source>Browse</source>
         <translation>浏览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="129" />
+        <location filename="..\..\views\training\training_window.py" line="138" />
         <source>Check environment</source>
         <translation>检测环境</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="133" />
+        <location filename="..\..\views\training\training_window.py" line="142" />
         <source>Not checked</source>
         <translation>未检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="153" />
+        <location filename="..\..\views\training\training_window.py" line="162" />
         <source>Import Config</source>
         <translation>导入配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="154" />
+        <location filename="..\..\views\training\training_window.py" line="163" />
         <source>Export Config</source>
         <translation>导出配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="158" />
+        <location filename="..\..\views\training\training_window.py" line="167" />
         <source>Start Training</source>
         <translation>开始训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="160" />
+        <location filename="..\..\views\training\training_window.py" line="169" />
         <source>Open the Train tab to start</source>
         <translation>请在“训练”页开始训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="161" />
+        <location filename="..\..\views\training\training_window.py" line="170" />
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="165" />
+        <location filename="..\..\views\training\training_window.py" line="174" />
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="283" />
+        <location filename="..\..\views\training\training_window.py" line="292" />
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="283" />
+        <location filename="..\..\views\training\training_window.py" line="292" />
         <source>Failed to export config</source>
         <translation>导出配置失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="301" />
+        <location filename="..\..\views\training\training_window.py" line="310" />
         <source>This config belongs to %1</source>
         <translation>该配置属于 %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="309" />
+        <location filename="..\..\views\training\training_window.py" line="318" />
         <source>Failed to import config</source>
         <translation>导入配置失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="328" />
+        <location filename="..\..\views\training\training_window.py" line="337" />
         <source>Select Python Executable</source>
         <translation>选择 Python 可执行文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="348" />
+        <location filename="..\..\views\training\training_window.py" line="357" />
         <source>Not available</source>
         <translation>不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="352" />
+        <location filename="..\..\views\training\training_window.py" line="361" />
         <source>Checking environment...</source>
         <translation>正在检测环境…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="366" />
+        <location filename="..\..\views\training\training_window.py" line="375" />
         <source>Environment ready: %1</source>
         <translation>环境可用：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="373" />
+        <location filename="..\..\views\training\training_window.py" line="382" />
         <source>Environment error: %1</source>
         <translation>环境异常：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="384" />
+        <location filename="..\..\views\training\training_window.py" line="393" />
         <source>Invalid Configuration</source>
         <translation>配置有误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="393" />
+        <location filename="..\..\views\training\training_window.py" line="402" />
         <source>Training Error</source>
         <translation>训练错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="399" />
+        <location filename="..\..\views\training\training_window.py" line="408" />
         <source>Stopping training...</source>
         <translation>正在停止训练...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="404" />
+        <location filename="..\..\views\training\training_window.py" line="413" />
         <source>Export</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="404" />
+        <location filename="..\..\views\training\training_window.py" line="413" />
         <source>Train a model before exporting</source>
         <translation>请先训练模型再导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="426" />
+        <location filename="..\..\views\training\training_window.py" line="439" />
         <source>Training</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="436" />
+        <location filename="..\..\views\training\training_window.py" line="451" />
         <source>Finished early at %1/%2</source>
         <translation>提前结束（%1/%2）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="441" />
+        <location filename="..\..\views\training\training_window.py" line="456" />
         <source>Completed</source>
         <translation>已完成</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="446" />
+        <location filename="..\..\views\training\training_window.py" line="461" />
         <source>Training finished: %1</source>
         <translation>训练结束：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="463" />
+        <location filename="..\..\views\training\training_window.py" line="480" />
         <source>Stopped at %1/%2</source>
         <translation>已停止（%1/%2）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="468" />
+        <location filename="..\..\views\training\training_window.py" line="485" />
         <source>Stopped</source>
         <translation>已停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="475" />
+        <location filename="..\..\views\training\training_window.py" line="492" />
         <source>Exported model: %1</source>
         <translation>已导出模型：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="483" />
+        <location filename="..\..\views\training\training_window.py" line="500" />
         <source>Apply Error</source>
         <translation>应用失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="498" />
+        <location filename="..\..\views\training\training_window.py" line="515" />
         <source>Failed to load the exported model</source>
         <translation>无法加载导出的模型</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="577" />
+        <source>Background Task Running</source>
+        <translation>后台任务正在运行</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="578" />
+        <source>A training or export task is still running. Stop it and exit?</source>
+        <translation>训练或导出任务仍在运行。是否停止任务并退出？</translation>
     </message>
 </context>
   <context>

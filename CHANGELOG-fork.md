@@ -609,6 +609,57 @@ RF-DETR 训练日志显示 `Epoch 10/10000`，但训练页 KPI 显示 `1450/1000
 
 - `test_charts.py` + `test_auto_training` + `test_i18n`：**225 passed / 2 failed**
   （既有基线）；图表 hover 通过 offscreen `grab()` 冒烟。
+### 13. T22：后台训练（关窗隐藏 + 任务栏窗口 + 状态栏 + 统一退出确认，2026-12-05）
+
+#### 13.1 设计选择
+
+对比三种做法：
+
+1. **保持 QDialog 子窗 + 关窗隐藏 + 菜单重开**：改动最小，但窗口始终浮在主窗之上，
+   切换主界面需要手动最小化，且子对话框通常没有任务栏按钮，容易“藏丢”。
+2. **独立任务栏顶层窗口**（`Qt.Window`，parent 仍保留用于生命周期）：窗口有任务栏
+   按钮，可最小化/还原、与主窗并列、可被主窗盖住，符合“训练是独立工作区”的定位；
+   代价是必须显式管理隐藏/重开/退出确认。
+3. **Dock 控件嵌入主窗**：省一个窗口，但训练是全屏配置+图表+日志，嵌入会挤压标注画布，
+   且与“训练/标注/评估模块分离”的定位冲突。
+
+采用 **方案 2**：训练窗口仍是 `TrainingWindow`（壳），但设为顶层窗口、`WA_DeleteOnClose=False`，
+关闭=隐藏；主窗状态栏显示训练进度并提供“停止训练”；菜单“训练 → 显示训练窗口”恢复；
+应用退出时统一弹窗确认。
+
+#### 13.2 实现
+
+- `TrainingWindow`：`setWindowFlag(Qt.Window)`、`WA_DeleteOnClose=False`；`closeEvent`
+  只在训练/导出进行中隐藏（不停止），空闲关闭也是隐藏（保留配置与日志），窗口由 host
+  持有并可重开。
+- 基类 `prepare_for_application_close()`：忙时弹“Background Task Running … Stop it and
+  exit?”，Yes 才 `stop_training(wait=True)`；RF-DETR 也走此逻辑（此前只有 YOLO 有）。
+- 新增 `state_changed(dict)` 信号：running（带 epoch/total）、completed（含 early）、
+  error、stopped；`_on_metrics` 在指标到达时更新。
+- 主窗 `label_widget`：新增 `attach_training_window()` 在状态栏放
+  “训练中 N/M + 进度条 + 停止训练”，点击文字恢复窗口；`show_training_window()` 供菜单
+  动作调用；`has_active_training()` 备用。
+- 菜单：`训练 → 显示训练窗口`（actions/menus）。
+- 两个训练入口创建窗口后都调用 `attach_training_window`。
+
+#### 13.3 行为与限制
+
+- 训练中关闭训练窗口 = 隐藏到后台，训练进程继续；从任务栏/菜单可恢复。
+- 应用退出：有训练/导出时弹确认；选 No 取消退出。
+- 允许多个训练窗口同时存在（按用户决定）；但**多会话的隔离尚未做**（设置文件、物化视图
+  目录、默认 run 目录仍按框架共享），并发跑同一数据集时仍需谨慎；T23 再实现会话管理器。
+
+#### 13.4 验证
+
+- `test_stop_stops_and_close_hides_without_stopping`：停止按钮传 `wait=False`，关窗不停止
+  且窗口隐藏；
+- `test_application_close_asks_then_stops_training`：No 时不停止并拒绝退出，Yes 时
+  `wait=True` 停止；
+- `test_training_window_is_modeless_and_reused` 适配 attach 钩子；
+- 全量 `test_auto_training + test_i18n + test_dataset_db + test_settings +
+  test_font_tokens`：**345 passed / 2 failed / 1 skipped**（既有基线）。
+- **未执行**：真实桌面任务栏/最小化/状态栏目视（需用户环境确认 Qt.Window 在 Windows
+  任务栏的行为）。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

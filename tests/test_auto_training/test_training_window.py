@@ -211,16 +211,45 @@ def test_start_passes_the_external_interpreter_and_saves_settings(
         host.close()
 
 
-def test_stop_and_close_stop_the_manager(app, tmp_path):
+def test_stop_stops_and_close_hides_without_stopping(app, tmp_path):
     controller = FakeController()
     host, window, _settings = _window(tmp_path, controller)
     try:
         window.on_start_clicked()
         window.on_stop_clicked()
-        passed_wait = controller.manager.stopped
-        assert passed_wait == [False]
+        assert controller.manager.stopped == [False]
+
+        window.show()
         window.close()
-        assert controller.manager.stopped[-1] is True
+        # T22: closing during training hides the window, the worker keeps going.
+        assert controller.manager.stopped == [False]
+        assert not window.isVisible()
+    finally:
+        host.close()
+
+
+def test_application_close_asks_then_stops_training(
+    app, tmp_path, monkeypatch
+):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        window.on_start_clicked()
+        monkeypatch.setattr(
+            shell_module.QMessageBox,
+            "question",
+            lambda *args, **kwargs: shell_module.QMessageBox.StandardButton.No,
+        )
+        assert window.prepare_for_application_close() is False
+        assert controller.manager.stopped == []
+
+        monkeypatch.setattr(
+            shell_module.QMessageBox,
+            "question",
+            lambda *args, **kwargs: shell_module.QMessageBox.StandardButton.Yes,
+        )
+        assert window.prepare_for_application_close() is True
+        assert controller.manager.stopped == [True]
     finally:
         host.close()
 

@@ -56,6 +56,9 @@ class SpecialWorkspaces:
                 self.host.training_dialog.destroyed.connect(
                     self.host.on_training_dialog_destroyed
                 )
+                self.host.attach_training_window(
+                    self.host.training_dialog
+                )
             self.host.training_dialog.showNormal()
             self.host.training_dialog.raise_()
             self.host.training_dialog.activateWindow()
@@ -71,6 +74,7 @@ class SpecialWorkspaces:
                 self.host.rfdetr_dialog.destroyed.connect(
                     self.host.on_rfdetr_dialog_destroyed
                 )
+                self.host.attach_training_window(self.host.rfdetr_dialog)
             self.host.rfdetr_dialog.showNormal()
             self.host.rfdetr_dialog.raise_()
             self.host.rfdetr_dialog.activateWindow()
