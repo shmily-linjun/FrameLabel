@@ -430,7 +430,15 @@ class TrainingWindow(QDialog):
 
     def _on_completed(self, data):
         self.best_weights = data.get("best_weights", "")
-        self.metrics_panel.set_status(self._tr("Completed"))
+        current, total, early = self.metrics_panel.finish_training()
+        if early:
+            self.metrics_panel.set_status(
+                self._tr("Finished early at %1/%2")
+                .replace("%1", str(current))
+                .replace("%2", str(total))
+            )
+        else:
+            self.metrics_panel.set_status(self._tr("Completed"))
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
         self.export_btn.setEnabled(bool(self.best_weights))
@@ -447,7 +455,17 @@ class TrainingWindow(QDialog):
         self.append_log(message)
 
     def _on_stopped(self):
-        self.metrics_panel.set_status(self._tr("Stopped"))
+        current, total, _early = self.metrics_panel.finish_training(
+            stopped=True
+        )
+        if total:
+            self.metrics_panel.set_status(
+                self._tr("Stopped at %1/%2")
+                .replace("%1", str(current))
+                .replace("%2", str(total))
+            )
+        else:
+            self.metrics_panel.set_status(self._tr("Stopped"))
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
 

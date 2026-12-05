@@ -13585,74 +13585,74 @@ You can download the models again in the new directory.</translation>
 </context><context>
     <name>TrainingMetricsPanel</name>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="78" />
+        <location filename="..\..\views\training\metrics_panel.py" line="79" />
         <source>Epoch</source>
         <translation>Epoch</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="114" />
-        <location filename="..\..\views\training\metrics_panel.py" line="79" />
+        <location filename="..\..\views\training\metrics_panel.py" line="115" />
+        <location filename="..\..\views\training\metrics_panel.py" line="80" />
         <source>Loss</source>
         <translation>Loss</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="80" />
+        <location filename="..\..\views\training\metrics_panel.py" line="81" />
         <source>Best mAP</source>
         <translation>Best mAP</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="81" />
+        <location filename="..\..\views\training\metrics_panel.py" line="82" />
         <source>Learning rate</source>
         <translation>Learning rate</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="82" />
+        <location filename="..\..\views\training\metrics_panel.py" line="83" />
         <source>Speed</source>
         <translation>Speed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="83" />
+        <location filename="..\..\views\training\metrics_panel.py" line="84" />
         <source>Elapsed</source>
         <translation>Elapsed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="101" />
+        <location filename="..\..\views\training\metrics_panel.py" line="102" />
         <source>Ready</source>
         <translation>Ready</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="120" />
-        <location filename="..\..\views\training\metrics_panel.py" line="115" />
+        <location filename="..\..\views\training\metrics_panel.py" line="121" />
+        <location filename="..\..\views\training\metrics_panel.py" line="116" />
         <source>No metrics yet</source>
         <translation>No metrics yet</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="119" />
+        <location filename="..\..\views\training\metrics_panel.py" line="120" />
         <source>mAP</source>
         <translation>mAP</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="127" />
+        <location filename="..\..\views\training\metrics_panel.py" line="128" />
         <source>Log</source>
         <translation>Log</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="130" />
+        <location filename="..\..\views\training\metrics_panel.py" line="131" />
         <source>All</source>
         <translation>All</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="131" />
+        <location filename="..\..\views\training\metrics_panel.py" line="132" />
         <source>Warnings and errors</source>
         <translation>Warnings and errors</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="132" />
+        <location filename="..\..\views\training\metrics_panel.py" line="133" />
         <source>Errors only</source>
         <translation>Errors only</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\metrics_panel.py" line="201" />
+        <location filename="..\..\views\training\metrics_panel.py" line="204" />
         <source>Latest error: %1</source>
         <translation>Latest error: %1</translation>
     </message>
@@ -15110,32 +15110,42 @@ Response preview:
         <translation>Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="433" />
+        <location filename="..\..\views\training\training_window.py" line="436" />
+        <source>Finished early at %1/%2</source>
+        <translation>Finished early at %1/%2</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="441" />
         <source>Completed</source>
         <translation>Completed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="438" />
+        <location filename="..\..\views\training\training_window.py" line="446" />
         <source>Training finished: %1</source>
         <translation>Training finished: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="450" />
+        <location filename="..\..\views\training\training_window.py" line="463" />
+        <source>Stopped at %1/%2</source>
+        <translation>Stopped at %1/%2</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="468" />
         <source>Stopped</source>
         <translation>Stopped</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="457" />
+        <location filename="..\..\views\training\training_window.py" line="475" />
         <source>Exported model: %1</source>
         <translation>Exported model: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="465" />
+        <location filename="..\..\views\training\training_window.py" line="483" />
         <source>Apply Error</source>
         <translation>Apply Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="480" />
+        <location filename="..\..\views\training\training_window.py" line="498" />
         <source>Failed to load the exported model</source>
         <translation>Failed to load the exported model</translation>
     </message>

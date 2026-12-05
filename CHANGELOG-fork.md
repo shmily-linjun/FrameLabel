@@ -549,6 +549,39 @@ RF-DETR 训练日志显示 `Epoch 10/10000`，但训练页 KPI 显示 `1450/1000
 
 - **T20 配置页分区标题/顺序统一**：值得做，但会同时改两个页面、大量文案与测试，单独一批。
 - **多格式导出选择器**：需要壳按框架能力提供格式列表并改两个控制器的导出参数，单独一批。
+### 11. 早停/手动停止时的进度条语义（2026-12-05）
+
+#### 11.1 问题
+
+进度条按“计划总轮次”设置上限。若触发早停或用户手动停止，轮次没有到总数，进度条会
+停在中间，看起来像“卡住/未完成”；若强行置 100%，又与真实训练轮次不符。
+
+#### 11.2 采用语义
+
+- **正常跑完**（current ≥ total）：进度条到 100%，状态“Completed/已完成”。
+- **早停**（训练自己提前结束）：进度条停在**真实 epoch**（例如 10/100），chunk 变警告
+  色，状态显示“提前结束（10/100）”，明确不是完成全部计划。
+- **用户手动停止**：同样停在真实 epoch，状态“已停止（10/100）”。
+- **无 total 信息**（既没有 `epochs` 参数、日志也没有 `Epoch N/M`）：保持当前值，不猜测
+  100%，状态仍显示 Completed/Stopped。
+
+#### 11.3 实现
+
+- `TrainingMetricsPanel.finish_training(stopped=False)`：冻结进度并返回
+  `(current, total, early)`；`_set_progress_style(warning)` 用主题 warning/primary 区分
+  早停与正常。
+- 壳 `_on_completed` / `_on_stopped` 调用它，并按 `early` 切换状态文案
+  （`Finished early at %1/%2`、`Stopped at %1/%2`）。
+- 开始新训练时 `clear()` 复位完成标志与进度条颜色。
+- YOLO 与 RF-DETR 共用：YOLO 的 total 来自 `epochs` 参数、current 来自 `results.csv`
+  最后一个 epoch；RF-DETR 的 total/current 来自日志 `Epoch N/M` 或 TB 指标。
+
+#### 11.4 验证
+
+- 新增 2 条面板用例：早停返回 `(10, 100, True)` 且进度条停在 10；完整训练到 100 时
+  `(100, 100, False)` 且进度条 100。
+- `test_auto_training + test_i18n + test_dataset_db + test_settings + test_font_tokens`
+  **344 passed / 2 failed / 1 skipped**（既有基线）。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

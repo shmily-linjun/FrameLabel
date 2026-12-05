@@ -59,6 +59,7 @@ class TrainingMetricsPanel(QWidget):
         self._dirty = False
         self._log_epoch = 0
         self._log_total = 0
+        self._finished = False
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setInterval(1000)
         self._refresh_timer.timeout.connect(self._refresh_if_dirty)
@@ -148,6 +149,8 @@ class TrainingMetricsPanel(QWidget):
         self._dirty = False
         self._log_epoch = 0
         self._log_total = 0
+        self._finished = False
+        self._set_progress_style(False)
         self.progress_bar.setValue(0)
         self.log_view.clear()
         self.error_label.setText("")
@@ -223,13 +226,43 @@ class TrainingMetricsPanel(QWidget):
             self._dirty = False
             self._refresh()
 
-    def _refresh(self):
-        aggregator = self.aggregator
-        current, total = aggregator.progress()
+    def _progress_values(self):
+        current, total = self.aggregator.progress()
         if self._log_epoch:
             current = max(current, self._log_epoch)
         if self._log_total:
             total = self._log_total
+        return current, total
+
+    def finish_training(self, stopped=False):
+        """Freeze the bar when the run ends without reaching the last epoch.
+
+        Returns `(current, total, early)`; the bar stays at the real epoch so
+        an early stop is visible, never a misleading 100%.
+        """
+
+        current, total = self._progress_values()
+        self._finished = True
+        if total:
+            self.progress_bar.setRange(0, total)
+            self.progress_bar.setValue(min(current, total))
+            early = current < total
+            self._set_progress_style(early)
+            return current, total, early
+        return current, total, False
+
+    def _set_progress_style(self, warning):
+        theme = get_theme()
+        color = theme["warning"] if warning else theme["primary"]
+        self.progress_bar.setStyleSheet(
+            "QProgressBar { border: none; background: transparent; }"
+            f"QProgressBar::chunk {{ background-color: {color}; "
+            "border-radius: 3px; }"
+        )
+
+    def _refresh(self):
+        aggregator = self.aggregator
+        current, total = self._progress_values()
         self._kpi_values["epoch"].setText(
             f"{current}/{total}" if total else str(current)
         )

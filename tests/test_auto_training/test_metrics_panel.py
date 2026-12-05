@@ -136,3 +136,34 @@ def test_progress_bar_uses_metrics_and_log_epoch(app):
         assert panel._kpi_values["loss"].text() == "2"
     finally:
         panel.close()
+
+
+def test_early_stop_keeps_the_real_epoch_instead_of_100_percent(app):
+    panel = _panel()
+    try:
+        panel.set_total_epochs(100)
+        panel.ingest(
+            {"event": "training_metrics", "epoch": 10, "metrics": {"loss": 1.0}}
+        )
+        current, total, early = panel.finish_training()
+
+        assert (current, total, early) == (10, 100, True)
+        assert panel.progress_bar.maximum() == 100
+        assert panel.progress_bar.value() == 10
+    finally:
+        panel.close()
+
+
+def test_full_run_finishes_at_100_percent(app):
+    panel = _panel()
+    try:
+        panel.set_total_epochs(100)
+        panel.ingest(
+            {"event": "training_metrics", "epoch": 100, "metrics": {"loss": 1.0}}
+        )
+        current, total, early = panel.finish_training()
+
+        assert (current, total, early) == (100, 100, False)
+        assert panel.progress_bar.value() == 100
+    finally:
+        panel.close()
