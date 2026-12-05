@@ -90,6 +90,38 @@ class ExportThread(QThread):
             self.finished.emit(False, str(e))
 
 
+def _warn_non_enabled_categories(self):
+    """Non-blocking hint about disabled categories that still own objects.
+
+    The class order is never filtered by status (fork.85), so the exported
+    class ids stay stable; the user only needs to know that those categories
+    still participate.
+    """
+
+    repository = getattr(self, "dataset_repository", None)
+    if repository is None:
+        return
+    try:
+        rows = repository.non_enabled_category_counts()
+    except Exception as error:  # noqa: BLE001 - must not block the export
+        logger.warning(f"Failed to read non-enabled categories: {error}")
+        return
+    if not isinstance(rows, (list, tuple)) or not rows:
+        return
+    message = self.tr(
+        "%d non-enabled categories still have objects; the export keeps "
+        "their class order."
+    ) % len(rows)
+    logger.warning(message)
+    popup = Popup(
+        message,
+        self,
+        msec=8000,
+        icon=new_icon_path("warning", "svg"),
+    )
+    popup.show_popup(self, position="center")
+
+
 def _check_filename_exist(self):
     if not self.may_continue():
         return False
@@ -103,6 +135,7 @@ def _check_filename_exist(self):
         popup.show_popup(self, position="center")
         return False
 
+    _warn_non_enabled_categories(self)
     return True
 
 

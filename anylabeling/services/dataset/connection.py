@@ -21,6 +21,7 @@ DATABASE_FILENAME = "xanylabeling.db"
 SCHEMA_DESCRIPTION = "初始 schema：8 表 3 视图（讨论稿 v0.13）"
 MIGRATION_DESCRIPTIONS = {
     2: "image_file.content_sha256：文件内容 SHA-256，用于精确去重",
+    3: "category.status/updated_by：类别启用状态（替代 in_class_list）",
 }
 MIGRATIONS = {
     2: (
@@ -28,6 +29,13 @@ MIGRATIONS = {
         "DEFAULT ''",
         "CREATE INDEX IF NOT EXISTS ix_image_file_sha ON image_file("
         "dataset_id, content_sha256) WHERE is_deleted = 0",
+    ),
+    3: (
+        "ALTER TABLE category ADD COLUMN status TEXT NOT NULL DEFAULT "
+        "'enabled' CHECK (status IN ('enabled', 'reserved', 'disabled'))",
+        "ALTER TABLE category ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''",
+        "UPDATE category SET status = 'disabled' WHERE in_class_list = 0",
+        "ALTER TABLE category DROP COLUMN in_class_list",
     ),
 }
 

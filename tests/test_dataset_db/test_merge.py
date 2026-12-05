@@ -253,3 +253,51 @@ def test_create_target_dataset_and_merge_into_it(tmp_path):
         assert len(repository.list_images()) == 1
     finally:
         database.close()
+
+
+def test_merge_keeps_the_source_category_status(tmp_path):
+    source_root = tmp_path / "source"
+    source_root.mkdir()
+    source_db, _source_path = _make_source(
+        source_root,
+        "Source",
+        [
+            {
+                "rel_path": "a.jpg",
+                "shapes": [
+                    {"label": "cat", "points": [[0, 0], [4, 4]]},
+                    {"label": "reserved_class", "points": [[1, 1], [5, 5]]},
+                ],
+            }
+        ],
+    )
+    source = DatasetDatabase.open(source_db)
+    try:
+        repository = DatasetRepository(source)
+        repository.set_category_status(["cat"], "disabled")
+        repository.set_category_status(["reserved_class"], "reserved")
+    finally:
+        source.close()
+
+    target_root = tmp_path / "target"
+    target_root.mkdir()
+    target_db, _target_path = _make_target(target_root, "Target")
+    target = DatasetDatabase.open(target_db)
+    try:
+        # A category that already exists in the target keeps the target status.
+        DatasetRepository(target).ensure_category("cat")
+        DatasetRepository(target).set_category_status(["cat"], "enabled")
+    finally:
+        target.close()
+
+    merge_datasets([source_db], target_db)
+
+    database = DatasetDatabase.open(target_db)
+    try:
+        statuses = {
+            row["name"]: row["status"]
+            for row in DatasetRepository(database).list_categories()
+        }
+        assert statuses == {"cat": "enabled", "reserved_class": "reserved"}
+    finally:
+        database.close()

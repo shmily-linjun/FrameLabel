@@ -24,12 +24,22 @@ from anylabeling.views.labeling.widgets.unique_label_qlist_widget import (
 class FakeCategoryRepository:
     """Minimal repository surface used by the "Classes" tab."""
 
-    def __init__(self, names):
+    def __init__(self, names, statuses=None):
         self.names = list(names)
+        self.statuses = dict(statuses or {})
+        self.status_calls = []
+        self.deleted = []
 
     def category_counts(self):
         return [
-            {"name": name, "object_count": 1}
+            {
+                "name": name,
+                "status": self.statuses.get(name, "enabled"),
+                "updated_by": "",
+                "updated_at": "",
+                "image_count": 1,
+                "object_count": 1,
+            }
             for name in self.names
         ]
 
@@ -39,6 +49,27 @@ class FakeCategoryRepository:
             return False
         self.names = names
         return True
+
+    def category_usage(self, name):
+        return {
+            "active_objects": 0,
+            "trashed_objects": 0,
+            "active_images": 0,
+            "trashed_images": 0,
+        }
+
+    def set_category_status(self, names, status, updated_by=""):
+        names = [name for name in names if name in self.names]
+        self.status_calls.append((list(names), status, updated_by))
+        for name in names:
+            self.statuses[name] = status
+        return len(names)
+
+    def delete_categories(self, names):
+        names = [name for name in names if name in self.names]
+        self.deleted.extend(names)
+        self.names = [name for name in self.names if name not in names]
+        return {"deleted": names, "blocked": []}
 
 
 class PanelHost(QtWidgets.QWidget):
@@ -156,7 +187,7 @@ class TestLabelManagerPanel(unittest.TestCase):
 
     def test_lock_only_updates_session_policy(self):
         before = [path.read_bytes() for path in self.paths]
-        lock = self.panel._checkbox(self.row_of("cat"), 3)
+        lock = self.panel._checkbox(self.row_of("cat"), self.panel.COL_LOCK)
         lock.setChecked(True)
         self.apply(start=1, end=1)
         self.assertEqual([path.read_bytes() for path in self.paths], before)
@@ -166,7 +197,7 @@ class TestLabelManagerPanel(unittest.TestCase):
 
     def test_explicit_unlock_does_not_rewrite_json(self):
         before = [path.read_bytes() for path in self.paths]
-        lock = self.panel._checkbox(self.row_of("cat"), 3)
+        lock = self.panel._checkbox(self.row_of("cat"), self.panel.COL_LOCK)
         lock.setChecked(True)
         lock.setChecked(False)
         self.apply(start=1, end=2)
@@ -189,7 +220,7 @@ class TestLabelManagerPanel(unittest.TestCase):
             self.assertEqual(self.labels_of(path), ["cat", "hound"])
 
     def test_delete_applies_only_inside_the_range(self):
-        delete = self.panel._checkbox(self.row_of("dog"), 1)
+        delete = self.panel._checkbox(self.row_of("dog"), self.panel.COL_DELETE)
         delete.setChecked(True)
         self.apply(start=1, end=1)
         self.assertEqual(self.labels_of(self.paths[0]), ["cat"])
@@ -223,8 +254,8 @@ class TestLabelManagerPanel(unittest.TestCase):
         self.panel.show()
         self.app.processEvents()
         row = self.row_of("cat")
-        checkbox = self.panel._checkbox(row, 1)
-        container = self.panel.table.cellWidget(row, 1)
+        checkbox = self.panel._checkbox(row, self.panel.COL_DELETE)
+        container = self.panel.table.cellWidget(row, self.panel.COL_DELETE)
         self.assertTrue(checkbox.icon().isNull())
         self.assertLessEqual(
             abs(
@@ -240,7 +271,7 @@ class TestLabelManagerPanel(unittest.TestCase):
     def test_selected_label_returns_current_category(self):
         self.panel.table.setCurrentCell(self.row_of("dog"), 0)
         self.assertEqual(self.panel.selected_label(), "dog")
-        self.panel._checkbox(self.row_of("dog"), 1).setChecked(True)
+        self.panel._checkbox(self.row_of("dog"), self.panel.COL_DELETE).setChecked(True)
         self.assertIsNone(self.panel.selected_label())
 
     def test_invalidate_rebuilds_after_new_label(self):
@@ -336,6 +367,113 @@ class TestLabelManagerPanel(unittest.TestCase):
             "dataset database",
             self.panel.move_up_button.toolTip(),
         )
+
+    # -- lifecycle status and batch actions (fork.85) ------------------
+    def use_repository(self, names, statuses=None):
+        repository = FakeCategoryRepository(names, statuses)
+        self.host.dataset_repository = repository
+        self.panel.invalidate()
+        self.panel.ensure_built()
+        return repository
+
+    def status_cells(self):
+        return [
+            self.panel.table.item(row, self.panel.COL_STATUS).text()
+            for row in range(self.panel.table.rowCount())
+        ]
+
+    def test_status_column_follows_the_repository_rows(self):
+        self.use_repository(["cat", "dog"], {"dog": "disabled"})
+
+        self.assertEqual(self.status_cells(), ["Enabled", "Disabled"])
+
+    def test_status_cells_use_the_status_colour(self):
+        self.use_repository(["cat", "dog"], {"dog": "disabled"})
+        from anylabeling.views.labeling.utils.label_status import (
+            status_color,
+        )
+
+        item = self.panel.table.item(self.row_of("dog"), self.panel.COL_STATUS)
+        self.assertEqual(
+            item.foreground().color().name().lower(),
+            status_color("disabled").lower(),
+        )
+
+    def test_batch_disable_writes_the_status_and_the_operator(self):
+        repository = self.use_repository(["cat", "dog"])
+        with patch.object(QtWidgets.QMessageBox, "information"):
+            self.panel._apply_status(["cat", "dog"], "disabled")
+
+        self.assertEqual(
+            repository.status_calls, [(["cat", "dog"], "disabled", "")]
+        )
+        self.assertEqual(repository.statuses, {"cat": "disabled", "dog": "disabled"})
+        self.assertEqual(self.status_cells(), ["Disabled", "Disabled"])
+
+    def test_reserved_status_is_rendered_and_not_annotatable(self):
+        self.use_repository(["cat"], {"cat": "reserved"})
+        self.panel.table.setCurrentCell(self.row_of("cat"), 0)
+
+        self.assertEqual(self.status_cells(), ["Reserved"])
+        self.assertIsNone(self.panel.selected_label())
+
+    def test_disable_warns_when_objects_still_use_the_category(self):
+        repository = self.use_repository(["cat"])
+        repository.category_usage = lambda name: {
+            "active_objects": 3,
+            "trashed_objects": 0,
+            "active_images": 2,
+            "trashed_images": 0,
+        }
+        with patch.object(
+            QtWidgets.QMessageBox, "information"
+        ) as information:
+            self.panel._apply_status(["cat"], "disabled")
+
+        information.assert_called_once()
+        message = information.call_args.args[2]
+        self.assertIn("still have objects", message)
+        self.assertIn("Disabling", message)
+
+    def test_batch_delete_refuses_categories_that_still_have_objects(self):
+        repository = self.use_repository(["cat", "dog"])
+        repository.category_usage = lambda name: {
+            "active_objects": 1,
+            "trashed_objects": 0,
+            "active_images": 1,
+            "trashed_images": 0,
+        }
+        with patch(
+            "anylabeling.views.labeling.widgets.label_manager.Popup"
+        ):
+            self.panel._delete_categories(["cat"])
+
+        self.assertEqual(repository.deleted, [])
+        self.assertEqual(self.row_labels(), ["cat", "dog"])
+
+    def test_batch_delete_removes_empty_categories_after_confirmation(self):
+        repository = self.use_repository(["cat", "dog"])
+        with patch.object(
+            QtWidgets.QMessageBox, "question",
+            return_value=QtWidgets.QMessageBox.StandardButton.Yes,
+        ), patch(
+            "anylabeling.views.labeling.widgets.label_manager.Popup"
+        ):
+            self.panel._delete_categories(["cat"])
+
+        self.assertEqual(repository.deleted, ["cat"])
+        self.assertEqual(self.row_labels(), ["dog"])
+
+    def test_batch_delete_cancelled_keeps_the_categories(self):
+        repository = self.use_repository(["cat"])
+        with patch.object(
+            QtWidgets.QMessageBox, "question",
+            return_value=QtWidgets.QMessageBox.StandardButton.No,
+        ):
+            self.panel._delete_categories(["cat"])
+
+        self.assertEqual(repository.deleted, [])
+        self.assertEqual(self.row_labels(), ["cat"])
 
 
 class TestLabelManagerLiveRefresh(unittest.TestCase):

@@ -6,6 +6,7 @@ from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.errors import (
     DatasetConflictError,
+    DatasetFormatError,
     DatasetNotFoundError,
 )
 from anylabeling.services.dataset.repository import DatasetRepository
@@ -255,9 +256,12 @@ def test_statistics_and_category_counts(dataset_tmp):
             {"path": "images/stats.png", "split": "val", "labels": ["bolt", "nut"]}
         ]
         counts = repository.category_counts()
-        assert counts == [
-            {"name": "bolt", "object_count": 1},
-            {"name": "nut", "object_count": 1},
+        assert [
+            (row["name"], row["object_count"], row["image_count"], row["status"])
+            for row in counts
+        ] == [
+            ("bolt", 1, 1, "enabled"),
+            ("nut", 1, 1, "enabled"),
         ]
     finally:
         database.close()
@@ -423,6 +427,125 @@ def test_empty_category_can_be_renamed_and_deleted(dataset_tmp):
             ImageAnnotation(shapes=[rectangle("used", "s1")]),
         )
         assert repository.delete_category("used") is False
+    finally:
+        database.close()
+
+
+def test_category_status_updates_and_records_the_operator(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        repository.ensure_category("bolt")
+        assert repository.list_categories()[0]["status"] == "enabled"
+        assert repository.list_categories()[0]["updated_by"] == ""
+
+        assert repository.set_category_status(
+            ["bolt"], "reserved", updated_by="张三"
+        ) == 1
+        row = repository.list_categories()[0]
+        assert row["status"] == "reserved"
+        assert row["updated_by"] == "张三"
+
+        assert repository.category_counts()[0]["status"] == "reserved"
+
+        # An unknown status is rejected and changes nothing.
+        with pytest.raises(DatasetFormatError):
+            repository.set_category_status(["bolt"], "bogus")
+        assert repository.list_categories()[0]["status"] == "reserved"
+
+        # A new category always starts enabled, and an existing category is
+        # not re-enabled by ensure_category (imports/saves call it too).
+        repository.ensure_category("nut")
+        assert repository.list_categories()[1]["status"] == "enabled"
+        repository.ensure_category("bolt")
+        assert repository.list_categories()[0]["status"] == "reserved"
+    finally:
+        database.close()
+
+
+def test_category_status_does_not_change_the_export_order(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        repository.ensure_category("bolt")
+        repository.ensure_category("nut")
+        repository.set_category_status(["bolt"], "disabled")
+        assert [
+            row["name"] for row in repository.category_counts()
+        ] == ["bolt", "nut"]
+        assert [
+            row["name"] for row in repository.non_enabled_category_counts()
+        ] == []
+    finally:
+        database.close()
+
+
+def test_non_enabled_category_counts_only_covers_used_active_images(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        first = repository.add_image("images/a.png")
+        second = repository.add_image("images/b.png")
+        repository.save_annotation(
+            first,
+            ImageAnnotation(
+                shapes=[rectangle("bolt", "s1"), rectangle("nut", "s2")]
+            ),
+        )
+        repository.save_annotation(
+            second, ImageAnnotation(shapes=[rectangle("nut", "s3")])
+        )
+        repository.set_category_status(["nut"], "disabled")
+
+        rows = repository.non_enabled_category_counts()
+        assert [
+            (row["name"], row["status"], row["image_count"], row["object_count"])
+            for row in rows
+        ] == [("nut", "disabled", 2, 2)]
+
+        # Trashing the only images that use the category removes it from the
+        # warning and from the active counters.
+        repository.delete_image(first)
+        repository.delete_image(second)
+        assert repository.non_enabled_category_counts() == []
+        usage = repository.category_usage("nut")
+        assert usage["active_objects"] == 0
+        assert usage["trashed_objects"] == 2
+    finally:
+        database.close()
+
+
+def test_delete_categories_blocks_used_and_reports_usage(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        image_id = repository.add_image("images/a.png")
+        repository.save_annotation(
+            image_id, ImageAnnotation(shapes=[rectangle("used", "s1")])
+        )
+        repository.ensure_category("empty")
+
+        result = repository.delete_categories(["used", "empty"])
+        assert result["deleted"] == ["empty"]
+        assert [row["name"] for row in result["blocked"]] == ["used"]
+        assert result["blocked"][0]["active_objects"] == 1
+        assert [
+            row["name"] for row in repository.category_counts()
+        ] == ["used"]
+    finally:
+        database.close()
+
+
+def test_delete_category_is_blocked_by_objects_in_the_recycle_bin(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        image_id = repository.add_image("images/trashed.png")
+        repository.save_annotation(
+            image_id, ImageAnnotation(shapes=[rectangle("bolt", "s1")])
+        )
+        repository.delete_image(image_id)
+
+        assert repository.category_object_count("bolt") == 0
+        assert repository.delete_category("bolt") is False
+        assert [
+            row["name"] for row in repository.category_counts()
+        ] == ["bolt"]
     finally:
         database.close()
 

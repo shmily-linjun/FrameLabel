@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import QColorDialog, QTableWidgetItem
 
 from ..logger import logger
 from ..utils.category_names import parse_category_names
+from ..utils.label_status import status_color
 from ..utils.qt import new_icon, new_icon_path
 from ..utils.style import (
     get_compact_ok_btn_style,
@@ -37,6 +38,12 @@ from ..utils.style import (
 )
 from .label_dialog import natural_sort_key
 from .popup import Popup
+from anylabeling.services.dataset.category_status import (
+    STATUS_DISABLED,
+    STATUS_ENABLED,
+    STATUS_RESERVED,
+    is_annotatable,
+)
 
 #: Translation context of this panel (its own, not ``LabelingWidget``).
 TRANSLATION_CONTEXT = "LabelManagerPanel"
@@ -91,11 +98,12 @@ class LabelManagerPanel(QtWidgets.QWidget):
     applied = QtCore.pyqtSignal()
 
     COL_LABEL = 0
-    COL_DELETE = 1
-    COL_VISIBLE = 2
-    COL_LOCK = 3
-    COL_COLOR = 4
-    COLUMN_COUNT = 5
+    COL_STATUS = 1
+    COL_DELETE = 2
+    COL_VISIBLE = 3
+    COL_LOCK = 4
+    COL_COLOR = 5
+    COLUMN_COUNT = 6
 
     def __init__(self, host, parent=None):
         super().__init__(parent)
@@ -108,6 +116,13 @@ class LabelManagerPanel(QtWidgets.QWidget):
         self._editing_enabled = False
         self._dirty = True
         self._built_for = None
+        self._status_by_label = {}
+        #: Persisted lifecycle status labels (fork.85).
+        self._status_text = {
+            STATUS_ENABLED: self._tr("Enabled"),
+            STATUS_RESERVED: self._tr("Reserved"),
+            STATUS_DISABLED: self._tr("Disabled"),
+        }
         # Coalesced live refresh: ``invalidate()`` only schedules a rebuild
         # when the "Classes" tab is the visible page, so a file load that
         # introduces many categories still rebuilds once.
@@ -146,7 +161,8 @@ class LabelManagerPanel(QtWidgets.QWidget):
         self.table.setHorizontalHeaderLabels(
             [
                 self._tr("Category"),
-                self._tr("Delete"),
+                self._tr("Status"),
+                self._tr("Delete Objects"),
                 self._tr("Visible"),
                 self._tr("Lock"),
                 self._tr("Color"),
@@ -160,7 +176,7 @@ class LabelManagerPanel(QtWidgets.QWidget):
             QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows
         )
         self.table.setSelectionMode(
-            QtWidgets.QAbstractItemView.SelectionMode.SingleSelection
+            QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection
         )
         self.table.verticalHeader().setDefaultSectionSize(28)
         self.table.setHorizontalScrollBarPolicy(
@@ -173,6 +189,7 @@ class LabelManagerPanel(QtWidgets.QWidget):
             self.COL_LABEL, QtWidgets.QHeaderView.ResizeMode.Stretch
         )
         for column in (
+            self.COL_STATUS,
             self.COL_DELETE,
             self.COL_VISIBLE,
             self.COL_LOCK,
@@ -386,13 +403,16 @@ class LabelManagerPanel(QtWidgets.QWidget):
         previous_label = self._selected_category()
         self._built_for = list(files)
         self._dirty = False
-        labels = self._collect_labels(files)
+        rows = self._collect_rows(files)
+        self._status_by_label = {
+            str(row["name"]): row.get("status") or None for row in rows
+        }
         self.table.blockSignals(True)
         try:
             self.table.setRowCount(0)
-            self.table.setRowCount(len(labels))
-            for row, label in enumerate(labels):
-                self._fill_row(row, label)
+            self.table.setRowCount(len(rows))
+            for row, data in enumerate(rows):
+                self._fill_row(row, data)
         finally:
             self.table.blockSignals(False)
         total = max(1, len(files))
@@ -414,11 +434,11 @@ class LabelManagerPanel(QtWidgets.QWidget):
             self._select_category(previous_label)
         self.table.setEnabled(self._editing_enabled)
         self.range_button.setEnabled(
-            self._editing_enabled and bool(labels)
+            self._editing_enabled and bool(rows)
         )
         self._update_reorder_buttons()
         # Whatever changed the categories (rename, delete, batch import,
-        # reorder), the object-edit dialog has to list the same set.
+        # reorder, status), the object-edit dialog has to list the same set.
         sync_categories = getattr(
             self.host, "refresh_label_dialog_categories", None
         )
@@ -445,17 +465,32 @@ class LabelManagerPanel(QtWidgets.QWidget):
                 self.table.setCurrentCell(row, self.COL_LABEL)
                 return
 
-    def _collect_labels(self, files):
+    def _collect_rows(self, files):
+        """Category rows for the table: name, status and counters.
+
+        In database mode ``category_counts()`` is authoritative and already
+        ordered by ``sort_index``; zero-object categories are kept because
+        batch import declares classes that have no objects yet and the export
+        order must include them.  JSON folders have no persisted status, so
+        the status is ``None`` there (the cell shows a dash).
+        """
+
         repository = getattr(self.host, "dataset_repository", None)
         if repository is not None:
-            # The database is authoritative and already ordered by
-            # ``category.sort_index``.  Keep zero-object categories too:
-            # batch import declares classes that have no objects yet, and the
-            # export order must include them.
-            return [
-                row["name"]
-                for row in repository.category_counts()
-            ]
+            return [dict(row) for row in repository.category_counts()]
+        return [
+            {
+                "name": label,
+                "status": None,
+                "updated_by": "",
+                "updated_at": "",
+                "image_count": None,
+                "object_count": None,
+            }
+            for label in self._scan_labels(files)
+        ]
+
+    def _scan_labels(self, files):
         labels = set()
         for image_file in files:
             label_file = self._label_file_for(image_file)
@@ -483,12 +518,47 @@ class LabelManagerPanel(QtWidgets.QWidget):
                     labels.add(label)
         return sorted(labels, key=natural_sort_key)
 
-    def _fill_row(self, row, label):
+    def _status_tooltip(self, data):
+        status = data.get("status")
+        if not status:
+            return self._tr(
+                "Status is only available for dataset folders"
+            )
+        updated_by = data.get("updated_by") or ""
+        updated_at = data.get("updated_at") or ""
+        if updated_by and updated_at:
+            return self._tr("Last changed by %s at %s") % (
+                updated_by,
+                updated_at,
+            )
+        if updated_at:
+            return self._tr("Last changed at %s") % updated_at
+        return self._status_text.get(status, str(status))
+
+    def _fill_row(self, row, data):
+        label = str(data.get("name") or "")
+        if not label:
+            return
         info = self._label_info(label)
         item = QTableWidgetItem(label)
         item.setData(QtCore.Qt.ItemDataRole.UserRole, label)
         item.setToolTip(self._tr("Double-click to rename the category"))
         self.table.setItem(row, self.COL_LABEL, item)
+
+        status = data.get("status") or None
+        status_item = QTableWidgetItem(
+            self._status_text.get(status, str(status)) if status else "—"
+        )
+        status_item.setFlags(
+            QtCore.Qt.ItemFlag.ItemIsEnabled
+            | QtCore.Qt.ItemFlag.ItemIsSelectable
+        )
+        if status:
+            status_item.setForeground(
+                QtGui.QColor(status_color(status))
+            )
+        status_item.setToolTip(self._status_tooltip(data))
+        self.table.setItem(row, self.COL_STATUS, status_item)
 
         delete_checkbox = QtWidgets.QCheckBox()
         delete_checkbox.setChecked(bool(info.get("delete")))
@@ -660,6 +730,9 @@ class LabelManagerPanel(QtWidgets.QWidget):
         checkbox = self._checkbox(row, self.COL_DELETE)
         if checkbox is not None and checkbox.isChecked():
             return None
+        status = self._status_by_label.get(item.text().strip())
+        if status and not is_annotatable(status):
+            return None
         return item.text().strip()
 
     def _change_color(self, row, button):
@@ -696,13 +769,205 @@ class LabelManagerPanel(QtWidgets.QWidget):
                 if checkbox is not None:
                     checkbox.setChecked(checked)
             return
+
+        copy_action = None
         if column == self.COL_LABEL and row >= 0:
             copy_action = menu.addAction(self._tr("Copy Category"))
-            chosen = menu.exec(self.table.viewport().mapToGlobal(pos))
-            if chosen is copy_action:
-                item = self.table.item(row, self.COL_LABEL)
-                if item is not None:
-                    QtWidgets.QApplication.clipboard().setText(item.text())
+        names = self._context_names(row)
+        can_edit = bool(
+            names
+            and self._editing_enabled
+            and getattr(self.host, "dataset_repository", None) is not None
+        )
+        status_actions = {}
+        delete_action = None
+        if can_edit:
+            if copy_action is not None:
+                menu.addSeparator()
+            status_actions = {
+                menu.addAction(self._tr("Batch Enable")): STATUS_ENABLED,
+                menu.addAction(self._tr("Batch Reserve")): STATUS_RESERVED,
+                menu.addAction(self._tr("Batch Disable")): STATUS_DISABLED,
+            }
+            menu.addSeparator()
+            delete_action = menu.addAction(self._tr("Batch Delete…"))
+
+        chosen = menu.exec(self.table.viewport().mapToGlobal(pos))
+        if chosen is None:
+            return
+        if chosen is copy_action:
+            item = self.table.item(row, self.COL_LABEL)
+            if item is not None:
+                QtWidgets.QApplication.clipboard().setText(item.text())
+            return
+        if chosen in status_actions:
+            self._apply_status(names, status_actions[chosen])
+            return
+        if delete_action is not None and chosen is delete_action:
+            self._delete_categories(names)
+
+    # ------------------------------------------------------------------
+    # Category status / deletion (fork.85)
+    # ------------------------------------------------------------------
+    def _name_at(self, row):
+        if row < 0:
+            return None
+        item = self.table.item(row, self.COL_LABEL)
+        if item is None:
+            return None
+        name = item.data(QtCore.Qt.ItemDataRole.UserRole)
+        return name if isinstance(name, str) else None
+
+    def _selected_names(self):
+        rows = sorted(
+            {index.row() for index in self.table.selectedIndexes()}
+        )
+        names = []
+        for row in rows:
+            name = self._name_at(row)
+            if name and name not in names:
+                names.append(name)
+        return names
+
+    def _context_names(self, row):
+        """Rows the context menu acts on: the selection, else the clicked row."""
+
+        clicked = self._name_at(row)
+        selected = self._selected_names()
+        if clicked is not None and (not selected or clicked in selected):
+            return selected or [clicked]
+        if clicked is not None:
+            # Right-click on a row outside the selection acts on that row only.
+            return [clicked]
+        return selected
+
+    def _operator_name(self):
+        service = getattr(self.host, "operator_service", None)
+        session = getattr(service, "session", None)
+        if session is None or not getattr(session, "is_logged_in", False):
+            return ""
+        return session.operator_name or ""
+
+    def _apply_status(self, names, status):
+        if not names or not self._editing_enabled:
+            return
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            self._error(
+                self._tr(
+                    "Category status is only available for dataset folders."
+                )
+            )
+            return
+        if status == STATUS_DISABLED:
+            affected = []
+            for name in names:
+                usage = repository.category_usage(name)
+                if usage["active_objects"]:
+                    affected.append(name)
+            if affected:
+                QtWidgets.QMessageBox.information(
+                    self,
+                    self._tr("Disable Categories"),
+                    self._tr(
+                        "%d categories still have objects. Disabling only "
+                        "marks the status; the objects, statistics, exports "
+                        "and training are unchanged."
+                    )
+                    % len(affected),
+                )
+        try:
+            changed = repository.set_category_status(
+                names, status, updated_by=self._operator_name()
+            )
+        except Exception as error:  # noqa: BLE001 - surfaced as a popup
+            logger.error(f"Failed to update category status: {error}")
+            self._error(
+                self._tr("Failed to update the category status.")
+            )
+            return
+        if changed <= 0:
+            self._error(self._tr("No category status was changed."))
+            return
+        self.invalidate()
+        self.rebuild()
+        self._select_category(names[0])
+        report = getattr(self.host, "status", None)
+        if report is not None:
+            report(
+                self._tr("Updated the status of %d categories.") % changed
+            )
+
+    def _delete_categories(self, names):
+        if not names or not self._editing_enabled:
+            return
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            self._error(
+                self._tr(
+                    "Deleting categories is only available for dataset "
+                    "folders."
+                )
+            )
+            return
+        blocked = []
+        for name in names:
+            usage = repository.category_usage(name)
+            if usage["active_objects"] or usage["trashed_objects"]:
+                blocked.append((name, usage))
+        if blocked:
+            details = "\n".join(
+                self._tr(
+                    "%s: %d active objects, %d objects in the recycle bin"
+                )
+                % (
+                    name,
+                    usage["active_objects"],
+                    usage["trashed_objects"],
+                )
+                for name, usage in blocked
+            )
+            self._error(
+                self._tr(
+                    "Categories that still have objects cannot be deleted.\n"
+                    "Disable them instead.\n\n%s"
+                )
+                % details
+            )
+            return
+        answer = QtWidgets.QMessageBox.question(
+            self,
+            self._tr("Delete Categories"),
+            self._tr(
+                "Delete %d categories? Their rows are removed from the "
+                "dataset vocabulary; this cannot be undone in the interface."
+            )
+            % len(names),
+            QtWidgets.QMessageBox.StandardButton.Yes
+            | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = repository.delete_categories(names)
+        except Exception as error:  # noqa: BLE001 - surfaced as a popup
+            logger.error(f"Failed to delete categories: {error}")
+            self._error(self._tr("Failed to delete the categories."))
+            return
+        self.invalidate()
+        self.rebuild()
+        if result["blocked"]:
+            self._error(
+                self._tr(
+                    "Some categories were not deleted because they still "
+                    "have objects."
+                )
+            )
+            return
+        self._success(
+            self._tr("Deleted %d categories.") % len(result["deleted"])
+        )
 
     # ------------------------------------------------------------------
     # Apply

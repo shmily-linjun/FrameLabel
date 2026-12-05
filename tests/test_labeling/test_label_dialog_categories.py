@@ -17,11 +17,15 @@ from anylabeling.views.labeling.label_categories import (
 
 
 class FakeItem:
-    def __init__(self, text):
+    def __init__(self, text, status=None):
         self._text = text
+        self._status = status
 
     def text(self):
         return self._text
+
+    def data(self, role=None):
+        return self._status
 
 
 class FakeList:
@@ -38,6 +42,9 @@ class FakeList:
 
     def item(self, row):
         return self._items[row]
+
+    def add(self, item):
+        self._items.append(item)
 
     def clear(self):
         self._items = []
@@ -73,14 +80,23 @@ class FakeDialog:
         self._sort_labels = sort_labels
         self.sort_calls = 0
 
+    def add_category_item(self, name, status=None):
+        item = FakeItem(name, status)
+        self.label_list.add(item)
+        return item
+
     def sort_labels(self):
         self.sort_calls += 1
-        texts = sorted(
-            self.label_list.item(row).text()
+        pairs = sorted(
+            (
+                self.label_list.item(row).text(),
+                self.label_list.item(row).data(),
+            )
             for row in range(self.label_list.count())
         )
         self.label_list.clear()
-        self.label_list.addItems(texts)
+        for name, status in pairs:
+            self.label_list.add(FakeItem(name, status))
 
 
 class FakeRepository:
@@ -132,6 +148,42 @@ def test_apply_categories_is_a_no_op_for_the_same_list_or_no_names():
     assert apply_categories(dialog, None) is False
     assert apply_categories(dialog, ["", "  "]) is False
     assert labels_of(dialog) == ["a", "b"]
+
+
+def test_apply_categories_carries_the_lifecycle_status():
+    dialog = FakeDialog(["old"])
+
+    changed = apply_categories(
+        dialog,
+        [
+            {"name": "all_defect", "status": "enabled"},
+            {"name": "reserved_class", "status": "reserved"},
+            {"name": "old", "status": "disabled"},
+        ],
+    )
+
+    assert changed is True
+    assert [
+        (dialog.label_list.item(row).text(), dialog.label_list.item(row).data())
+        for row in range(dialog.label_list.count())
+    ] == [
+        ("all_defect", "enabled"),
+        ("reserved_class", "reserved"),
+        ("old", "disabled"),
+    ]
+
+
+def test_apply_categories_rebuilds_when_only_a_status_changes():
+    dialog = FakeDialog()
+    dialog.add_category_item("cat", "enabled")
+
+    assert apply_categories(
+        dialog, [{"name": "cat", "status": "enabled"}]
+    ) is False
+    assert apply_categories(
+        dialog, [{"name": "cat", "status": "disabled"}]
+    ) is True
+    assert dialog.label_list.item(0).data() == "disabled"
 
 
 def test_apply_categories_drops_blank_names():

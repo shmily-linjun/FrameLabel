@@ -18,6 +18,7 @@ from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.widgets.popup import Popup
 from anylabeling.views.labeling.widgets.panel import RoundedPanel
+from anylabeling.views.labeling.utils.label_status import LABEL_STATUS_ROLE
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import (
     get_cancel_btn_style,
@@ -29,9 +30,34 @@ from anylabeling.views.labeling.utils.style import (
     get_spinbox_style,
 )
 from anylabeling.views.labeling.utils.theme import get_theme
+from anylabeling.services.dataset.category_status import (
+    STATUS_DISABLED,
+    STATUS_ENABLED,
+    STATUS_RESERVED,
+    is_annotatable,
+    normalize_status,
+)
+from .label_status_delegate import LabelStatusDelegate
 
 # TODO(unknown):
 # - Calculate optimal position so as not to go out of screen area.
+
+
+class AnnotatableProxyModel(QtCore.QSortFilterProxyModel):
+    """Hide non-enabled categories from the class completion (fork.85).
+
+    The list widget keeps showing them (greyed) so the annotator can see the
+    vocabulary, but the completions must never insert a category that cannot
+    be assigned to a new object.
+    """
+
+    def filterAcceptsRow(self, source_row, source_parent):
+        model = self.sourceModel()
+        if model is None:
+            return True
+        index = model.index(source_row, 0, source_parent)
+        status = index.data(LABEL_STATUS_ROLE)
+        return not status or is_annotatable(status)
 
 
 def natural_sort_key(s):
@@ -963,6 +989,17 @@ class LabelDialog(QtWidgets.QDialog):
         # label_list
         self.label_list = QtWidgets.QListWidget()
         self.label_list.setObjectName("labelChoices")
+        # fork.85: the status column is painted by a delegate; the item text
+        # stays the class name (completion, findItems and upload rely on it).
+        self._status_labels = {
+            STATUS_ENABLED: self.tr("Enabled"),
+            STATUS_RESERVED: self.tr("Reserved"),
+            STATUS_DISABLED: self.tr("Disabled"),
+        }
+        self.label_delegate = LabelStatusDelegate(
+            self._status_labels, self.label_list
+        )
+        self.label_list.setItemDelegate(self.label_delegate)
         if self._fit_to_content["row"]:
             self.label_list.setHorizontalScrollBarPolicy(
                 QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
@@ -999,7 +1036,14 @@ class LabelDialog(QtWidgets.QDialog):
         layout.addItem(self.flags_layout)
         self.edit.textChanged.connect(self.update_flags)
         self.setLayout(layout)
-        # completion
+        # completion (non-enabled categories are filtered out of the model)
+        self._completion_model = AnnotatableProxyModel(self)
+        self._completion_model.setSourceModel(self.label_list.model())
+        model = self.label_list.model()
+        model.rowsInserted.connect(self._refresh_completion_filter)
+        model.rowsRemoved.connect(self._refresh_completion_filter)
+        model.modelReset.connect(self._refresh_completion_filter)
+        model.dataChanged.connect(self._refresh_completion_filter)
         completer = QtWidgets.QCompleter()
         if completion == "startswith":
             completer.setCompletionMode(
@@ -1014,11 +1058,59 @@ class LabelDialog(QtWidgets.QDialog):
             completer.setFilterMode(QtCore.Qt.MatchFlag.MatchContains)
         else:
             raise ValueError(f"Unsupported completion: {completion}")
-        completer.setModel(self.label_list.model())
+        completer.setModel(self._completion_model)
         self.edit.setCompleter(completer)
         # Save last label
         self._last_label = ""
         self._last_gid = None
+        #: Category the dialog opened with; a disabled category may be kept
+        #: for an existing object, but never assigned to a different one.
+        self._initial_label = ""
+
+    def _refresh_completion_filter(self, *_args):
+        self._completion_model.invalidateFilter()
+
+    def _completion_row_for(self, text):
+        """Row of ``text`` in the filtered completion model (-1 if absent)."""
+
+        model = self._completion_model
+        for row in range(model.rowCount()):
+            if model.index(row, 0).data() == text:
+                return row
+        return -1
+
+    def _status_of(self, label):
+        """Status stored on the item whose text is exactly ``label``."""
+
+        for row in range(self.label_list.count()):
+            item = self.label_list.item(row)
+            if item.text() == label:
+                return normalize_status(item.data(LABEL_STATUS_ROLE))
+        return None
+
+    def add_category_item(self, name, status=None):
+        """Append one category item, disabling it when not annotatable."""
+
+        item = QtWidgets.QListWidgetItem(name)
+        if status:
+            item.setData(LABEL_STATUS_ROLE, str(status))
+            if not is_annotatable(status):
+                item.setFlags(
+                    item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEnabled
+                )
+                hint = (
+                    self.tr(
+                        "Reserved category: visible, but not available for "
+                        "annotation"
+                    )
+                    if normalize_status(status) == STATUS_RESERVED
+                    else self.tr(
+                        "Disabled category: not available for annotation"
+                    )
+                )
+                item.setToolTip(hint)
+        self.label_list.addItem(item)
+        return item
 
     def add_linking_pair(self):
         linking_text = self.linking_input.text()
@@ -1091,13 +1183,26 @@ class LabelDialog(QtWidgets.QDialog):
         return self._last_gid
 
     def sort_labels(self):
-        items = []
-        for index in range(self.label_list.count()):
-            items.append(self.label_list.item(index).text())
+        """Sort the items by name, keeping their status data and flags.
 
-        items.sort(key=natural_sort_key)
-        self.label_list.clear()
-        self.label_list.addItems(items)
+        Rebuilding the list with ``addItems`` used to throw away everything
+        stored on the items; the status (fork.85) would disappear on every
+        sort, so the items are moved instead of recreated.
+        """
+
+        items = [
+            self.label_list.item(index)
+            for index in range(self.label_list.count())
+        ]
+        items.sort(key=lambda item: natural_sort_key(item.text()))
+        self.label_list.blockSignals(True)
+        try:
+            for item in items:
+                self.label_list.takeItem(self.label_list.row(item))
+            for index, item in enumerate(items):
+                self.label_list.insertItem(index, item)
+        finally:
+            self.label_list.blockSignals(False)
 
     def set_dataset_labels(self, labels):
         """Replace the class list with the dataset categories (DB mode).
@@ -1117,7 +1222,7 @@ class LabelDialog(QtWidgets.QDialog):
             self._last_label = label
         if self.label_list.findItems(label, QtCore.Qt.MatchFlag.MatchExactly):
             return
-        self.label_list.addItem(label)
+        self.add_category_item(label)
         if self._sort_labels:
             self.sort_labels()
         items = self.label_list.findItems(
@@ -1145,6 +1250,11 @@ class LabelDialog(QtWidgets.QDialog):
 
     def label_selected(self, item):
         if item is not None:
+            status = item.data(LABEL_STATUS_ROLE)
+            if status and not is_annotatable(status):
+                # A disabled item must never overwrite the class field; the
+                # existing object may still keep its own disabled category.
+                return
             self.edit.setText(item.text())
         else:
             # Clear the edit field if no item is selected
@@ -1166,8 +1276,31 @@ class LabelDialog(QtWidgets.QDialog):
             text = text.strip()
         else:
             text = text.trimmed()
+        if text and self._status_blocked(text):
+            return
         if text:
             self.accept()
+
+    def _status_blocked(self, text):
+        """Tell the user when a non-enabled category cannot be assigned.
+
+        Keeping the category the dialog was opened with is allowed: an object
+        that already uses a disabled class may still be re-saved (fork.85).
+        """
+
+        status = self._status_of(text)
+        if status is None or is_annotatable(status) or text == self._initial_label:
+            return False
+        QtWidgets.QMessageBox.warning(
+            self,
+            self.tr("Category Not Available"),
+            self.tr(
+                'The category "%s" is not enabled. '
+                "Choose an enabled category."
+            )
+            % text,
+        )
+        return True
 
     def label_double_clicked(self, _):
         self.validate()
@@ -1260,6 +1393,7 @@ class LabelDialog(QtWidgets.QDialog):
         difficult=False,
         kie_linking=None,
         review_status="pending",
+        allow_disabled=False,
     ):
         self.review_buttons.get(
             review_status, self.review_buttons["pending"]
@@ -1293,6 +1427,9 @@ class LabelDialog(QtWidgets.QDialog):
             self.edit_difficult.setChecked(False)
         self.edit.setText(text)
         self.edit.setSelection(0, len(text))
+        # Only an *edit* may keep a category that is no longer enabled; a new
+        # object must pick an enabled one (fork.85).
+        self._initial_label = text if allow_disabled else ""
         if group_id is None:
             self.edit_group_id.clear()
         else:
@@ -1305,8 +1442,10 @@ class LabelDialog(QtWidgets.QDialog):
             if len(items) != 1:
                 logger.warning(f"Label list has duplicate '{text}'")
             self.label_list.setCurrentItem(items[0])
-            row = self.label_list.row(items[0])
-            self.edit.completer().setCurrentRow(row)
+            completer = self.edit.completer()
+            row = self._completion_row_for(text)
+            if completer is not None and row >= 0:
+                completer.setCurrentRow(row)
         self.edit.setFocus(QtCore.Qt.FocusReason.PopupFocusReason)
 
         if move:

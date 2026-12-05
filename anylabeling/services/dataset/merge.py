@@ -164,14 +164,21 @@ def _read_source(db_path: str) -> _SourceData:
         repository = DatasetRepository(database)
         dataset = repository.dataset()
         root = dataset["root_path"] or str(Path(path).parent)
+        # A source database may predate the status column (schema v2); the
+        # merge must still work, so only read the column when it exists.
+        category_columns = "id, name, color, sort_index, is_deleted"
+        if database.has_column("category", "status"):
+            category_columns += ", status"
         categories = {
             int(row["id"]): dict(row)
             for row in database.query(
-                "SELECT id, name, color, sort_index, is_deleted FROM category "
+                f"SELECT {category_columns} FROM category "
                 "WHERE dataset_id = ?",
                 (repository.dataset_id,),
             )
         }
+        for category in categories.values():
+            category.setdefault("status", "enabled")
         images = [
             dict(row)
             for row in database.query(
@@ -795,6 +802,12 @@ def _prepare_target_categories(
                 target_names[key] = repository.ensure_category(
                     requested, category.get("color")
                 )
+                # A newly created target category keeps the source lifecycle
+                # status; an existing same-name target keeps its own status
+                # (the target is authoritative for its vocabulary).
+                status = category.get("status") or "enabled"
+                if status != "enabled":
+                    repository.set_category_status([requested], status)
             mapping[(source.name, category["name"].casefold())] = target_names[key]
     return mapping
 

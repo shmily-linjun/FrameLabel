@@ -274,7 +274,14 @@ def test_right_sidebar_widgets_are_translated():
                 panel.table.horizontalHeaderItem(index).text()
                 for index in range(panel.table.columnCount())
             ]
-            assert panel_headers == ["类别", "删除", "可见", "锁定", "颜色"]
+            assert panel_headers == [
+                "类别",
+                "状态",
+                "删除对象",
+                "可见",
+                "锁定",
+                "颜色",
+            ]
         finally:
             panel.deleteLater()
 

@@ -183,7 +183,12 @@ def snapshot_from_repository(repository) -> DatasetSnapshot:
     """Build the dialog snapshot of a dataset database."""
 
     root = dataset_root(repository)
-    names = [row["name"] for row in repository.category_counts()]
+    category_rows = repository.category_counts()
+    names = [row["name"] for row in category_rows]
+    status_by_name = {
+        str(row["name"]): str(row.get("status") or "enabled")
+        for row in category_rows
+    }
     per_split = repository.category_split_counts()
     split_images: dict = {}
     split_objects: dict = {}
@@ -203,6 +208,7 @@ def snapshot_from_repository(repository) -> DatasetSnapshot:
             object_count=sum(split_objects.get(str(name), {}).values()),
             split_images=dict(split_images.get(str(name), {})),
             split_objects=dict(split_objects.get(str(name), {})),
+            status=status_by_name.get(str(name), "enabled"),
         )
         for name in names
     )

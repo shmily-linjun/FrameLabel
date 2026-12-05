@@ -6,7 +6,42 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
-## 4.3.2+fork.84 — 2026-12-04
+## 4.3.2+fork.85 — 2026-12-05
+
+### 1. 类别生命周期状态（启用 / 预留 / 未启用）
+
+#### 1.1 背景与原因
+
+“类别”页只能改名/删除对象/排序，无法表达“这个缺陷类还没开放标注”“这个类已经停用”。现场希望标注员不要选到未启用的缺陷类，同时不强制改动历史对象；数据库设计讨论稿里预留的 `in_class_list`（0/1）从未有 UI 与消费方，正好在这个批次用三态状态取代。用户 2026-12-05 确认：新分配禁止选中、停用不替用户改数据、状态不影响导出/训练类别顺序、批量删除遇到有对象的类别拒绝并引导停用、合并保留源状态、只记录最近一次操作者。
+
+#### 1.2 实现
+
+- **schema v3**：`category` 增加 `status TEXT NOT NULL DEFAULT 'enabled' CHECK (status IN ('enabled','reserved','disabled'))` 与 `updated_by TEXT NOT NULL DEFAULT ''`，删除 `in_class_list`；`connection.py` 的 `MIGRATIONS[3]` 把旧库 `in_class_list=0` 映射为 `disabled`、`1` 映射为 `enabled`，列总数 87 → 88。`services/dataset/category_status.py` 提供三态常量、`normalize_status()`、`is_annotatable()`。
+- **`DatasetRepository`**：`category_counts()` 带 `status`/`updated_by`/`updated_at`/`image_count`，计数只统计活跃图片（不再把回收站对象算作“该类别仍在使用”）；新增 `category_usage()`、`set_category_status()`（批量、事务、写 `updated_by`）、`delete_categories()`（拒绝任何仍有对象含回收站的类别并返回 `blocked` 明细）、`non_enabled_category_counts()`；`ensure_category()` 不再改动已有类别的状态；`delete_category()` 对回收站对象同样拒绝。
+- **“类别”页**（`LabelManagerPanel`）：新增 `Status` 列（启用绿/预留黄/未启用红，tooltip 显示最近操作者与时间），表格改为多选；右键菜单提供 `批量启用 / 批量设为预留 / 批量停用 / 批量删除…`，状态立即写库并刷新对象编辑对话框；停用前提示仍有对象的类别数量；`Delete Objects` 列保留为“删除范围内该类对象”。
+- **对象编辑对话框**（`LabelDialog`）：新增 `LabelStatusDelegate`（QStyledItemDelegate 绘制名称 + 右侧状态列，不改变 item 文本）；`reserved`/`disabled` 项摘掉 `ItemIsEnabled` 并置灰，`AnnotatableProxyModel` 把它们从补全模型过滤；`validate()` 对新对象拒绝非启用类别，`pop_up(allow_disabled=True)` 仅在编辑已有对象时保留原类别；`sort_labels()` 改为移动 item，避免排序丢失状态。`label_categories` 的同步逻辑按 `(名称, 状态)` 判变更，经 `LabelDialog.add_category_item()` 设置数据/flags/tooltip。
+- **导出/训练提示**：导出预检（`export.py::_check_filename_exist`）在存在“非启用类别仍有对象”时用非阻断 `Popup` 提示；训练“数据”页新增常驻警示行（`DatasetPanel.describe_status_warning()`），说明这些类别仍按原顺序参与训练。
+- **合并**：`merge._read_source()` 读取源 `status`（旧库无该列时按 `enabled`），新建的目标类别沿用源状态，同名已存在类别保留目标状态。
+
+#### 1.3 涉及模块与文件
+
+- `anylabeling/services/dataset/{schema.py,connection.py,repository.py,category_status.py,merge.py}`
+- `anylabeling/services/training/dataset/{contract.py,readers/database.py}`（`CategoryRow.status`）
+- `anylabeling/views/labeling/label_categories.py`、`views/labeling/widgets/{label_manager.py,label_dialog.py,label_status_delegate.py}`、`views/labeling/utils/{label_status.py,theme.py,export.py}`、`views/training/dataset_panel.py`
+- `docs/dev/db_design_assets/schema.sql`、`docs/dev/{工业机器视觉数据平台-设计书.md,数据库设计-讨论稿.md,CODE_STRUCTURE_REPORT.md}`、`docs/user/zh_cn/user_guide.md`、四语言 `.ts/.qm`
+- `tests/test_dataset_db/{test_schema.py,test_repository.py,test_merge.py,test_duplicates.py}`、`tests/test_labeling/{test_label_manager.py,test_label_dialog.py,test_label_dialog_categories.py}`、`tests/test_auto_training/test_db_dataset.py`、`tests/test_i18n/test_translations.py`
+
+#### 1.4 行为、接口与兼容性影响
+
+- **用户可观察**：类别页多状态列与右键批量操作；对象编辑对话框多状态列、非启用项置灰不可选、补全过滤、手打拒绝；导出/训练出现“非启用类别仍有对象”的提示。
+- **契约变化**：数据库 schema v2→v3 自动迁移；`category.status`/`updated_by` 新增、`in_class_list` 删除；`category_counts()` 结果新增字段且计数口径改为只算活跃图片；`CategoryRow` 新增 `status` 字段（默认 `enabled`）。
+- **兼容**：旧库首次打开自动迁移，`in_class_list=0` 变成 `disabled`；JSON 目录没有状态权威，类别页状态列显示“—”且不提供状态操作；导出/训练的类别顺序（class id）**不变**，状态不参与排序或过滤。
+- **限制**：只记录最近一次改状态的操作者（不建事件表/审计历史）；导入、自动标注等写入路径不会因目标类别非启用而被硬拒绝（只约束对象编辑入口）；未对真实桌面交互与中文输入法观感做人工验证。
+
+#### 1.5 验证
+
+见 `CODE_STRUCTURE_REPORT.md` §16 的 fork.85 条目：定向用例与全量分组回归、失败集合与 HEAD worktree 逐条对比、`.ts/.qm` 幂等与 zh_CN 0 未翻译。
+
 
 ### 1. 启动导入优化：OpenAI SDK 改为按需加载
 

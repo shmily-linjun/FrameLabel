@@ -20,6 +20,10 @@ from .codec import (
     row_to_shape,
     shape_to_row,
 )
+from .category_status import (
+    DEFAULT_STATUS,
+    is_status,
+)
 from .connection import DatasetDatabase
 from .errors import DatasetConflictError, DatasetFormatError, DatasetNotFoundError
 
@@ -213,8 +217,9 @@ class DatasetRepository:
 
     def list_categories(self) -> list[dict[str, Any]]:
         rows = self.db.query(
-            "SELECT id, name, color, sort_index, in_class_list, description "
-            "FROM category WHERE dataset_id = ? AND is_deleted = 0 "
+            "SELECT id, name, color, sort_index, status, updated_by, "
+            "description FROM category "
+            "WHERE dataset_id = ? AND is_deleted = 0 "
             "ORDER BY sort_index, name",
             (self.dataset_id,),
         )
@@ -262,16 +267,57 @@ class DatasetRepository:
         return int(cursor.lastrowid)
 
     def category_object_count(self, name: str) -> int:
-        """Return the number of active objects in a category."""
+        """Return the number of active objects in a category.
+
+        Only objects of **active** images are counted: objects that live on a
+        trashed image are invisible to the statistics and exports, so they must
+        not keep a category "used" for the delete decisions either.
+        """
         row = self.db.query_one(
-            "SELECT COUNT(o.id) AS count "
+            "SELECT COUNT(f.id) AS count "
             "FROM category c "
             "LEFT JOIN annotation_object o "
             "  ON o.category_id = c.id AND o.is_deleted = 0 "
+            "LEFT JOIN image_file f "
+            "  ON f.id = o.image_id AND f.is_deleted = 0 "
             "WHERE c.dataset_id = ? AND c.name = ? AND c.is_deleted = 0",
             (self.dataset_id, str(name)),
         )
         return int(row["count"]) if row is not None else 0
+
+    def category_usage(self, name: str) -> dict[str, int]:
+        """Return active/trashed image and object counters of a category.
+
+        The delete action must not silently orphan objects that live in the
+        recycle bin, so both scopes are reported to the caller (fork.85).
+        """
+
+        row = self.db.query_one(
+            "SELECT "
+            " SUM(CASE WHEN f.is_deleted = 0 THEN 1 ELSE 0 END) "
+            "   AS active_objects, "
+            " SUM(CASE WHEN f.is_deleted = 1 THEN 1 ELSE 0 END) "
+            "   AS trashed_objects, "
+            " COUNT(DISTINCT CASE WHEN f.is_deleted = 0 THEN f.id END) "
+            "   AS active_images, "
+            " COUNT(DISTINCT CASE WHEN f.is_deleted = 1 THEN f.id END) "
+            "   AS trashed_images "
+            "FROM annotation_object o "
+            "JOIN category c ON c.id = o.category_id "
+            "JOIN image_file f ON f.id = o.image_id "
+            "WHERE o.is_deleted = 0 AND c.dataset_id = ? AND c.name = ? "
+            "  AND c.is_deleted = 0",
+            (self.dataset_id, str(name)),
+        )
+        keys = (
+            "active_objects",
+            "trashed_objects",
+            "active_images",
+            "trashed_images",
+        )
+        return {
+            key: int(row[key] or 0) if row is not None else 0 for key in keys
+        }
 
     def rename_category(self, old: str, new: str) -> bool:
         """Rename an empty category row (used by batch import/rename)."""
@@ -302,8 +348,13 @@ class DatasetRepository:
         return True
 
     def delete_category(self, name: str) -> bool:
-        """Soft-delete an empty category row."""
-        if self.category_object_count(name) > 0:
+        """Soft-delete an empty category row.
+
+        "Empty" includes the recycle bin: restoring a trashed image must never
+        bring back objects whose category row is gone (fork.85).
+        """
+        usage = self.category_usage(name)
+        if usage["active_objects"] or usage["trashed_objects"]:
             return False
         cursor = self.db.execute(
             "UPDATE category SET is_deleted = 1, updated_at = ? "
@@ -311,6 +362,98 @@ class DatasetRepository:
             (_now(), self.dataset_id, str(name)),
         )
         return cursor.rowcount > 0
+
+    def delete_categories(self, names: Iterable[str]) -> dict[str, Any]:
+        """Soft-delete several empty categories in one transaction.
+
+        Returns ``{"deleted": [...], "blocked": [{"name", "active_objects",
+        "active_images", "trashed_objects", "trashed_images"}]}``.  Categories
+        that still own objects are never deleted: the caller must tell the user
+        to disable them instead (fork.85).
+        """
+
+        wanted: list[str] = []
+        for name in names:
+            value = str(name).strip()
+            if value and value not in wanted:
+                wanted.append(value)
+        deleted: list[str] = []
+        blocked: list[dict[str, Any]] = []
+        now = _now()
+        with self.db.transaction():
+            for name in wanted:
+                usage = self.category_usage(name)
+                if usage["active_objects"] or usage["trashed_objects"]:
+                    blocked.append({"name": name, **usage})
+                    continue
+                cursor = self.db.execute(
+                    "UPDATE category SET is_deleted = 1, updated_at = ? "
+                    "WHERE dataset_id = ? AND name = ? AND is_deleted = 0",
+                    (now, self.dataset_id, name),
+                )
+                if cursor.rowcount > 0:
+                    deleted.append(name)
+        return {"deleted": deleted, "blocked": blocked}
+
+    def set_category_status(
+        self,
+        names: Iterable[str],
+        status: str,
+        *,
+        updated_by: str = "",
+    ) -> int:
+        """Persist the lifecycle status of one or more categories.
+
+        ``status`` must be one of ``enabled``/``reserved``/``disabled``; the
+        operator name is stored verbatim (no foreign key, like
+        ``image_file.editor``).  Returns the number of changed rows.
+        """
+
+        if not is_status(status):
+            raise DatasetFormatError(f"invalid category status: {status!r}")
+        wanted = [
+            str(name).strip()
+            for name in names
+            if isinstance(name, str) and name.strip()
+        ]
+        if not wanted:
+            return 0
+        now = _now()
+        changed = 0
+        with self.db.transaction():
+            for name in dict.fromkeys(wanted):
+                cursor = self.db.execute(
+                    "UPDATE category SET status = ?, updated_by = ?, "
+                    "updated_at = ? "
+                    "WHERE dataset_id = ? AND name = ? AND is_deleted = 0",
+                    (status, str(updated_by or ""), now, self.dataset_id, name),
+                )
+                changed += max(0, cursor.rowcount)
+        return changed
+
+    def non_enabled_category_counts(self) -> list[dict[str, Any]]:
+        """Non-enabled categories that still own objects on active images.
+
+        Used by the export/training warnings: the class order (and therefore
+        the exported class id) is **not** filtered by status, so the user must
+        be warned that these classes still participate (fork.85).
+        """
+
+        rows = self.db.query(
+            "SELECT c.name AS name, c.status AS status, "
+            " COUNT(DISTINCT f.id) AS image_count, COUNT(f.id) AS object_count "
+            "FROM category c "
+            "JOIN annotation_object o "
+            "  ON o.category_id = c.id AND o.is_deleted = 0 "
+            "JOIN image_file f "
+            "  ON f.id = o.image_id AND f.is_deleted = 0 "
+            "WHERE c.dataset_id = ? AND c.is_deleted = 0 "
+            "  AND c.status <> ? "
+            "GROUP BY c.id "
+            "ORDER BY c.sort_index, c.name COLLATE NOCASE",
+            (self.dataset_id, DEFAULT_STATUS),
+        )
+        return [dict(row) for row in rows]
 
     def category_names(self) -> dict[int, str]:
         rows = self.db.query(
@@ -427,11 +570,24 @@ class DatasetRepository:
         return result
 
     def category_counts(self) -> list[dict[str, Any]]:
+        """Per-category counters plus lifecycle status, in export order.
+
+        Image/object counters only cover active images: objects on trashed
+        images are invisible to the statistics and must not keep a category
+        looking "used" (fork.85).  ``status``/``updated_by`` are included so
+        the "Classes" tab and the object-edit dialog can render one row each
+        without a second query.
+        """
+
         rows = self.db.query(
-            "SELECT c.name, COUNT(o.id) AS object_count "
+            "SELECT c.name AS name, c.status AS status, "
+            " c.updated_by AS updated_by, c.updated_at AS updated_at, "
+            " COUNT(DISTINCT f.id) AS image_count, COUNT(f.id) AS object_count "
             "FROM category c "
             "LEFT JOIN annotation_object o "
             "  ON o.category_id = c.id AND o.is_deleted = 0 "
+            "LEFT JOIN image_file f "
+            "  ON f.id = o.image_id AND f.is_deleted = 0 "
             "WHERE c.dataset_id = ? AND c.is_deleted = 0 "
             "GROUP BY c.id "
             "ORDER BY c.sort_index, c.name COLLATE NOCASE",

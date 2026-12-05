@@ -195,11 +195,20 @@ def test_v1_database_is_migrated_on_open(tmp_path):
     connection.execute(
         "CREATE TABLE schema_migration (version INTEGER, description TEXT)"
     )
+    connection.execute(
+        "CREATE TABLE category (id INTEGER PRIMARY KEY, dataset_id INTEGER, "
+        "name TEXT, color TEXT, sort_index INTEGER DEFAULT 0, "
+        "in_class_list INTEGER DEFAULT 1, description TEXT DEFAULT '', "
+        "is_deleted INTEGER DEFAULT 0, created_at TEXT DEFAULT '', "
+        "updated_at TEXT DEFAULT '')"
+    )
     connection.commit()
     connection.close()
     database = DatasetDatabase.open(db_path)
     try:
-        assert database.schema_version == 2
+        assert database.schema_version == 3
         assert database.has_column("image_file", "content_sha256")
+        assert database.has_column("category", "status")
+        assert not database.has_column("category", "in_class_list")
     finally:
         database.close()

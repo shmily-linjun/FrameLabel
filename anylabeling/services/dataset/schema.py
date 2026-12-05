@@ -11,14 +11,15 @@ the project does not configure package data for non-Python files.
 """
 
 APPLICATION_ID = 1480674370  # 0x58414C42 ("XALB")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA_SQL = """
 -- ============================================================================
 -- X-AnyLabeling 数据集数据库 schema v1（讨论稿 v0.13 资产）
 -- 文件：<数据集根目录>/xanylabeling.db
--- 版本：PRAGMA user_version = 2（v2 增加 image_file.content_sha256）
--- 规模：8 表 / 86 列 / 3 视图
+-- 版本：PRAGMA user_version = 3（v2 增加 image_file.content_sha256；
+--       v3 用 category.status/updated_by 取代 in_class_list，见 fork.85）
+-- 规模：8 表 / 88 列 / 3 视图
 -- 本轮变更（见 ../数据库设计-讨论稿.md §2.6）：
 --   * D1  dataset.task（主任务提示，不限制数据用途）
 --   * D6  image_file.editor / modified_at（归属过渡列；JSON author → DB editor）
@@ -26,6 +27,8 @@ SCHEMA_SQL = """
 --   * D16 rel_path 唯一索引使用 COLLATE NOCASE（一期 Windows）
 --   * D17 移除 image_file.checked（改标签即核对；空图=未核对）
 --   * D19 image_file.deleted_at（回收站；图片移入数据集内 .trash/）
+--   * v3  category.status（enabled/reserved/disabled）+ updated_by，替代
+--         in_class_list；状态只约束标注入口，不改变导出类别顺序
 -- 维护：本文件是讨论稿的 DDL 源，与 ../数据库设计-讨论稿.md §5 字段表及
 --       本目录 demo.db / queries.sql / report.txt 同步维护。
 -- 说明：
@@ -37,7 +40,7 @@ SCHEMA_SQL = """
 --   * 几何格式版本随 schema 版本走（PRAGMA user_version），不另设几何版本列。
 -- ============================================================================
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 -- 文件类型标识（'XALB' = 0x58414C42），防止把非本程序数据库当数据集打开
 PRAGMA application_id = 1480674370;
 
@@ -74,7 +77,10 @@ CREATE TABLE category (
     name          TEXT    NOT NULL,
     color         TEXT,                          -- '#RRGGBB'
     sort_index    INTEGER NOT NULL DEFAULT 0,    -- 显示顺序，也是导出顺序权威（D7）
-    in_class_list INTEGER NOT NULL DEFAULT 1 CHECK (in_class_list IN (0, 1)),
+    -- 标注入口状态：启用=可分配；预留=显示但不可分配；未启用=不可分配
+    status        TEXT    NOT NULL DEFAULT 'enabled'
+                          CHECK (status IN ('enabled', 'reserved', 'disabled')),
+    updated_by    TEXT    NOT NULL DEFAULT '',   -- 最近一次改状态的操作员名（不建外键）
     description   TEXT    NOT NULL DEFAULT '',
     is_deleted    INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
     created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),

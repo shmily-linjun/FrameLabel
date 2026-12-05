@@ -2756,13 +2756,13 @@ Example: person.car.bicycle</translation>
         <translation>Select Database…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1175" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1213" />
         <location filename="..\..\views\training\dataset_panel.py" line="179" />
         <source>Select YAML…</source>
         <translation>Select YAML…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1159" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1197" />
         <location filename="..\..\views\training\dataset_panel.py" line="295" />
         <source>Select a dataset from the dataset center…</source>
         <translation>Select a dataset from the dataset center…</translation>
@@ -2783,475 +2783,480 @@ Example: person.car.bicycle</translation>
         <translation>No dataset database found at %s; pick the dataset folder that contains xanylabeling.db or the .db file itself.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="428" />
+        <location filename="..\..\views\training\dataset_panel.py" line="429" />
         <location filename="..\..\views\training\dataset_panel.py" line="366" />
         <source>Dataset error: %s</source>
         <translation>Dataset error: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="400" />
+        <location filename="..\..\views\training\dataset_panel.py" line="401" />
         <source>No dataset database was found, so the data source fell back to an exported data.yaml. Pick a dataset in the dataset center, or select a data.yaml here.</source>
         <translation>No dataset database was found, so the data source fell back to an exported data.yaml. Pick a dataset in the dataset center, or select a data.yaml here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="408" />
+        <location filename="..\..\views\training\dataset_panel.py" line="409" />
         <source>No dataset selected. Export the project first, then pick the generated data.yaml or folder here.</source>
         <translation>No dataset selected. Export the project first, then pick the generated data.yaml or folder here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="459" />
+        <location filename="..\..\views\training\dataset_panel.py" line="461" />
         <source>Dataset database</source>
         <translation>Dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="461" />
+        <location filename="..\..\views\training\dataset_panel.py" line="463" />
         <source>YOLO dataset</source>
         <translation>YOLO dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="463" />
+        <location filename="..\..\views\training\dataset_panel.py" line="465" />
         <source>Classification folder</source>
         <translation>Classification folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="464" />
+        <location filename="..\..\views\training\dataset_panel.py" line="466" />
         <source>%s: %d images, %d objects, %d classes</source>
         <translation>%s: %d images, %d objects, %d classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="518" />
+        <location filename="..\..\views\training\dataset_panel.py" line="495" />
+        <source>%d non-enabled categories still have objects and keep their class order: %s</source>
+        <translation>%d non-enabled categories still have objects and keep their class order: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\dataset_panel.py" line="556" />
         <source>The dataset already has %d train and %d val images, so the ratio is not used.</source>
         <translation>The dataset already has %d train and %d val images, so the ratio is not used.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="530" />
+        <location filename="..\..\views\training\dataset_panel.py" line="568" />
         <source>No train/val split: images are partitioned by this ratio.</source>
         <translation>No train/val split: images are partitioned by this ratio.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1292" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1249" />
-        <location filename="..\..\views\training\dataset_panel.py" line="955" />
-        <location filename="..\..\views\training\dataset_panel.py" line="776" />
-        <location filename="..\..\views\training\dataset_panel.py" line="583" />
-        <location filename="..\..\views\training\dataset_panel.py" line="538" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1343" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1300" />
+        <location filename="..\..\views\training\dataset_panel.py" line="993" />
+        <location filename="..\..\views\training\dataset_panel.py" line="814" />
+        <location filename="..\..\views\training\dataset_panel.py" line="621" />
+        <location filename="..\..\views\training\dataset_panel.py" line="576" />
         <source>Images</source>
         <translation>Images</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="822" />
-        <location filename="..\..\views\training\dataset_panel.py" line="772" />
-        <location filename="..\..\views\training\dataset_panel.py" line="700" />
-        <location filename="..\..\views\training\dataset_panel.py" line="540" />
+        <location filename="..\..\views\training\dataset_panel.py" line="860" />
+        <location filename="..\..\views\training\dataset_panel.py" line="810" />
+        <location filename="..\..\views\training\dataset_panel.py" line="738" />
+        <location filename="..\..\views\training\dataset_panel.py" line="578" />
         <source>Train</source>
         <translation>Train</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="823" />
-        <location filename="..\..\views\training\dataset_panel.py" line="773" />
-        <location filename="..\..\views\training\dataset_panel.py" line="701" />
-        <location filename="..\..\views\training\dataset_panel.py" line="545" />
+        <location filename="..\..\views\training\dataset_panel.py" line="861" />
+        <location filename="..\..\views\training\dataset_panel.py" line="811" />
+        <location filename="..\..\views\training\dataset_panel.py" line="739" />
+        <location filename="..\..\views\training\dataset_panel.py" line="583" />
         <source>Val</source>
         <translation>Val</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="824" />
-        <location filename="..\..\views\training\dataset_panel.py" line="774" />
-        <location filename="..\..\views\training\dataset_panel.py" line="702" />
-        <location filename="..\..\views\training\dataset_panel.py" line="550" />
+        <location filename="..\..\views\training\dataset_panel.py" line="862" />
+        <location filename="..\..\views\training\dataset_panel.py" line="812" />
+        <location filename="..\..\views\training\dataset_panel.py" line="740" />
+        <location filename="..\..\views\training\dataset_panel.py" line="588" />
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="825" />
-        <location filename="..\..\views\training\dataset_panel.py" line="775" />
-        <location filename="..\..\views\training\dataset_panel.py" line="703" />
-        <location filename="..\..\views\training\dataset_panel.py" line="555" />
+        <location filename="..\..\views\training\dataset_panel.py" line="863" />
+        <location filename="..\..\views\training\dataset_panel.py" line="813" />
+        <location filename="..\..\views\training\dataset_panel.py" line="741" />
+        <location filename="..\..\views\training\dataset_panel.py" line="593" />
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1248" />
-        <location filename="..\..\views\training\dataset_panel.py" line="584" />
-        <location filename="..\..\views\training\dataset_panel.py" line="559" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1299" />
+        <location filename="..\..\views\training\dataset_panel.py" line="622" />
+        <location filename="..\..\views\training\dataset_panel.py" line="597" />
         <source>Objects</source>
         <translation>Objects</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="560" />
+        <location filename="..\..\views\training\dataset_panel.py" line="598" />
         <source>Classes</source>
         <translation>Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="562" />
+        <location filename="..\..\views\training\dataset_panel.py" line="600" />
         <source>Labeled images</source>
         <translation>Labeled images</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="566" />
+        <location filename="..\..\views\training\dataset_panel.py" line="604" />
         <source>Empty label files</source>
         <translation>Empty label files</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="567" />
+        <location filename="..\..\views\training\dataset_panel.py" line="605" />
         <source>Missing label files</source>
         <translation>Missing label files</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="572" />
+        <location filename="..\..\views\training\dataset_panel.py" line="610" />
         <source>Objects with an unknown class id</source>
         <translation>Objects with an unknown class id</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="577" />
+        <location filename="..\..\views\training\dataset_panel.py" line="615" />
         <source>Item</source>
         <translation>Item</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="577" />
+        <location filename="..\..\views\training\dataset_panel.py" line="615" />
         <source>Count</source>
         <translation>Count</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="577" />
+        <location filename="..\..\views\training\dataset_panel.py" line="615" />
         <source>Share</source>
         <translation>Share</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="951" />
-        <location filename="..\..\views\training\dataset_panel.py" line="873" />
-        <location filename="..\..\views\training\dataset_panel.py" line="849" />
-        <location filename="..\..\views\training\dataset_panel.py" line="695" />
-        <location filename="..\..\views\training\dataset_panel.py" line="582" />
+        <location filename="..\..\views\training\dataset_panel.py" line="989" />
+        <location filename="..\..\views\training\dataset_panel.py" line="911" />
+        <location filename="..\..\views\training\dataset_panel.py" line="887" />
+        <location filename="..\..\views\training\dataset_panel.py" line="733" />
+        <location filename="..\..\views\training\dataset_panel.py" line="620" />
         <source>Class</source>
         <translation>Class</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="585" />
+        <location filename="..\..\views\training\dataset_panel.py" line="623" />
         <source>Image share</source>
         <translation>Image share</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="586" />
+        <location filename="..\..\views\training\dataset_panel.py" line="624" />
         <source>Object share</source>
         <translation>Object share</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="587" />
+        <location filename="..\..\views\training\dataset_panel.py" line="625" />
         <source>Training class</source>
         <translation>Training class</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="588" />
+        <location filename="..\..\views\training\dataset_panel.py" line="626" />
         <source>Included</source>
         <translation>Included</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="683" />
+        <location filename="..\..\views\training\dataset_panel.py" line="721" />
         <source>Background images without any object are listed as “%s”, like the right-side statistics. The totals row is the real total of each split (a multi-class image is not counted twice); shares are percentages of images.</source>
         <translation>Background images without any object are listed as “%s”, like the right-side statistics. The totals row is the real total of each split (a multi-class image is not counted twice); shares are percentages of images.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="736" />
-        <location filename="..\..\views\training\dataset_panel.py" line="693" />
+        <location filename="..\..\views\training\dataset_panel.py" line="774" />
+        <location filename="..\..\views\training\dataset_panel.py" line="731" />
         <source>Total</source>
         <translation>Total</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="955" />
-        <location filename="..\..\views\training\dataset_panel.py" line="736" />
+        <location filename="..\..\views\training\dataset_panel.py" line="993" />
+        <location filename="..\..\views\training\dataset_panel.py" line="774" />
         <source>Notes</source>
         <translation>Notes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="758" />
+        <location filename="..\..\views\training\dataset_panel.py" line="796" />
         <source>%s = 0</source>
         <translation>%s = 0</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="760" />
+        <location filename="..\..\views\training\dataset_panel.py" line="798" />
         <source>Train share %s</source>
         <translation>Train share %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="951" />
-        <location filename="..\..\views\training\dataset_panel.py" line="874" />
-        <location filename="..\..\views\training\dataset_panel.py" line="850" />
-        <location filename="..\..\views\training\dataset_panel.py" line="818" />
-        <location filename="..\..\views\training\dataset_panel.py" line="771" />
+        <location filename="..\..\views\training\dataset_panel.py" line="989" />
+        <location filename="..\..\views\training\dataset_panel.py" line="912" />
+        <location filename="..\..\views\training\dataset_panel.py" line="888" />
+        <location filename="..\..\views\training\dataset_panel.py" line="856" />
+        <location filename="..\..\views\training\dataset_panel.py" line="809" />
         <source>Tag</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="781" />
+        <location filename="..\..\views\training\dataset_panel.py" line="819" />
         <source>Image tags live in the dataset database. Switch the data source to “Dataset database” to see the split × tag table.</source>
         <translation>Image tags live in the dataset database. Switch the data source to “Dataset database” to see the split × tag table.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="853" />
-        <location filename="..\..\views\training\dataset_panel.py" line="789" />
+        <location filename="..\..\views\training\dataset_panel.py" line="891" />
+        <location filename="..\..\views\training\dataset_panel.py" line="827" />
         <source>Available in database mode only.</source>
         <translation>Available in database mode only.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="795" />
+        <location filename="..\..\views\training\dataset_panel.py" line="833" />
         <source>Co-occurrence is not additive: an image with three tags appears in three rows, so the column sums are not the number of images. Shares are percentages of images.</source>
         <translation>Co-occurrence is not additive: an image with three tags appears in three rows, so the column sums are not the number of images. Shares are percentages of images.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="811" />
+        <location filename="..\..\views\training\dataset_panel.py" line="849" />
         <source>No image tag in this dataset.</source>
         <translation>No image tag in this dataset.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="841" />
+        <location filename="..\..\views\training\dataset_panel.py" line="879" />
         <source>Class × tag needs the dataset database: switch the data source to “Dataset database”.</source>
         <translation>Class × tag needs the dataset database: switch the data source to “Dataset database”.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1336" />
-        <location filename="..\..\views\training\dataset_panel.py" line="875" />
-        <location filename="..\..\views\training\dataset_panel.py" line="851" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1387" />
+        <location filename="..\..\views\training\dataset_panel.py" line="913" />
+        <location filename="..\..\views\training\dataset_panel.py" line="889" />
         <source>Co-occurring images</source>
         <translation>Co-occurring images</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="864" />
+        <location filename="..\..\views\training\dataset_panel.py" line="902" />
         <source>No class/tag combination in this dataset: add image tags in the labeling window to compare a class with a working condition.</source>
         <translation>No class/tag combination in this dataset: add image tags in the labeling window to compare a class with a working condition.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="877" />
+        <location filename="..\..\views\training\dataset_panel.py" line="915" />
         <source>No class/tag combination in this dataset.</source>
         <translation>No class/tag combination in this dataset.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="917" />
+        <location filename="..\..\views\training\dataset_panel.py" line="955" />
         <source>All classes</source>
         <translation>All classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="919" />
+        <location filename="..\..\views\training\dataset_panel.py" line="957" />
         <source>All tags</source>
         <translation>All tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="965" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1003" />
         <source>Images that contain at least one object of the class and carry the tag. Cells are co-occurrences, so rows and columns overlap; “%s” counts the images with the tag but no object, and the bottom row is the de-duplicated tag total.</source>
         <translation>Images that contain at least one object of the class and carry the tag. Cells are co-occurrences, so rows and columns overlap; “%s” counts the images with the tag but no object, and the bottom row is the de-duplicated tag total.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="974" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1012" />
         <source>%d more tag(s) are hidden; tick “Show all tags” to list them.</source>
         <translation>%d more tag(s) are hidden; tick “Show all tags” to list them.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1044" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1037" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1082" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1075" />
         <source>Merge Classes</source>
         <translation>Merge Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1038" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1076" />
         <source>Select at least two classes to merge.</source>
         <translation>Select at least two classes to merge.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1045" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1083" />
         <source>Training class name:</source>
         <translation>Training class name:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1071" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1109" />
         <source>Exclude Classes</source>
         <translation>Exclude Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1072" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1110" />
         <source>Select at least one class.</source>
         <translation>Select at least one class.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1099" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1137" />
         <source>No Dataset</source>
         <translation>No Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1100" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1138" />
         <source>Select a usable dataset first.</source>
         <translation>Select a usable dataset first.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1112" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1150" />
         <source>Training reads an exported dataset. Export this project first with the Export menu (YOLO HBB / OBB / Seg), then select the generated data.yaml or folder here.</source>
         <translation>Training reads an exported dataset. Export this project first with the Export menu (YOLO HBB / OBB / Seg), then select the generated data.yaml or folder here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1132" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1170" />
         <source>Dataset</source>
         <translation>Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1147" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1185" />
         <source>Dataset database (xanylabeling.db)</source>
         <translation>Dataset database (xanylabeling.db)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1150" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1188" />
         <source>Exported dataset file (data.yaml)</source>
         <translation>Exported dataset file (data.yaml)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1166" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1204" />
         <source>Data source:</source>
         <translation>Data source:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1179" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1217" />
         <source>Select Folder…</source>
         <translation>Select Folder…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1183" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1221" />
         <source>Open Folder</source>
         <translation>Open Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1187" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1225" />
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1190" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1228" />
         <source>Dataset:</source>
         <translation>Dataset:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1206" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1244" />
         <source>Dataset Ratio:</source>
         <translation>Dataset Ratio:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1333" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1290" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1246" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1384" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1341" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1297" />
         <source>Show</source>
         <translation>Show</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1294" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1251" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1345" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1302" />
         <source>Share of the split (images)</source>
         <translation>Share of the split (images)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1339" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1254" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1390" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1305" />
         <source>Share of the class (images)</source>
         <translation>Share of the class (images)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1376" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1317" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1274" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1427" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1368" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1325" />
         <source>Table</source>
         <translation>Table</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1376" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1317" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1274" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1427" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1368" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1325" />
         <source>Chart</source>
         <translation>Chart</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1342" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1297" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1393" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1348" />
         <source>Share of the tag (images)</source>
         <translation>Share of the tag (images)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1349" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1400" />
         <source>Swap rows and columns</source>
         <translation>Swap rows and columns</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1356" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1407" />
         <source>Show all tags (default: top %d)</source>
         <translation>Show all tags (default: top %d)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1391" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1442" />
         <source>Map annotation classes to training classes here: select rows and merge or exclude them, or edit the “Training class” cell directly. The mapping is written to class_map.yaml next to the training view.</source>
         <translation>Map annotation classes to training classes here: select rows and merge or exclude them, or edit the “Training class” cell directly. The mapping is written to class_map.yaml next to the training view.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1407" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1458" />
         <source>Merge Selected…</source>
         <translation>Merge Selected…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1414" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1465" />
         <source>Exclude Selected</source>
         <translation>Exclude Selected</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1420" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1471" />
         <source>Reset Mapping</source>
         <translation>Reset Mapping</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1435" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1486" />
         <source>Overview</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1437" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1488" />
         <source>Class distribution</source>
         <translation>Class distribution</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1439" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1490" />
         <source>Tag distribution</source>
         <translation>Tag distribution</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1441" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1492" />
         <source>Class × tag</source>
         <translation>Class × tag</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1443" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1494" />
         <source>Class mapping</source>
         <translation>Class mapping</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1450" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1501" />
         <source>Select Dataset Database</source>
         <translation>Select Dataset Database</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1452" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1503" />
         <source>SQLite Database (*.db);;All Files (*)</source>
         <translation>SQLite Database (*.db);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1457" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1508" />
         <source>Select Dataset YAML</source>
         <translation>Select Dataset YAML</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1459" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1510" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML Files (*.yaml *.yml);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1467" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1518" />
         <source>Select Dataset Folder</source>
         <translation>Select Dataset Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="676" />
+        <location filename="..\..\views\training\dataset_panel.py" line="714" />
         <source>(No objects)</source>
         <translation>(No objects)</translation>
     </message>
@@ -3473,77 +3478,77 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>DigitShortcutDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="88" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="114" />
         <source>Digit Shortcut Manager</source>
         <translation>Digit Shortcut Manager</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="105" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="131" />
         <source>Configure digit keys (0-9) for quick shape creation:</source>
         <translation>Configure digit keys (0-9) for quick shape creation:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="115" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
         <source>Digit</source>
         <translation>Digit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="115" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
         <source>Drawing Mode</source>
         <translation>Drawing Mode</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="115" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
         <source>Label</source>
         <translation>Label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="170" />
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="198" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="224" />
         <source>Reset</source>
         <translation>Reset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="202" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="228" />
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="206" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="232" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="247" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="273" />
         <source>Required</source>
         <translation>Required</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="254" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="280" />
         <source>Confirm Reset</source>
         <translation>Confirm Reset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="255" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="281" />
         <source>Are you sure you want to reset all shortcuts? This cannot be undone.</source>
         <translation>Are you sure you want to reset all shortcuts? This cannot be undone.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="303" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="329" />
         <source>Validation Error</source>
         <translation>Validation Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="304" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="330" />
         <source>Please provide a label for each enabled drawing mode.</source>
         <translation>Please provide a label for each enabled drawing mode.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="318" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="344" />
         <source>Digit shortcuts saved successfully</source>
         <translation>Digit shortcuts saved successfully</translation>
     </message>
@@ -4710,32 +4715,32 @@ The image files and their annotation files will NOT be deleted.</translation>
 </context><context>
     <name>GroupIDModifyDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="400" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="426" />
         <source>Group ID Change Manager</source>
         <translation>Group ID Change Manager</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="584" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="610" />
         <source>Enter new ID</source>
         <translation>Enter new ID</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="614" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="640" />
         <source>Invalid Range</source>
         <translation>Invalid Range</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="615" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="641" />
         <source>Please enter a valid range.</source>
         <translation>Please enter a valid range.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="664" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="690" />
         <source>Group IDs modified successfully!</source>
         <translation>Group IDs modified successfully!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="672" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="698" />
         <source>An error occurred while updating the Group IDs.</source>
         <translation>An error occurred while updating the Group IDs.</translation>
     </message>
@@ -4852,85 +4857,120 @@ The image files and their annotation files will NOT be deleted.</translation>
 </context><context>
     <name>LabelDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="760" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="786" />
         <source>Enter class</source>
         <translation>Enter class</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="770" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="796" />
         <source>Object Edit</source>
         <translation>Object Edit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="842" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="868" />
         <source>Group ID</source>
         <translation>Group ID</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="852" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="878" />
         <source>useDifficult</source>
         <translation>useDifficult</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="865" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
         <source>Enter linking, e.g., [0,1]</source>
         <translation>Enter linking, e.g., [0,1]</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="879" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="905" />
         <source>Add</source>
         <translation>Add</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="131" />
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="900" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="926" />
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="901" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="927" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="913" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="939" />
         <source>Object description</source>
         <translation>Object description</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="925" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="951" />
         <source>Pending</source>
         <translation>Pending</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="926" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="952" />
         <source>Missed</source>
         <translation>Missed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="927" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="953" />
         <source>False Positive</source>
         <translation>False Positive</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1035" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="995" />
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="996" />
+        <source>Reserved</source>
+        <translation>Reserved</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="997" />
+        <source>Disabled</source>
+        <translation>Disabled</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1102" />
+        <source>Reserved category: visible, but not available for annotation</source>
+        <translation>Reserved category: visible, but not available for annotation</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1107" />
+        <source>Disabled category: not available for annotation</source>
+        <translation>Disabled category: not available for annotation</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1127" />
         <source>Duplicate Entry</source>
         <translation>Duplicate Entry</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1036" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1128" />
         <source>This linking pair already exists.</source>
         <translation>This linking pair already exists.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1052" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1144" />
         <source>Invalid Input</source>
         <translation>Invalid Input</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1053" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1145" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>Please enter a valid list of linking pairs like [1,2].</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1296" />
+        <source>Category Not Available</source>
+        <translation>Category Not Available</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1297" />
+        <source>The category "%s" is not enabled. Choose an enabled category.</source>
+        <translation>The category "%s" is not enabled. Choose an enabled category.</translation>
     </message>
 </context><context>
     <name>LabelFile</name>
@@ -5328,158 +5368,158 @@ Continue?</translation>
         <translation>Are you sure you want to close the compare view?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="134" />
+        <location filename="..\..\views\labeling\utils\export.py" line="167" />
         <source>Failed on image: %s</source>
         <translation>Failed on image: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="137" />
+        <location filename="..\..\views\labeling\utils\export.py" line="170" />
         <source>Export failed.</source>
         <translation>Export failed.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="140" />
+        <location filename="..\..\views\labeling\utils\export.py" line="173" />
         <source>Reason: Pose instance grouping is incomplete or mismatched.
 Please ensure that each instance has one bounding box and that its bounding box and keypoints use the same numeric group ID.</source>
         <translation>Reason: Pose instance grouping is incomplete or mismatched.
 Please ensure that each instance has one bounding box and that its bounding box and keypoints use the same numeric group ID.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="147" />
+        <location filename="..\..\views\labeling\utils\export.py" line="180" />
         <source>Reason: The bounding box label is not defined in the pose configuration.
 Please ensure that the bounding box label is listed under classes in the pose YAML file.</source>
         <translation>Reason: The bounding box label is not defined in the pose configuration.
 Please ensure that the bounding box label is listed under classes in the pose YAML file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="154" />
+        <location filename="..\..\views\labeling\utils\export.py" line="187" />
         <source>Reason: %s</source>
         <translation>Reason: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="161" />
+        <location filename="..\..\views\labeling\utils\export.py" line="194" />
         <source>Export Failed</source>
         <translation>Export Failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="337" />
+        <location filename="..\..\views\labeling\utils\export.py" line="370" />
         <source>Export Options</source>
         <translation>Export Options</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="342" />
+        <location filename="..\..\views\labeling\utils\export.py" line="375" />
         <source>Save with images?</source>
         <translation>Save with images?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="347" />
+        <location filename="..\..\views\labeling\utils\export.py" line="380" />
         <source>Skip empty labels?</source>
         <translation>Skip empty labels?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="352" />
+        <location filename="..\..\views\labeling\utils\export.py" line="385" />
         <source>Skip unchecked?</source>
         <translation>Skip unchecked?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="355" />
+        <location filename="..\..\views\labeling\utils\export.py" line="388" />
         <source>Skip passed?</source>
         <translation>Skip passed?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="358" />
+        <location filename="..\..\views\labeling\utils\export.py" line="391" />
         <source>Skip failed?</source>
         <translation>Skip failed?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="390" />
+        <location filename="..\..\views\labeling\utils\export.py" line="423" />
         <source>Classes Files (*.yaml);;All Files (*)</source>
         <translation>Classes Files (*.yaml);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="395" />
+        <location filename="..\..\views\labeling\utils\export.py" line="428" />
         <source>Select a specific yolo-pose config file</source>
         <translation>Select a specific yolo-pose config file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="409" />
+        <location filename="..\..\views\labeling\utils\export.py" line="442" />
         <source>Invalid pose config file:
 %s</source>
         <translation>Invalid pose config file:
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="424" />
+        <location filename="..\..\views\labeling\utils\export.py" line="457" />
         <source>Classes Files (*.txt);;All Files (*)</source>
         <translation>Classes Files (*.txt);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="429" />
+        <location filename="..\..\views\labeling\utils\export.py" line="462" />
         <source>Select a specific classes file</source>
         <translation>Select a specific classes file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="445" />
+        <location filename="..\..\views\labeling\utils\export.py" line="478" />
         <source>Export options</source>
         <translation>Export options</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="456" />
+        <location filename="..\..\views\labeling\utils\export.py" line="489" />
         <source>Export path</source>
         <translation>Export path</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="474" />
-        <location filename="..\..\views\labeling\utils\export.py" line="468" />
+        <location filename="..\..\views\labeling\utils\export.py" line="507" />
+        <location filename="..\..\views\labeling\utils\export.py" line="501" />
         <source>Select Export Directory</source>
         <translation>Select Export Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="483" />
+        <location filename="..\..\views\labeling\utils\export.py" line="516" />
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="494" />
+        <location filename="..\..\views\labeling\utils\export.py" line="527" />
         <source>Images and labels are written to train/val/test/none subdirectories; data.yaml is generated.</source>
         <translation>Images and labels are written to train/val/test/none subdirectories; data.yaml is generated.</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="124" />
-        <location filename="..\..\views\labeling\utils\export.py" line="679" />
-        <location filename="..\..\views\labeling\utils\export.py" line="653" />
-        <location filename="..\..\views\labeling\utils\export.py" line="510" />
+        <location filename="..\..\views\labeling\utils\export.py" line="712" />
+        <location filename="..\..\views\labeling\utils\export.py" line="686" />
+        <location filename="..\..\views\labeling\utils\export.py" line="543" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="245" />
-        <location filename="..\..\views\labeling\utils\export.py" line="516" />
+        <location filename="..\..\views\labeling\utils\export.py" line="549" />
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="596" />
+        <location filename="..\..\views\labeling\utils\export.py" line="629" />
         <source>Out-of-bounds OBBs</source>
         <translation>Out-of-bounds OBBs</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="601" />
+        <location filename="..\..\views\labeling\utils\export.py" line="634" />
         <source>Detected %d oriented bounding boxes with points outside the image boundaries. Keep them?</source>
         <translation>Detected %d oriented bounding boxes with points outside the image boundaries. Keep them?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="625" />
+        <location filename="..\..\views\labeling\utils\export.py" line="658" />
         <source>Output Directory Exists!</source>
         <translation>Output Directory Exists!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="630" />
+        <location filename="..\..\views\labeling\utils\export.py" line="663" />
         <source>Directory already exists. Choose an action:</source>
         <translation>Directory already exists. Choose an action:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="636" />
+        <location filename="..\..\views\labeling\utils\export.py" line="669" />
         <source>• Yes    - Merge with existing files
 • No     - Delete existing directory
 • Cancel - Abort export</source>
@@ -5488,27 +5528,27 @@ Please ensure that the bounding box label is listed under classes in the pose YA
 • Cancel - Abort export</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="645" />
+        <location filename="..\..\views\labeling\utils\export.py" line="678" />
         <source>Yes</source>
         <translation>Yes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="649" />
+        <location filename="..\..\views\labeling\utils\export.py" line="682" />
         <source>No</source>
         <translation>No</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="678" />
+        <location filename="..\..\views\labeling\utils\export.py" line="711" />
         <source>Exporting...</source>
         <translation>Exporting...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="686" />
+        <location filename="..\..\views\labeling\utils\export.py" line="719" />
         <source>Progress</source>
         <translation>Progress</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="731" />
+        <location filename="..\..\views\labeling\utils\export.py" line="764" />
         <source>Exporting annotations successfully!
 Results have been saved to:
 %s</source>
@@ -8004,84 +8044,89 @@ Original images backed up to:
         <translation>Error occurred while exporting cropped images!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="950" />
+        <location filename="..\..\views\labeling\utils\export.py" line="111" />
+        <source>%d non-enabled categories still have objects; the export keeps their class order.</source>
+        <translation>%d non-enabled categories still have objects; the export keeps their class order.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="983" />
         <source>Select a specific coco-pose config file</source>
         <translation>Select a specific coco-pose config file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1355" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1388" />
         <source>Select a specific color_map file</source>
         <translation>Select a specific color_map file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1411" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1444" />
         <source>Include images without labels?</source>
         <translation>Include images without labels?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1417" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1450" />
         <source>Only export checked images?</source>
         <translation>Only export checked images?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1889" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1922" />
         <source>Export VLM-R1 OVD Annotation</source>
         <translation>Export VLM-R1 OVD Annotation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1899" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1932" />
         <source>Export to</source>
         <translation>Export to</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1915" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1948" />
         <source>Select Export File</source>
         <translation>Select Export File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1945" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1978" />
         <source>Prefix:</source>
         <translation>Prefix:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1956" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1989" />
         <source>Optional prefix for image filenames (e.g., 'path/to/images/')</source>
         <translation>Optional prefix for image filenames (e.g., 'path/to/images/')</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1971" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2004" />
         <source>{}</source>
         <translation>{}</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1981" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2014" />
         <source>Use specific classes? (Optional)</source>
         <translation>Use specific classes? (Optional)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2016" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2049" />
         <source>Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export.</source>
         <translation>Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2056" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2089" />
         <source>File Exists!</source>
         <translation>File Exists!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2057" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2090" />
         <source>File already exists. Choose an action:</source>
         <translation>File already exists. Choose an action:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2059" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2092" />
         <source>• Overwrite - Replace existing file
 • Cancel - Abort export</source>
         <translation>• Overwrite - Replace existing file
 • Cancel - Abort export</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2089" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2122" />
         <source>Error initializing export: %s</source>
         <translation>Error initializing export: %s</translation>
     </message>
@@ -9488,14 +9533,14 @@ This warning will only be shown once. Do you want to continue?</source>
 This warning will only be shown once. Do you want to continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="456" />
-        <location filename="..\..\views\labeling\object_editor.py" line="362" />
+        <location filename="..\..\views\labeling\object_editor.py" line="458" />
+        <location filename="..\..\views\labeling\object_editor.py" line="363" />
         <source>Invalid label</source>
         <translation>Invalid label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="457" />
-        <location filename="..\..\views\labeling\object_editor.py" line="363" />
+        <location filename="..\..\views\labeling\object_editor.py" line="459" />
+        <location filename="..\..\views\labeling\object_editor.py" line="364" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>Invalid label '{}' with validation type '{}'</translation>
     </message>
@@ -14834,162 +14879,293 @@ Response preview:
 </context>  <context>
     <name>LabelManagerPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="148" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
+        <source>Reserved</source>
+        <translation>Reserved</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="125" />
+        <source>Disabled</source>
+        <translation>Disabled</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
         <source>Category</source>
         <translation>Category</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="149" />
-        <source>Delete</source>
-        <translation>Delete</translation>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
+        <source>Status</source>
+        <translation>Status</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="150" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
+        <source>Delete Objects</source>
+        <translation>Delete Objects</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
         <source>Visible</source>
         <translation>Visible</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="151" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
         <source>Lock</source>
         <translation>Lock</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="152" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="169" />
         <source>Color</source>
         <translation>Color</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="204" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="222" />
         <source>Go</source>
         <translation>Go</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="210" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="228" />
         <source>From</source>
         <translation>From</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="212" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="230" />
         <source>To</source>
         <translation>To</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="223" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="241" />
         <source>Move Up</source>
         <translation>Move Up</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="226" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="244" />
         <source>Move Down</source>
         <translation>Move Down</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="242" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="260" />
         <source>Batch import is only available for dataset folders.</source>
         <translation>Batch import is only available for dataset folders.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="249" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
         <source>Batch Import Categories</source>
         <translation>Batch Import Categories</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="250" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="268" />
         <source>Enter category names separated by commas, spaces, or newlines:</source>
         <translation>Enter category names separated by commas, spaces, or newlines:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="260" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="278" />
         <source>Enter at least one category.</source>
         <translation>Enter at least one category.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="275" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="293" />
         <source>An error occurred while importing categories.</source>
         <translation>An error occurred while importing categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="281" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="299" />
         <source>Imported %d categories.</source>
         <translation>Imported %d categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="490" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="525" />
+        <source>Status is only available for dataset folders</source>
+        <translation>Status is only available for dataset folders</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="531" />
+        <source>Last changed by %s at %s</source>
+        <translation>Last changed by %s at %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="536" />
+        <source>Last changed at %s</source>
+        <translation>Last changed at %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="546" />
         <source>Double-click to rename the category</source>
         <translation>Double-click to rename the category</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="496" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="567" />
         <source>Delete this category from the images in the range</source>
         <translation>Delete this category from the images in the range</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="508" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="579" />
         <source>Show or hide the category in this session</source>
         <translation>Show or hide the category in this session</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="521" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="592" />
         <source>Session-only category lock; independent of the range</source>
         <translation>Session-only category lock; independent of the range</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="582" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="653" />
         <source>Browse mode - editing annotations requires login</source>
         <translation>Browse mode - editing annotations requires login</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="605" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="676" />
         <source>Category order is stored in the dataset database</source>
         <translation>Category order is stored in the dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="642" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="713" />
         <source>An error occurred while reordering the categories.</source>
         <translation>An error occurred while reordering the categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="688" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
         <source>Select All</source>
         <translation>Select All</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="689" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="763" />
         <source>Deselect All</source>
         <translation>Deselect All</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="700" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="776" />
         <source>Copy Category</source>
         <translation>Copy Category</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="748" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
+        <source>Batch Enable</source>
+        <translation>Batch Enable</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
+        <source>Batch Reserve</source>
+        <translation>Batch Reserve</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="791" />
+        <source>Batch Disable</source>
+        <translation>Batch Disable</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="794" />
+        <source>Batch Delete…</source>
+        <translation>Batch Delete…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="858" />
+        <source>Category status is only available for dataset folders.</source>
+        <translation>Category status is only available for dataset folders.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
+        <source>Disable Categories</source>
+        <translation>Disable Categories</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="873" />
+        <source>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</source>
+        <translation>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="887" />
+        <source>Failed to update the category status.</source>
+        <translation>Failed to update the category status.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="891" />
+        <source>No category status was changed.</source>
+        <translation>No category status was changed.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="899" />
+        <source>Updated the status of %d categories.</source>
+        <translation>Updated the status of %d categories.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="908" />
+        <source>Deleting categories is only available for dataset folders.</source>
+        <translation>Deleting categories is only available for dataset folders.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="921" />
+        <source>%s: %d active objects, %d objects in the recycle bin</source>
+        <translation>%s: %d active objects, %d objects in the recycle bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="932" />
+        <source>Categories that still have objects cannot be deleted.
+Disable them instead.
+
+%s</source>
+        <translation>Categories that still have objects cannot be deleted.
+Disable them instead.
+
+%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="941" />
+        <source>Delete Categories</source>
+        <translation>Delete Categories</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="942" />
+        <source>Delete %d categories? Their rows are removed from the dataset vocabulary; this cannot be undone in the interface.</source>
+        <translation>Delete %d categories? Their rows are removed from the dataset vocabulary; this cannot be undone in the interface.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="957" />
+        <source>Failed to delete the categories.</source>
+        <translation>Failed to delete the categories.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="963" />
+        <source>Some categories were not deleted because they still have objects.</source>
+        <translation>Some categories were not deleted because they still have objects.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="970" />
+        <source>Deleted %d categories.</source>
+        <translation>Deleted %d categories.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1014" />
         <source>Category cannot be empty</source>
         <translation>Category cannot be empty</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="752" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1018" />
         <source>Duplicate category: %s</source>
         <translation>Duplicate category: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="765" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1031" />
         <source>No images loaded</source>
         <translation>No images loaded</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="772" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1038" />
         <source>Please enter a valid range.</source>
         <translation>Please enter a valid range.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="785" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1051" />
         <source>An error occurred while updating the labels.</source>
         <translation>An error occurred while updating the labels.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="795" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1061" />
         <source>Labels modified successfully!</source>
         <translation>Labels modified successfully!</translation>
     </message>
@@ -15010,197 +15186,197 @@ Response preview:
   <context>
     <name>TrainingWindow</name>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="107" />
+        <location filename="..\..\views\training\training_window.py" line="117" />
         <source>Data</source>
         <translation>Data</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="116" />
+        <location filename="..\..\views\training\training_window.py" line="126" />
         <source>Config</source>
         <translation>Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="117" />
+        <location filename="..\..\views\training\training_window.py" line="127" />
         <source>Train</source>
         <translation>Train</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="124" />
+        <location filename="..\..\views\training\training_window.py" line="134" />
         <source>Training environment</source>
         <translation>Training environment</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="134" />
+        <location filename="..\..\views\training\training_window.py" line="144" />
         <source>Python executable that has the training stack installed</source>
         <translation>Python executable that has the training stack installed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="137" />
+        <location filename="..\..\views\training\training_window.py" line="147" />
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="138" />
+        <location filename="..\..\views\training\training_window.py" line="148" />
         <source>Check environment</source>
         <translation>Check environment</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="142" />
+        <location filename="..\..\views\training\training_window.py" line="152" />
         <source>Not checked</source>
         <translation>Not checked</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="162" />
+        <location filename="..\..\views\training\training_window.py" line="172" />
         <source>Import Config</source>
         <translation>Import Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="163" />
+        <location filename="..\..\views\training\training_window.py" line="173" />
         <source>Export Config</source>
         <translation>Export Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="167" />
+        <location filename="..\..\views\training\training_window.py" line="177" />
         <source>Start Training</source>
         <translation>Start Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="169" />
+        <location filename="..\..\views\training\training_window.py" line="179" />
         <source>Open the Train tab to start</source>
         <translation>Open the Train tab to start</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="170" />
+        <location filename="..\..\views\training\training_window.py" line="180" />
         <source>Stop</source>
         <translation>Stop</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="174" />
+        <location filename="..\..\views\training\training_window.py" line="184" />
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="292" />
+        <location filename="..\..\views\training\training_window.py" line="302" />
         <source>Error</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="292" />
+        <location filename="..\..\views\training\training_window.py" line="302" />
         <source>Failed to export config</source>
         <translation>Failed to export config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="310" />
+        <location filename="..\..\views\training\training_window.py" line="320" />
         <source>This config belongs to %1</source>
         <translation>This config belongs to %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="318" />
+        <location filename="..\..\views\training\training_window.py" line="328" />
         <source>Failed to import config</source>
         <translation>Failed to import config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="337" />
+        <location filename="..\..\views\training\training_window.py" line="347" />
         <source>Select Python Executable</source>
         <translation>Select Python Executable</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="357" />
+        <location filename="..\..\views\training\training_window.py" line="367" />
         <source>Not available</source>
         <translation>Not available</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="361" />
+        <location filename="..\..\views\training\training_window.py" line="371" />
         <source>Checking environment...</source>
         <translation>Checking environment...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="375" />
+        <location filename="..\..\views\training\training_window.py" line="385" />
         <source>Environment ready: %1</source>
         <translation>Environment ready: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="382" />
+        <location filename="..\..\views\training\training_window.py" line="392" />
         <source>Environment error: %1</source>
         <translation>Environment error: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="393" />
+        <location filename="..\..\views\training\training_window.py" line="403" />
         <source>Invalid Configuration</source>
         <translation>Invalid Configuration</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="402" />
+        <location filename="..\..\views\training\training_window.py" line="412" />
         <source>Training Error</source>
         <translation>Training Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="408" />
+        <location filename="..\..\views\training\training_window.py" line="418" />
         <source>Stopping training...</source>
         <translation>Stopping training...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="413" />
+        <location filename="..\..\views\training\training_window.py" line="423" />
         <source>Export</source>
         <translation>Export</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="413" />
+        <location filename="..\..\views\training\training_window.py" line="423" />
         <source>Train a model before exporting</source>
         <translation>Train a model before exporting</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="439" />
+        <location filename="..\..\views\training\training_window.py" line="449" />
         <source>Training</source>
         <translation>Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="451" />
+        <location filename="..\..\views\training\training_window.py" line="461" />
         <source>Finished early at %1/%2</source>
         <translation>Finished early at %1/%2</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="456" />
+        <location filename="..\..\views\training\training_window.py" line="466" />
         <source>Completed</source>
         <translation>Completed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="461" />
+        <location filename="..\..\views\training\training_window.py" line="471" />
         <source>Training finished: %1</source>
         <translation>Training finished: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="480" />
+        <location filename="..\..\views\training\training_window.py" line="490" />
         <source>Stopped at %1/%2</source>
         <translation>Stopped at %1/%2</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="485" />
+        <location filename="..\..\views\training\training_window.py" line="495" />
         <source>Stopped</source>
         <translation>Stopped</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="492" />
+        <location filename="..\..\views\training\training_window.py" line="502" />
         <source>Exported model: %1</source>
         <translation>Exported model: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="500" />
+        <location filename="..\..\views\training\training_window.py" line="510" />
         <source>Apply Error</source>
         <translation>Apply Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="515" />
+        <location filename="..\..\views\training\training_window.py" line="525" />
         <source>Failed to load the exported model</source>
         <translation>Failed to load the exported model</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="577" />
+        <location filename="..\..\views\training\training_window.py" line="588" />
         <source>Background Task Running</source>
         <translation>Background Task Running</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="578" />
+        <location filename="..\..\views\training\training_window.py" line="589" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>A training or export task is still running. Stop it and exit?</translation>
     </message>
@@ -15423,47 +15599,47 @@ If not, please manually modify the `Name` field value.</translation>
         <translation>No export is in progress</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="782" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="777" />
         <source>Background Task Running</source>
         <translation>Background Task Running</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="783" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="778" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>A training or export task is still running. Stop it and exit?</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="818" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="813" />
         <source>Training is about to start...</source>
         <translation>Training is about to start...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="832" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="827" />
         <source>Training completed successfully!</source>
         <translation>Training completed successfully!</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="840" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="835" />
         <source>Training stopped by user</source>
         <translation>Training stopped by user</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="850" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="845" />
         <source>Export started...</source>
         <translation>Export started...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="855" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="850" />
         <source>Export completed successfully! File saved to: %s</source>
         <translation>Export completed successfully! File saved to: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="869" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="864" />
         <source>Export Error</source>
         <translation>Export Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="874" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="869" />
         <source>Export stopped by user</source>
         <translation>Export stopped by user</translation>
     </message>

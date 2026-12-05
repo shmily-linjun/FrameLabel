@@ -7,36 +7,86 @@ In database mode the dataset table is authoritative: the "Classes" tab
 dataset whose categories come from the database therefore showed an unrelated
 list in the object-edit dialog (3 categories in the tables, 1 in the dialog).
 
+The dialog gets one item per category; the item text stays the class name (the
+completer, ``findItems`` and the class-list upload all depend on it) and the
+lifecycle status is stored in :data:`LABEL_STATUS_ROLE` so the delegate can
+paint it (fork.85).
+
 This module holds the sync logic away from the labeling window so it can be
 tested with a tiny dialog stub.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 
-def apply_categories(dialog, names):
-    """Replace ``dialog.label_list`` with ``names``; ``True`` when it changed.
+from .utils.label_status import LABEL_STATUS_ROLE
 
+
+def _normalize(rows):
+    """Return ``[(name, status_or_None)]`` from strings or category rows."""
+
+    wanted = []
+    for row in rows or ():
+        if isinstance(row, str):
+            name, status = row, None
+        elif isinstance(row, Mapping):
+            name = row.get("name")
+            status = row.get("status") or None
+        else:
+            try:
+                name, status = row[0], row[1]
+            except (TypeError, IndexError):
+                continue
+            status = status or None
+        if not isinstance(name, str) or not name.strip():
+            continue
+        wanted.append((name.strip(), status))
+    return wanted
+
+
+def _existing(dialog):
+    label_list = dialog.label_list
+    rows = []
+    for row in range(label_list.count()):
+        item = label_list.item(row)
+        status = None
+        if hasattr(item, "data"):
+            status = item.data(LABEL_STATUS_ROLE) or None
+        rows.append((item.text(), status))
+    return rows
+
+
+def _add_item(dialog, name, status):
+    add = getattr(dialog, "add_category_item", None)
+    if add is not None:
+        return add(name, status)
+    dialog.label_list.addItem(name)
+
+
+def apply_categories(dialog, rows):
+    """Replace ``dialog.label_list`` with ``rows``; ``True`` when changed.
+
+    ``rows`` is a list of category rows (``name``/``status``) or plain names.
     ``dialog`` only needs ``label_list`` (a ``QListWidget``), ``edit`` (the
     class text box), ``_sort_labels`` and ``sort_labels()`` — exactly what
-    ``LabelDialog`` provides.
+    ``LabelDialog`` provides.  ``add_category_item(name, status)`` is used when
+    present so the dialog can apply the status flags/tooltip itself.
     """
 
-    wanted = [str(name) for name in names or () if str(name).strip()]
+    wanted = _normalize(rows)
     if not wanted:
         return False
-    label_list = dialog.label_list
-    existing = [
-        label_list.item(row).text() for row in range(label_list.count())
-    ]
-    if existing == wanted:
+    if _existing(dialog) == wanted:
         return False
+    label_list = dialog.label_list
     edit = getattr(dialog, "edit", None)
     current = edit.text() if edit is not None else ""
     label_list.blockSignals(True)
     try:
         label_list.clear()
-        label_list.addItems(wanted)
+        for name, status in wanted:
+            _add_item(dialog, name, status)
         if getattr(dialog, "_sort_labels", False):
             dialog.sort_labels()
     finally:
@@ -61,11 +111,11 @@ def refresh_from_repository(dialog, repository, logger=None):
     if repository is None:
         return False
     try:
-        names = [row["name"] for row in repository.category_counts()]
+        rows = repository.category_counts()
     except Exception as error:  # noqa: BLE001 - the dialog must still open
         if logger is not None:
             logger.warning(
                 "Failed to read the dataset categories: %s", error
             )
         return False
-    return apply_categories(dialog, names)
+    return apply_categories(dialog, rows)

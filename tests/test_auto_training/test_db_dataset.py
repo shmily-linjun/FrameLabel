@@ -180,6 +180,19 @@ def test_snapshot_from_repository_counts_splits_and_categories(tmp_path):
         database.close()
 
 
+def test_snapshot_carries_the_category_status(tmp_path):
+    database, repository = create_dataset(tmp_path / "ds")
+    try:
+        repository.set_category_status(["nut"], "disabled")
+        snapshot = snapshot_from_repository(repository)
+        assert {
+            category.name: category.status
+            for category in snapshot.categories
+        } == {"bolt": "enabled", "nut": "disabled"}
+    finally:
+        database.close()
+
+
 def test_snapshot_without_split_is_not_prepared(tmp_path):
     database, repository = create_dataset(
         tmp_path / "ds",

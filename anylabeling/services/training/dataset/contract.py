@@ -29,6 +29,9 @@ class CategoryRow:
     object_count: int
     split_images: dict = field(default_factory=dict)
     split_objects: dict = field(default_factory=dict)
+    #: Lifecycle status from the dataset database (fork.85).  The YAML source
+    #: has no status column, so it stays ``"enabled"`` there.
+    status: str = "enabled"
 
 
 @dataclass(frozen=True)

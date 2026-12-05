@@ -378,6 +378,7 @@ class DatasetPanel(QWidget):
         self.load_tag_matrix(snapshot)
         self.load_category_tag_rows(snapshot)
         self.dataset_status_label.setText(self.describe_dataset(snapshot))
+        self._update_status_warning(snapshot)
         self.export_hint.setVisible(False)
         self.update_ratio_state(snapshot)
         if hasattr(self, "dataset_picker_combo"):
@@ -438,6 +439,7 @@ class DatasetPanel(QWidget):
         self.load_tag_matrix(snapshot)
         self.load_category_tag_rows(snapshot)
         self.dataset_status_label.setText(self.describe_dataset(snapshot))
+        self._update_status_warning(snapshot)
         self.export_hint.setVisible(False)
         self.update_ratio_state(snapshot)
 
@@ -468,6 +470,40 @@ class DatasetPanel(QWidget):
             len(snapshot.names),
         )
 
+    def describe_status_warning(self, snapshot):
+        """Warn about non-enabled categories that still own objects.
+
+        The class order (and therefore the training class index) is not
+        filtered by status, so such categories keep taking part in training
+        (fork.85).  This is a non-blocking hint, not an error.
+        """
+
+        rows = [
+            category
+            for category in getattr(snapshot, "categories", ())
+            if getattr(category, "status", "enabled") != "enabled"
+            and int(getattr(category, "object_count", 0) or 0) > 0
+        ]
+        if not rows:
+            return ""
+        names = ", ".join(
+            f"{category.name} ({category.object_count})"
+            for category in rows[:5]
+        )
+        if len(rows) > 5:
+            names += " …"
+        return self.tr(
+            "%d non-enabled categories still have objects and keep their "
+            "class order: %s"
+        ) % (len(rows), names)
+
+    def _update_status_warning(self, snapshot):
+        text = ""
+        if snapshot is not None and snapshot.ok:
+            text = self.describe_status_warning(snapshot)
+        self.dataset_status_warning.setText(text)
+        self.dataset_status_warning.setVisible(bool(text))
+
     def sync_class_mapping(self, snapshot):
         """Keep the per class mapping while the same dataset stays selected."""
 
@@ -496,6 +532,8 @@ class DatasetPanel(QWidget):
         self.tags_source_label.setText("")
         self.class_matrix_hint.setText("")
         self.category_tag_source_label.setText("")
+        self.dataset_status_warning.setText("")
+        self.dataset_status_warning.setVisible(False)
 
     def _share(self, count, total):
         if not total:
@@ -1226,6 +1264,19 @@ class DatasetPanel(QWidget):
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum
         )
         group_layout.addWidget(self.dataset_status_label)
+
+        # Non-blocking status warning (fork.85): non-enabled categories still
+        # take part in the class order, so the user must see them before
+        # starting a training run.
+        self.dataset_status_warning = QLabel()
+        self.dataset_status_warning.setWordWrap(True)
+        self.dataset_status_warning.setTextFormat(Qt.TextFormat.PlainText)
+        self.dataset_status_warning.setMinimumHeight(line_height)
+        self.dataset_status_warning.setStyleSheet(
+            f"color: {get_theme()['warning_text']}; " + qss_font(FONT_SMALL)
+        )
+        self.dataset_status_warning.setVisible(False)
+        group_layout.addWidget(self.dataset_status_warning)
         parent_layout.addWidget(group)
 
     def init_dataset_tables(self, parent_layout):

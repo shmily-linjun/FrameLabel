@@ -2754,13 +2754,13 @@ Example: person.car.bicycle</source>
         <translation>选择数据库…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1175" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1213" />
         <location filename="..\..\views\training\dataset_panel.py" line="179" />
         <source>Select YAML…</source>
         <translation>选择 YAML…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1159" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1197" />
         <location filename="..\..\views\training\dataset_panel.py" line="295" />
         <source>Select a dataset from the dataset center…</source>
         <translation>从数据集中心选择…</translation>
@@ -2781,475 +2781,480 @@ Example: person.car.bicycle</source>
         <translation>在 %s 未找到数据集库；请选择包含 xanylabeling.db 的数据集目录，或直接选择该 .db 文件。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="428" />
+        <location filename="..\..\views\training\dataset_panel.py" line="429" />
         <location filename="..\..\views\training\dataset_panel.py" line="366" />
         <source>Dataset error: %s</source>
         <translation>数据集错误：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="400" />
+        <location filename="..\..\views\training\dataset_panel.py" line="401" />
         <source>No dataset database was found, so the data source fell back to an exported data.yaml. Pick a dataset in the dataset center, or select a data.yaml here.</source>
         <translation>没有找到可用的数据集库，数据源已自动回退为导出的 data.yaml。你也可以先在数据集中心选择/新建数据集，再回来选库。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="408" />
+        <location filename="..\..\views\training\dataset_panel.py" line="409" />
         <source>No dataset selected. Export the project first, then pick the generated data.yaml or folder here.</source>
         <translation>未选择数据集。请先用“导出”菜单导出项目，再在此选择生成的 data.yaml 或文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="459" />
+        <location filename="..\..\views\training\dataset_panel.py" line="461" />
         <source>Dataset database</source>
         <translation>数据集数据库</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="461" />
+        <location filename="..\..\views\training\dataset_panel.py" line="463" />
         <source>YOLO dataset</source>
         <translation>YOLO 数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="463" />
+        <location filename="..\..\views\training\dataset_panel.py" line="465" />
         <source>Classification folder</source>
         <translation>分类文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="464" />
+        <location filename="..\..\views\training\dataset_panel.py" line="466" />
         <source>%s: %d images, %d objects, %d classes</source>
         <translation>%s：%d 张图片，%d 个对象，%d 个类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="518" />
+        <location filename="..\..\views\training\dataset_panel.py" line="495" />
+        <source>%d non-enabled categories still have objects and keep their class order: %s</source>
+        <translation>%d 个非启用类别仍有对象，并保留其类别顺序：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\dataset_panel.py" line="556" />
         <source>The dataset already has %d train and %d val images, so the ratio is not used.</source>
         <translation>数据集已有 %d 张训练图片和 %d 张验证图片，比例不生效。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="530" />
+        <location filename="..\..\views\training\dataset_panel.py" line="568" />
         <source>No train/val split: images are partitioned by this ratio.</source>
         <translation>数据集没有训练/验证划分：将按此比例划分图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1292" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1249" />
-        <location filename="..\..\views\training\dataset_panel.py" line="955" />
-        <location filename="..\..\views\training\dataset_panel.py" line="776" />
-        <location filename="..\..\views\training\dataset_panel.py" line="583" />
-        <location filename="..\..\views\training\dataset_panel.py" line="538" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1343" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1300" />
+        <location filename="..\..\views\training\dataset_panel.py" line="993" />
+        <location filename="..\..\views\training\dataset_panel.py" line="814" />
+        <location filename="..\..\views\training\dataset_panel.py" line="621" />
+        <location filename="..\..\views\training\dataset_panel.py" line="576" />
         <source>Images</source>
         <translation>图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="822" />
-        <location filename="..\..\views\training\dataset_panel.py" line="772" />
-        <location filename="..\..\views\training\dataset_panel.py" line="700" />
-        <location filename="..\..\views\training\dataset_panel.py" line="540" />
+        <location filename="..\..\views\training\dataset_panel.py" line="860" />
+        <location filename="..\..\views\training\dataset_panel.py" line="810" />
+        <location filename="..\..\views\training\dataset_panel.py" line="738" />
+        <location filename="..\..\views\training\dataset_panel.py" line="578" />
         <source>Train</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="823" />
-        <location filename="..\..\views\training\dataset_panel.py" line="773" />
-        <location filename="..\..\views\training\dataset_panel.py" line="701" />
-        <location filename="..\..\views\training\dataset_panel.py" line="545" />
+        <location filename="..\..\views\training\dataset_panel.py" line="861" />
+        <location filename="..\..\views\training\dataset_panel.py" line="811" />
+        <location filename="..\..\views\training\dataset_panel.py" line="739" />
+        <location filename="..\..\views\training\dataset_panel.py" line="583" />
         <source>Val</source>
         <translation>验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="824" />
-        <location filename="..\..\views\training\dataset_panel.py" line="774" />
-        <location filename="..\..\views\training\dataset_panel.py" line="702" />
-        <location filename="..\..\views\training\dataset_panel.py" line="550" />
+        <location filename="..\..\views\training\dataset_panel.py" line="862" />
+        <location filename="..\..\views\training\dataset_panel.py" line="812" />
+        <location filename="..\..\views\training\dataset_panel.py" line="740" />
+        <location filename="..\..\views\training\dataset_panel.py" line="588" />
         <source>Test</source>
         <translation>测试</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="825" />
-        <location filename="..\..\views\training\dataset_panel.py" line="775" />
-        <location filename="..\..\views\training\dataset_panel.py" line="703" />
-        <location filename="..\..\views\training\dataset_panel.py" line="555" />
+        <location filename="..\..\views\training\dataset_panel.py" line="863" />
+        <location filename="..\..\views\training\dataset_panel.py" line="813" />
+        <location filename="..\..\views\training\dataset_panel.py" line="741" />
+        <location filename="..\..\views\training\dataset_panel.py" line="593" />
         <source>None</source>
         <translation>空</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1248" />
-        <location filename="..\..\views\training\dataset_panel.py" line="584" />
-        <location filename="..\..\views\training\dataset_panel.py" line="559" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1299" />
+        <location filename="..\..\views\training\dataset_panel.py" line="622" />
+        <location filename="..\..\views\training\dataset_panel.py" line="597" />
         <source>Objects</source>
         <translation>对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="560" />
+        <location filename="..\..\views\training\dataset_panel.py" line="598" />
         <source>Classes</source>
         <translation>标签过滤</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="562" />
+        <location filename="..\..\views\training\dataset_panel.py" line="600" />
         <source>Labeled images</source>
         <translation>有标注图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="566" />
+        <location filename="..\..\views\training\dataset_panel.py" line="604" />
         <source>Empty label files</source>
         <translation>空标注文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="567" />
+        <location filename="..\..\views\training\dataset_panel.py" line="605" />
         <source>Missing label files</source>
         <translation>缺失标注文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="572" />
+        <location filename="..\..\views\training\dataset_panel.py" line="610" />
         <source>Objects with an unknown class id</source>
         <translation>类别编号未知的对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="577" />
+        <location filename="..\..\views\training\dataset_panel.py" line="615" />
         <source>Item</source>
         <translation>项目</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="577" />
+        <location filename="..\..\views\training\dataset_panel.py" line="615" />
         <source>Count</source>
         <translation>数量</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="577" />
+        <location filename="..\..\views\training\dataset_panel.py" line="615" />
         <source>Share</source>
         <translation>占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="951" />
-        <location filename="..\..\views\training\dataset_panel.py" line="873" />
-        <location filename="..\..\views\training\dataset_panel.py" line="849" />
-        <location filename="..\..\views\training\dataset_panel.py" line="695" />
-        <location filename="..\..\views\training\dataset_panel.py" line="582" />
+        <location filename="..\..\views\training\dataset_panel.py" line="989" />
+        <location filename="..\..\views\training\dataset_panel.py" line="911" />
+        <location filename="..\..\views\training\dataset_panel.py" line="887" />
+        <location filename="..\..\views\training\dataset_panel.py" line="733" />
+        <location filename="..\..\views\training\dataset_panel.py" line="620" />
         <source>Class</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="585" />
+        <location filename="..\..\views\training\dataset_panel.py" line="623" />
         <source>Image share</source>
         <translation>图片占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="586" />
+        <location filename="..\..\views\training\dataset_panel.py" line="624" />
         <source>Object share</source>
         <translation>对象占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="587" />
+        <location filename="..\..\views\training\dataset_panel.py" line="625" />
         <source>Training class</source>
         <translation>训练类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="588" />
+        <location filename="..\..\views\training\dataset_panel.py" line="626" />
         <source>Included</source>
         <translation>参与训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="683" />
+        <location filename="..\..\views\training\dataset_panel.py" line="721" />
         <source>Background images without any object are listed as “%s”, like the right-side statistics. The totals row is the real total of each split (a multi-class image is not counted twice); shares are percentages of images.</source>
         <translation>没有标注任何对象的背景图会像右侧栏“统计”一样单列为“%s”。“合计”行是该划分的真实总量（一张图属于多个类别时不会重复计入）；占比按图片数计算。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="736" />
-        <location filename="..\..\views\training\dataset_panel.py" line="693" />
+        <location filename="..\..\views\training\dataset_panel.py" line="774" />
+        <location filename="..\..\views\training\dataset_panel.py" line="731" />
         <source>Total</source>
         <translation>合计</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="955" />
-        <location filename="..\..\views\training\dataset_panel.py" line="736" />
+        <location filename="..\..\views\training\dataset_panel.py" line="993" />
+        <location filename="..\..\views\training\dataset_panel.py" line="774" />
         <source>Notes</source>
         <translation>提示</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="758" />
+        <location filename="..\..\views\training\dataset_panel.py" line="796" />
         <source>%s = 0</source>
         <translation>%s = 0</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="760" />
+        <location filename="..\..\views\training\dataset_panel.py" line="798" />
         <source>Train share %s</source>
         <translation>训练占比 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="951" />
-        <location filename="..\..\views\training\dataset_panel.py" line="874" />
-        <location filename="..\..\views\training\dataset_panel.py" line="850" />
-        <location filename="..\..\views\training\dataset_panel.py" line="818" />
-        <location filename="..\..\views\training\dataset_panel.py" line="771" />
+        <location filename="..\..\views\training\dataset_panel.py" line="989" />
+        <location filename="..\..\views\training\dataset_panel.py" line="912" />
+        <location filename="..\..\views\training\dataset_panel.py" line="888" />
+        <location filename="..\..\views\training\dataset_panel.py" line="856" />
+        <location filename="..\..\views\training\dataset_panel.py" line="809" />
         <source>Tag</source>
         <translation>标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="781" />
+        <location filename="..\..\views\training\dataset_panel.py" line="819" />
         <source>Image tags live in the dataset database. Switch the data source to “Dataset database” to see the split × tag table.</source>
         <translation>图片标签存放在数据集库中。把数据源切换为“数据集库（xanylabeling.db）”即可查看“划分 × 标签”表。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="853" />
-        <location filename="..\..\views\training\dataset_panel.py" line="789" />
+        <location filename="..\..\views\training\dataset_panel.py" line="891" />
+        <location filename="..\..\views\training\dataset_panel.py" line="827" />
         <source>Available in database mode only.</source>
         <translation>仅在数据集库模式下可用。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="795" />
+        <location filename="..\..\views\training\dataset_panel.py" line="833" />
         <source>Co-occurrence is not additive: an image with three tags appears in three rows, so the column sums are not the number of images. Shares are percentages of images.</source>
         <translation>共现计数不可加总：一张图有 3 个标签就会出现在 3 行里，因此列合计不是图片总数。占比按图片数计算。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="811" />
+        <location filename="..\..\views\training\dataset_panel.py" line="849" />
         <source>No image tag in this dataset.</source>
         <translation>当前数据集没有图片标签。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="841" />
+        <location filename="..\..\views\training\dataset_panel.py" line="879" />
         <source>Class × tag needs the dataset database: switch the data source to “Dataset database”.</source>
         <translation>“类别 × 标签”需要数据集库：请把数据源切换为“数据集库（xanylabeling.db）”。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1336" />
-        <location filename="..\..\views\training\dataset_panel.py" line="875" />
-        <location filename="..\..\views\training\dataset_panel.py" line="851" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1387" />
+        <location filename="..\..\views\training\dataset_panel.py" line="913" />
+        <location filename="..\..\views\training\dataset_panel.py" line="889" />
         <source>Co-occurring images</source>
         <translation>共现图片数</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="864" />
+        <location filename="..\..\views\training\dataset_panel.py" line="902" />
         <source>No class/tag combination in this dataset: add image tags in the labeling window to compare a class with a working condition.</source>
         <translation>当前数据集没有类别与标签的组合：先在标注窗口给图片添加标签（工况），才能把类别与工况对照。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="877" />
+        <location filename="..\..\views\training\dataset_panel.py" line="915" />
         <source>No class/tag combination in this dataset.</source>
         <translation>当前数据集没有类别与标签的组合。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="917" />
+        <location filename="..\..\views\training\dataset_panel.py" line="955" />
         <source>All classes</source>
         <translation>全部类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="919" />
+        <location filename="..\..\views\training\dataset_panel.py" line="957" />
         <source>All tags</source>
         <translation>全部标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="965" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1003" />
         <source>Images that contain at least one object of the class and carry the tag. Cells are co-occurrences, so rows and columns overlap; “%s” counts the images with the tag but no object, and the bottom row is the de-duplicated tag total.</source>
         <translation>同一张图既含有该类别的对象、又带有该标签时计 1 次。表格是共现关系，行与列都会重叠；“%s”一行是带该标签但图中没有任何对象的图片数，最后一行是该标签的去重图片总数。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="974" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1012" />
         <source>%d more tag(s) are hidden; tick “Show all tags” to list them.</source>
         <translation>另有 %d 个标签未显示，勾选“显示全部标签”即可列出。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1044" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1037" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1082" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1075" />
         <source>Merge Classes</source>
         <translation>合并类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1038" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1076" />
         <source>Select at least two classes to merge.</source>
         <translation>请至少选择两个要合并的类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1045" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1083" />
         <source>Training class name:</source>
         <translation>训练类别名：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1071" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1109" />
         <source>Exclude Classes</source>
         <translation>排除类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1072" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1110" />
         <source>Select at least one class.</source>
         <translation>请至少选择一个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1099" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1137" />
         <source>No Dataset</source>
         <translation>未选择数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1100" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1138" />
         <source>Select a usable dataset first.</source>
         <translation>请先选择一个可用的数据集。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1112" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1150" />
         <source>Training reads an exported dataset. Export this project first with the Export menu (YOLO HBB / OBB / Seg), then select the generated data.yaml or folder here.</source>
         <translation>训练读取的是已导出的数据集。请先用“导出”菜单（YOLO HBB / OBB / Seg）导出本项目，再在此选择生成的 data.yaml 或文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1132" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1170" />
         <source>Dataset</source>
         <translation>数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1147" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1185" />
         <source>Dataset database (xanylabeling.db)</source>
         <translation>数据集库（xanylabeling.db）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1150" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1188" />
         <source>Exported dataset file (data.yaml)</source>
         <translation>导出的数据集文件（data.yaml）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1166" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1204" />
         <source>Data source:</source>
         <translation>数据源：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1179" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1217" />
         <source>Select Folder…</source>
         <translation>选择文件夹…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1183" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1221" />
         <source>Open Folder</source>
         <translation>打开文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1187" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1225" />
         <source>Refresh</source>
         <translation>刷新</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1190" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1228" />
         <source>Dataset:</source>
         <translation>数据集：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1206" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1244" />
         <source>Dataset Ratio:</source>
         <translation>划分比例：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1333" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1290" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1246" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1384" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1341" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1297" />
         <source>Show</source>
         <translation>显示</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1294" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1251" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1345" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1302" />
         <source>Share of the split (images)</source>
         <translation>占该划分（图片）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1339" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1254" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1390" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1305" />
         <source>Share of the class (images)</source>
         <translation>占该类别（图片）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1376" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1317" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1274" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1427" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1368" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1325" />
         <source>Table</source>
         <translation>表格</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1376" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1317" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1274" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1427" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1368" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1325" />
         <source>Chart</source>
         <translation>图表</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1342" />
-        <location filename="..\..\views\training\dataset_panel.py" line="1297" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1393" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1348" />
         <source>Share of the tag (images)</source>
         <translation>占该标签（图片）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1349" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1400" />
         <source>Swap rows and columns</source>
         <translation>行列互换</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1356" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1407" />
         <source>Show all tags (default: top %d)</source>
         <translation>显示全部标签（默认前 %d 个）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1391" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1442" />
         <source>Map annotation classes to training classes here: select rows and merge or exclude them, or edit the “Training class” cell directly. The mapping is written to class_map.yaml next to the training view.</source>
         <translation>在这里把标注类别映射为训练类别：选中若干行后可合并或排除，也可以直接双击“训练类别”单元格修改。映射会写入训练视图目录下的 class_map.yaml。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1407" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1458" />
         <source>Merge Selected…</source>
         <translation>合并所选…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1414" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1465" />
         <source>Exclude Selected</source>
         <translation>排除所选</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1420" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1471" />
         <source>Reset Mapping</source>
         <translation>恢复默认映射</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1435" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1486" />
         <source>Overview</source>
         <translation>统计总览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1437" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1488" />
         <source>Class distribution</source>
         <translation>类别分布</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1439" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1490" />
         <source>Tag distribution</source>
         <translation>标签分布</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1441" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1492" />
         <source>Class × tag</source>
         <translation>类别 × 标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1443" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1494" />
         <source>Class mapping</source>
         <translation>类别映射</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1450" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1501" />
         <source>Select Dataset Database</source>
         <translation>选择数据集库</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1452" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1503" />
         <source>SQLite Database (*.db);;All Files (*)</source>
         <translation>SQLite 数据库 (*.db);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1457" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1508" />
         <source>Select Dataset YAML</source>
         <translation>选择数据集 YAML</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1459" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1510" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML 文件 (*.yaml *.yml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="1467" />
+        <location filename="..\..\views\training\dataset_panel.py" line="1518" />
         <source>Select Dataset Folder</source>
         <translation>选择数据集文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\dataset_panel.py" line="676" />
+        <location filename="..\..\views\training\dataset_panel.py" line="714" />
         <source>(No objects)</source>
         <translation>（无对象图）</translation>
     </message>
@@ -3471,77 +3476,77 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DigitShortcutDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="88" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="114" />
         <source>Digit Shortcut Manager</source>
         <translation>数字快捷键管理器</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="105" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="131" />
         <source>Configure digit keys (0-9) for quick shape creation:</source>
         <translation>配置数字键（0-9）用于快速创建对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="115" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
         <source>Digit</source>
         <translation>数字</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="115" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
         <source>Drawing Mode</source>
         <translation>绘制模式</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="115" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
         <source>Label</source>
         <translation>标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="170" />
         <source>None</source>
         <translation>空</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="198" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="224" />
         <source>Reset</source>
         <translation>重置</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="202" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="228" />
         <source>OK</source>
         <translation>确认</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="206" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="232" />
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="247" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="273" />
         <source>Required</source>
         <translation>必须填写</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="254" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="280" />
         <source>Confirm Reset</source>
         <translation>确认重置</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="255" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="281" />
         <source>Are you sure you want to reset all shortcuts? This cannot be undone.</source>
         <translation>您确定要重置所有快捷键吗？此操作无法撤销。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="303" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="329" />
         <source>Validation Error</source>
         <translation>验证错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="304" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="330" />
         <source>Please provide a label for each enabled drawing mode.</source>
         <translation>请为每个已启用的绘制模式提供标签名称。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="318" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="344" />
         <source>Digit shortcuts saved successfully</source>
         <translation>保存成功</translation>
     </message>
@@ -4708,32 +4713,32 @@ The image files and their annotation files will NOT be deleted.</source>
 </context><context>
     <name>GroupIDModifyDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="400" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="426" />
         <source>Group ID Change Manager</source>
         <translation>群组编号管理器</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="584" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="610" />
         <source>Enter new ID</source>
         <translation>输入新的编号</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="614" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="640" />
         <source>Invalid Range</source>
         <translation>无效范围</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="615" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="641" />
         <source>Please enter a valid range.</source>
         <translation>请输入有效范围。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="664" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="690" />
         <source>Group IDs modified successfully!</source>
         <translation>群组编号修改成功！</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="672" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="698" />
         <source>An error occurred while updating the Group IDs.</source>
         <translation>更新群组编号时发生错误。</translation>
     </message>
@@ -4850,85 +4855,120 @@ The image files and their annotation files will NOT be deleted.</source>
 </context><context>
     <name>LabelDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="760" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="786" />
         <source>Enter class</source>
         <translation>输入类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="770" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="796" />
         <source>Object Edit</source>
         <translation>对象编辑</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="842" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="868" />
         <source>Group ID</source>
         <translation>群组编号</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="852" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="878" />
         <source>useDifficult</source>
         <translation>困难标志</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="865" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
         <source>Enter linking, e.g., [0,1]</source>
         <translation>输入链接，如：[0,1]</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="879" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="905" />
         <source>Add</source>
         <translation>新增</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="131" />
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="900" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="926" />
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="901" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="927" />
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="913" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="939" />
         <source>Object description</source>
         <translation>对象描述</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="925" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="951" />
         <source>Pending</source>
         <translation>待审</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="926" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="952" />
         <source>Missed</source>
         <translation>漏检</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="927" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="953" />
         <source>False Positive</source>
         <translation>误检</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1035" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="995" />
+        <source>Enabled</source>
+        <translation>启用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="996" />
+        <source>Reserved</source>
+        <translation>预留</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="997" />
+        <source>Disabled</source>
+        <translation>禁用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1102" />
+        <source>Reserved category: visible, but not available for annotation</source>
+        <translation>预留类别：可见，但暂不可用于标注</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1107" />
+        <source>Disabled category: not available for annotation</source>
+        <translation>未启用类别：不可用于标注</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1127" />
         <source>Duplicate Entry</source>
         <translation>重复输入</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1036" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1128" />
         <source>This linking pair already exists.</source>
         <translation>当前链接已存在。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1052" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1144" />
         <source>Invalid Input</source>
         <translation>无效输入</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1053" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1145" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>请输入有效链接，如：[1,2]</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1296" />
+        <source>Category Not Available</source>
+        <translation>类别不可用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1297" />
+        <source>The category "%s" is not enabled. Choose an enabled category.</source>
+        <translation>类别“%s”未启用，请选择一个已启用的类别。</translation>
     </message>
 </context><context>
     <name>LabelFile</name>
@@ -5326,158 +5366,158 @@ Continue?</source>
         <translation>确定要关闭对比视图吗？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="134" />
+        <location filename="..\..\views\labeling\utils\export.py" line="167" />
         <source>Failed on image: %s</source>
         <translation>图片导出失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="137" />
+        <location filename="..\..\views\labeling\utils\export.py" line="170" />
         <source>Export failed.</source>
         <translation>导出失败。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="140" />
+        <location filename="..\..\views\labeling\utils\export.py" line="173" />
         <source>Reason: Pose instance grouping is incomplete or mismatched.
 Please ensure that each instance has one bounding box and that its bounding box and keypoints use the same numeric group ID.</source>
         <translation>原因：姿态实例的分组信息不完整或不匹配。
 请确保每个实例包含一个框，且框和关键点使用相同的数字分组 ID。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="147" />
+        <location filename="..\..\views\labeling\utils\export.py" line="180" />
         <source>Reason: The bounding box label is not defined in the pose configuration.
 Please ensure that the bounding box label is listed under classes in the pose YAML file.</source>
         <translation>原因：框类别未在姿态配置中定义。
 请确保框类别已列在姿态 YAML 文件的 classes 中。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="154" />
+        <location filename="..\..\views\labeling\utils\export.py" line="187" />
         <source>Reason: %s</source>
         <translation>原因：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="161" />
+        <location filename="..\..\views\labeling\utils\export.py" line="194" />
         <source>Export Failed</source>
         <translation>导出失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="337" />
+        <location filename="..\..\views\labeling\utils\export.py" line="370" />
         <source>Export Options</source>
         <translation>导出选项</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="342" />
+        <location filename="..\..\views\labeling\utils\export.py" line="375" />
         <source>Save with images?</source>
         <translation>同时保存图片？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="347" />
+        <location filename="..\..\views\labeling\utils\export.py" line="380" />
         <source>Skip empty labels?</source>
         <translation>跳过空标签？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="352" />
+        <location filename="..\..\views\labeling\utils\export.py" line="385" />
         <source>Skip unchecked?</source>
         <translation>跳过未验收？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="355" />
+        <location filename="..\..\views\labeling\utils\export.py" line="388" />
         <source>Skip passed?</source>
         <translation>跳过验收合格？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="358" />
+        <location filename="..\..\views\labeling\utils\export.py" line="391" />
         <source>Skip failed?</source>
         <translation>跳过验收不合格？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="390" />
+        <location filename="..\..\views\labeling\utils\export.py" line="423" />
         <source>Classes Files (*.yaml);;All Files (*)</source>
         <translation>类别文件 (*.yaml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="395" />
+        <location filename="..\..\views\labeling\utils\export.py" line="428" />
         <source>Select a specific yolo-pose config file</source>
         <translation>选择 YOLO-Pose 配置文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="409" />
+        <location filename="..\..\views\labeling\utils\export.py" line="442" />
         <source>Invalid pose config file:
 %s</source>
         <translation>无效的姿态配置文件：
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="424" />
+        <location filename="..\..\views\labeling\utils\export.py" line="457" />
         <source>Classes Files (*.txt);;All Files (*)</source>
         <translation>类别文件 (*.txt);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="429" />
+        <location filename="..\..\views\labeling\utils\export.py" line="462" />
         <source>Select a specific classes file</source>
         <translation>选择类别文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="445" />
+        <location filename="..\..\views\labeling\utils\export.py" line="478" />
         <source>Export options</source>
         <translation>导出选项</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="456" />
+        <location filename="..\..\views\labeling\utils\export.py" line="489" />
         <source>Export path</source>
         <translation>导出路径</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="474" />
-        <location filename="..\..\views\labeling\utils\export.py" line="468" />
+        <location filename="..\..\views\labeling\utils\export.py" line="507" />
+        <location filename="..\..\views\labeling\utils\export.py" line="501" />
         <source>Select Export Directory</source>
         <translation>选择导出目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="483" />
+        <location filename="..\..\views\labeling\utils\export.py" line="516" />
         <source>Browse</source>
         <translation>浏览</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="494" />
+        <location filename="..\..\views\labeling\utils\export.py" line="527" />
         <source>Images and labels are written to train/val/test/none subdirectories; data.yaml is generated.</source>
         <translation>图片与标签将写入 train/val/test/none 子目录，并生成 data.yaml。</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="124" />
-        <location filename="..\..\views\labeling\utils\export.py" line="679" />
-        <location filename="..\..\views\labeling\utils\export.py" line="653" />
-        <location filename="..\..\views\labeling\utils\export.py" line="510" />
+        <location filename="..\..\views\labeling\utils\export.py" line="712" />
+        <location filename="..\..\views\labeling\utils\export.py" line="686" />
+        <location filename="..\..\views\labeling\utils\export.py" line="543" />
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="245" />
-        <location filename="..\..\views\labeling\utils\export.py" line="516" />
+        <location filename="..\..\views\labeling\utils\export.py" line="549" />
         <source>OK</source>
         <translation>确认</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="596" />
+        <location filename="..\..\views\labeling\utils\export.py" line="629" />
         <source>Out-of-bounds OBBs</source>
         <translation>越界的定向边界框</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="601" />
+        <location filename="..\..\views\labeling\utils\export.py" line="634" />
         <source>Detected %d oriented bounding boxes with points outside the image boundaries. Keep them?</source>
         <translation>检测到 %d 个定向边界框的点超出图像边界。是否保留？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="625" />
+        <location filename="..\..\views\labeling\utils\export.py" line="658" />
         <source>Output Directory Exists!</source>
         <translation>输出目录已存在！</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="630" />
+        <location filename="..\..\views\labeling\utils\export.py" line="663" />
         <source>Directory already exists. Choose an action:</source>
         <translation>目录已存在，请选择操作：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="636" />
+        <location filename="..\..\views\labeling\utils\export.py" line="669" />
         <source>• Yes    - Merge with existing files
 • No     - Delete existing directory
 • Cancel - Abort export</source>
@@ -5486,27 +5526,27 @@ Please ensure that the bounding box label is listed under classes in the pose YA
 • 取消 - 中止导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="645" />
+        <location filename="..\..\views\labeling\utils\export.py" line="678" />
         <source>Yes</source>
         <translation>是</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="649" />
+        <location filename="..\..\views\labeling\utils\export.py" line="682" />
         <source>No</source>
         <translation>否</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="678" />
+        <location filename="..\..\views\labeling\utils\export.py" line="711" />
         <source>Exporting...</source>
         <translation>正在导出...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="686" />
+        <location filename="..\..\views\labeling\utils\export.py" line="719" />
         <source>Progress</source>
         <translation>进度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="731" />
+        <location filename="..\..\views\labeling\utils\export.py" line="764" />
         <source>Exporting annotations successfully!
 Results have been saved to:
 %s</source>
@@ -8002,84 +8042,89 @@ Original images backed up to:
         <translation>导出裁剪图片时发生错误！</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="950" />
+        <location filename="..\..\views\labeling\utils\export.py" line="111" />
+        <source>%d non-enabled categories still have objects; the export keeps their class order.</source>
+        <translation>%d 个非启用类别仍有对象；导出仍保留原有类别顺序。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="983" />
         <source>Select a specific coco-pose config file</source>
         <translation>选择 coco-pose 配置文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1355" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1388" />
         <source>Select a specific color_map file</source>
         <translation>选择 color_map 文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1411" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1444" />
         <source>Include images without labels?</source>
         <translation>包含没有标注的图片？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1417" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1450" />
         <source>Only export checked images?</source>
         <translation>只导出已核对的图片？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1889" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1922" />
         <source>Export VLM-R1 OVD Annotation</source>
         <translation>导出 VLM-R1 OVD 标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1899" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1932" />
         <source>Export to</source>
         <translation>导出到</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1915" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1948" />
         <source>Select Export File</source>
         <translation>选择导出文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1945" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1978" />
         <source>Prefix:</source>
         <translation>前缀：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1956" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1989" />
         <source>Optional prefix for image filenames (e.g., 'path/to/images/')</source>
         <translation>图片文件名的可选前缀（例如 'path/to/images/'）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1971" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2004" />
         <source>{}</source>
         <translation>{}</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1981" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2014" />
         <source>Use specific classes? (Optional)</source>
         <translation>指定类别？（可选）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2016" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2049" />
         <source>Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export.</source>
         <translation>提示：如果不选择类别文件，将使用标注中出现过的所有唯一标签进行导出。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2056" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2089" />
         <source>File Exists!</source>
         <translation>文件已存在！</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2057" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2090" />
         <source>File already exists. Choose an action:</source>
         <translation>文件已存在，请选择操作：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2059" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2092" />
         <source>• Overwrite - Replace existing file
 • Cancel - Abort export</source>
         <translation>• 覆盖 - 替换已存在的文件
 • 取消 - 中止导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2089" />
+        <location filename="..\..\views\labeling\utils\export.py" line="2122" />
         <source>Error initializing export: %s</source>
         <translation>初始化导出时出错：%s</translation>
     </message>
@@ -9485,14 +9530,14 @@ This warning will only be shown once. Do you want to continue?</source>
 此警告仅显示一次。是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="456" />
-        <location filename="..\..\views\labeling\object_editor.py" line="362" />
+        <location filename="..\..\views\labeling\object_editor.py" line="458" />
+        <location filename="..\..\views\labeling\object_editor.py" line="363" />
         <source>Invalid label</source>
         <translation>无效标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="457" />
-        <location filename="..\..\views\labeling\object_editor.py" line="363" />
+        <location filename="..\..\views\labeling\object_editor.py" line="459" />
+        <location filename="..\..\views\labeling\object_editor.py" line="364" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>无效标签'{}'，验证类型'{}'</translation>
     </message>
@@ -14831,162 +14876,293 @@ Response preview:
 </context>  <context>
     <name>LabelManagerPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="148" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
+        <source>Enabled</source>
+        <translation>启用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
+        <source>Reserved</source>
+        <translation>预留</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="125" />
+        <source>Disabled</source>
+        <translation>禁用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
         <source>Category</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="149" />
-        <source>Delete</source>
-        <translation>删除</translation>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
+        <source>Status</source>
+        <translation>状态</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="150" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
+        <source>Delete Objects</source>
+        <translation>删除对象</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
         <source>Visible</source>
         <translation>可见</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="151" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
         <source>Lock</source>
         <translation>锁定</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="152" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="169" />
         <source>Color</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="204" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="222" />
         <source>Go</source>
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="210" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="228" />
         <source>From</source>
         <translation>从</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="212" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="230" />
         <source>To</source>
         <translation>到</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="223" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="241" />
         <source>Move Up</source>
         <translation>上移</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="226" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="244" />
         <source>Move Down</source>
         <translation>下移</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="242" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="260" />
         <source>Batch import is only available for dataset folders.</source>
         <translation>批量导入仅适用于数据集文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="249" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
         <source>Batch Import Categories</source>
         <translation>批量导入类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="250" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="268" />
         <source>Enter category names separated by commas, spaces, or newlines:</source>
         <translation>输入类别名称，可用中文/英文逗号、空格或换行分隔：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="260" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="278" />
         <source>Enter at least one category.</source>
         <translation>请至少输入一个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="275" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="293" />
         <source>An error occurred while importing categories.</source>
         <translation>导入类别时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="281" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="299" />
         <source>Imported %d categories.</source>
         <translation>已导入 %d 个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="490" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="525" />
+        <source>Status is only available for dataset folders</source>
+        <translation>状态仅对数据集文件夹可用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="531" />
+        <source>Last changed by %s at %s</source>
+        <translation>最近修改：%s，%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="536" />
+        <source>Last changed at %s</source>
+        <translation>最近修改：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="546" />
         <source>Double-click to rename the category</source>
         <translation>双击可重命名该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="496" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="567" />
         <source>Delete this category from the images in the range</source>
         <translation>从范围内的图片中删除该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="508" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="579" />
         <source>Show or hide the category in this session</source>
         <translation>在当前会话中显示或隐藏该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="521" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="592" />
         <source>Session-only category lock; independent of the range</source>
         <translation>仅当前会话的类别锁定，与范围无关</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="582" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="653" />
         <source>Browse mode - editing annotations requires login</source>
         <translation>浏览模式 - 编辑标注需要登录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="605" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="676" />
         <source>Category order is stored in the dataset database</source>
         <translation>类别顺序保存在数据集数据库中</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="642" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="713" />
         <source>An error occurred while reordering the categories.</source>
         <translation>调整类别顺序时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="688" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
         <source>Select All</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="689" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="763" />
         <source>Deselect All</source>
         <translation>取消全选</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="700" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="776" />
         <source>Copy Category</source>
         <translation>复制类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="748" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
+        <source>Batch Enable</source>
+        <translation>批量启用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
+        <source>Batch Reserve</source>
+        <translation>批量设为预留</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="791" />
+        <source>Batch Disable</source>
+        <translation>批量停用</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="794" />
+        <source>Batch Delete…</source>
+        <translation>批量删除…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="858" />
+        <source>Category status is only available for dataset folders.</source>
+        <translation>类别状态仅对数据集文件夹可用。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
+        <source>Disable Categories</source>
+        <translation>停用类别</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="873" />
+        <source>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</source>
+        <translation>%d 个类别仍在使用中。停用只会标记状态；对象、统计、导出和训练均不受影响。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="887" />
+        <source>Failed to update the category status.</source>
+        <translation>更新类别状态失败。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="891" />
+        <source>No category status was changed.</source>
+        <translation>没有类别状态被修改。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="899" />
+        <source>Updated the status of %d categories.</source>
+        <translation>已更新 %d 个类别的状态。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="908" />
+        <source>Deleting categories is only available for dataset folders.</source>
+        <translation>删除类别仅对数据集文件夹可用。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="921" />
+        <source>%s: %d active objects, %d objects in the recycle bin</source>
+        <translation>%s：%d 个活动对象，%d 个回收站对象</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="932" />
+        <source>Categories that still have objects cannot be deleted.
+Disable them instead.
+
+%s</source>
+        <translation>仍有对象的类别不能删除。
+请改为停用。
+
+%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="941" />
+        <source>Delete Categories</source>
+        <translation>删除类别</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="942" />
+        <source>Delete %d categories? Their rows are removed from the dataset vocabulary; this cannot be undone in the interface.</source>
+        <translation>删除 %d 个类别？它们会从数据集类别表中移除，界面内无法撤销。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="957" />
+        <source>Failed to delete the categories.</source>
+        <translation>删除类别失败。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="963" />
+        <source>Some categories were not deleted because they still have objects.</source>
+        <translation>部分类别因仍有对象而未被删除。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="970" />
+        <source>Deleted %d categories.</source>
+        <translation>已删除 %d 个类别。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1014" />
         <source>Category cannot be empty</source>
         <translation>类别不能为空</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="752" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1018" />
         <source>Duplicate category: %s</source>
         <translation>类别重复：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="765" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1031" />
         <source>No images loaded</source>
         <translation>未加载图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="772" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1038" />
         <source>Please enter a valid range.</source>
         <translation>请输入有效的范围。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="785" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1051" />
         <source>An error occurred while updating the labels.</source>
         <translation>更新类别时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="795" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1061" />
         <source>Labels modified successfully!</source>
         <translation>类别修改成功！</translation>
     </message>
@@ -15007,197 +15183,197 @@ Response preview:
   <context>
     <name>TrainingWindow</name>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="107" />
+        <location filename="..\..\views\training\training_window.py" line="117" />
         <source>Data</source>
         <translation>数据</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="116" />
+        <location filename="..\..\views\training\training_window.py" line="126" />
         <source>Config</source>
         <translation>配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="117" />
+        <location filename="..\..\views\training\training_window.py" line="127" />
         <source>Train</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="124" />
+        <location filename="..\..\views\training\training_window.py" line="134" />
         <source>Training environment</source>
         <translation>训练环境</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="134" />
+        <location filename="..\..\views\training\training_window.py" line="144" />
         <source>Python executable that has the training stack installed</source>
         <translation>已安装训练依赖的 Python 解释器</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="137" />
+        <location filename="..\..\views\training\training_window.py" line="147" />
         <source>Browse</source>
         <translation>浏览</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="138" />
+        <location filename="..\..\views\training\training_window.py" line="148" />
         <source>Check environment</source>
         <translation>检测环境</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="142" />
+        <location filename="..\..\views\training\training_window.py" line="152" />
         <source>Not checked</source>
         <translation>未检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="162" />
+        <location filename="..\..\views\training\training_window.py" line="172" />
         <source>Import Config</source>
         <translation>导入配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="163" />
+        <location filename="..\..\views\training\training_window.py" line="173" />
         <source>Export Config</source>
         <translation>导出配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="167" />
+        <location filename="..\..\views\training\training_window.py" line="177" />
         <source>Start Training</source>
         <translation>开始训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="169" />
+        <location filename="..\..\views\training\training_window.py" line="179" />
         <source>Open the Train tab to start</source>
         <translation>请在“训练”页开始训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="170" />
+        <location filename="..\..\views\training\training_window.py" line="180" />
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="174" />
+        <location filename="..\..\views\training\training_window.py" line="184" />
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="292" />
+        <location filename="..\..\views\training\training_window.py" line="302" />
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="292" />
+        <location filename="..\..\views\training\training_window.py" line="302" />
         <source>Failed to export config</source>
         <translation>导出配置失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="310" />
+        <location filename="..\..\views\training\training_window.py" line="320" />
         <source>This config belongs to %1</source>
         <translation>该配置属于 %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="318" />
+        <location filename="..\..\views\training\training_window.py" line="328" />
         <source>Failed to import config</source>
         <translation>导入配置失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="337" />
+        <location filename="..\..\views\training\training_window.py" line="347" />
         <source>Select Python Executable</source>
         <translation>选择 Python 可执行文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="357" />
+        <location filename="..\..\views\training\training_window.py" line="367" />
         <source>Not available</source>
         <translation>不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="361" />
+        <location filename="..\..\views\training\training_window.py" line="371" />
         <source>Checking environment...</source>
         <translation>正在检测环境…</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="375" />
+        <location filename="..\..\views\training\training_window.py" line="385" />
         <source>Environment ready: %1</source>
         <translation>环境可用：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="382" />
+        <location filename="..\..\views\training\training_window.py" line="392" />
         <source>Environment error: %1</source>
         <translation>环境异常：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="393" />
+        <location filename="..\..\views\training\training_window.py" line="403" />
         <source>Invalid Configuration</source>
         <translation>配置有误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="402" />
+        <location filename="..\..\views\training\training_window.py" line="412" />
         <source>Training Error</source>
         <translation>训练错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="408" />
+        <location filename="..\..\views\training\training_window.py" line="418" />
         <source>Stopping training...</source>
         <translation>正在停止训练...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="413" />
+        <location filename="..\..\views\training\training_window.py" line="423" />
         <source>Export</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="413" />
+        <location filename="..\..\views\training\training_window.py" line="423" />
         <source>Train a model before exporting</source>
         <translation>请先训练模型再导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="439" />
+        <location filename="..\..\views\training\training_window.py" line="449" />
         <source>Training</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="451" />
+        <location filename="..\..\views\training\training_window.py" line="461" />
         <source>Finished early at %1/%2</source>
         <translation>提前结束（%1/%2）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="456" />
+        <location filename="..\..\views\training\training_window.py" line="466" />
         <source>Completed</source>
         <translation>已完成</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="461" />
+        <location filename="..\..\views\training\training_window.py" line="471" />
         <source>Training finished: %1</source>
         <translation>训练结束：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="480" />
+        <location filename="..\..\views\training\training_window.py" line="490" />
         <source>Stopped at %1/%2</source>
         <translation>已停止（%1/%2）</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="485" />
+        <location filename="..\..\views\training\training_window.py" line="495" />
         <source>Stopped</source>
         <translation>已停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="492" />
+        <location filename="..\..\views\training\training_window.py" line="502" />
         <source>Exported model: %1</source>
         <translation>已导出模型：%1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="500" />
+        <location filename="..\..\views\training\training_window.py" line="510" />
         <source>Apply Error</source>
         <translation>应用失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="515" />
+        <location filename="..\..\views\training\training_window.py" line="525" />
         <source>Failed to load the exported model</source>
         <translation>无法加载导出的模型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="577" />
+        <location filename="..\..\views\training\training_window.py" line="588" />
         <source>Background Task Running</source>
         <translation>后台任务正在运行</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="578" />
+        <location filename="..\..\views\training\training_window.py" line="589" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>训练或导出任务仍在运行。是否停止任务并退出？</translation>
     </message>
@@ -15420,47 +15596,47 @@ If not, please manually modify the `Name` field value.</source>
         <translation>当前没有正在进行的导出</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="782" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="777" />
         <source>Background Task Running</source>
         <translation>后台任务正在运行</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="783" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="778" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>训练或导出任务仍在运行。是否停止任务并退出？</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="818" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="813" />
         <source>Training is about to start...</source>
         <translation>训练即将开始...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="832" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="827" />
         <source>Training completed successfully!</source>
         <translation>训练成功完成！</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="840" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="835" />
         <source>Training stopped by user</source>
         <translation>训练已被用户停止</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="850" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="845" />
         <source>Export started...</source>
         <translation>导出已开始...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="855" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="850" />
         <source>Export completed successfully! File saved to: %s</source>
         <translation>导出成功！文件已保存到：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="869" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="864" />
         <source>Export Error</source>
         <translation>导出错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_controller.py" line="874" />
+        <location filename="..\..\views\training\ultralytics_controller.py" line="869" />
         <source>Export stopped by user</source>
         <translation>用户已停止导出</translation>
     </message>

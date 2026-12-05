@@ -350,6 +350,7 @@ class ObjectEditor:
                 "review_status", "pending"
             ),
             move_mode="center",
+            allow_disabled=True,
         )
 
         if result[0] is None:
@@ -448,6 +449,7 @@ class ObjectEditor:
             kie_linking=shape.kie_linking,
             review_status=shape.other_data.get("review_status", "pending"),
             move_mode=self.host._config.get("move_mode", "auto"),
+            allow_disabled=True,
         )
         if text is None:
             return
