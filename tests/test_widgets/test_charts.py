@@ -8,6 +8,7 @@ environment at teardown (see ``CODE_STRUCTURE_REPORT.md`` §13.1).
 from anylabeling.views.common.charts import (
     HEAT_COLORS,
     SPLIT_COLORS,
+    _epoch_label,
     bar_segments,
     donut_angles,
     heat_color,
@@ -67,3 +68,9 @@ def test_donut_angles_handle_empty_and_zero_totals():
     angles = donut_angles([3, 0, 1])
     assert angles[1] == (180.0, 0.0)
     assert angles[0][1] + angles[2][1] == 360.0
+
+
+def test_epoch_labels_are_integers_for_whole_epochs():
+    assert _epoch_label(10.0) == "10"
+    assert _epoch_label(10.5) == "10.5"
+    assert _epoch_label(0.0) == "0"

@@ -582,6 +582,33 @@ RF-DETR 训练日志显示 `Epoch 10/10000`，但训练页 KPI 显示 `1450/1000
   `(100, 100, False)` 且进度条 100。
 - `test_auto_training + test_i18n + test_dataset_db + test_settings + test_font_tokens`
   **344 passed / 2 failed / 1 skipped**（既有基线）。
+### 12. 折线图横轴刻度 + hover，以及训练数据来源审计（2026-12-05）
+
+#### 12.1 图表
+
+- `LineChart` 横轴补 5 个 epoch 刻度（整数显示，避免 12.5 这类伪 epoch），x 轴标题下移；
+- 鼠标悬停：显示最近点的竖向参考线、高亮点与数值框（`series  ep N  value`），
+  移出清除；不引入任何图表库，仍是自绘 QPainter。
+- 新增 `_epoch_label` 纯函数用例。
+
+#### 12.2 训练数据来源审计（回答“数据库是否先导出为标准格式”）
+
+- **Ultralytics：是。** 点“开始训练”时 `get_training_args()` 调
+  `build_database_training_view()`，把数据库物化为标准 `data.yaml + images/<split> +
+  labels/<split>`（`trainer/ultralytics/datasets/views/<task>/db_<hash>`），训练进程只读
+  这个目录，不直连数据库；同一数据集/任务会按 `dataset.updated_at` 指纹复用。
+- **RF-DETR：否（缺口）。** `RFDETRConfigPage.dataset_directory()` 直接取 Data 页的
+  路径；若选数据库，得到的是 `.db` 文件所在目录，`validate_train_args` 需要
+  `data.yaml` 或 `train/`，因此不会自动物化数据库。RF-DETR 目前实际只支持已导出的
+  YOLO/COCO 目录。该缺口应作为后续任务补上（复用 `build_training_view`）。
+- **并发注意**：数据库物化目录按 `(dataset uuid, task_type)` 固定；指纹变化时会
+  `rmtree` 后重建。若训练进行中又启动一次训练/触发物化，可能删掉正在使用的目录。
+  允许并行训练前，必须把视图目录改为“每会话独立”，或禁止训练中重建。
+
+#### 12.3 验证
+
+- `test_charts.py` + `test_auto_training` + `test_i18n`：**225 passed / 2 failed**
+  （既有基线）；图表 hover 通过 offscreen `grab()` 冒烟。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

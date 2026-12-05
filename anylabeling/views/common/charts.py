@@ -508,6 +508,14 @@ def rows_or_empty(rows):
 LINE_COLORS = ("#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#8b5cf6")
 
 
+def _epoch_label(value):
+    """Integer epoch labels (training X is always an epoch)."""
+
+    if abs(value - round(value)) < 1e-6:
+        return str(int(round(value)))
+    return f"{value:.1f}"
+
+
 def _axis_label(value):
     """Compact axis tick text (handles very small learning rates)."""
 
@@ -546,6 +554,8 @@ class LineChart(QtWidgets.QWidget):
         self._empty_hint = empty_hint
         self._series = []
         self._log_y = False
+        self._hover = None
+        self.setMouseTracking(True)
         self.setMinimumHeight(180)
         self.setSizePolicy(
             QtWidgets.QSizePolicy.Policy.Expanding,
@@ -563,6 +573,15 @@ class LineChart(QtWidgets.QWidget):
 
     def clear(self):
         self._series = []
+        self._hover = None
+        self.update()
+
+    def mouseMoveEvent(self, event):  # noqa: N802 - Qt API
+        self._hover = (event.position().x(), event.position().y())
+        self.update()
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt API
+        self._hover = None
         self.update()
 
     def _bounds(self):
@@ -596,7 +615,7 @@ class LineChart(QtWidgets.QWidget):
         left = 56
         right = self.width() - 12
         top = 26
-        bottom = self.height() - 26
+        bottom = self.height() - 40
         if right <= left or bottom <= top:
             return
 
@@ -665,8 +684,19 @@ class LineChart(QtWidgets.QWidget):
             )
 
         painter.setPen(QtGui.QColor(theme["text_secondary"]))
+        for step in range(5):
+            ratio = step / 4
+            x = left + ratio * (right - left)
+            painter.setPen(QtGui.QPen(QtGui.QColor(theme["border"]), 1))
+            painter.drawLine(int(x), int(bottom), int(x), int(bottom) + 4)
+            painter.setPen(QtGui.QColor(theme["text_secondary"]))
+            painter.drawText(
+                QtCore.QRect(int(x) - 30, int(bottom) + 6, 60, 16),
+                int(QtCore.Qt.AlignmentFlag.AlignCenter),
+                _epoch_label(x_min + ratio * (x_max - x_min)),
+            )
         painter.drawText(
-            QtCore.QRect(left, bottom + 4, right - left, 18),
+            QtCore.QRect(left, bottom + 22, right - left, 16),
             int(QtCore.Qt.AlignmentFlag.AlignCenter),
             self._x_label,
         )
@@ -689,6 +719,54 @@ class LineChart(QtWidgets.QWidget):
                     painter.drawEllipse(
                         QtCore.QPointF(to_x(x), to_y(y)), 2.5, 2.5
                     )
+
+        self._paint_hover(painter, theme, left, right, top, bottom, to_x, to_y)
+
+    def _paint_hover(
+        self, painter, theme, left, right, top, bottom, to_x, to_y
+    ):
+        """Nearest-point crosshair + value box under the mouse."""
+
+        if self._hover is None:
+            return
+        hover_x, hover_y = self._hover
+        if not (left <= hover_x <= right and top <= hover_y <= bottom):
+            return
+        best = None
+        for name, color, points in self._series:
+            for x, y in points:
+                px, py = to_x(x), to_y(y)
+                distance = (px - hover_x) ** 2 + (py - hover_y) ** 2
+                if best is None or distance < best[0]:
+                    best = (distance, name, color, x, y, px, py)
+        if best is None:
+            return
+        _distance, name, color, x, y, px, py = best
+        if _distance > 30 ** 2:
+            return
+        painter.setPen(QtGui.QPen(QtGui.QColor(theme["text_secondary"]), 1))
+        painter.drawLine(int(px), int(top), int(px), int(bottom))
+        painter.setBrush(color)
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.drawEllipse(QtCore.QPointF(px, py), 4, 4)
+
+        text = f"{name}  ep {_epoch_label(x)}  {y:.4g}"
+        metrics = painter.fontMetrics()
+        width = metrics.horizontalAdvance(text) + 12
+        height = metrics.height() + 8
+        box_x = min(max(int(px) + 10, left), right - width)
+        box_y = min(max(int(py) - height - 8, top), bottom - height)
+        painter.setBrush(QtGui.QColor(theme["surface"]))
+        painter.setPen(QtGui.QPen(QtGui.QColor(theme["border"]), 1))
+        painter.drawRoundedRect(
+            QtCore.QRectF(box_x, box_y, width, height), 4, 4
+        )
+        painter.setPen(QtGui.QColor(theme["text"]))
+        painter.drawText(
+            QtCore.QRect(box_x, box_y, width, height),
+            int(QtCore.Qt.AlignmentFlag.AlignCenter),
+            text,
+        )
 
     def _paint_legend(self, painter, font_metrics, theme, right):
         if not self._series:
