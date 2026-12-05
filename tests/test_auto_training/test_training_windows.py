@@ -6,7 +6,7 @@ labels translated with the shell context even for the Ultralytics subclass.
 """
 
 import pytest
-from PyQt6.QtCore import QTranslator
+from PyQt6.QtCore import Qt, QTranslator
 from PyQt6.QtWidgets import QApplication, QGroupBox, QWidget
 
 from anylabeling.views.training.rfdetr_dialog import RFDETRController
@@ -114,6 +114,19 @@ def test_start_is_enabled_only_on_the_train_tab(app, monkeypatch, tmp_path):
         assert window.start_btn.isEnabled()
         window.tab_widget.setCurrentIndex(0)
         assert not window.start_btn.isEnabled()
+    finally:
+        window.close()
+        host.close()
+
+
+def test_training_window_is_a_real_top_level_window(app, monkeypatch):
+    host, window = _ultralytics(monkeypatch)
+    try:
+        assert window.parent() is None
+        flags = window.windowFlags()
+        assert flags & Qt.WindowType.Window
+        assert flags & Qt.WindowType.WindowMinMaxButtonsHint
+        assert flags & Qt.WindowType.WindowCloseButtonHint
     finally:
         window.close()
         host.close()

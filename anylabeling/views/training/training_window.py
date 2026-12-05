@@ -47,29 +47,39 @@ from .sample_preview import TrainingPreview
 TRANSLATION_CONTEXT = "TrainingWindow"
 
 
-class TrainingWindow(QDialog):
-    """One window, one framework page (top-level, background-capable)."""
+class TrainingWindow(QWidget):
+    """One window, one framework page (top-level, background-capable).
+
+    It is a real top-level window (not a child dialog): Windows gives it a
+    taskbar button and the usual minimize/maximize controls, so training can
+    live in the background while labeling continues in the main window.
+    """
 
     #: Background-training state for the host status bar:
     #: `{"state": "running|completed|error|stopped", "epoch": n, "total": m}`
     state_changed = pyqtSignal(dict)
 
     def __init__(self, controller, settings_path="", parent=None):
-        super().__init__(parent)
+        super().__init__(None)
         self.controller = controller
         self.settings_path = settings_path
         self.training_manager = controller.create_manager()
         self.config_widgets = {}
         self.host = parent
+        self.dataset_root = getattr(parent, "dataset_root", None)
         self.best_weights = ""
         self._last_args = {}
         self._settings = (
             load_training_settings(settings_path) if settings_path else {}
         )
         self.setWindowTitle(controller.window_title)
-        # A top-level window gets a taskbar button, so the user can minimize
-        # training, keep labeling, and restore it from the taskbar or menu.
-        self.setWindowFlag(Qt.WindowType.Window, True)
+        # Top-level + explicit min/max/close buttons + taskbar entry.
+        self.setWindowFlags(
+            Qt.WindowType.Window
+            | Qt.WindowType.WindowTitleHint
+            | Qt.WindowType.WindowMinMaxButtonsHint
+            | Qt.WindowType.WindowCloseButtonHint
+        )
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
         self.resize(1200, 800)
         self.controller.prepare_window(self)
@@ -258,7 +268,7 @@ class TrainingWindow(QDialog):
         self.preview.set_images(images)
 
     def _open_previewed_image(self, path):
-        parent = self.parent()
+        parent = self.host
         opener = getattr(parent, "load_file", None)
         if callable(opener):
             opener(path)
@@ -499,7 +509,7 @@ class TrainingWindow(QDialog):
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, self._tr("Apply Error"), str(error))
             return
-        parent = self.parent()
+        parent = self.host
         widget = getattr(parent, "auto_labeling_widget", None)
         loaded = False
         try:

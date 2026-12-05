@@ -227,7 +227,7 @@ class UltralyticsController(TrainingFrameworkController):
     def prepare_window(self, window):
         """Expose the labeling window's dataset root before the panel exists."""
 
-        parent = window.parent() if hasattr(window, "parent") else None
+        parent = getattr(window, "host", None)
         window.dataset_root = getattr(parent, "dataset_root", None)
 
     def build_config_page(self, parent):
@@ -771,12 +771,7 @@ class UltralyticsController(TrainingFrameworkController):
         training_active = self.training_manager.is_training
         export_active = self.export_manager.is_exporting
         if training_active or export_active:
-            parent = (
-                self.window.parent()
-                if self.window is not None
-                and hasattr(self.window, "parent")
-                else None
-            )
+            parent = getattr(self.window, "host", None)
             reply = QMessageBox.question(
                 parent,
                 self._tr("Background Task Running"),

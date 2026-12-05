@@ -660,6 +660,34 @@ RF-DETR 训练日志显示 `Epoch 10/10000`，但训练页 KPI 显示 `1450/1000
   test_font_tokens`：**345 passed / 2 failed / 1 skipped**（既有基线）。
 - **未执行**：真实桌面任务栏/最小化/状态栏目视（需用户环境确认 Qt.Window 在 Windows
   任务栏的行为）。
+### 14. 修正：训练窗口改为真正的顶层窗口（2026-12-05）
+
+#### 14.1 问题
+
+T22 第一版只给 `QDialog` 加了 `Qt.Window` 标志，parent 仍是主窗。结果：
+
+- QDialog 默认窗口标志只有关闭按钮，没有最小化/最大化；
+- 有 owner 的窗口在 Windows 上不是独立任务栏窗口；
+- 用户只能点关闭，无法单独最小化/最大化/还原。
+
+#### 14.2 修复
+
+- `TrainingWindow` 基类从 `QDialog` 改为 **`QWidget`**，构造时 `super().__init__(None)`，
+  窗口**无 Qt parent**（独立顶层窗口），主窗引用保存在 `self.host`。
+- 显式窗口标志：`Window | WindowTitleHint | WindowMinMaxButtonsHint |
+  WindowCloseButtonHint`，因此有最小化/最大化/关闭按钮和任务栏入口。
+- 所有原先依赖 `self.parent()` 的逻辑改为 `self.host`（预览打开文件、导出后加载模型、
+  控制器的 `dataset_root`/退出确认父窗口）；`dataset_root` 在构造时从 host 复制，
+  保证 Data 页数据库默认源仍可用。
+- 关闭仍为隐藏（T22 语义）；任务栏/菜单/状态栏可恢复。
+
+#### 14.3 验证
+
+- 新增 `test_training_window_is_a_real_top_level_window`：`parent() is None`，且 flags 含
+  `Window`、`WindowMinMaxButtonsHint`、`WindowCloseButtonHint`；
+- `test_training_windows.py` **5 passed**；全量 `test_auto_training` **200 passed /
+  2 failed**（既有基线）。
+- 仍需用户在 Windows 上目视：任务栏按钮、最小化/最大化/还原、状态栏恢复。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）
