@@ -64,10 +64,13 @@ def _add_item(dialog, name, status):
     dialog.label_list.addItem(name)
 
 
-def apply_categories(dialog, rows):
+def apply_categories(dialog, rows, *, sort=True):
     """Replace ``dialog.label_list`` with ``rows``; ``True`` when changed.
 
     ``rows`` is a list of category rows (``name``/``status``) or plain names.
+    ``sort=False`` keeps the given order (the dataset ``sort_index`` order):
+    the "Classes" tab is the authoritative order and the object-edit list must
+    not be re-sorted by name in database mode (fork.87).
     ``dialog`` only needs ``label_list`` (a ``QListWidget``), ``edit`` (the
     class text box), ``_sort_labels`` and ``sort_labels()`` — exactly what
     ``LabelDialog`` provides.  ``add_category_item(name, status)`` is used when
@@ -75,12 +78,18 @@ def apply_categories(dialog, rows):
     """
 
     wanted = _normalize(rows)
+    order = [name for name, _status in wanted]
     if not wanted:
         clear_order = getattr(dialog, "set_category_order", None)
         if clear_order is not None:
             clear_order([])
         return False
     if _existing(dialog) == wanted:
+        # The items already match, but the dataset order may still have
+        # changed (for example a reorder whose name-sorted list is identical).
+        set_order = getattr(dialog, "set_category_order", None)
+        if set_order is not None:
+            set_order(order)
         return False
     label_list = dialog.label_list
     edit = getattr(dialog, "edit", None)
@@ -90,7 +99,7 @@ def apply_categories(dialog, rows):
         label_list.clear()
         for name, status in wanted:
             _add_item(dialog, name, status)
-        if getattr(dialog, "_sort_labels", False):
+        if sort and getattr(dialog, "_sort_labels", False):
             dialog.sort_labels()
     finally:
         label_list.blockSignals(False)
@@ -104,7 +113,7 @@ def apply_categories(dialog, rows):
     # order (the "Classes" tab order), not at the name-sorted list order.
     set_order = getattr(dialog, "set_category_order", None)
     if set_order is not None:
-        set_order([name for name, _status in wanted])
+        set_order(order)
     return True
 
 
@@ -129,4 +138,5 @@ def refresh_from_repository(dialog, repository, logger=None):
                 "Failed to read the dataset categories: %s", error
             )
         return False
-    return apply_categories(dialog, rows)
+    # Database mode: keep category.sort_index order, never the name sort.
+    return apply_categories(dialog, rows, sort=False)

@@ -1442,14 +1442,16 @@ class LabelConverter:
         mode,
         skip_empty_files=False,
         obb_boundary_policy="skip",
+        data=None,
     ):
         is_empty_file = True
-        if osp.exists(input_file):
-            data = self.read_json(input_file)
-        else:
-            if not skip_empty_files:
-                pathlib.Path(output_file).touch()
-            return is_empty_file
+        if data is None:
+            if osp.exists(input_file):
+                data = self.read_json(input_file)
+            else:
+                if not skip_empty_files:
+                    pathlib.Path(output_file).touch()
+                return is_empty_file
 
         image_width = data["imageWidth"]
         image_height = data["imageHeight"]
@@ -1489,13 +1491,22 @@ class LabelConverter:
                     )
 
                     is_empty_file = False
-                elif mode == "seg" and shape_type == "polygon":
+                elif mode == "seg" and shape_type in (
+                    "polygon",
+                    "rectangle",
+                    "quadrilateral",
+                ):
                     label = shape["label"]
-                    points = np.array(
-                        self.clamp_points(
-                            shape["points"], image_width, image_height
-                        )
+                    points = self.clamp_points(
+                        shape["points"], image_width, image_height
                     )
+                    if shape_type == "rectangle" and len(points) == 2:
+                        logger.warning(
+                            "UserWarning: Diagonal vertex mode is deprecated in X-AnyLabeling release v2.2.0 or later.\n"
+                            "Please update your code to accommodate the new four-point mode."
+                        )
+                        points = rectangle_from_diagonal(points)
+                    points = np.array(points)
                     if len(points) < 3:
                         continue
                     if label not in self.classes:

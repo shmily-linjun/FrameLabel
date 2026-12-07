@@ -167,6 +167,16 @@ def test_refresh_without_a_repository_clears_the_numeric_order():
     assert dialog.category_order == []
 
 
+def test_refresh_from_repository_keeps_the_database_order():
+    dialog = FakeDialog(["a"], sort_labels=True)
+
+    changed = refresh_from_repository(dialog, FakeRepository(["b", "a"]))
+
+    assert changed is True
+    assert labels_of(dialog) == ["b", "a"]
+    assert dialog.sort_calls == 0
+
+
 def test_apply_categories_is_a_no_op_for_the_same_list_or_no_names():
     dialog = FakeDialog(["a", "b"])
 

@@ -336,6 +336,53 @@ def _yolo_split_for_image(host, image_file, label_file, converter):
     return "none"
 
 
+def _dataset_annotation_data(host, image_file):
+    """Return XLABEL-shaped annotation data from the dataset database.
+
+    YOLO export used to read a JSON sidecar next to the image.  In database
+    mode that file does not exist (or is stale), which produced empty YOLO
+    labels even though the database had objects (fork.87).  ``None`` means
+    "not database mode, fall back to the JSON file".
+    """
+
+    repository = getattr(host, "dataset_repository", None)
+    root = getattr(host, "dataset_root", None)
+    if repository is None or not root:
+        return None
+    try:
+        relative = osp.relpath(image_file, root).replace(os.sep, "/")
+        row = repository.find_image(relative)
+    except (OSError, ValueError):
+        row = None
+    if row is None:
+        return None
+    try:
+        annotation = repository.load_annotation(int(row["id"]))
+    except Exception as error:  # noqa: BLE001 - export must not stop here
+        logger.warning(
+            "Failed to read the annotation of %s: %s", image_file, error
+        )
+        return None
+    width = int(row.get("width") or 0)
+    height = int(row.get("height") or 0)
+    if width <= 0 or height <= 0:
+        try:
+            from PIL import Image
+
+            with Image.open(image_file) as image:
+                width, height = image.size
+        except Exception as error:  # noqa: BLE001 - fall back to JSON
+            logger.warning(
+                "Failed to read the image size of %s: %s", image_file, error
+            )
+            return None
+    return {
+        "imageWidth": int(width),
+        "imageHeight": int(height),
+        "shapes": annotation.shapes,
+    }
+
+
 def _write_yolo_data_yaml(save_path, classes):
     """Write the Ultralytics ``data.yaml`` for a split-aware export."""
     if not isinstance(classes, (list, tuple)):
@@ -600,13 +647,16 @@ def export_yolo_annotation(self, mode):
     obb_boundary_policy = "keep"
     if mode == "obb":
         out_of_bounds_count = 0
+        repository = getattr(self, "dataset_repository", None)
         for image_file in image_list:
             label_file = get_label_file(image_file)
-            if not osp.exists(label_file) or _skip_export_status(
-                label_file, skip_statuses
-            ):
-                continue
-            data = converter.read_json(label_file)
+            data = _dataset_annotation_data(self, image_file)
+            if data is None:
+                if not osp.exists(label_file) or _skip_export_status(
+                    label_file, skip_statuses
+                ):
+                    continue
+                data = converter.read_json(label_file)
             image_width = data["imageWidth"]
             image_height = data["imageHeight"]
             for shape in data["shapes"]:
@@ -725,23 +775,34 @@ def export_yolo_annotation(self, mode):
     )
 
     current_image_file = None
+    repository = getattr(self, "dataset_repository", None)
     try:
         for i, (image_file, dst_file, image_dst) in enumerate(export_files):
             current_image_file = image_file
             src_file = get_label_file(image_file)
-            if _skip_export_status(src_file, skip_statuses):
+            db_data = _dataset_annotation_data(self, image_file)
+            # Database mode has no JSON `checked` flag; the status filters
+            # only apply to JSON folders.
+            if repository is None and _skip_export_status(
+                src_file, skip_statuses
+            ):
                 progress_dialog.setValue(i)
                 if progress_dialog.wasCanceled():
                     break
                 continue
             os.makedirs(osp.dirname(dst_file), exist_ok=True)
 
+            converter_kwargs = {
+                "skip_empty_files": skip_empty_files,
+                "obb_boundary_policy": obb_boundary_policy,
+            }
+            if db_data is not None:
+                converter_kwargs["data"] = db_data
             is_empty_file = converter.custom_to_yolo(
                 src_file,
                 dst_file,
                 mode,
-                skip_empty_files=skip_empty_files,
-                obb_boundary_policy=obb_boundary_policy,
+                **converter_kwargs,
             )
 
             if save_images and not (skip_empty_files and is_empty_file):

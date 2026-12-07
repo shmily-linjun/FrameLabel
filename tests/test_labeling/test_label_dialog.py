@@ -158,6 +158,41 @@ class LabelDialogTest(unittest.TestCase):
             QtWidgets.QDialog.DialogCode.Accepted,
         )
 
+    # -- database order (fork.87) --------------------------------------
+    def test_dataset_order_ignores_the_sort_labels_setting(self):
+        self.assertTrue(self.dialog._sort_labels)
+
+        self.dialog.set_dataset_labels(["zzz", "aaa"])
+
+        self.assertEqual(
+            [
+                self.dialog.label_list.item(row).text()
+                for row in range(self.dialog.label_list.count())
+            ],
+            ["zzz", "aaa"],
+        )
+        self.assertTrue(self.dialog._dataset_order)
+
+    def test_new_history_label_appends_instead_of_resorting(self):
+        apply_categories(
+            self.dialog,
+            [
+                {"name": "zzz", "status": "enabled"},
+                {"name": "aaa", "status": "enabled"},
+            ],
+            sort=False,
+        )
+
+        self.dialog.add_label_history("mmm")
+
+        self.assertEqual(
+            [
+                self.dialog.label_list.item(row).text()
+                for row in range(self.dialog.label_list.count())
+            ],
+            ["zzz", "aaa", "mmm"],
+        )
+
     # -- numeric category jump (fork.86) -------------------------------
     def test_numeric_jump_highlights_candidate_without_rewriting_text(self):
         self.apply_rows(

@@ -6,7 +6,50 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
-## 4.3.2+fork.86 — 2026-12-07
+## 4.3.2+fork.87 — 2026-12-07
+
+### 1. 数据库模式 YOLO 导出标签为空（hbb/obb/seg/pose）
+
+#### 1.1 根因
+
+`export_yolo_annotation()` 一直用 `converter.read_json(label_file)` / `custom_to_yolo(json_file, …)` 从图片旁的 JSON sidecar 读标注。数据库模式下标注只存在 `xanylabeling.db`，sidecar 缺失或过期，因此导出的 `.txt` 为空或旧数据。分 split 的逻辑早已用 `image_file.split`，但转换路径没有跟上。
+
+另外 seg 模式只接受 `shape_type == "polygon"`，即使用库里的矩形也导不出；用户要求矩形转四点 seg。
+
+#### 1.2 实现
+
+- `utils/export.py` 新增 `_dataset_annotation_data(host, image_file)`：数据库模式下按 `rel_path` 查 `image_file`，用 `DatasetRepository.load_annotation()` 取对象，构造 `{imageWidth, imageHeight, shapes}`；宽高缺失时用 Pillow 读图片头。非数据库模式返回 `None`，继续走 JSON。
+- `LabelConverter.custom_to_yolo(..., data=None)`：传入 `data` 时不读 JSON；seg 分支接受 `polygon / rectangle / quadrilateral`，矩形（含旧的 2 点对角线）先转四点再归一化。
+- 导出循环与 OBB 越界预扫描改用该数据；数据库模式跳过 JSON `checked` 状态过滤（库内没有该字段，D17）。
+- `LabelRepository` 的 `_has_category_status` 回退：只读打开 schema v2 库（合并源、旧数据）时 `list_categories()`/`category_counts()` 返回 `status='enabled'`，不再因缺列报错。
+
+### 2. 对象编辑类别顺序与“类别”页不一致
+
+#### 2.1 根因
+
+数据库同步把类别按 `category.sort_index` 写入对象编辑列表，但随后 `LabelDialog.sort_labels()` 按“Sort Labels”设置（默认开）重排为名称序，导致两处顺序不同。
+
+#### 2.2 实现
+
+- `label_categories.apply_categories(..., sort=...)`：数据库同步（`refresh_from_repository`/`set_dataset_labels`）传 `sort=False`，保持 `category.sort_index` 顺序。
+- `LabelDialog.set_category_order()` 置 `_dataset_order`；`add_label_history()` 在该模式下不再调用 `sort_labels()`，新建类别追加到末尾，等下一次同步回到数据库顺序。
+- 序号定位随新的数据库顺序生效（1 基行序）。
+
+#### 2.3 涉及文件
+
+- `anylabeling/views/labeling/utils/export.py`、`label_converter.py`
+- `anylabeling/views/labeling/label_categories.py`、`widgets/label_dialog.py`
+- `anylabeling/services/dataset/repository.py`
+- `tests/test_utils/test_export.py`、`tests/test_labeling/{test_label_dialog,test_label_dialog_categories}.py`、`tests/test_dataset_db/*`
+- 设计书 v1.70、结构报告、用户手册
+
+#### 2.4 验证
+
+- 用用户提供的 `xanylabeling.db`（30 图、6 图有对象、共 6 个 rectangle + 1 个 polygon、schema v2）只读复现：修复前 seg 导出全空；修复后 6 个 txt 均非空，矩形输出 4 点（每行 9 段），polygon 正常输出。
+- 定向测试 197 passed（导出、类别页、对象编辑、dataset_db、i18n）；分组全量 632 passed / 11 failed，失败集合与 HEAD 基线一致（既有测试债/环境/计时），本批未新增失败。新增“seg 矩形/polygon 转换”“数据库数据源优先于 JSON”“数据库顺序忽略 Sort Labels/新增类别追加”等用例。
+- 未执行：真实桌面触发完整导出对话框、真实数据集 hbb/obb/pose 全格式复核、打包。
+- 序号定位按 1 基行序：若类别名本身带 `N=` 前缀（如 `10=残胶`），输入 `10` 指向第 10 行而不是名称编号 10 的类别；提示行会显示实际命中的类别名，确认前可见。
+
 
 ### 1. 类别批量删除：确认后连同对象一起删除
 

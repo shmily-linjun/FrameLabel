@@ -87,6 +87,9 @@ class DatasetRepository:
         if row is None:
             raise DatasetNotFoundError("dataset table has no row")
         self.dataset_id = int(row["id"])
+        #: Schema v2 databases have no category.status; read-only opens do
+        #: not migrate, so every status read must stay schema-tolerant.
+        self._has_category_status = database.has_column("category", "status")
 
     # -- dataset / categories ---------------------------------------------
     def dataset(self) -> dict[str, Any]:
@@ -216,9 +219,15 @@ class DatasetRepository:
         }
 
     def list_categories(self) -> list[dict[str, Any]]:
+        status_columns = (
+            "status, updated_by, "
+            if self._has_category_status
+            else "'enabled' AS status, '' AS updated_by, "
+        )
         rows = self.db.query(
-            "SELECT id, name, color, sort_index, status, updated_by, "
-            "description FROM category "
+            "SELECT id, name, color, sort_index, "
+            + status_columns
+            + "description FROM category "
             "WHERE dataset_id = ? AND is_deleted = 0 "
             "ORDER BY sort_index, name",
             (self.dataset_id,),
@@ -458,6 +467,10 @@ class DatasetRepository:
 
         if not is_status(status):
             raise DatasetFormatError(f"invalid category status: {status!r}")
+        if not self._has_category_status:
+            raise DatasetFormatError(
+                "this dataset database has no category status (schema v2)"
+            )
         wanted = [
             str(name).strip()
             for name in names
@@ -486,6 +499,8 @@ class DatasetRepository:
         be warned that these classes still participate (fork.85).
         """
 
+        if not self._has_category_status:
+            return []
         rows = self.db.query(
             "SELECT c.name AS name, c.status AS status, "
             " COUNT(DISTINCT f.id) AS image_count, COUNT(f.id) AS object_count "
@@ -627,8 +642,13 @@ class DatasetRepository:
         """
 
         rows = self.db.query(
-            "SELECT c.name AS name, c.status AS status, "
-            " c.updated_by AS updated_by, c.updated_at AS updated_at, "
+            "SELECT c.name AS name, "
+            + (
+                "c.status AS status, c.updated_by AS updated_by, "
+                if self._has_category_status
+                else "'enabled' AS status, '' AS updated_by, "
+            )
+            + " c.updated_at AS updated_at, "
             " COUNT(DISTINCT f.id) AS image_count, COUNT(f.id) AS object_count "
             "FROM category c "
             "LEFT JOIN annotation_object o "

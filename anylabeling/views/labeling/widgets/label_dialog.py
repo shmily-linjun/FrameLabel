@@ -1063,6 +1063,9 @@ class LabelDialog(QtWidgets.QDialog):
         layout.addWidget(self.numeric_hint)
         #: Category names in "Classes"-tab order (1-based numbers point here).
         self._category_order = []
+        #: True while the list follows the dataset order; the "Sort Labels"
+        #: setting must not re-sort it (fork.87).
+        self._dataset_order = False
         self._numeric_mode = False
         self._numeric_candidate = None
         self._empty_completion_model = QtCore.QStringListModel([], self)
@@ -1131,6 +1134,7 @@ class LabelDialog(QtWidgets.QDialog):
             for name in names or ()
             if isinstance(name, str) and name.strip()
         ]
+        self._dataset_order = bool(self._category_order)
         if self._numeric_mode:
             self._on_edit_text_edited(self.edit.text())
 
@@ -1365,7 +1369,7 @@ class LabelDialog(QtWidgets.QDialog):
 
         from ..label_categories import apply_categories
 
-        return apply_categories(self, labels)
+        return apply_categories(self, labels, sort=False)
 
     def add_label_history(self, label, update_last_label=True):
         if update_last_label:
@@ -1373,7 +1377,7 @@ class LabelDialog(QtWidgets.QDialog):
         if self.label_list.findItems(label, QtCore.Qt.MatchFlag.MatchExactly):
             return
         self.add_category_item(label)
-        if self._sort_labels:
+        if self._sort_labels and not self._dataset_order:
             self.sort_labels()
         items = self.label_list.findItems(
             label, QtCore.Qt.MatchFlag.MatchExactly

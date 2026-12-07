@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from unittest import mock
 
+from types import SimpleNamespace
+
 import yaml
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -12,6 +14,7 @@ from PyQt6 import QtWidgets
 
 from anylabeling.views.labeling.utils.export import (
     _add_export_options,
+    _dataset_annotation_data,
     _export_mask_files,
     _get_yolo_export_files,
     _skip_export_status,
@@ -22,6 +25,7 @@ from anylabeling.views.labeling.utils.export import (
     export_voc_annotation,
 )
 from anylabeling.views.labeling.label_converter import (
+    LabelConverter,
     PoseClassError,
     PoseGroupError,
 )
@@ -603,3 +607,65 @@ def test_export_skips_selected_status_and_image(tmp_path, export_format):
     assert not (output_dir / "failed.png").exists()
     widget.close()
     app.processEvents()
+
+
+def test_custom_to_yolo_seg_converts_rectangles_and_polygons(tmp_path):
+    converter = LabelConverter(classes=["defect"])
+    data = {
+        "imageWidth": 100,
+        "imageHeight": 100,
+        "shapes": [
+            {
+                "label": "defect",
+                "shape_type": "rectangle",
+                "points": [[10, 10], [90, 10], [90, 30], [10, 30]],
+                "group_id": None,
+            },
+            {
+                "label": "defect",
+                "shape_type": "polygon",
+                "points": [[0, 0], [10, 0], [10, 10]],
+                "group_id": None,
+            },
+        ],
+    }
+    output = tmp_path / "seg.txt"
+
+    empty = converter.custom_to_yolo(
+        "missing.json", str(output), "seg", data=data
+    )
+
+    lines = output.read_text(encoding="utf-8").splitlines()
+    assert empty is False
+    assert len(lines) == 2
+    assert lines[0].split()[0] == "0"
+    assert len(lines[0].split()) == 9  # class + 4 points * 2
+    assert len(lines[1].split()) == 7  # class + 3 points * 2
+
+
+def test_dataset_annotation_data_reads_the_database_instead_of_json():
+    shapes = [
+        {
+            "label": "defect",
+            "shape_type": "rectangle",
+            "points": [[0, 0], [1, 1]],
+            "group_id": None,
+        }
+    ]
+    repository = SimpleNamespace(
+        find_image=lambda rel: {"id": 7, "width": 64, "height": 32},
+        load_annotation=lambda image_id: SimpleNamespace(shapes=shapes),
+    )
+    host = SimpleNamespace(dataset_repository=repository, dataset_root="/root")
+
+    data = _dataset_annotation_data(host, "/root/image.tif")
+
+    assert data == {
+        "imageWidth": 64,
+        "imageHeight": 32,
+        "shapes": shapes,
+    }
+
+
+def test_dataset_annotation_data_returns_none_without_a_database():
+    assert _dataset_annotation_data(SimpleNamespace(), "/root/a.png") is None
