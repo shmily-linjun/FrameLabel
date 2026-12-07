@@ -8,6 +8,19 @@ SPEC_DIR="${ROOT_DIR}/packaging/pyinstaller/specs"
 DIST_DIR="${ROOT_DIR}/dist"
 export X_ANYLABELING_ROOT="${ROOT_DIR}"
 
+# Keep build-time onefile extraction inside the repository.  A broken or
+# read-only user %TEMP% otherwise makes the updater's own onefile bootloader
+# fail with "Could not create temporary directory!" before Inno Setup runs.
+BUILD_TEMP="${ROOT_DIR}/build/tmp"
+mkdir -p "${BUILD_TEMP}"
+if command -v cygpath >/dev/null 2>&1; then
+    # Native PyInstaller/updater processes need a Windows path, not /e/...
+    export TEMP="$(cygpath -w "${BUILD_TEMP}")"
+else
+    export TEMP="${BUILD_TEMP}"
+fi
+export TMP="${TEMP}"
+
 usage() {
     cat <<EOF
 Usage: $(basename "$0") {win-cpu|win-gpu|linux-cpu|linux-gpu|macos}

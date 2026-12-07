@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import os.path as osp
 import shutil
+import threading
 from pathlib import Path
 
 from PyQt6 import QtCore, QtWidgets
@@ -376,13 +377,65 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         layout.addWidget(close_buttons)
 
     # -- data --------------------------------------------------------------
+    @staticmethod
+    def _is_remote_path(path) -> bool:
+        """Return whether ``path`` is a UNC/network location."""
+        return str(path or "").startswith("\\\\")
+
+    def _check_registry_entry(self, entry, timeout: float = 2.0):
+        """Check one registry entry without blocking forever on a dead UNC.
+
+        ``os.path.isfile`` / SQLite on a disconnected SMB path can block for
+        a long time.  A short worker-thread timeout keeps the dataset center
+        responsive; a timed-out entry is reported as missing on the next
+        refresh when the share is reachable again.
+        """
+        if not self._is_remote_path(entry.db_path):
+            return self.registry.check_dataset(entry.db_path)
+
+        result = {}
+
+        def check():
+            try:
+                result["value"] = self.registry.check_dataset(entry.db_path)
+            except Exception as error:  # noqa: BLE001 - propagated below
+                result["error"] = error
+
+        worker = threading.Thread(target=check, daemon=True)
+        worker.start()
+        worker.join(timeout)
+        if worker.is_alive():
+            return None
+        if "error" in result:
+            raise result["error"]
+        return result.get("value")
+
     def refresh(self) -> None:
         self._register_current_dataset()
-        self._entries = self.registry.list()
+        try:
+            self._entries = self.registry.list()
+        except Exception as error:  # noqa: BLE001 - show it in the window
+            logger.exception("failed to read the dataset registry")
+            self._entries = []
+            self._fill_table()
+            self._clear_overview(str(error))
+            return
         for entry in list(self._entries):
             if entry.state != STATE_ACTIVE:
                 continue
-            check = self.registry.check_dataset(entry.db_path)
+            try:
+                check = self._check_registry_entry(entry)
+            except Exception:  # noqa: BLE001 - one bad entry must not crash the window
+                logger.exception(
+                    "failed to check dataset registry entry %s", entry.uuid
+                )
+                continue
+            if check is None:
+                logger.warning(
+                    "dataset registry entry %s timed out; skipping this refresh",
+                    entry.uuid,
+                )
+                continue
             if check.ok:
                 continue
             logger.warning(
@@ -390,12 +443,25 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 entry.uuid,
                 check.reason,
             )
-            self.registry.mark_missing(
-                entry.uuid,
-                reason=check.reason,
-                operator_id=self._operator_id(),
-            )
-        self._entries = self.registry.list()
+            try:
+                self.registry.mark_missing(
+                    entry.uuid,
+                    reason=check.reason,
+                    operator_id=self._operator_id(),
+                )
+            except Exception:  # noqa: BLE001 - keep the remaining entries usable
+                logger.exception(
+                    "failed to mark dataset registry entry %s missing",
+                    entry.uuid,
+                )
+        try:
+            self._entries = self.registry.list()
+        except Exception as error:  # noqa: BLE001 - show it in the window
+            logger.exception("failed to re-read the dataset registry")
+            self._entries = []
+            self._fill_table()
+            self._clear_overview(str(error))
+            return
         self._overview_cache = {}
         self._fill_table()
 
@@ -430,7 +496,13 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             row = self.table.rowCount()
             self.table.insertRow(row)
             counts = {"images": "", "categories": "", "tags": ""}
-            if entry.state == STATE_ACTIVE:
+            if entry.state == STATE_ACTIVE and not self._is_remote_path(
+                entry.db_path
+            ):
+                # Network shares are intentionally not opened while the
+                # table is being populated; a dead SMB path must not freeze
+                # the window.  Selecting the remote row loads its overview
+                # explicitly.
                 overview = self._load_overview(entry)
                 if overview is not None:
                     totals = overview["totals"]

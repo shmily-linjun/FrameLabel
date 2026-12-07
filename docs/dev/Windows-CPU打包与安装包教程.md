@@ -726,10 +726,10 @@ set "X_ANYLABELING_UPDATE_SIGNING_KEY=你的私钥"
 set "GITHUB_REPOSITORY=shmily-linjun/FrameLabel"
 ```
 
-或者直接指定 release 下载前缀（把 `4.3.2+fork.88` 换成你的实际版本）：
+或者直接指定 release 下载前缀（把 `4.3.2+fork.89` 换成你的实际版本）：
 
 ```bat
-set "X_ANYLABELING_RELEASE_BASE_URL=https://github.com/shmily-linjun/FrameLabel/releases/download/v4.3.2+fork.88/"
+set "X_ANYLABELING_RELEASE_BASE_URL=https://github.com/shmily-linjun/FrameLabel/releases/download/v4.3.2+fork.89/"
 ```
 
 不设置时，默认地址会指向上游 `CVHub520/X-AnyLabeling`，你的 fork 客户端会
@@ -741,7 +741,7 @@ set "X_ANYLABELING_RELEASE_BASE_URL=https://github.com/shmily-linjun/FrameLabel/
 版本变量（改成 `anylabeling/app_info.py` 里的实际版本）：
 
 ```bat
-set "VERSION=4.3.2+fork.88"
+set "VERSION=4.3.2+fork.89"
 ```
 
 然后生成并签名清单：
@@ -926,6 +926,46 @@ set TMP=D:\XAL-Temp
 
 安装包/onedir 版启动时不需要把整个应用解压到 `%TEMP%`，遇到这类问题优先
 改用安装包。
+
+### 8.8 构建时报 `Could not create temporary directory!`，或 exe 目录出现 `tmp*` 空文件夹
+
+这是 `%TEMP%`/`%TMP%` 指向了不存在、不可写、或当前终端继承的受限临时目录。
+PyInstaller 的 onefile 更新助手、以及应用里用到 `tempfile` 的代码会退回到
+当前目录，于是 `dist\X-AnyLabeling` 下出现 `tmp225bo87b` 这类空文件夹。
+
+构建脚本 `scripts\build_executable.sh` 已把构建期的 `TEMP`/`TMP` 指到
+`build\tmp`，但**运行 exe 的终端**仍然需要正确的 `%TEMP%`。在运行/构建前
+执行：
+
+```bat
+set "TEMP=%LOCALAPPDATA%\Temp"
+set "TMP=%TEMP%"
+```
+
+确认目录存在且可写：
+
+```bat
+if not exist "%TEMP%" mkdir "%TEMP%"
+dir "%TEMP%"
+```
+
+然后重新打开终端/重新启动 exe。`tmp*` 空文件夹可以删除：
+
+```bat
+rmdir /s /q dist\X-AnyLabeling\tmp225bo87b
+```
+
+不要删除 `dist\X-AnyLabeling` 里的版本目录（例如 `4.3.2+fork.89`）和
+`X-AnyLabeling.exe`。
+
+如果希望永久修改用户环境变量：
+
+```bat
+setx TEMP "%LOCALAPPDATA%\Temp"
+setx TMP "%LOCALAPPDATA%\Temp"
+```
+
+`setx` 只影响新开的终端/新启动的进程；已经打开的 Anaconda Prompt 需要重开。
 
 ---
 

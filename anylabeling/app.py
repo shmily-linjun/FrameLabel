@@ -392,13 +392,14 @@ def main():
     translator = QtCore.QTranslator()
     # Source/on-disk builds use the freshly compiled .qm files; packaged
     # builds fall back to the copy embedded in resources.py (generated at
-    # release time).
-    qm_file = (
-        Path(__file__).resolve().parent
-        / "resources"
-        / "translations"
-        / f"{language}.qm"
-    )
+    # release time).  In a PyInstaller onedir/onefile build, __file__ points
+    # at the bundle root (e.g. <version>/app.py), not at
+    # anylabeling/app.py, so derive the resource root from _MEIPASS instead.
+    if getattr(sys, "frozen", False) and getattr(sys, "_MEIPASS", None):
+        resource_root = Path(sys._MEIPASS) / "anylabeling"
+    else:
+        resource_root = Path(__file__).resolve().parent
+    qm_file = resource_root / "resources" / "translations" / f"{language}.qm"
     loaded_language = (
         translator.load(str(qm_file)) if qm_file.is_file() else False
     )

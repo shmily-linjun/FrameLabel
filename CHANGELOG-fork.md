@@ -6,6 +6,110 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.89 — 2026-12-07
+
+### 1. 打包版翻译路径修复
+
+#### 1.1 背景与原因
+
+Windows 打包后标题栏/菜单的数据集中心仍显示英文，但 `zh_CN.qm` 文件确实在
+打包目录里，`QTranslator` 直接加载也能得到“数据集中心”。原因是
+`app.py` 用 `Path(__file__).resolve().parent / "resources" / "translations"`
+查找 `.qm`；PyInstaller 的 onedir/onefile 中 `__file__` 指向 bundle 根目录
+（例如 `4.3.2+fork.88/app.py`），而不是 `anylabeling/app.py`，于是路径变成
+`_MEIPASS/resources/translations`，找不到后回退到旧的 `resources.py` 嵌入副本。
+
+#### 1.2 实现
+
+- `anylabeling/app.py`：冻结运行时从 `sys._MEIPASS / "anylabeling"` 拼资源
+  根目录，源码运行仍从 `__file__` 的父目录拼；这样 onedir 和 onefile 都能
+  命中 `anylabeling/resources/translations/<lang>.qm`。
+- 不改变 `resources.py` 兜底逻辑；未打包源码运行行为不变。
+
+#### 1.3 涉及文件
+
+- `anylabeling/app.py`
+
+#### 1.4 验证
+
+- 源码 `python anylabeling/app.py version` 输出 `4.3.2+fork.89`。
+- 打包目录中的 `zh_CN.qm` 用 `QTranslator` 加载，`DatasetChip` /
+  `DatasetCenterWindow` 抽查返回中文。
+- **未执行**：重新打包 exe 后的菜单目视；需要重新构建。
+
+### 2. 数据集中心打开时的挂起/崩溃防护
+
+#### 2.1 背景与原因
+
+数据集中心 `refresh()` 会同步检查注册表里的每个数据集；如果记录里有不可达的
+UNC 路径（本机 `platform.db` 中存在 `\\172.18.20.161\...`），`os.path.isfile`
+/ SQLite 可能长时间阻塞，窗口无响应；Windows 事件日志同时出现 AppHang 和
+Qt6Core 的 BEX64。`registry.list()` / `mark_missing()` 的异常也可能直接冒泡
+到 `__init__`，导致窗口构造失败。
+
+#### 2.2 实现
+
+- `DatasetCenterWindow._check_registry_entry()`：本地路径直接检查；UNC 路径在
+  2 秒超时的 daemon 线程里检查，超时则跳过本轮刷新，不阻塞 UI。
+- `refresh()` 对 `registry.list()`、单个 `check_dataset()`、`mark_missing()`
+  分别捕获异常并记录日志；失败时窗口显示错误提示而不是让异常冒泡。
+- `_fill_table()` 填充表格时不再为 UNC 数据集同步加载概览，避免打开窗口就
+  访问死共享；选中远程行时仍按用户操作加载。
+- 没有改变本地数据集的检查/统计行为。
+
+#### 2.3 涉及文件
+
+- `anylabeling/views/dataset_center.py`
+
+#### 2.4 验证
+
+- 用会抛异常的假 registry 构造 `DatasetCenterWindow`：窗口正常创建，
+  `overview_hint` 显示错误文本。
+- 现有 `tests/test_settings/test_dialog_layout.py` + `tests/test_i18n`：
+  **33 passed**，另有 1 个 i18n 用例因本机沙箱 `temporary/runs/.../fixtures`
+  权限错误未进入用例。
+- **未执行**：真实 UNC 断开场景的 GUI 回归；需要目标机验证。
+
+### 3. 构建脚本使用独立临时目录
+
+#### 3.1 背景与原因
+
+`build_executable.sh win-cpu-installer` 在构建 onefile 更新助手后，会执行
+`xanylabeling-updater.exe --help` 做冒烟；如果当前终端继承的 `%TEMP%` 不存在
+或不可写，onefile bootloader 报 `Could not create temporary directory!`，
+脚本在生成 `build-info.json` / Inno Setup 之前中止。
+
+#### 3.2 实现
+
+- `scripts/build_executable.sh` 在开头创建 `build/tmp`，并把 `TEMP`/`TMP`
+  指到该目录；Git Bash 下用 `cygpath -w` 转成 Windows 路径，避免把
+  `/e/...` 传给原生 PyInstaller/更新助手。
+- 该设置只影响构建进程；最终应用运行时仍使用目标机的用户 `%TEMP%`。
+
+#### 3.3 涉及文件
+
+- `scripts/build_executable.sh`
+
+#### 3.4 验证
+
+- 脚本语法/逻辑按 Git Bash 路径处理检查；当前沙箱无法执行 `bash -n`（MSYS
+  命名对象权限错误），因此未在本机完成脚本级运行验证。
+- **未执行**：完整 `win-cpu-installer` 构建；当前机器仍缺 Inno Setup。
+
+### 4. 文档
+
+- 更新 [`docs/dev/Windows-CPU打包与安装包教程.md`](docs/dev/Windows-CPU打包与安装包教程.md)：
+  第 8.8 节补充 `%TEMP%`/`tmp*` 空文件夹的排查；构建脚本已使用 `build/tmp`。
+- 教程仍是纯流程文档，不记录本机版本/哈希。
+
+### 5. 版本与验证汇总
+
+- 版本：`4.3.2+fork.88` → **`4.3.2+fork.89`**。
+- 源码语法检查：`app.py`、`dataset_center.py` 通过 `ast.parse`。
+- 设置/i18n：**33 passed / 1 环境错误**（见上）。
+- **未执行**：重新打包后的 exe、真实 Dataset Center 点击、安装包构建；
+  当前机器缺 Inno Setup，且安装包构建需要目标机/桌面验证。
+
 ## 4.3.2+fork.88 — 2026-12-07
 
 ### 1. 导出目的地：父目录 + 数据集名称（壳式）
