@@ -4849,118 +4849,133 @@ The image files and their annotation files will NOT be deleted.</source>
 </context><context>
     <name>LabelDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="786" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="808" />
         <source>Enter class</source>
         <translation>クラスを入力</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="796" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="818" />
         <source>Object Edit</source>
         <translation>オブジェクト編集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="868" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
         <source>Group ID</source>
         <translation>グループID</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="878" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="901" />
         <source>useDifficult</source>
         <translation>困難フラグ</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="914" />
         <source>Enter linking, e.g., [0,1]</source>
         <translation>リンクを入力（例：[0,1]）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="905" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="928" />
         <source>Add</source>
         <translation>追加</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="131" />
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="926" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="949" />
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="927" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="950" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="939" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="962" />
         <source>Object description</source>
         <translation>オブジェクトの説明</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="951" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="974" />
         <source>Pending</source>
         <translation>未レビュー</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="952" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="975" />
         <source>Missed</source>
         <translation>検出漏れ</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="953" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="976" />
         <source>False Positive</source>
         <translation>誤検出</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="995" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1018" />
         <source>Enabled</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="996" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1019" />
         <source>Reserved</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="997" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1020" />
         <source>Disabled</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1102" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1161" />
+        <source>No category with that number</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1176" />
+        <source>%d → %s (press Enter to use)</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1183" />
+        <source>%d → %s (not available)</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1252" />
         <source>Reserved category: visible, but not available for annotation</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1107" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1257" />
         <source>Disabled category: not available for annotation</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1127" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1277" />
         <source>Duplicate Entry</source>
         <translation>重複エントリ</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1128" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1278" />
         <source>This linking pair already exists.</source>
         <translation>このリンクペアは既に存在します。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1144" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1294" />
         <source>Invalid Input</source>
         <translation>無効な入力</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1145" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1295" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>有効なリンクを入力してください（例：[1,2]）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1296" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1454" />
         <source>Category Not Available</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1297" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1455" />
         <source>The category "%s" is not enabled. Choose an enabled category.</source>
         <translation type="unfinished" />
     </message>
@@ -14849,241 +14864,228 @@ Response preview:
 </context>  <context>
     <name>LabelManagerPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="122" />
         <source>Enabled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
         <source>Reserved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="125" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
         <source>Disabled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="163" />
         <source>Category</source>
         <translation>カテゴリ</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
         <source>Status</source>
         <translation>状態</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
         <source>Delete Objects</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
         <source>Visible</source>
         <translation>表示</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
         <source>Lock</source>
         <translation>ロック</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="169" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
         <source>Color</source>
         <translation>色</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="222" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="221" />
         <source>Go</source>
         <translation>適用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="228" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="227" />
         <source>From</source>
         <translation>開始</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="230" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="229" />
         <source>To</source>
         <translation>終了</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="241" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="240" />
         <source>Move Up</source>
         <translation>上へ移動</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="244" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="243" />
         <source>Move Down</source>
         <translation>下へ移動</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="260" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="259" />
         <source>Batch import is only available for dataset folders.</source>
         <translation>一括インポートはデータセットフォルダでのみ使用できます。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="266" />
         <source>Batch Import Categories</source>
         <translation>カテゴリの一括インポート</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="268" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
         <source>Enter category names separated by commas, spaces, or newlines:</source>
         <translation>カテゴリ名を入力してください（カンマ、スペース、改行で区切ります）：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="278" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="277" />
         <source>Enter at least one category.</source>
         <translation>カテゴリを1つ以上入力してください。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="293" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="292" />
         <source>An error occurred while importing categories.</source>
         <translation>カテゴリのインポート中にエラーが発生しました。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="299" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="298" />
         <source>Imported %d categories.</source>
         <translation>%d 個のカテゴリをインポートしました。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="525" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="524" />
         <source>Status is only available for dataset folders</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="531" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="530" />
         <source>Last changed by %s at %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="536" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="535" />
         <source>Last changed at %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="546" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="545" />
         <source>Double-click to rename the category</source>
         <translation>ダブルクリックでカテゴリ名を変更</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="567" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="566" />
         <source>Delete this category from the images in the range</source>
         <translation>範囲内の画像からこのカテゴリを削除</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="579" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="578" />
         <source>Show or hide the category in this session</source>
         <translation>このセッションでカテゴリの表示を切り替え</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="592" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="591" />
         <source>Session-only category lock; independent of the range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="653" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="652" />
         <source>Browse mode - editing annotations requires login</source>
         <translation>ブラウズモード - アノテーションの編集にはログインが必要です</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="676" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="675" />
         <source>Category order is stored in the dataset database</source>
         <translation>カテゴリ順はデータセットデータベースに保存されます</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="713" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="712" />
         <source>An error occurred while reordering the categories.</source>
         <translation>カテゴリ順の変更中にエラーが発生しました。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="761" />
         <source>Select All</source>
         <translation>すべて選択</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="763" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
         <source>Deselect All</source>
         <translation>選択解除</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="776" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="775" />
         <source>Copy Category</source>
         <translation>カテゴリをコピー</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="788" />
         <source>Batch Enable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
         <source>Batch Reserve</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="791" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
         <source>Batch Disable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="794" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="793" />
         <source>Batch Delete…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="858" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="857" />
         <source>Category status is only available for dataset folders.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="871" />
         <source>Disable Categories</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="873" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
         <source>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="887" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="886" />
         <source>Failed to update the category status.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="891" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="890" />
         <source>No category status was changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="899" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="898" />
         <source>Updated the status of %d categories.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="908" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="907" />
         <source>Deleting categories is only available for dataset folders.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="921" />
-        <source>%s: %d active objects, %d objects in the recycle bin</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="932" />
-        <source>Categories that still have objects cannot be deleted.
-Disable them instead.
-
-%s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="941" />
-        <source>Delete Categories</source>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="931" />
+        <source>Delete %d categories? %d of them still have %d active objects and %d objects in the recycle bin; those objects are deleted too. This cannot be undone in the interface.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -15092,47 +15094,52 @@ Disable them instead.
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="957" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="948" />
+        <source>Delete Categories</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="962" />
         <source>Failed to delete the categories.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="963" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="968" />
         <source>Some categories were not deleted because they still have objects.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="970" />
-        <source>Deleted %d categories.</source>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="975" />
+        <source>Deleted %d categories and %d objects.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1014" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1020" />
         <source>Category cannot be empty</source>
         <translation>カテゴリ名は空にできません</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1018" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1024" />
         <source>Duplicate category: %s</source>
         <translation>カテゴリが重複しています: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1031" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1037" />
         <source>No images loaded</source>
         <translation>画像が読み込まれていません</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1038" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1044" />
         <source>Please enter a valid range.</source>
         <translation>有効な範囲を入力してください。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1051" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1057" />
         <source>An error occurred while updating the labels.</source>
         <translation>カテゴリの更新中にエラーが発生しました。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1061" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1067" />
         <source>Labels modified successfully!</source>
         <translation>カテゴリを更新しました！</translation>
     </message>

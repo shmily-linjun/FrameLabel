@@ -4855,118 +4855,133 @@ The image files and their annotation files will NOT be deleted.</source>
 </context><context>
     <name>LabelDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="786" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="808" />
         <source>Enter class</source>
         <translation>输入类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="796" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="818" />
         <source>Object Edit</source>
         <translation>对象编辑</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="868" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
         <source>Group ID</source>
         <translation>群组编号</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="878" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="901" />
         <source>useDifficult</source>
         <translation>困难标志</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="914" />
         <source>Enter linking, e.g., [0,1]</source>
         <translation>输入链接，如：[0,1]</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="905" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="928" />
         <source>Add</source>
         <translation>新增</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="131" />
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="926" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="949" />
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="927" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="950" />
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="939" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="962" />
         <source>Object description</source>
         <translation>对象描述</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="951" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="974" />
         <source>Pending</source>
         <translation>待审</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="952" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="975" />
         <source>Missed</source>
         <translation>漏检</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="953" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="976" />
         <source>False Positive</source>
         <translation>误检</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="995" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1018" />
         <source>Enabled</source>
         <translation>启用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="996" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1019" />
         <source>Reserved</source>
         <translation>预留</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="997" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1020" />
         <source>Disabled</source>
         <translation>禁用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1102" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1161" />
+        <source>No category with that number</source>
+        <translation>没有该序号的类别</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1176" />
+        <source>%d → %s (press Enter to use)</source>
+        <translation>%d → %s（回车采用）</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1183" />
+        <source>%d → %s (not available)</source>
+        <translation>%d → %s（不可分配）</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1252" />
         <source>Reserved category: visible, but not available for annotation</source>
         <translation>预留类别：可见，但暂不可用于标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1107" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1257" />
         <source>Disabled category: not available for annotation</source>
         <translation>未启用类别：不可用于标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1127" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1277" />
         <source>Duplicate Entry</source>
         <translation>重复输入</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1128" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1278" />
         <source>This linking pair already exists.</source>
         <translation>当前链接已存在。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1144" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1294" />
         <source>Invalid Input</source>
         <translation>无效输入</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1145" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1295" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>请输入有效链接，如：[1,2]</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1296" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1454" />
         <source>Category Not Available</source>
         <translation>类别不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1297" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1455" />
         <source>The category "%s" is not enabled. Choose an enabled category.</source>
         <translation>类别“%s”未启用，请选择一个已启用的类别。</translation>
     </message>
@@ -14876,245 +14891,229 @@ Response preview:
 </context>  <context>
     <name>LabelManagerPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="122" />
         <source>Enabled</source>
         <translation>启用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
         <source>Reserved</source>
         <translation>预留</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="125" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
         <source>Disabled</source>
         <translation>禁用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="163" />
         <source>Category</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
         <source>Status</source>
         <translation>状态</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
         <source>Delete Objects</source>
         <translation>删除对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
         <source>Visible</source>
         <translation>可见</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
         <source>Lock</source>
         <translation>锁定</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="169" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
         <source>Color</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="222" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="221" />
         <source>Go</source>
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="228" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="227" />
         <source>From</source>
         <translation>从</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="230" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="229" />
         <source>To</source>
         <translation>到</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="241" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="240" />
         <source>Move Up</source>
         <translation>上移</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="244" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="243" />
         <source>Move Down</source>
         <translation>下移</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="260" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="259" />
         <source>Batch import is only available for dataset folders.</source>
         <translation>批量导入仅适用于数据集文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="266" />
         <source>Batch Import Categories</source>
         <translation>批量导入类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="268" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
         <source>Enter category names separated by commas, spaces, or newlines:</source>
         <translation>输入类别名称，可用中文/英文逗号、空格或换行分隔：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="278" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="277" />
         <source>Enter at least one category.</source>
         <translation>请至少输入一个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="293" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="292" />
         <source>An error occurred while importing categories.</source>
         <translation>导入类别时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="299" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="298" />
         <source>Imported %d categories.</source>
         <translation>已导入 %d 个类别。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="525" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="524" />
         <source>Status is only available for dataset folders</source>
         <translation>状态仅对数据集文件夹可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="531" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="530" />
         <source>Last changed by %s at %s</source>
         <translation>最近修改：%s，%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="536" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="535" />
         <source>Last changed at %s</source>
         <translation>最近修改：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="546" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="545" />
         <source>Double-click to rename the category</source>
         <translation>双击可重命名该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="567" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="566" />
         <source>Delete this category from the images in the range</source>
         <translation>从范围内的图片中删除该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="579" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="578" />
         <source>Show or hide the category in this session</source>
         <translation>在当前会话中显示或隐藏该类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="592" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="591" />
         <source>Session-only category lock; independent of the range</source>
         <translation>仅当前会话的类别锁定，与范围无关</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="653" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="652" />
         <source>Browse mode - editing annotations requires login</source>
         <translation>浏览模式 - 编辑标注需要登录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="676" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="675" />
         <source>Category order is stored in the dataset database</source>
         <translation>类别顺序保存在数据集数据库中</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="713" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="712" />
         <source>An error occurred while reordering the categories.</source>
         <translation>调整类别顺序时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="761" />
         <source>Select All</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="763" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
         <source>Deselect All</source>
         <translation>取消全选</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="776" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="775" />
         <source>Copy Category</source>
         <translation>复制类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="788" />
         <source>Batch Enable</source>
         <translation>批量启用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
         <source>Batch Reserve</source>
         <translation>批量设为预留</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="791" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
         <source>Batch Disable</source>
         <translation>批量停用</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="794" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="793" />
         <source>Batch Delete…</source>
         <translation>批量删除…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="858" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="857" />
         <source>Category status is only available for dataset folders.</source>
         <translation>类别状态仅对数据集文件夹可用。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="871" />
         <source>Disable Categories</source>
         <translation>停用类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="873" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
         <source>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</source>
         <translation>%d 个类别仍在使用中。停用只会标记状态；对象、统计、导出和训练均不受影响。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="887" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="886" />
         <source>Failed to update the category status.</source>
         <translation>更新类别状态失败。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="891" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="890" />
         <source>No category status was changed.</source>
         <translation>没有类别状态被修改。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="899" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="898" />
         <source>Updated the status of %d categories.</source>
         <translation>已更新 %d 个类别的状态。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="908" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="907" />
         <source>Deleting categories is only available for dataset folders.</source>
         <translation>删除类别仅对数据集文件夹可用。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="921" />
-        <source>%s: %d active objects, %d objects in the recycle bin</source>
-        <translation>%s：%d 个活动对象，%d 个回收站对象</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="932" />
-        <source>Categories that still have objects cannot be deleted.
-Disable them instead.
-
-%s</source>
-        <translation>仍有对象的类别不能删除。
-请改为停用。
-
-%s</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="941" />
-        <source>Delete Categories</source>
-        <translation>删除类别</translation>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="931" />
+        <source>Delete %d categories? %d of them still have %d active objects and %d objects in the recycle bin; those objects are deleted too. This cannot be undone in the interface.</source>
+        <translation>删除 %d 个类别？其中 %d 个仍有 %d 个活动对象和 %d 个回收站对象，这些对象会一并删除。界面内无法撤销。</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\label_manager.py" line="942" />
@@ -15122,47 +15121,52 @@ Disable them instead.
         <translation>删除 %d 个类别？它们会从数据集类别表中移除，界面内无法撤销。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="957" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="948" />
+        <source>Delete Categories</source>
+        <translation>删除类别</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="962" />
         <source>Failed to delete the categories.</source>
         <translation>删除类别失败。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="963" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="968" />
         <source>Some categories were not deleted because they still have objects.</source>
         <translation>部分类别因仍有对象而未被删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="970" />
-        <source>Deleted %d categories.</source>
-        <translation>已删除 %d 个类别。</translation>
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="975" />
+        <source>Deleted %d categories and %d objects.</source>
+        <translation>已删除 %d 个类别和 %d 个对象。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1014" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1020" />
         <source>Category cannot be empty</source>
         <translation>类别不能为空</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1018" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1024" />
         <source>Duplicate category: %s</source>
         <translation>类别重复：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1031" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1037" />
         <source>No images loaded</source>
         <translation>未加载图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1038" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1044" />
         <source>Please enter a valid range.</source>
         <translation>请输入有效的范围。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1051" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1057" />
         <source>An error occurred while updating the labels.</source>
         <translation>更新类别时发生错误。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1061" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1067" />
         <source>Labels modified successfully!</source>
         <translation>类别修改成功！</translation>
     </message>

@@ -76,6 +76,9 @@ def apply_categories(dialog, rows):
 
     wanted = _normalize(rows)
     if not wanted:
+        clear_order = getattr(dialog, "set_category_order", None)
+        if clear_order is not None:
+            clear_order([])
         return False
     if _existing(dialog) == wanted:
         return False
@@ -97,6 +100,11 @@ def apply_categories(dialog, rows):
             if item.text() == current:
                 label_list.setCurrentItem(item)
                 break
+    # fork.86: 1-based numbers typed in the object-edit dialog point at this
+    # order (the "Classes" tab order), not at the name-sorted list order.
+    set_order = getattr(dialog, "set_category_order", None)
+    if set_order is not None:
+        set_order([name for name, _status in wanted])
     return True
 
 
@@ -109,6 +117,9 @@ def refresh_from_repository(dialog, repository, logger=None):
     """
 
     if repository is None:
+        clear_order = getattr(dialog, "set_category_order", None)
+        if clear_order is not None:
+            clear_order([])
         return False
     try:
         rows = repository.category_counts()

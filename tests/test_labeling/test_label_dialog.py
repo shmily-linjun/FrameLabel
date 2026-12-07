@@ -158,6 +158,94 @@ class LabelDialogTest(unittest.TestCase):
             QtWidgets.QDialog.DialogCode.Accepted,
         )
 
+    # -- numeric category jump (fork.86) -------------------------------
+    def test_numeric_jump_highlights_candidate_without_rewriting_text(self):
+        self.apply_rows(
+            [
+                {"name": "cat", "status": "enabled"},
+                {"name": "dog", "status": "enabled"},
+            ]
+        )
+        self.dialog.edit.setText("2")
+
+        self.dialog._on_edit_text_edited("2")
+
+        self.assertEqual(self.dialog.edit.text(), "2")
+        self.assertTrue(self.dialog._numeric_mode)
+        self.assertEqual(self.dialog._numeric_candidate, "dog")
+        self.assertIn("press Enter", self.dialog.numeric_hint.text())
+        self.assertEqual(
+            self.dialog.label_list.currentItem().text(), "dog"
+        )
+        self.assertEqual(
+            self.dialog.edit.completer().model().rowCount(), 0
+        )
+
+    def test_numeric_jump_enter_fills_the_category_name(self):
+        self.apply_rows(
+            [
+                {"name": "cat", "status": "enabled"},
+                {"name": "dog", "status": "enabled"},
+            ]
+        )
+        self.dialog.edit.setText("2")
+        self.dialog._on_edit_text_edited("2")
+
+        self.assertTrue(self.dialog._commit_numeric_candidate())
+
+        self.assertEqual(self.dialog.edit.text(), "dog")
+        self.assertFalse(self.dialog._numeric_mode)
+        self.assertEqual(self.dialog.numeric_hint.text(), "")
+        self.assertGreater(
+            self.dialog.edit.completer().model().rowCount(), 0
+        )
+
+    def test_numeric_jump_unknown_number_is_not_accepted(self):
+        self.apply_rows([{"name": "cat", "status": "enabled"}])
+        self.dialog.edit.setText("99")
+
+        self.dialog._on_edit_text_edited("99")
+
+        self.assertIn("No category", self.dialog.numeric_hint.text())
+        self.assertTrue(self.dialog._commit_numeric_candidate())
+        self.assertEqual(self.dialog.edit.text(), "99")
+        self.dialog.validate()
+        self.assertNotEqual(
+            self.dialog.result(),
+            QtWidgets.QDialog.DialogCode.Accepted,
+        )
+
+    def test_numeric_jump_rejects_a_disabled_number(self):
+        self.apply_rows(
+            [
+                {"name": "cat", "status": "enabled"},
+                {"name": "old", "status": "disabled"},
+            ]
+        )
+        self.dialog.edit.setText("2")
+
+        self.dialog._on_edit_text_edited("2")
+
+        self.assertIn("not available", self.dialog.numeric_hint.text())
+        self.assertIsNone(self.dialog._numeric_candidate)
+        self.assertTrue(self.dialog._commit_numeric_candidate())
+        self.assertEqual(self.dialog.edit.text(), "2")
+
+    def test_numeric_jump_follows_the_current_category_order(self):
+        self.apply_rows(
+            [
+                {"name": "cat", "status": "enabled"},
+                {"name": "dog", "status": "enabled"},
+            ]
+        )
+        self.dialog.set_category_order(["dog", "cat"])
+        self.dialog.edit.setText("1")
+
+        self.dialog._on_edit_text_edited("1")
+
+        self.assertEqual(self.dialog._numeric_candidate, "dog")
+        self.assertIn("dog", self.dialog.numeric_hint.text())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -532,6 +532,48 @@ def test_delete_categories_blocks_used_and_reports_usage(dataset_tmp):
         database.close()
 
 
+def test_delete_categories_with_objects_soft_deletes_them(dataset_tmp):
+    database, repository = make_repository(dataset_tmp)
+    try:
+        active = repository.add_image("images/a.png")
+        repository.save_annotation(
+            active,
+            ImageAnnotation(
+                shapes=[rectangle("used", "s1"), rectangle("other", "s2")]
+            ),
+        )
+        trashed = repository.add_image("images/b.png")
+        repository.save_annotation(
+            trashed, ImageAnnotation(shapes=[rectangle("used", "s3")])
+        )
+        repository.delete_image(trashed)
+
+        result = repository.delete_categories(
+            ["used"], delete_objects=True
+        )
+        assert result["deleted"] == ["used"]
+        assert result["blocked"] == []
+        assert result["deleted_objects"] == 2
+        assert [
+            row["name"] for row in repository.category_counts()
+        ] == ["other"]
+        assert [
+            shape["label"]
+            for shape in repository.load_annotation(active).shapes
+        ] == ["other"]
+
+        # The object on the trashed image is soft-deleted too, so restoring
+        # the image cannot resurrect a category that no longer exists.
+        row = database.query_one(
+            "SELECT o.is_deleted AS is_deleted "
+            "FROM annotation_object o WHERE o.image_id = ?",
+            (trashed,),
+        )
+        assert row["is_deleted"] == 1
+    finally:
+        database.close()
+
+
 def test_delete_category_is_blocked_by_objects_in_the_recycle_bin(dataset_tmp):
     database, repository = make_repository(dataset_tmp)
     try:

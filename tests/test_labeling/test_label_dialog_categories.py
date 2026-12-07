@@ -79,6 +79,10 @@ class FakeDialog:
         self.edit = FakeEdit()
         self._sort_labels = sort_labels
         self.sort_calls = 0
+        self.category_order = []
+
+    def set_category_order(self, names):
+        self.category_order = list(names or ())
 
     def add_category_item(self, name, status=None):
         item = FakeItem(name, status)
@@ -138,6 +142,29 @@ def test_apply_categories_replaces_the_session_list():
         "三伤",
         "不确定缺陷类别",
     ]
+
+
+def test_apply_categories_keeps_the_category_order_for_numeric_jump():
+    dialog = FakeDialog()
+
+    apply_categories(
+        dialog,
+        [
+            {"name": "b", "status": "enabled"},
+            {"name": "a", "status": "enabled"},
+        ],
+    )
+
+    assert dialog.category_order == ["b", "a"]
+
+
+def test_refresh_without_a_repository_clears_the_numeric_order():
+    dialog = FakeDialog()
+    dialog.set_category_order(["a"])
+
+    assert refresh_from_repository(dialog, None) is False
+
+    assert dialog.category_order == []
 
 
 def test_apply_categories_is_a_no_op_for_the_same_list_or_no_names():

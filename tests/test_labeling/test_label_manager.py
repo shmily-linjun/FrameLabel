@@ -65,11 +65,18 @@ class FakeCategoryRepository:
             self.statuses[name] = status
         return len(names)
 
-    def delete_categories(self, names):
+    def delete_categories(self, names, *, delete_objects=False):
         names = [name for name in names if name in self.names]
         self.deleted.extend(names)
+        self.delete_objects_calls = getattr(
+            self, "delete_objects_calls", []
+        ) + [(list(names), delete_objects)]
         self.names = [name for name in self.names if name not in names]
-        return {"deleted": names, "blocked": []}
+        return {
+            "deleted": names,
+            "blocked": [],
+            "deleted_objects": 0,
+        }
 
 
 class PanelHost(QtWidgets.QWidget):
@@ -435,7 +442,7 @@ class TestLabelManagerPanel(unittest.TestCase):
         self.assertIn("still have objects", message)
         self.assertIn("Disabling", message)
 
-    def test_batch_delete_refuses_categories_that_still_have_objects(self):
+    def test_batch_delete_with_objects_deletes_after_confirmation(self):
         repository = self.use_repository(["cat", "dog"])
         repository.category_usage = lambda name: {
             "active_objects": 1,
@@ -443,13 +450,37 @@ class TestLabelManagerPanel(unittest.TestCase):
             "active_images": 1,
             "trashed_images": 0,
         }
-        with patch(
+        with patch.object(
+            QtWidgets.QMessageBox, "question",
+            return_value=QtWidgets.QMessageBox.StandardButton.Yes,
+        ) as question, patch(
             "anylabeling.views.labeling.widgets.label_manager.Popup"
         ):
             self.panel._delete_categories(["cat"])
 
+        # fork.86: a confirmed delete removes the category and its objects.
+        self.assertIn("active objects", question.call_args.args[2])
+        self.assertEqual(repository.delete_objects_calls, [(["cat"], True)])
+        self.assertEqual(repository.deleted, ["cat"])
+        self.assertEqual(self.row_labels(), ["dog"])
+
+    def test_batch_delete_with_objects_can_be_cancelled(self):
+        repository = self.use_repository(["cat"])
+        repository.category_usage = lambda name: {
+            "active_objects": 2,
+            "trashed_objects": 1,
+            "active_images": 2,
+            "trashed_images": 1,
+        }
+        with patch.object(
+            QtWidgets.QMessageBox, "question",
+            return_value=QtWidgets.QMessageBox.StandardButton.No,
+        ) as question:
+            self.panel._delete_categories(["cat"])
+
+        self.assertIn("recycle bin", question.call_args.args[2])
         self.assertEqual(repository.deleted, [])
-        self.assertEqual(self.row_labels(), ["cat", "dog"])
+        self.assertEqual(self.row_labels(), ["cat"])
 
     def test_batch_delete_removes_empty_categories_after_confirmation(self):
         repository = self.use_repository(["cat", "dog"])
@@ -462,6 +493,7 @@ class TestLabelManagerPanel(unittest.TestCase):
             self.panel._delete_categories(["cat"])
 
         self.assertEqual(repository.deleted, ["cat"])
+        self.assertEqual(repository.delete_objects_calls, [(["cat"], True)])
         self.assertEqual(self.row_labels(), ["dog"])
 
     def test_batch_delete_cancelled_keeps_the_categories(self):

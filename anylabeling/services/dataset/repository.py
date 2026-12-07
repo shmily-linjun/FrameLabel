@@ -363,13 +363,20 @@ class DatasetRepository:
         )
         return cursor.rowcount > 0
 
-    def delete_categories(self, names: Iterable[str]) -> dict[str, Any]:
-        """Soft-delete several empty categories in one transaction.
+    def delete_categories(
+        self, names: Iterable[str], *, delete_objects: bool = False
+    ) -> dict[str, Any]:
+        """Soft-delete several categories in one transaction.
 
-        Returns ``{"deleted": [...], "blocked": [{"name", "active_objects",
-        "active_images", "trashed_objects", "trashed_images"}]}``.  Categories
-        that still own objects are never deleted: the caller must tell the user
-        to disable them instead (fork.85).
+        By default a category that still owns objects (active **or** in the
+        recycle bin) is blocked: the caller must ask the user to disable it
+        instead.  With ``delete_objects=True`` the user has explicitly chosen
+        to remove the categories together with all their objects, so every
+        active object of those categories is soft-deleted first (including
+        objects that live on trashed images, otherwise restoring such an image
+        would resurrect objects whose category no longer exists).
+
+        Returns ``{"deleted": [...], "blocked": [...], "deleted_objects": N}``.
         """
 
         wanted: list[str] = []
@@ -379,13 +386,49 @@ class DatasetRepository:
                 wanted.append(value)
         deleted: list[str] = []
         blocked: list[dict[str, Any]] = []
+        deleted_objects = 0
         now = _now()
         with self.db.transaction():
             for name in wanted:
                 usage = self.category_usage(name)
-                if usage["active_objects"] or usage["trashed_objects"]:
+                if (usage["active_objects"] or usage["trashed_objects"]) and (
+                    not delete_objects
+                ):
                     blocked.append({"name": name, **usage})
                     continue
+                image_ids: list[int] = []
+                if delete_objects:
+                    category = self.db.query_one(
+                        "SELECT id FROM category "
+                        "WHERE dataset_id = ? AND name = ? "
+                        "AND is_deleted = 0",
+                        (self.dataset_id, name),
+                    )
+                    if category is None:
+                        continue
+                    image_ids = [
+                        int(row["image_id"])
+                        for row in self.db.query(
+                            "SELECT DISTINCT o.image_id AS image_id "
+                            "FROM annotation_object o "
+                            "JOIN image_file f ON f.id = o.image_id "
+                            "WHERE o.category_id = ? AND o.is_deleted = 0 "
+                            "  AND f.is_deleted = 0",
+                            (category["id"],),
+                        )
+                    ]
+                    cursor = self.db.execute(
+                        "UPDATE annotation_object SET is_deleted = 1, "
+                        "updated_at = ? "
+                        "WHERE category_id = ? AND is_deleted = 0",
+                        (now, category["id"]),
+                    )
+                    deleted_objects += max(0, cursor.rowcount)
+                    for image_id in image_ids:
+                        self.db.execute(
+                            "UPDATE image_file SET updated_at = ? WHERE id = ?",
+                            (now, image_id),
+                        )
                 cursor = self.db.execute(
                     "UPDATE category SET is_deleted = 1, updated_at = ? "
                     "WHERE dataset_id = ? AND name = ? AND is_deleted = 0",
@@ -393,7 +436,11 @@ class DatasetRepository:
                 )
                 if cursor.rowcount > 0:
                     deleted.append(name)
-        return {"deleted": deleted, "blocked": blocked}
+        return {
+            "deleted": deleted,
+            "blocked": blocked,
+            "deleted_objects": deleted_objects,
+        }
 
     def set_category_status(
         self,

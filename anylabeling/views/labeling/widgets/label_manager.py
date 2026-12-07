@@ -910,39 +910,43 @@ class LabelManagerPanel(QtWidgets.QWidget):
                 )
             )
             return
-        blocked = []
-        for name in names:
-            usage = repository.category_usage(name)
-            if usage["active_objects"] or usage["trashed_objects"]:
-                blocked.append((name, usage))
-        if blocked:
-            details = "\n".join(
-                self._tr(
-                    "%s: %d active objects, %d objects in the recycle bin"
-                )
-                % (
-                    name,
-                    usage["active_objects"],
-                    usage["trashed_objects"],
-                )
-                for name, usage in blocked
+        usages = {
+            name: repository.category_usage(name) for name in names
+        }
+        active_objects = sum(
+            usage["active_objects"] for usage in usages.values()
+        )
+        trashed_objects = sum(
+            usage["trashed_objects"] for usage in usages.values()
+        )
+        with_objects = sum(
+            1
+            for usage in usages.values()
+            if usage["active_objects"] or usage["trashed_objects"]
+        )
+        if with_objects:
+            # fork.86: the user explicitly asked for a working batch delete;
+            # objects are removed together with the categories after a clear
+            # confirmation that lists what disappears.
+            message = self._tr(
+                "Delete %d categories? %d of them still have %d active "
+                "objects and %d objects in the recycle bin; those objects "
+                "are deleted too. This cannot be undone in the interface."
+            ) % (
+                len(names),
+                with_objects,
+                active_objects,
+                trashed_objects,
             )
-            self._error(
-                self._tr(
-                    "Categories that still have objects cannot be deleted.\n"
-                    "Disable them instead.\n\n%s"
-                )
-                % details
-            )
-            return
+        else:
+            message = self._tr(
+                "Delete %d categories? Their rows are removed from the "
+                "dataset vocabulary; this cannot be undone in the interface."
+            ) % len(names)
         answer = QtWidgets.QMessageBox.question(
             self,
             self._tr("Delete Categories"),
-            self._tr(
-                "Delete %d categories? Their rows are removed from the "
-                "dataset vocabulary; this cannot be undone in the interface."
-            )
-            % len(names),
+            message,
             QtWidgets.QMessageBox.StandardButton.Yes
             | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No,
@@ -950,7 +954,9 @@ class LabelManagerPanel(QtWidgets.QWidget):
         if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         try:
-            result = repository.delete_categories(names)
+            result = repository.delete_categories(
+                names, delete_objects=True
+            )
         except Exception as error:  # noqa: BLE001 - surfaced as a popup
             logger.error(f"Failed to delete categories: {error}")
             self._error(self._tr("Failed to delete the categories."))
@@ -966,7 +972,8 @@ class LabelManagerPanel(QtWidgets.QWidget):
             )
             return
         self._success(
-            self._tr("Deleted %d categories.") % len(result["deleted"])
+            self._tr("Deleted %d categories and %d objects.")
+            % (len(result["deleted"]), result["deleted_objects"])
         )
 
     # ------------------------------------------------------------------

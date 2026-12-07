@@ -757,6 +757,10 @@ class LabelQLineEdit(QtWidgets.QLineEdit):
     def __init__(self) -> None:
         super().__init__()
         self.list_widget = None
+        #: fork.86: numeric category jump.  ``numeric_commit`` is supplied by
+        #: the dialog and returns True when it consumed the key.
+        self.numeric_commit = None
+        self.numeric_active = False
 
     def set_list_widget(self, list_widget):
         self.list_widget = list_widget
@@ -764,7 +768,25 @@ class LabelQLineEdit(QtWidgets.QLineEdit):
     # QT Overload
     def keyPressEvent(self, e):
         if e.key() in [QtCore.Qt.Key.Key_Up, QtCore.Qt.Key.Key_Down]:
+            if self.numeric_active:
+                # While a category number is being typed, arrow keys must not
+                # move the list selection and overwrite the number.
+                e.accept()
+                return
             self.list_widget.keyPressEvent(e)
+        elif (
+            e.key()
+            in [
+                QtCore.Qt.Key.Key_Return,
+                QtCore.Qt.Key.Key_Enter,
+                QtCore.Qt.Key.Key_Tab,
+            ]
+            and self.numeric_active
+        ):
+            if self.numeric_commit is not None and self.numeric_commit():
+                e.accept()
+                return
+            super(LabelQLineEdit, self).keyPressEvent(e)
         else:
             super(LabelQLineEdit, self).keyPressEvent(e)
 
@@ -795,6 +817,7 @@ class LabelDialog(QtWidgets.QDialog):
         self.setObjectName("LabelDialog")
         self.setWindowTitle(self.tr("Object Edit"))
         t = get_theme()
+        self._theme = t
         self.setStyleSheet(f"""
             QDialog#LabelDialog QLineEdit,
             QDialog#LabelDialog QTextEdit,
@@ -1027,6 +1050,22 @@ class LabelDialog(QtWidgets.QDialog):
         label_panel_layout.setSpacing(0)
         label_panel_layout.addWidget(self.label_list)
         layout.addWidget(label_panel)
+        # fork.86: numeric category jump hint.  The label keeps a fixed height
+        # so the dialog does not resize while the user types a number.
+        self.numeric_hint = QtWidgets.QLabel()
+        self.numeric_hint.setObjectName("labelNumericHint")
+        self.numeric_hint.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.numeric_hint.setFixedHeight(self.fontMetrics().height() + 4)
+        self.numeric_hint.setStyleSheet(
+            f"color: {self._theme['text_secondary']}; font-size: 11px; "
+            "padding-left: 4px;"
+        )
+        layout.addWidget(self.numeric_hint)
+        #: Category names in "Classes"-tab order (1-based numbers point here).
+        self._category_order = []
+        self._numeric_mode = False
+        self._numeric_candidate = None
+        self._empty_completion_model = QtCore.QStringListModel([], self)
         # label_flags
         if flags is None:
             flags = {}
@@ -1060,6 +1099,10 @@ class LabelDialog(QtWidgets.QDialog):
             raise ValueError(f"Unsupported completion: {completion}")
         completer.setModel(self._completion_model)
         self.edit.setCompleter(completer)
+        # Numeric category jump (fork.86): only user edits trigger it; a
+        # programmatic setText (pop_up) must never enter numeric mode.
+        self.edit.numeric_commit = self._commit_numeric_candidate
+        self.edit.textEdited.connect(self._on_edit_text_edited)
         # Save last label
         self._last_label = ""
         self._last_gid = None
@@ -1078,6 +1121,113 @@ class LabelDialog(QtWidgets.QDialog):
             if model.index(row, 0).data() == text:
                 return row
         return -1
+
+    # -- numeric category jump (fork.86) --------------------------------
+    def set_category_order(self, names):
+        """Remember the "Classes"-tab order used by 1-based numbers."""
+
+        self._category_order = [
+            str(name).strip()
+            for name in names or ()
+            if isinstance(name, str) and name.strip()
+        ]
+        if self._numeric_mode:
+            self._on_edit_text_edited(self.edit.text())
+
+    def _on_edit_text_edited(self, text):
+        if text and text.isdigit() and self._category_order:
+            self._enter_numeric_mode(text)
+        else:
+            self._exit_numeric_mode()
+
+    def _enter_numeric_mode(self, text):
+        number = int(text)
+        names = self._category_order
+        candidate = (
+            names[number - 1] if 1 <= number <= len(names) else None
+        )
+        self._numeric_mode = True
+        self.edit.numeric_active = True
+        completer = self.edit.completer()
+        if (
+            completer is not None
+            and completer.model() is not self._empty_completion_model
+        ):
+            # An inline completion would rewrite the typed number.
+            completer.setModel(self._empty_completion_model)
+        if candidate is None:
+            self._numeric_candidate = None
+            self._set_numeric_hint(
+                self.tr("No category with that number"),
+                self._theme["text_secondary"],
+            )
+            return
+        item = self._item_for(candidate)
+        available = is_annotatable(self._status_of(candidate))
+        if item is not None:
+            self.label_list.blockSignals(True)
+            try:
+                self.label_list.setCurrentItem(item)
+            finally:
+                self.label_list.blockSignals(False)
+        if available:
+            self._numeric_candidate = candidate
+            self._set_numeric_hint(
+                self.tr("%d → %s (press Enter to use)")
+                % (number, candidate),
+                self._theme["success_text"],
+            )
+        else:
+            self._numeric_candidate = None
+            self._set_numeric_hint(
+                self.tr("%d → %s (not available)") % (number, candidate),
+                self._theme["warning_text"],
+            )
+
+    def _exit_numeric_mode(self):
+        if not self._numeric_mode:
+            return
+        self._numeric_mode = False
+        self._numeric_candidate = None
+        self.edit.numeric_active = False
+        completer = self.edit.completer()
+        if completer is not None:
+            completer.setModel(self._completion_model)
+        self._set_numeric_hint("", self._theme["text_secondary"])
+
+    def _commit_numeric_candidate(self):
+        """Fill the candidate for Enter/Tab; returns True when consumed."""
+
+        if not self._numeric_mode:
+            return False
+        if self._numeric_candidate is None:
+            # Keep the digits so the user can correct the number; do not let
+            # Enter accept a numeric class name by accident.
+            return True
+        name = self._numeric_candidate
+        self._exit_numeric_mode()
+        self.edit.setText(name)
+        self.edit.setSelection(0, len(name))
+        item = self._item_for(name)
+        if item is not None:
+            self.label_list.blockSignals(True)
+            try:
+                self.label_list.setCurrentItem(item)
+            finally:
+                self.label_list.blockSignals(False)
+        return True
+
+    def _set_numeric_hint(self, text, color):
+        self.numeric_hint.setText(text)
+        self.numeric_hint.setStyleSheet(
+            f"color: {color}; font-size: 11px; padding-left: 4px;"
+        )
+
+    def _item_for(self, name):
+        items = self.label_list.findItems(
+            name, QtCore.Qt.MatchFlag.MatchExactly
+        )
+        return items[0] if items else None
 
     def _status_of(self, label):
         """Status stored on the item whose text is exactly ``label``."""
@@ -1249,6 +1399,8 @@ class LabelDialog(QtWidgets.QDialog):
             self.edit.clear()
 
     def label_selected(self, item):
+        if self._numeric_mode:
+            return
         if item is not None:
             status = item.data(LABEL_STATUS_ROLE)
             if status and not is_annotatable(status):
@@ -1267,10 +1419,16 @@ class LabelDialog(QtWidgets.QDialog):
         which is the normal case when the list contains a single class.  The
         click handler keeps that single-class list usable without retyping.
         """
+        self._exit_numeric_mode()
         self.label_selected(item)
         self.edit.setFocus(QtCore.Qt.FocusReason.MouseFocusReason)
 
     def validate(self):
+        if self._numeric_mode:
+            if self._numeric_candidate is None:
+                # Do not accept a number as a class name.
+                return
+            self._commit_numeric_candidate()
         text = self.edit.text()
         if hasattr(text, "strip"):
             text = text.strip()
@@ -1395,6 +1553,7 @@ class LabelDialog(QtWidgets.QDialog):
         review_status="pending",
         allow_disabled=False,
     ):
+        self._exit_numeric_mode()
         self.review_buttons.get(
             review_status, self.review_buttons["pending"]
         ).setChecked(True)

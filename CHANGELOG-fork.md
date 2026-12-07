@@ -6,7 +6,61 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
-## 4.3.2+fork.85 — 2026-12-05
+## 4.3.2+fork.86 — 2026-12-07
+
+### 1. 类别批量删除：确认后连同对象一起删除
+
+#### 1.1 背景与原因
+
+fork.85 的“有对象的类别拒绝删除、引导停用”在实际使用中挡住了删除功能：用户确认仍需要批量删除，并接受对象随类别一起删除。本批把删除改为“明确确认后可执行”的破坏性操作，同时保留“停用”作为非破坏性替代。
+
+#### 1.2 实现
+
+- `DatasetRepository.delete_categories(names, delete_objects=True)`：同一事务内先取出该类别的活动图片 id，软删该类别**全部**对象（活动图片与回收站图片上的对象都软删，避免恢复图片时复活已不存在的类别），更新活动图片的 `updated_at`，再软删类别行；返回 `{"deleted", "blocked", "deleted_objects"}`。默认 `delete_objects=False` 仍拒绝有对象的类别（供服务层安全调用）。
+- `LabelManagerPanel._delete_categories()`：确认框按是否有对象显示不同文案；有对象时列出类别数、活动对象数、回收站对象数并说明会一并删除；确认后调用 `delete_objects=True`，成功提示“已删除 N 个类别和 M 个对象”，取消不改动。
+
+#### 1.3 涉及文件
+
+- `anylabeling/services/dataset/repository.py`
+- `anylabeling/views/labeling/widgets/label_manager.py`
+- `tests/test_dataset_db/test_repository.py`、`tests/test_labeling/test_label_manager.py`
+- 设计书 §4.5/§10、讨论稿 §5.2/§9/§16、结构报告、用户手册、`.ts/.qm`
+
+#### 1.4 影响与限制
+
+- **用户可观察**：类别右键“批量删除…”对有对象的类别不再只弹提示，而是可确认并连同对象删除；活动图片的统计/导出会立即反映对象消失。
+- **契约**：`delete_categories()` 新增 `delete_objects` 参数与 `deleted_objects` 返回字段（默认行为不变）。
+- 删除为软删除，界面内不提供撤销；回收站里的对象也一并软删，恢复图片不会复活这些对象。
+
+### 2. 对象编辑对话框：按类别序号快速定位
+
+#### 2.1 背景与原因
+
+用户希望类别名为纯中文（如“擦伤”）时，直接输入“类别”页中的行号（1 基）就能定位/填入该类别，而不必把编号写进类别名。用户确认：数字输入不自动改写文本，只高亮候选并提示，`Enter`/`Tab` 才填入；允许类别上移/下移，序号随之变化；上移/下移后类别“ID”按新行序变化。
+
+#### 2.2 实现
+
+- `label_categories.apply_categories()` 在每次同步类别后调用 `LabelDialog.set_category_order(names)`，记录“类别”页顺序（DB `sort_index` 顺序，含 0 对象类别；无库时清空）。
+- `LabelQLineEdit` 增加数字模式：`Up`/`Down` 在数字模式不转发给列表（避免改写数字）；`Enter`/`Tab` 调用对话框的 `_commit_numeric_candidate()`。
+- `LabelDialog`：`textEdited` 且文本为纯数字时进入数字模式——把补全模型换成空模型（避免内联补全把“10”改写成名称）、在列表中高亮候选、显示 `N → 名称（回车采用）`；预留/未启用显示 `N → 名称（不可分配）`；越界显示“没有该序号的类别”。`Enter`/`Tab` 只把类别名填入输入框，不直接提交对象；点击列表项、输入非数字或再次打开对话框都会退出数字模式。`OK` 按钮在数字模式下不会把纯数字当类别名接受。
+- JSON 目录没有类别顺序权威，`refresh_from_repository(None)` 会清空序号表，数字定位不生效（仍按原补全行为）。
+
+#### 2.3 涉及文件
+
+- `anylabeling/views/labeling/widgets/label_dialog.py`
+- `anylabeling/views/labeling/label_categories.py`
+- `tests/test_labeling/test_label_dialog.py`、`test_label_dialog_categories.py`
+- 设计书 §4.5/§10、结构报告、用户手册、`.ts/.qm`
+
+#### 2.4 影响与限制
+
+- **用户可观察**：类别名不必带编号即可用数字定位；提示文案与高亮随输入实时更新；类别顺序调整后序号立即变化。
+- **限制**：数字模式只处理纯数字输入；若类别名本身以数字开头，可继续输入非数字字符（如 `=`）退出数字模式后按名称补全；JSON 目录不启用数字定位。
+
+#### 2.5 验证
+
+见 `CODE_STRUCTURE_REPORT.md` §16 的 fork.86 条目（定向 168 passed、分组全量 572 passed/11 既有失败、i18n、离屏按键冒烟、compile/whitespace 检查；未执行真实桌面中文输入法交互）。
+
 
 ### 1. 类别生命周期状态（启用 / 预留 / 未启用）
 
