@@ -1,107 +1,234 @@
-# Windows 11 CPU / GPU 打包与安装包教程
+# Windows 11 CPU / GPU 打包与安装包教程（从零开始）
 
-本文说明如何把 X-AnyLabeling 构建成 Windows 11 x64 可用的发布产物：
+本文面向第一次打包的人，按顺序执行即可。
 
-- **安装包 `Setup.exe`（推荐）**：运行后解包为文件夹，创建开始菜单/桌面快捷方式和卸载项，并支持项目内置的自动更新流程；
-- **便携文件夹（onedir）**：不安装，复制文件夹即可运行，启动快；
-- **单文件 exe（onefile）**：一个文件，但每次启动都要解压，冷启动明显更慢。
+最终目标：生成一个 **`Setup.exe` 安装包**。用户双击安装后，程序以文件夹形式
+安装到 `%LOCALAPPDATA%\Programs\X-AnyLabeling`，创建快捷方式和卸载项；以后
+发布新版本时，客户端可以复用新的 `Setup.exe` 做自动更新。
 
-本文只描述构建流程和环境自检方法，不是某一台机器的检查报告。实际版本、包版本和构建结果以你执行时的输出为准。
-
----
-
-## 1. 适用范围与前置条件
-
-### 1.1 目标平台
-
-| 项目 | 要求 |
-|---|---|
-| 操作系统 | Windows 10/11 x64（发布目标建议 Windows 11 x64） |
-| 构建机架构 | x64；ARM64 未验证 |
-| 安装包安装位置 | 默认 `%LOCALAPPDATA%\Programs\X-AnyLabeling`（按用户安装，不要求管理员） |
-| 运行目标机 | 不需要 Python/conda；CPU 版不需要 CUDA |
-
-### 1.2 构建机工具
-
-| 工具 | 用途 | 备注 |
-|---|---|---|
-| Miniconda/Anaconda | 隔离 Python 环境 | 推荐 Python 3.12 |
-| Git for Windows | 克隆仓库、提供 Git Bash | 安装包脚本需要 Bash |
-| PyInstaller | 生成 onedir/onefile 和更新助手 | 建议固定在项目验证过的版本 |
-| PySide6 | 提供 `pyside6-lrelease` | 只在编译翻译时需要 |
-| Inno Setup 6.7.3+ | 生成 `Setup.exe` | 只打单文件/便携版时不需要 |
-| 网络 | 下载 Python 包、模型等 | 构建依赖需联网 |
-
-GPU 构建还需要：
-
-- NVIDIA 驱动；
-- 对应版本的 CUDA Runtime；
-- 对应版本的 cuDNN；
-- `onnxruntime-gpu`（不能和 CPU 版 `onnxruntime` 混装）。
+> 本文命令默认在 **Anaconda Prompt（CMD）** 中执行，并且默认当前目录是仓库
+> 根目录。每一条命令输入后按回车。
+>
+> 如果你用的是 PowerShell：
+> - `cd /d 路径` 改成 `Set-Location "路径"`；
+> - 执行 exe 或 bash 时，在命令前加 `&`，例如
+>   `& "D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-cpu-installer`。
 
 ---
 
-## 2. 准备构建环境
+## 1. 先安装构建工具（只装一次）
 
-### 2.1 创建或选择环境
+### 1.1 安装 Miniconda
 
-CPU：
+下载并安装 Miniconda：
 
-```powershell
+<https://docs.anaconda.com/miniconda/>
+
+安装完成后，开始菜单里会有 **Anaconda Prompt**。后面所有命令都在这个窗口里
+执行。不要直接双击 `.sh` 或 `.py` 文件。
+
+检查：
+
+```bat
+conda --version
+```
+
+能输出版本号即可。
+
+### 1.2 安装 Git for Windows
+
+下载并安装：
+
+<https://git-scm.com/download/win>
+
+安装时会同时安装 **Git Bash**。我们需要的是 `bash.exe`，不是图形界面的
+Git Bash 窗口。
+
+检查：
+
+```bat
+where git
+where bash
+```
+
+如果 `where bash` 没有输出，去 Git 安装目录找：
+
+```text
+C:\Program Files\Git\bin\bash.exe
+```
+
+或者你机器上的：
+
+```text
+D:\soft\Git\bin\bash.exe
+```
+
+后面命令里的 `bash.exe` 路径按你实际安装位置替换。
+
+### 1.3 安装 Inno Setup（生成 Setup.exe 必需）
+
+下载并安装 **Inno Setup 6.7.3 或更高版本**：
+
+<https://jrsoftware.org/isdl.php>
+
+安装时保持默认路径即可。检查：
+
+```bat
+where ISCC.exe
+```
+
+`ISCC.exe` 是 Inno Setup 的命令行编译器。没有输出也没关系，
+`scripts\package_windows.ps1` 还会尝试：
+
+```text
+C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+```
+
+如果装在别的位置，把 `ISCC.exe` 所在目录加入 `PATH`，或者把路径告诉脚本。
+
+> 只打便携文件夹/单文件 exe 时，不需要 Inno Setup；但本文要打安装包，所以
+> 必须安装。
+
+### 1.4 检查工具是否齐全
+
+在 Anaconda Prompt 中执行：
+
+```bat
+where conda
+where git
+where bash
+where ISCC.exe
+```
+
+每一项都应该输出一个路径。没有输出的项，回到对应小节安装。
+
+---
+
+## 2. 进入仓库根目录
+
+假设仓库在：
+
+```text
+E:\dev-GitHub\X-AnyLabeling-main
+```
+
+**请把下面命令里的路径换成你电脑上的实际仓库路径**。在 Anaconda Prompt 中执行：
+
+```bat
+cd /d E:\dev-GitHub\X-AnyLabeling-main
+```
+
+确认自己真的在仓库根目录：
+
+```bat
+dir pyproject.toml
+dir scripts\build_executable.sh
+dir packaging\windows\installer.iss
+```
+
+三个文件都能找到，才说明目录正确。后面的 `python -m PyInstaller`、`bash
+scripts\...` 都必须在这个目录执行。
+
+> 路径尽量不要太长，也不要包含特殊符号。中文路径通常可以，但为了少踩坑，
+> 建议仓库放在 `E:\dev-GitHub\...` 这类简单路径下。
+
+---
+
+## 3. 准备 Python 环境
+
+### 3.1 如果你已经有环境
+
+例如你已经有一个名为 `x-anylabeling-cpu` 的环境：
+
+```bat
+conda activate x-anylabeling-cpu
+```
+
+激活成功后，命令行提示符前面通常会出现环境名，例如：
+
+```text
+(x-anylabeling-cpu) E:\dev-GitHub\X-AnyLabeling-main>
+```
+
+确认当前 Python 是这个环境的：
+
+```bat
+python -c "import sys; print(sys.executable)"
+```
+
+输出的路径应该包含：
+
+```text
+D:\soft\miniconda3\envs\x-anylabeling-cpu\python.exe
+```
+
+如果输出的是 base 或其他环境，说明没有激活成功，先不要继续。
+
+### 3.2 如果没有环境：新建 CPU 环境
+
+在仓库根目录执行：
+
+```bat
 conda env create -f environment-cpu.yml
 conda activate xanylabeling-cpu
 ```
 
-GPU（默认 CUDA 12.x）：
+注意：`environment-cpu.yml` 里的环境名是 `xanylabeling-cpu`（没有中间连字符）。
+如果你想要别的名字，改 YAML 里的 `name:` 后再创建。
 
-```powershell
+### 3.3 如果没有环境：新建 GPU 环境
+
+先安装好 NVIDIA 驱动、CUDA Runtime 和 cuDNN，然后：
+
+```bat
 conda env create -f environment-gpu.yml
 conda activate xanylabeling-gpu
 ```
 
-说明：
+GPU 的 CUDA 11/13 版本需要改 YAML 里的依赖：
 
-- `environment-cpu.yml` / `environment-gpu.yml` 必须和 `pyproject.toml` 放在仓库根目录；Conda 执行 pip 阶段时会把 YAML 所在目录当作工作目录。
-- 如果使用已有环境，也可以直接激活它；后续命令中的 `python` 必须指向该环境。
-- 仓库文档里的环境名是 `xanylabeling-cpu` / `xanylabeling-gpu`（无中间连字符）；如果你自建的环境名不同，按实际名称激活即可。
-- CUDA 11/13 需要把 YAML 中的 `-e .[gpu,dev]` 改成 `.[gpu-cu11,dev]` / `.[gpu-cu13,dev]`，并重建环境。
+```yaml
+# CUDA 11
+- -e .[gpu-cu11,dev]
 
-### 2.2 安装项目与打包工具
-
-在仓库根目录执行：
-
-```powershell
-# CPU
-python -m pip install -e ".[cpu,dev]"
-
-# GPU（CUDA 12）
-python -m pip install -e ".[gpu,dev]"
+# CUDA 13
+- -e .[gpu-cu13,dev]
 ```
 
-`[cpu,dev]` / `[gpu,dev]` 会安装 PyInstaller、PySide6、pytest 等构建/测试工具。为了可复现，建议再固定一次 PyInstaller：
+默认 `environment-gpu.yml` 使用 CUDA 12（`-e .[gpu,dev]`）。
 
-```powershell
+### 3.4 安装项目本体和打包工具
+
+在仓库根目录，且已经激活环境后：
+
+```bat
+python -m pip install -e ".[cpu,dev]"
 python -m pip install "pyinstaller==6.22.3"
 ```
 
-不要在同一环境同时安装：
+GPU 环境把第一行换成：
 
-```text
-onnxruntime
-onnxruntime-gpu
+```bat
+python -m pip install -e ".[gpu,dev]"
 ```
 
-CPU 版只需要 `onnxruntime`；GPU 版只需要 `onnxruntime-gpu`。
+说明：
+
+- `-e .` 是 editable 安装，后面改代码不用重新安装；
+- `[cpu,dev]` 会安装 CPU 版 ONNX Runtime、PyQt6、PySide6、PyInstaller 等；
+- `[gpu,dev]` 会安装 GPU 版 ONNX Runtime 和同样的构建工具；
+- `pyinstaller==6.22.3` 是本文验证过的版本；如果你已经安装了别的 6.x 版本，
+  也可以先继续，但遇到构建差异时优先回到这个版本。
 
 ---
 
-## 3. 环境自检
+## 4. 打包前检查环境
 
-打包前先确认“环境里的 Python、推理后端、打包工具、Inno Setup”都指向正确位置。
+### 4.1 检查 Python 和常用包
 
-### 3.1 通用检查
+在仓库根目录执行：
 
-```powershell
+```bat
 python -c "import sys; print(sys.executable); print(sys.version)"
 python -m PyInstaller --version
 python -c "import PyQt6, PySide6; print('PyQt6/PySide6 ok')"
@@ -112,35 +239,40 @@ pyside6-lrelease -version
 
 期望：
 
-- `sys.executable` 指向当前 conda 环境的 `python.exe`，不是 base 或其他环境；
-- `PyInstaller` 有版本输出；
-- `pyside6-lrelease` 可执行（用于编译 `.qm`）；
-- `QtWebEngineWidgets`、OpenCV、NumPy、SciPy、Shapely、`lap` 等运行时可导入。
+- `sys.executable` 指向当前 conda 环境的 Python；
+- `PyInstaller` 输出版本号（例如 `6.22.3`）；
+- QtWebEngine、OpenCV、NumPy、SciPy、Shapely、`lap` 都能导入；
+- `pyside6-lrelease` 能输出版本。
 
-### 3.2 CPU 版检查
+### 4.2 检查 CPU 版 ONNX Runtime
 
-```powershell
+```bat
 python -c "import onnxruntime as ort; p = ort.get_available_providers(); print(p); assert 'CPUExecutionProvider' in p; assert 'CUDAExecutionProvider' not in p"
-python -c "import onnx, numpy; print('onnx', onnx.__version__); print('numpy', numpy.__version__)"
+```
+
+期望输出类似：
+
+```text
+['AzureExecutionProvider', 'CPUExecutionProvider']
 ```
 
 要求：
 
 - 必须包含 `CPUExecutionProvider`；
-- 不应包含 `CUDAExecutionProvider`（出现了说明环境里混入了 GPU 版 ONNX Runtime）；
-- `AzureExecutionProvider` 不是 GPU，不影响本地 CPU 推理；
-- `lapx` 的发行包名是 `lapx`，Python 导入名是 `lap`，用 `import lap` 检查。
+- 不能包含 `CUDAExecutionProvider`；
+- `AzureExecutionProvider` 不是 GPU，不影响 CPU 推理；
+- 不要同时安装 `onnxruntime` 和 `onnxruntime-gpu`。
 
-如果发现 CUDA provider：
+如果输出里有 `CUDAExecutionProvider`，卸载后按 CPU 版重装：
 
-```powershell
+```bat
 python -m pip uninstall -y onnxruntime onnxruntime-gpu
 python -m pip install -e ".[cpu,dev]"
 ```
 
-### 3.3 GPU 版检查
+### 4.3 检查 GPU 版 ONNX Runtime
 
-```powershell
+```bat
 python -c "import onnxruntime as ort; p = ort.get_available_providers(); print(p); assert 'CUDAExecutionProvider' in p"
 python -m pip show onnxruntime-gpu
 python -m pip show onnxruntime
@@ -148,157 +280,370 @@ python -m pip show onnxruntime
 
 要求：
 
-- providers 中包含 `CUDAExecutionProvider`；
-- 存在 `onnxruntime-gpu`，且不应存在 `onnxruntime`；
+- 包含 `CUDAExecutionProvider`；
+- 有 `onnxruntime-gpu`；
+- 不应有 CPU 版 `onnxruntime`；
 - `nvidia-smi` 可用；
-- CUDA 12 还要能找到 `cudart64_12.dll` / `cudnn64_9.dll`（CUDA 11/13 对应文件名不同）。
+- CUDA 12 还要能找到 `cudart64_12.dll` 和 `cudnn64_9.dll`。
 
 检查：
 
-```powershell
-where.exe nvidia-smi
-where.exe cudart64_12.dll
-where.exe cudnn64_9.dll
+```bat
+where nvidia-smi
+where cudart64_12.dll
+where cudnn64_9.dll
 ```
 
-如果只有 CPU provider，先检查 CUDA/cuDNN 的 `bin` 是否在 `PATH`，再检查是否混装了 CPU/GPU 两个 `onnxruntime`。
+如果只有 CPU provider：
 
-### 3.4 安装包构建工具检查
+1. 检查 NVIDIA 驱动是否安装；
+2. 检查 CUDA/cuDNN 的 `bin` 是否在 `PATH`；
+3. 检查是否混装了 CPU/GPU 两个 `onnxruntime`；
+4. CUDA 11/13 要使用对应的依赖和 `X_ANYLABELING_VARIANT`。
 
-```powershell
-where.exe ISCC.exe
-& "D:\soft\Git\bin\bash.exe" --version
+### 4.4 检查 Inno Setup 和 Git Bash
+
+```bat
+where ISCC.exe
+where bash
 ```
 
-说明：
-
-- `ISCC.exe` 是 Inno Setup 的命令行编译器；`package_windows.ps1` 会优先从 `PATH` 查找，找不到时再查 `%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe`。
-- 安装包构建脚本是 Bash 脚本；Windows 上使用 Git Bash 的 `bash.exe`。如果 `bash` 不在 `PATH`，可以用完整路径调用。
-- 只打单文件/便携版时不需要 Inno Setup。
+- `ISCC.exe`：Inno Setup 编译器；没有就安装 Inno Setup 6.7.3+；
+- `bash`：Git Bash；没有就用 `D:\soft\Git\bin\bash.exe` 的完整路径。
 
 ---
 
-## 4. 构建安装包 `Setup.exe`（推荐）
+## 5. 构建安装包 `Setup.exe`（重点）
 
-安装包使用 **PyInstaller onedir + Inno Setup**：
+### 5.1 先确认目录和终端
 
-1. PyInstaller 先构建 `dist\X-AnyLabeling\` 文件夹（含 `X-AnyLabeling.exe`、依赖、版本目录和更新助手）；
-2. Inno Setup 把该文件夹压成 `Setup.exe`；
-3. 用户运行 `Setup.exe` 后，文件被解包到 `%LOCALAPPDATA%\Programs\X-AnyLabeling`，并创建快捷方式/卸载项。
+打开 **Anaconda Prompt**，执行：
 
-### 4.1 CPU 安装包
-
-在仓库根目录，用 Git Bash 执行：
-
-```bash
-bash scripts/build_executable.sh win-cpu-installer
+```bat
+cd /d E:\dev-GitHub\X-AnyLabeling-main
+conda activate x-anylabeling-cpu
 ```
 
-如果 `bash` 不在 `PATH`：
+然后确认：
+
+```bat
+python -c "import sys; print(sys.executable)"
+dir scripts\build_executable.sh
+```
+
+输出必须指向当前 conda 环境，且 `build_executable.sh` 存在。
+
+### 5.2 CPU 安装包：一条命令
+
+先看一眼当前版本号（后面产物名会用到）：
+
+```bat
+findstr /C:"__version__" anylabeling\app_info.py
+```
+
+然后仍在仓库根目录，执行：
+
+```bat
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-cpu-installer
+```
+
+如果你的 `bash.exe` 已经在 `PATH` 中，也可以：
+
+```bat
+bash scripts\build_executable.sh win-cpu-installer
+```
+
+> 不要双击 `build_executable.sh`；必须在终端里执行，并且让它继承当前 conda
+> 环境的 `PATH`，否则脚本找不到 `python` / `pyinstaller`。
+
+### 5.3 这条命令内部做了什么
+
+`build_executable.sh win-cpu-installer` 不是只跑一条 PyInstaller，它按顺序做：
+
+1. **构建 onedir 文件夹**
+
+   脚本设置：
+
+   ```text
+   X_ANYLABELING_PACKAGE_MODE=onedir
+   X_ANYLABELING_DEVICE=CPU
+   ```
+
+   然后执行：
+
+   ```text
+   pyinstaller --noconfirm packaging/pyinstaller/specs/x-anylabeling-win-cpu.spec
+   ```
+
+   结果：
+
+   ```text
+   dist\X-AnyLabeling\X-AnyLabeling.exe
+   dist\X-AnyLabeling\<version>\...
+   ```
+
+   其中 `<version>` 是 `anylabeling/app_info.py` 里的版本号；依赖和 Python
+   运行库在版本目录里，程序启动时不需要解压到 `%TEMP%`。
+
+2. **构建更新助手**
+
+   脚本执行：
+
+   ```text
+   pyinstaller --onefile --noupx ... anylabeling/services/updates/installer.py
+   ```
+
+   得到：
+
+   ```text
+   build\updater-dist\xanylabeling-updater.exe
+   ```
+
+   然后复制到：
+
+   ```text
+   dist\X-AnyLabeling\<version>\xanylabeling-updater.exe
+   ```
+
+3. **写入 build-info.json**
+
+   `scripts/package_updates.py prepare` 在版本目录里写：
+
+   ```text
+   dist\X-AnyLabeling\<version>\build-info.json
+   ```
+
+   里面记录版本、平台、架构、CPU/GPU 变体、更新公钥和 feed 地址。
+
+4. **调用 Inno Setup 生成 Setup.exe**
+
+   脚本调用：
+
+   ```text
+   powershell.exe -File scripts/package_windows.ps1 -Variant CPU
+   ```
+
+   `package_windows.ps1` 再调用：
+
+   ```text
+   ISCC.exe /DAppVersion=<实际版本号> /DVariant=CPU ...
+     packaging\windows\installer.iss
+   ```
+
+   `package_windows.ps1` 会自动从 `anylabeling/app_info.py` 读取实际版本号，
+   不需要你手动填。
+
+   产物：
+
+   ```text
+   dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+   ```
+
+5. **生成更新清单素材**
+
+   `scripts/package_updates.py package` 生成：
+
+   ```text
+   dist\update-artifact-Windows-x86_64-CPU.json
+   dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe.sha256
+   ```
+
+   这些文件用于后续发布和自动更新。
+
+### 5.4 GPU 安装包
+
+先设置变体，再执行同一个脚本。CMD：
+
+```bat
+set X_ANYLABELING_VARIANT=CUDA12
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-gpu-installer
+```
+
+CUDA 11 / 13：
+
+```bat
+set X_ANYLABELING_VARIANT=CUDA11
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-gpu-installer
+```
+
+```bat
+set X_ANYLABELING_VARIANT=CUDA13
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-gpu-installer
+```
+
+PowerShell：
 
 ```powershell
-& "D:\soft\Git\bin\bash.exe" scripts/build_executable.sh win-cpu-installer
+$env:X_ANYLABELING_VARIANT = "CUDA12"
+& "D:\soft\Git\bin\bash.exe" scripts/build_executable.sh win-gpu-installer
 ```
 
-### 4.2 GPU 安装包
+### 5.5 检查构建结果
 
-```bash
-# CUDA 12（默认）
-X_ANYLABELING_VARIANT=CUDA12 bash scripts/build_executable.sh win-gpu-installer
+在仓库根目录执行：
 
-# CUDA 11 / CUDA 13
-X_ANYLABELING_VARIANT=CUDA11 bash scripts/build_executable.sh win-gpu-installer
-X_ANYLABELING_VARIANT=CUDA13 bash scripts/build_executable.sh win-gpu-installer
+```bat
+dir dist
+dir dist\X-AnyLabeling
 ```
 
-### 4.3 产物
-
-在 `dist\` 下会生成类似：
+你应该看到类似：
 
 ```text
-X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
-X-AnyLabeling-v<version>-Windows-CPU-Setup.exe.sha256
-update-artifact-Windows-x86_64-CPU.json
-X-AnyLabeling\                    # 未压缩的 onedir 文件夹
+dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe.sha256
+dist\X-AnyLabeling\X-AnyLabeling.exe
+dist\update-artifact-Windows-x86_64-CPU.json
 ```
 
-GPU 版的变体名是 `CUDA11` / `CUDA12` / `CUDA13`。安装包文件名中的 `<version>` 来自 `anylabeling/app_info.py`。
+`<version>` 是实际版本号。安装包旁边已经由脚本生成了 `.sha256` 文件，不需要
+自己再算；发布时把这个 `.sha256` 一起上传即可。
 
-### 4.4 安装包做了什么
+### 5.6 安装并验证
 
-- 按用户安装到 `%LOCALAPPDATA%\Programs\X-AnyLabeling`，不需要管理员权限；
-- 创建开始菜单项、可选桌面快捷方式、卸载项；
-- 应用文件按版本目录组织，`build-info.json` 记录版本/平台/架构/变体/更新公钥；
-- 包含 `xanylabeling-updater.exe`，供自动更新使用；
-- 升级时备份当前版本目录，安装失败可回滚；成功后清理旧版本目录。
+1. 双击：
 
-> 安装包不是“单文件运行”：`Setup.exe` 本身是压缩的安装器，安装完成后程序以文件夹形式运行。这正是启动速度和自动更新所需要的形态。
+   ```text
+   dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+   ```
+
+2. 安装完成后，默认目录：
+
+   ```text
+   %LOCALAPPDATA%\Programs\X-AnyLabeling
+   ```
+
+3. 启动程序，打开图片，跑一次自动标注。
+
+4. 检查安装目录：
+
+   ```text
+   %LOCALAPPDATA%\Programs\X-AnyLabeling\X-AnyLabeling.exe
+   %LOCALAPPDATA%\Programs\X-AnyLabeling\<version>\build-info.json
+   %LOCALAPPDATA%\Programs\X-AnyLabeling\<version>\xanylabeling-updater.exe
+   ```
+
+5. 在“设置 → 应用 → 已安装的应用”里能看到卸载项。
+
+6. 卸载后，安装目录和快捷方式应被清理；配置和模型缓存按应用设计保留。
+
+### 5.7 如果只想先构建文件夹版
+
+不生成安装包，只构建 onedir 文件夹：
+
+```bat
+set X_ANYLABELING_ROOT=%CD%
+set X_ANYLABELING_DEVICE=CPU
+set X_ANYLABELING_PACKAGE_MODE=onedir
+
+python -m PyInstaller --noconfirm --clean packaging\pyinstaller\specs\x-anylabeling-win-cpu.spec
+```
+
+结果：
+
+```text
+dist\X-AnyLabeling\X-AnyLabeling.exe
+```
+
+把整个 `dist\X-AnyLabeling` 文件夹复制到目标机即可运行。这个步骤也是安装包
+构建的第一步，适合先验证环境。
+
+### 5.8 如果只想要单文件 exe
+
+```bat
+set X_ANYLABELING_ROOT=%CD%
+set X_ANYLABELING_DEVICE=CPU
+set X_ANYLABELING_PACKAGE_MODE=
+
+python -m PyInstaller --noconfirm --clean packaging\pyinstaller\specs\x-anylabeling-win-cpu.spec
+```
+
+结果：
+
+```text
+dist\X-AnyLabeling-v<version>-CPU.exe
+```
+
+单文件版每次启动都要解压约 900 MB 到 `%TEMP%`，冷启动明显更慢；需要自动更新
+和更快的启动时，优先用安装包或 onedir。
 
 ---
 
-## 5. 自动更新：复用已发布的 `Setup.exe`
+## 6. 自动更新：复用已发布的 `Setup.exe`
 
-项目内置的更新流程不是重新生成一个“更新包”，而是**复用发布页上的 `Setup.exe`**。
+这一节可以先跳过；只有你要发布自动更新时才需要。
 
-### 5.1 更新流程
+### 6.1 更新原理
 
-1. 应用启动后读取 `build-info.json`，检查签名后的 `update-manifest.json`；
-2. 如果发现更新版本，下载对应平台的 `Setup.exe`；
-3. 用 `/UPDATESTAGE=1` 把安装器静默展开到临时 staging 目录；
-4. 校验 staging 中的 `build-info.json`、版本号、可执行文件；
-5. 替换当前版本目录并重启应用；
-6. 安装器升级失败时从 `.setup-backup` 回滚。
+1. 应用读取安装目录里的 `build-info.json`；
+2. 下载并校验签名后的 `update-manifest.json`；
+3. 发现新版本后，下载发布页上的 **`Setup.exe`**；
+4. 用 `/UPDATESTAGE=1` 把安装器静默展开到临时 staging 目录；
+5. 校验 staging 里的版本、`build-info.json` 和 exe；
+6. 替换当前版本目录并重启；
+7. 升级失败时用安装器备份回滚。
 
-### 5.2 构建时需要的更新配置
+更新器复用的是发布页的 `Setup.exe`，不需要额外的 `Update.zip`。
 
-只有配置了更新公钥，构建出的 `build-info.json` 才会启用自动更新：
+### 6.2 构建时配置公钥和 feed
 
-```powershell
-$env:X_ANYLABELING_UPDATE_PUBLIC_KEY = "<base64 Ed25519 public key>"
-$env:X_ANYLABELING_UPDATE_FEED_URL = "https://example.com/updates/"
+只有配置了公钥，`build-info.json` 才会启用自动更新。下面命令里的中文是占位
+说明，实际执行时换成你的值（不要把“你的公钥”原样留着）：
+
+```bat
+set "X_ANYLABELING_UPDATE_PUBLIC_KEY=你的公钥"
+set "X_ANYLABELING_UPDATE_FEED_URL=https://你的域名/updates/"
 ```
 
 生成/签名发布清单时还需要私钥：
 
-```powershell
-$env:X_ANYLABELING_UPDATE_SIGNING_KEY = "<base64 Ed25519 private key>"
+```bat
+set "X_ANYLABELING_UPDATE_SIGNING_KEY=你的私钥"
 ```
 
-GitHub Actions 对应配置：
+如果发布在自己的 fork 仓库，还要让下载地址指向你的仓库：
 
-| 名称 | 类型 | 用途 |
-|---|---|---|
-| `UPDATE_SIGNING_KEY` | Secret | 签名发布清单的私钥 |
-| `UPDATE_PUBLIC_KEY` | Variable | 构建时嵌入 `build-info.json` 的公钥 |
-| `UPDATE_FEED_URL` | Variable | 更新清单的 HTTPS 地址，可选 |
-| `AUTO_UPDATE_ENABLED` | Variable | 在安装/更新流程验证通过后设为 `true` |
-
-说明：
-
-- 没有配置公钥时，安装包仍可正常安装和运行，但不会自动更新；
-- 更新 URL 必须是 HTTPS；
-- 发布清单使用 Ed25519 签名，更新器会校验签名；
-- 变体标识（`Windows-x86_64-CPU`、`Windows-x86_64-CUDA12` 等）必须与发布产物一致，不能混用；
-- 更新签名不替代 Windows 代码签名；正式发布建议对 `Setup.exe` 做代码签名，减少 SmartScreen 拦截。
-
-如果发布在 fork 仓库，而不是上游 `CVHub520/X-AnyLabeling`，还要让
-`package_updates.py` 生成正确的 artifact 下载地址：
-
-```powershell
-# 方式一：告诉脚本当前仓库
-$env:GITHUB_REPOSITORY = "shmily-linjun/FrameLabel"
-
-# 方式二：直接指定 release 下载前缀（优先级更高）
-$env:X_ANYLABELING_RELEASE_BASE_URL = "https://github.com/shmily-linjun/FrameLabel/releases/download/v<version>/"
+```bat
+set "GITHUB_REPOSITORY=shmily-linjun/FrameLabel"
 ```
 
-否则 `update-artifact-*.json` 里的 URL 会指向上游仓库，自动更新会下载不到你的
-fork 发布包。`X_ANYLABELING_UPDATE_FEED_URL` 同理，指向你自己的
-`update-manifest.json`。
+或者直接指定 release 下载前缀（把 `4.3.2+fork.88` 换成你的实际版本）：
 
-### 5.3 发布时需要上传什么
+```bat
+set "X_ANYLABELING_RELEASE_BASE_URL=https://github.com/shmily-linjun/FrameLabel/releases/download/v4.3.2+fork.88/"
+```
 
-至少包括：
+不设置时，默认地址会指向上游 `CVHub520/X-AnyLabeling`，你的 fork 客户端会
+下载不到自己的更新包。
+
+### 6.3 生成更新清单
+
+发布时，`dist` 中需要有 `Setup.exe` 和对应的 `update-artifact-*.json`。先设置
+版本变量（改成 `anylabeling/app_info.py` 里的实际版本）：
+
+```bat
+set "VERSION=4.3.2+fork.88"
+```
+
+然后生成并签名清单：
+
+```bat
+python scripts\package_updates.py manifest --directory dist --version "%VERSION%" --notes CHANGELOG-fork.md --expected "Windows-x86_64-CPU"
+```
+
+执行前设置 `X_ANYLABELING_UPDATE_SIGNING_KEY`。生成：
+
+```text
+dist\update-manifest.json
+```
+
+如果这次同时发布 GPU 版，`--expected` 要把对应变体也列上，例如：
+
+```bat
+--expected "Windows-x86_64-CPU" "Windows-x86_64-CUDA12"
+```
+
+发布页至少上传：
 
 ```text
 X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
@@ -306,99 +651,32 @@ update-artifact-Windows-x86_64-CPU.json
 update-manifest.json
 ```
 
-以及对应 GPU 变体的安装包和 artifact 描述。更新器只下载 `Setup.exe`，不需要额外的 `Update.zip`。
+GitHub Actions 对应变量：
 
-发布清单用 `scripts/package_updates.py manifest` 生成并签名（GitHub Actions 发布流程会调用同一脚本）：
-
-```powershell
-python scripts/package_updates.py manifest `
-  --directory dist `
-  --version "<version>" `
-  --notes CHANGELOG-fork.md `
-  --expected "Windows-x86_64-CPU"
-```
-
-执行前设置 `X_ANYLABELING_UPDATE_SIGNING_KEY`，并确保 `dist` 中有对应的
-`update-artifact-*.json` 和 `Setup.exe`。
+| 名称 | 类型 | 用途 |
+|---|---|---|
+| `UPDATE_SIGNING_KEY` | Secret | 签发更新清单的私钥 |
+| `UPDATE_PUBLIC_KEY` | Variable | 构建时嵌入 `build-info.json` 的公钥 |
+| `UPDATE_FEED_URL` | Variable | 更新清单 HTTPS 地址 |
+| `AUTO_UPDATE_ENABLED` | Variable | 验证安装/更新流程后设为 `true` |
 
 ---
 
-## 6. 可选：便携文件夹 / 单文件 exe
+## 7. 目标机要求
 
-### 6.1 便携文件夹（onedir）
-
-```powershell
-$env:X_ANYLABELING_ROOT = (Get-Location).Path
-$env:X_ANYLABELING_DEVICE = "CPU"
-$env:X_ANYLABELING_PACKAGE_MODE = "onedir"
-
-python -m PyInstaller --noconfirm --clean `
-  packaging\pyinstaller\specs\x-anylabeling-win-cpu.spec
-```
-
-产物：
-
-```text
-dist\X-AnyLabeling\X-AnyLabeling.exe
-```
-
-把整个 `dist\X-AnyLabeling` 文件夹复制到目标机即可运行。启动不需要解压，通常比单文件快。
-
-### 6.2 单文件 exe（onefile）
-
-```powershell
-$env:X_ANYLABELING_ROOT = (Get-Location).Path
-$env:X_ANYLABELING_DEVICE = "CPU"
-$env:X_ANYLABELING_PACKAGE_MODE = $null
-
-python -m PyInstaller --noconfirm --clean `
-  packaging\pyinstaller\specs\x-anylabeling-win-cpu.spec
-```
-
-产物：
-
-```text
-dist\X-AnyLabeling-v<version>-CPU.exe
-```
-
-单文件版的代价：
-
-- 每次启动都要把约 900 MB 级的内容解压到 `%TEMP%`，冷启动明显慢；
-- `%TEMP%` 必须可写，且需要足够磁盘空间；
-- 杀毒软件实时扫描会进一步拖慢；
-- `QSplashScreen` 只能覆盖 Python/Qt 启动后的阶段，不能覆盖解压段；如果必须单文件，优先考虑 PyInstaller 的 bootloader splash，而不是只加 Qt splash。
-
----
-
-## 7. 安装包验证清单
-
-在有 GUI 的 Windows 11 机器上：
-
-1. 安装 `Setup.exe`，确认安装目录、开始菜单、桌面快捷方式和卸载项；
-2. 启动应用，打开图片，跑一次自动标注；
-3. 检查 `%LOCALAPPDATA%\Programs\X-AnyLabeling` 下的 `build-info.json`、版本目录、`xanylabeling-updater.exe`；
-4. 安装旧版本，再用新版本 `Setup.exe` 覆盖安装，确认旧版本目录被清理、配置/模型保留；
-5. 卸载，确认程序目录和快捷方式被清理，用户数据（模型、配置）按预期保留；
-6. 如果启用自动更新：构造一个更高版本的签名清单，确认应用能下载 `Setup.exe`、staging、替换并重启；再模拟失败，确认回滚；
-7. CPU 版在无 NVIDIA 驱动的机器上验证只使用 `CPUExecutionProvider`。
-
----
-
-## 8. 目标机要求
-
-### 8.1 CPU 安装包
+### 7.1 CPU 安装包
 
 | 要求 | 说明 |
 |---|---|
 | Windows 11 x64 | 安装包按 x64 构建；ARM64 未验证 |
 | 普通用户权限 | 安装到 `%LOCALAPPDATA%`，不需要管理员 |
-| Visual C++ 2015-2022 x64 | 通常已安装；若提示缺 `VCRUNTIME140.dll`/`MSVCP140.dll`，安装 `VC_redist.x64.exe` |
-| 磁盘 | 安装目录约 1 GB 级；额外空间用于配置/模型 |
-| 网络或预置模型 | 自动标注模型权重不打进安装包 |
+| Visual C++ 2015-2022 x64 | 通常已安装；缺 `VCRUNTIME140.dll`/`MSVCP140.dll` 时安装 `VC_redist.x64.exe` |
+| 磁盘 | 安装目录约 1 GB 级；模型另算 |
+| 网络或预置模型 | 模型权重不在安装包里 |
 
-CPU 版**不需要**：Python、conda、CUDA、cuDNN、PyTorch、onnxruntime 的手动安装。
+CPU 版不需要：Python、conda、CUDA、cuDNN、PyTorch、手动安装 onnxruntime。
 
-### 8.2 GPU 安装包
+### 7.2 GPU 安装包
 
 额外需要：
 
@@ -407,128 +685,165 @@ CPU 版**不需要**：Python、conda、CUDA、cuDNN、PyTorch、onnxruntime 的
 - 对应版本 cuDNN；
 - CUDA/cuDNN 的 `bin` 在 `PATH` 中。
 
-GPU 安装包不是“复制即用”的完全绿色包；CUDA/cuDNN 运行库仍由目标机提供，除非你自行把对应 DLL 一并分发。
+GPU 安装包不是完全绿色包；CUDA/cuDNN 运行库仍由目标机提供，除非你自行
+把对应 DLL 一并分发。
 
-### 8.3 模型权重
+### 7.3 模型权重
 
-模型权重不在安装包内，默认目录：
+默认目录：
 
 ```text
 %USERPROFILE%\xanylabeling_data\models\<模型名>\<模型文件>
 ```
 
-首次使用自动标注时下载；离线部署可把整个 `xanylabeling_data\models` 目录复制到目标机，或在设置里配置 `model_directory`。
+首次使用自动标注会下载；离线部署时把整个 `xanylabeling_data\models` 复制到
+目标机，或在设置里配置 `model_directory`。
 
 ---
 
-## 9. 常见问题
+## 8. 常见错误
 
-### 9.1 `ISCC.exe` 找不到
+### 8.1 `ISCC.exe` 找不到
 
-安装 Inno Setup 6.7.3 或更高版本，并确认：
+安装 Inno Setup 6.7.3+，然后：
 
-```powershell
-where.exe ISCC.exe
+```bat
+where ISCC.exe
 ```
 
-`package_windows.ps1` 也会尝试 `%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe`。如果安装在其他位置，把 `ISCC.exe` 加入 `PATH` 或使用脚本中的默认路径。
+如果装了但不在 `PATH`，确认 `package_windows.ps1` 能找到它，或把安装目录
+加入 `PATH`。默认路径通常是：
 
-### 9.2 `bash` 不是命令
-
-安装 Git for Windows 后，使用：
-
-```powershell
-& "D:\soft\Git\bin\bash.exe" scripts/build_executable.sh win-cpu-installer
+```text
+C:\Program Files (x86)\Inno Setup 6\ISCC.exe
 ```
 
-或把 Git 的 `bin` 加入 `PATH`。
+### 8.2 `bash` 不是内部或外部命令
 
-### 9.3 `No module named PyInstaller`
+Git Bash 没装或没在 PATH：
 
-说明当前 `python` 不是安装了打包工具的环境：
+```bat
+where bash
+```
 
-```powershell
+没有就使用完整路径：
+
+```bat
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-cpu-installer
+```
+
+### 8.3 `No module named PyInstaller`
+
+说明当前 `python` 不是打包环境：
+
+```bat
 python -c "import sys; print(sys.executable)"
 python -m pip install -e ".[cpu,dev]"
 python -m pip install "pyinstaller==6.22.3"
 ```
 
-### 9.4 CPU/GPU onnxruntime 混装
+### 8.4 CPU/GPU onnxruntime 混装
 
-```powershell
+```bat
 python -m pip uninstall -y onnxruntime onnxruntime-gpu
-# CPU
+```
+
+CPU：
+
+```bat
 python -m pip install -e ".[cpu,dev]"
-# 或 GPU
+```
+
+GPU：
+
+```bat
 python -m pip install -e ".[gpu,dev]"
 ```
 
-### 9.5 GPU 版只有 CPUExecutionProvider
+### 8.5 GPU 版只有 CPUExecutionProvider
 
 依次检查：
 
-```powershell
-where.exe nvidia-smi
-where.exe cudart64_12.dll
-where.exe cudnn64_9.dll
+```bat
+where nvidia-smi
+where cudart64_12.dll
+where cudnn64_9.dll
 python -m pip show onnxruntime-gpu
 python -m pip show onnxruntime
 ```
 
 - 有 `onnxruntime` 说明混装，卸载后重装；
-- 找不到 CUDA/cuDNN DLL，检查驱动、CUDA Runtime、cuDNN 和 `PATH`；
-- CUDA 11/13 要使用对应 `X_ANYLABELING_VARIANT` 构建。
+- 找不到 DLL，检查驱动、CUDA Runtime、cuDNN 和 `PATH`；
+- CUDA 11/13 要用对应的 `set X_ANYLABELING_VARIANT=...`。
 
-### 9.6 安装包安装成功但自动更新不生效
+### 8.6 安装包生成成功但自动更新不生效
+
+检查：
 
 - 构建时是否设置了 `X_ANYLABELING_UPDATE_PUBLIC_KEY`；
 - 发布页是否有 `update-manifest.json` 和对应 `update-artifact-*.json`；
 - 清单版本是否高于当前版本；
-- 清单签名是否与公钥匹配；
-- 更新 URL 是否 HTTPS、目标机是否能访问；
-- 变体标识是否一致。
+- 签名是否与公钥匹配；
+- 是否设置了正确的 `GITHUB_REPOSITORY` 或 `X_ANYLABELING_RELEASE_BASE_URL`；
+- 目标机是否能访问 HTTPS feed。
 
-### 9.7 单文件版启动报临时目录错误
+### 8.7 单文件版报临时目录错误
 
-单文件版需要可写的 `%TEMP%`。检查：
+单文件版需要可写 `%TEMP%`。检查：
 
-```powershell
-cmd /c "echo TEMP=%TEMP% & echo TMP=%TMP%"
+```bat
+echo %TEMP%
+echo %TMP%
 ```
 
-必要时设置一个专用可写目录：
+必要时设置专用目录：
 
-```powershell
-$t = "D:\XAL-Temp"
-New-Item -ItemType Directory -Force -Path $t
-icacls $t /grant "$($env:USERNAME):(OI)(CI)F"
-$env:TEMP = $t
-$env:TMP = $t
+```bat
+mkdir D:\XAL-Temp
+icacls D:\XAL-Temp /grant %USERNAME%:(OI)(CI)F
+set TEMP=D:\XAL-Temp
+set TMP=D:\XAL-Temp
 ```
 
-安装包/onedir 版不需要每次解压到 `%TEMP%`，遇到这类问题优先改用安装包。
+安装包/onedir 版启动时不需要把整个应用解压到 `%TEMP%`，遇到这类问题优先
+改用安装包。
 
 ---
 
-## 10. 最短流程（CPU 安装包）
+## 9. 一页速查（CPU 安装包）
 
-```powershell
-# 1. 激活环境
-conda activate xanylabeling-cpu
-Set-Location "E:\path\to\X-AnyLabeling-main"
+```bat
+:: 1. 打开 Anaconda Prompt，进入仓库
+cd /d E:\dev-GitHub\X-AnyLabeling-main
 
-# 2. 安装项目与打包工具
+:: 2. 激活环境
+conda activate x-anylabeling-cpu
+
+:: 3. 安装项目和打包工具
 python -m pip install -e ".[cpu,dev]"
 python -m pip install "pyinstaller==6.22.3"
 
-# 3. 自检
+:: 4. 检查 CPU 推理后端
 python -c "import onnxruntime as ort; p=ort.get_available_providers(); print(p); assert 'CPUExecutionProvider' in p and 'CUDAExecutionProvider' not in p"
-python -m PyInstaller --version
-where.exe ISCC.exe
 
-# 4. 构建安装包
-& "D:\soft\Git\bin\bash.exe" scripts/build_executable.sh win-cpu-installer
+:: 5. 检查 Inno Setup
+where ISCC.exe
 
-# 5. 安装测试
-# 运行 dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+:: 6. 构建安装包
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-cpu-installer
+
+:: 7. 检查产物
+dir dist
+```
+
+安装包：
+
+```text
+dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+```
+
+安装后的程序：
+
+```text
+%LOCALAPPDATA%\Programs\X-AnyLabeling\X-AnyLabeling.exe
 ```

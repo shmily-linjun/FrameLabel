@@ -330,6 +330,10 @@ checked 态是白底 + 蓝勾，在浅色卡片上也不够醒目。
 - 原 `docs/dev/Windows-CPU单文件exe打包教程.md` 把本机环境检查结果、产物哈希
   和一次性修环境步骤写进教程，偏离了“可复用流程”的定位；本次重写为
   [`docs/dev/Windows-CPU打包与安装包教程.md`](docs/dev/Windows-CPU打包与安装包教程.md)。
+- 第二轮按“第一次打包的人”重写：补上打开 Anaconda Prompt、进入仓库、激活环境、
+  安装工具、CPU/GPU 自检、执行 `build_executable.sh` 的完整命令与执行目录，
+  并逐步说明脚本内部如何生成 onedir、更新助手、`build-info.json` 和
+  `Setup.exe`；不再用“PyInstaller 先构建……”这种跳过命令的架构描述。
 - 新教程以 **Inno Setup 安装包（onedir + Setup.exe）** 为主路径，补充 CPU/GPU
   环境自检、`onnxruntime`/`onnxruntime-gpu` 互斥检查、Inno Setup/Git Bash
   前置条件、自动更新对 `Setup.exe` 的复用、更新公钥/签名/feed 配置，以及
