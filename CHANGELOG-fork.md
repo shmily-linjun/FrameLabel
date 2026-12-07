@@ -334,6 +334,9 @@ checked 态是白底 + 蓝勾，在浅色卡片上也不够醒目。
   安装工具、CPU/GPU 自检、执行 `build_executable.sh` 的完整命令与执行目录，
   并逐步说明脚本内部如何生成 onedir、更新助手、`build-info.json` 和
   `Setup.exe`；不再用“PyInstaller 先构建……”这种跳过命令的架构描述。
+- 第三轮在文档顶部增加“最短路径（先看这里）”5 步命令，并新增“为什么不是
+  `pyinstaller ./anylabeling/app.py`”和“安装包分三步”的说明，明确裸 PyInstaller
+  命令缺少 spec、数据文件、运行时 hook、更新助手和 Inno Setup。
 - 新教程以 **Inno Setup 安装包（onedir + Setup.exe）** 为主路径，补充 CPU/GPU
   环境自检、`onnxruntime`/`onnxruntime-gpu` 互斥检查、Inno Setup/Git Bash
   前置条件、自动更新对 `Setup.exe` 的复用、更新公钥/签名/feed 配置，以及

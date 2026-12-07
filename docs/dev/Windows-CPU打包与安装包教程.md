@@ -16,6 +16,125 @@
 
 ---
 
+## 0. 最短路径（先看这里）
+
+如果你只要 **CPU 安装包**，并且机器已经装好 Miniconda、Git for Windows、
+Inno Setup 6.7.3+，那么在 **Anaconda Prompt** 里依次执行这 5 步即可：
+
+```bat
+:: 1. 进入仓库（换成你的实际路径）
+cd /d E:\dev-GitHub\X-AnyLabeling-main
+
+:: 2. 激活环境（换成你的环境名）
+conda activate x-anylabeling-cpu
+
+:: 3. 第一次打包才需要：安装项目依赖和 PyInstaller
+python -m pip install -e ".[cpu,dev]"
+python -m pip install "pyinstaller==6.22.3"
+
+:: 4. 构建安装包
+"D:\soft\Git\bin\bash.exe" scripts\build_executable.sh win-cpu-installer
+
+:: 5. 看产物
+dir dist
+```
+
+安装包在：
+
+```text
+dist\X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+```
+
+后面的第 1～9 章是这些命令的详细解释、检查方法和排错。先按上面 5 步做，
+卡住了再查对应章节。
+
+### 0.1 为什么不是 `pyinstaller ./anylabeling/app.py`？
+
+你写的这条命令：
+
+```bat
+pyinstaller ./anylabeling/app.py
+```
+
+**能启动 PyInstaller，但它不知道这个项目的打包规则**。它只会按 PyInstaller 的
+默认行为，把 `app.py` 和它“看得见”的 import 打进去；而 X-AnyLabeling 还需要：
+
+- `anylabeling/configs/*.yaml`：模型列表、自动标注配置；
+- `anylabeling/views/labeling/widgets/auto_labeling/auto_labeling.ui`：界面文件；
+- `anylabeling/services/auto_labeling/configs/*`：OCR/CLIP/BERT 等运行时数据；
+- `anylabeling/resources/translations/*.qm`：中文/英文/日文/韩文翻译；
+- ONNX Runtime 的 DLL 收集规则和 DLL 搜索路径 runtime hook；
+- 图标、`console=False`、onedir/onefile 模式、版本目录等参数。
+
+这些规则都写在：
+
+```text
+packaging/pyinstaller/specs/x-anylabeling-win-cpu.spec
+```
+
+所以项目实际使用的是：
+
+```bat
+python -m PyInstaller --noconfirm packaging\pyinstaller\specs\x-anylabeling-win-cpu.spec
+```
+
+它和 `pyinstaller app.py` 的区别是：**前者会读 spec，按清单把数据、依赖、
+运行时 hook 一起打进去；后者不会。**
+
+用错命令的典型结果：
+
+- 可能也能生成一个 exe，但自动标注模型列表为空；
+- 界面/翻译/配置缺失；
+- ONNX Runtime DLL 找不到；
+- 生成的是普通文件夹，不是安装包；
+- 没有更新助手和 `build-info.json`，不能自动更新。
+
+### 0.2 安装包其实分三步，不是一条 PyInstaller
+
+```text
+第 1 步：PyInstaller 按 spec 生成文件夹
+        dist\X-AnyLabeling\X-AnyLabeling.exe
+        dist\X-AnyLabeling\<version>\...
+                ↓
+第 2 步：生成更新助手 + build-info.json
+        xanylabeling-updater.exe
+        <version>\build-info.json
+                ↓
+第 3 步：Inno Setup 把文件夹压成安装器
+        X-AnyLabeling-v<version>-Windows-CPU-Setup.exe
+```
+
+`scripts\build_executable.sh win-cpu-installer` 就是把这三步串起来的一条命令。
+它不是“另一套打包方式”，而是替你执行了：
+
+```text
+PyInstaller（spec）
+  → 更新助手
+  → build-info.json
+  → Inno Setup（installer.iss）
+  → Setup.exe + update-artifact-*.json
+```
+
+**如果你只想先要一个能运行的文件夹版**，可以只做第 1 步：
+
+```bat
+set X_ANYLABELING_ROOT=%CD%
+set X_ANYLABELING_DEVICE=CPU
+set X_ANYLABELING_PACKAGE_MODE=onedir
+python -m PyInstaller --noconfirm --clean packaging\pyinstaller\specs\x-anylabeling-win-cpu.spec
+```
+
+结果：
+
+```text
+dist\X-AnyLabeling\X-AnyLabeling.exe
+```
+
+这个文件夹版不需要 Inno Setup，适合先验证环境；要做成安装包，再执行第 4 步的
+`build_executable.sh win-cpu-installer`。
+
+---
+
 ## 1. 先安装构建工具（只装一次）
 
 ### 1.1 安装 Miniconda
