@@ -85,6 +85,10 @@ Qt6Core 的 BEX64。`registry.list()` / `mark_missing()` 的异常也可能直�
   指到该目录；Git Bash 下用 `cygpath -w` 转成 Windows 路径，避免把
   `/e/...` 传给原生 PyInstaller/更新助手。
 - 该设置只影响构建进程；最终应用运行时仍使用目标机的用户 `%TEMP%`。
+- `scripts/package_windows.ps1` 查找 `ISCC.exe` 时增加
+  `%ProgramFiles%\Inno Setup 6`、`%LOCALAPPDATA%\Programs\Inno Setup 6`
+  和 `INNO_SETUP_COMPILER`，找不到时输出下载地址与预期路径，而不是只报
+  “Install Inno Setup 6”。
 
 #### 3.3 涉及文件
 

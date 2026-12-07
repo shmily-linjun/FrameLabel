@@ -197,13 +197,21 @@ where ISCC.exe
 ```
 
 `ISCC.exe` 是 Inno Setup 的命令行编译器。没有输出也没关系，
-`scripts\package_windows.ps1` 还会尝试：
+`scripts\package_windows.ps1` 还会依次尝试：
 
 ```text
 C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+C:\Program Files\Inno Setup 6\ISCC.exe
+%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
 ```
 
-如果装在别的位置，把 `ISCC.exe` 所在目录加入 `PATH`，或者把路径告诉脚本。
+如果装在别的位置，把 `ISCC.exe` 所在目录加入 `PATH`，或者设置：
+
+```bat
+set "INNO_SETUP_COMPILER=D:\你的路径\Inno Setup 6\ISCC.exe"
+```
+
+然后重新执行 `build_executable.sh`；脚本会读取这个变量。
 
 > 只打便携文件夹/单文件 exe 时，不需要 Inno Setup；但本文要打安装包，所以
 > 必须安装。
@@ -822,20 +830,39 @@ GPU 安装包不是完全绿色包；CUDA/cuDNN 运行库仍由目标机提供�
 
 ## 8. 常见错误
 
-### 8.1 `ISCC.exe` 找不到
+### 8.1 `ISCC.exe` 找不到 / `Inno Setup 6.7.3+ was not found`
 
-安装 Inno Setup 6.7.3+，然后：
+安装 Inno Setup 6.7.3+（<https://jrsoftware.org/isdl.php>），重新打开终端，
+然后：
 
 ```bat
 where ISCC.exe
 ```
 
-如果装了但不在 `PATH`，确认 `package_windows.ps1` 能找到它，或把安装目录
-加入 `PATH`。默认路径通常是：
+如果装了但不在 `PATH`，`package_windows.ps1` 会自动尝试：
 
 ```text
 C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+C:\Program Files\Inno Setup 6\ISCC.exe
+%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
 ```
+
+也可以手动指定：
+
+```bat
+set "INNO_SETUP_COMPILER=D:\你的路径\Inno Setup 6\ISCC.exe"
+```
+
+如果 PyInstaller/更新助手已经构建成功（`build-info.json` 和
+`xanylabeling-updater.exe` 已存在），只补生成安装包可以运行：
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows.ps1 -Variant CPU
+
+python scripts\package_updates.py package --bundle dist\X-AnyLabeling --artifact dist\X-AnyLabeling-v4.3.2+fork.89-Windows-CPU-Setup.exe --output dist
+```
+
+不需要重新跑完整的 PyInstaller。
 
 ### 8.2 `bash` 不是内部或外部命令
 

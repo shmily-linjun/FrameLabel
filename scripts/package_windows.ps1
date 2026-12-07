@@ -17,10 +17,22 @@ if (-not (Test-Path (Join-Path $sourceDir 'X-AnyLabeling.exe'))) {
 }
 
 $iscc = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
-$compiler = if ($iscc) { $iscc.Source } else {
-    Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+$candidates = @(
+    $env:INNO_SETUP_COMPILER,
+    $(if ($iscc) { $iscc.Source }),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'),
+    (Join-Path $env:ProgramFiles 'Inno Setup 6/ISCC.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs/Inno Setup 6/ISCC.exe')
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+$compiler = $candidates | Select-Object -First 1
+if (-not $compiler) {
+    throw @'
+Inno Setup 6.7.3+ was not found.
+Download it from https://jrsoftware.org/isdl.php and install it, then reopen the terminal.
+Expected compiler: C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+(or set INNO_SETUP_COMPILER to the full path of ISCC.exe).
+'@
 }
-if (-not (Test-Path $compiler)) { throw 'Install Inno Setup 6 before packaging.' }
 
 & $compiler "/DAppVersion=$appVersion" "/DVariant=$Variant" "/DSourceDir=$sourceDir" "/DOutputDir=$distDir" (Join-Path $rootDir 'packaging/windows/installer.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
