@@ -9,8 +9,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6 import QtCore, QtWidgets
 
 from anylabeling.views.labeling.label_categories import apply_categories
-from anylabeling.views.labeling.utils.label_status import LABEL_STATUS_ROLE
+from anylabeling.views.labeling.utils.label_status import (
+    LABEL_ID_ROLE,
+    LABEL_STATUS_ROLE,
+)
 from anylabeling.views.labeling.widgets.label_dialog import LabelDialog
+from anylabeling.views.labeling.widgets.label_status_delegate import (
+    LabelStatusDelegate,
+)
 
 
 class LabelDialogTest(unittest.TestCase):
@@ -280,6 +286,123 @@ class LabelDialogTest(unittest.TestCase):
 
         self.assertEqual(self.dialog._numeric_candidate, "dog")
         self.assertIn("dog", self.dialog.numeric_hint.text())
+
+    # -- prefix candidates and painted ids (fork.91) -------------------
+    def test_startswith_completion_uses_a_popup(self):
+        completer = self.dialog.edit.completer()
+        self.assertEqual(
+            completer.completionMode(),
+            QtWidgets.QCompleter.CompletionMode.PopupCompletion,
+        )
+        self.assertTrue(
+            completer.filterMode()
+            & QtCore.Qt.MatchFlag.MatchStartsWith
+        )
+
+    def test_tab_cycles_the_classes_sharing_the_prefix(self):
+        apply_categories(
+            self.dialog,
+            [
+                {"name": "blackline", "status": "enabled"},
+                {"name": "blackdot", "status": "enabled"},
+                {"name": "blackspot", "status": "enabled"},
+                {"name": "white", "status": "enabled"},
+            ],
+            sort=False,
+        )
+        self.dialog.edit.setText("black")
+
+        self.assertTrue(self.dialog._cycle_tab_candidate())
+        self.assertEqual(self.dialog.edit.text(), "blackline")
+        self.assertTrue(self.dialog._cycle_tab_candidate())
+        self.assertEqual(self.dialog.edit.text(), "blackdot")
+        self.assertTrue(self.dialog._cycle_tab_candidate())
+        self.assertEqual(self.dialog.edit.text(), "blackspot")
+        self.assertTrue(self.dialog._cycle_tab_candidate(True))
+        self.assertEqual(self.dialog.edit.text(), "blackdot")
+        self.assertIn("2/3", self.dialog.numeric_hint.text())
+
+    def test_tab_skips_non_enabled_classes(self):
+        apply_categories(
+            self.dialog,
+            [
+                {"name": "blackline", "status": "enabled"},
+                {"name": "blackdot", "status": "disabled"},
+                {"name": "blackspot", "status": "reserved"},
+            ],
+            sort=False,
+        )
+        self.dialog.edit.setText("black")
+
+        self.assertTrue(self.dialog._cycle_tab_candidate())
+        self.assertEqual(self.dialog.edit.text(), "blackline")
+        # The only other black* classes are disabled/reserved, so once the
+        # exact single match is in the field Tab stops consuming the key.
+        self.assertFalse(self.dialog._cycle_tab_candidate())
+        self.assertEqual(self.dialog.edit.text(), "blackline")
+
+    def test_painted_ids_follow_the_classes_tab_order(self):
+        apply_categories(
+            self.dialog,
+            [
+                {"name": "blackline", "status": "enabled"},
+                {"name": "blackdot", "status": "enabled"},
+                {"name": "blackspot", "status": "enabled"},
+            ],
+            sort=False,
+        )
+        self.assertEqual(
+            [
+                self.dialog.label_list.item(row).data(LABEL_ID_ROLE)
+                for row in range(3)
+            ],
+            [1, 2, 3],
+        )
+
+        self.dialog.set_category_order(
+            ["blackspot", "blackline", "blackdot"]
+        )
+
+        self.assertEqual(
+            [
+                self.dialog.label_list.item(row).data(LABEL_ID_ROLE)
+                for row in range(3)
+            ],
+            [2, 3, 1],
+        )
+
+    def test_painted_ids_are_absent_without_a_dataset_order(self):
+        dialog = LabelDialog(labels=["cat", "dog"])
+        try:
+            self.assertEqual(
+                [
+                    dialog.label_list.item(row).data(LABEL_ID_ROLE)
+                    for row in range(2)
+                ],
+                [None, None],
+            )
+        finally:
+            dialog.close()
+            dialog.deleteLater()
+
+    def test_id_column_increases_the_delegate_width(self):
+        items = QtWidgets.QListWidget()
+        item = QtWidgets.QListWidgetItem("blackline")
+        items.addItem(item)
+        option = QtWidgets.QStyleOptionViewItem()
+        option.font = self.app.font()
+        option.widget = items
+        delegate = LabelStatusDelegate()
+
+        without_id = delegate.sizeHint(
+            option, items.model().index(0, 0)
+        )
+        item.setData(LABEL_ID_ROLE, 12)
+        with_id = delegate.sizeHint(option, items.model().index(0, 0))
+
+        self.assertGreater(with_id.width(), without_id.width())
+        items.close()
+        items.deleteLater()
 
 
 if __name__ == "__main__":

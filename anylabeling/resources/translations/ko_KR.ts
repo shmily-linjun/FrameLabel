@@ -3472,77 +3472,77 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DigitShortcutDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="114" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="117" />
         <source>Digit Shortcut Manager</source>
         <translation>숫자 바로 가기 관리자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="131" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="134" />
         <source>Configure digit keys (0-9) for quick shape creation:</source>
         <translation>빠른 도형 생성을 위한 숫자 키 (0-9) 구성:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
         <source>Digit</source>
         <translation>숫자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
         <source>Drawing Mode</source>
         <translation>그리기 모드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
         <source>Label</source>
         <translation>레이블</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="170" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="173" />
         <source>None</source>
         <translation>없음</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="224" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="227" />
         <source>Reset</source>
         <translation>초기화</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="228" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="231" />
         <source>OK</source>
         <translation>확인</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="232" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="235" />
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="273" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="276" />
         <source>Required</source>
         <translation>필수 항목입니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="280" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="283" />
         <source>Confirm Reset</source>
         <translation>재설정 확인</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="281" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="284" />
         <source>Are you sure you want to reset all shortcuts? This cannot be undone.</source>
         <translation>정말 모든 단축키를 재설정하시겠습니까? 이 작업은 취소할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="329" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="332" />
         <source>Validation Error</source>
         <translation>유효성 검사 오류</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="330" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="333" />
         <source>Please provide a label for each enabled drawing mode.</source>
         <translation>활성화된 각 그리기 모드에 대한 레이블을 제공하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="344" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="347" />
         <source>Digit shortcuts saved successfully</source>
         <translation>숫자 단축키가 성공적으로 저장되었습니다</translation>
     </message>
@@ -4849,32 +4849,32 @@ The image files and their annotation files will NOT be deleted.</source>
 </context><context>
     <name>GroupIDModifyDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="426" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="429" />
         <source>Group ID Change Manager</source>
         <translation>그룹 ID 변경 관리자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="610" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="613" />
         <source>Enter new ID</source>
         <translation>새 ID 입력</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="640" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="643" />
         <source>Invalid Range</source>
         <translation>유효하지 않은 영역</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="641" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="644" />
         <source>Please enter a valid range.</source>
         <translation>유효한 범위를 입력하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="690" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="693" />
         <source>Group IDs modified successfully!</source>
         <translation>그룹 ID가 성공적으로 수정되었습니다!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="698" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="701" />
         <source>An error occurred while updating the Group IDs.</source>
         <translation>그룹 ID를 업데이트하는 동안 오류가 발생했습니다.</translation>
     </message>
@@ -4991,133 +4991,138 @@ The image files and their annotation files will NOT be deleted.</source>
 </context><context>
     <name>LabelDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="808" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="841" />
         <source>Enter class</source>
         <translation>클래스 입력</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="818" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="851" />
         <source>Object Edit</source>
         <translation>객체 편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="924" />
         <source>Group ID</source>
         <translation>그룹 ID</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="901" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="934" />
         <source>useDifficult</source>
         <translation>useDifficult</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="914" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="947" />
         <source>Enter linking, e.g., [0,1]</source>
         <translation>링크 입력 (예: [0,1])</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="928" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="961" />
         <source>Add</source>
         <translation>추가</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="131" />
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="949" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="982" />
         <source>OK</source>
         <translation>확인</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="950" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="983" />
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="962" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="995" />
         <source>Object description</source>
         <translation>객체 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="974" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1007" />
         <source>Pending</source>
         <translation>검토 대기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="975" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1008" />
         <source>Missed</source>
         <translation>미검출</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="976" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1009" />
         <source>False Positive</source>
         <translation>오검출</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1018" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1051" />
         <source>Enabled</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1019" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1052" />
         <source>Reserved</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1020" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1053" />
         <source>Disabled</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1165" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1258" />
+        <source>%d/%d %s (Tab next, Shift+Tab previous)</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1293" />
         <source>No category with that number</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1180" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1308" />
         <source>%d → %s (press Enter to use)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1187" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1315" />
         <source>%d → %s (not available)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1256" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1384" />
         <source>Reserved category: visible, but not available for annotation</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1261" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1389" />
         <source>Disabled category: not available for annotation</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1281" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1409" />
         <source>Duplicate Entry</source>
         <translation>중복 항목</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1282" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1410" />
         <source>This linking pair already exists.</source>
         <translation>이 연결 쌍은 이미 존재합니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1298" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1426" />
         <source>Invalid Input</source>
         <translation>유효하지 않은 입력</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1299" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1427" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>[1,2] 와 같은 링크 쌍의 유효한 목록을 입력하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1458" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1589" />
         <source>Category Not Available</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1459" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1590" />
         <source>The category "%s" is not enabled. Choose an enabled category.</source>
         <translation type="unfinished" />
     </message>

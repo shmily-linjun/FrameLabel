@@ -6,7 +6,44 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
-## 4.3.2+fork.90 — 2026-12-07
+## 4.3.2+fork.91 — 2026-12-07
+
+### 1. 对象编辑：类别候选弹窗与 Tab 循环
+
+#### 1.1 背景与裁决
+
+用户反馈：类别含“黑线/黑点/黑斑”等共享前缀时，输入“黑”被 InlineCompletion 立即改写成“黑线”，无法用 Tab 或其它候选方式选择；类别列表也不显示与“类别”页对应的 ID。按《开始》约定从产品/项目/产线/QC/维护角色评估后裁决**两项都实现**：①属于高频输入缺陷、修复成本低；②是纯展示增强，不改数据，但必须把 ID 定义限定为数据库类别顺序，避免 JSON 模式虚假权威。
+
+#### 1.2 实现
+
+- startswith 补全从 `InlineCompletion` 改为 `PopupCompletion` + `MatchStartsWith`：输入“黑”只显示候选，不改写文本。
+- `LabelQLineEdit.event()` 在 `QLineEdit` 的 Tab 焦点遍历之前拦截 `Tab`/`Shift+Tab`：按当前前缀循环**可标注**类别，同步主列表高亮，底部提示 `当前/总数 名称（Tab 下一个，Shift+Tab 上一个）`；无候选或已唯一精确匹配时恢复默认焦点，数字序号优先；切换候选不自动提交对象。
+- 补全大小写不敏感；禁用/预留类别不进入 Tab 候选。
+
+### 2. 对象编辑：类别列表显示 1 基类别 ID
+
+- 新增 `LABEL_ID_ROLE`，由 `LabelDialog.set_category_order()` 按“类别”页顺序（`category.sort_index`，1 基）写入；`LabelStatusDelegate` 在名称左侧绘制，状态列仍在右侧。
+- ID 不写入 `item.text()`，补全、`findItems`、上传、状态判断等语义不变；JSON 模式没有权威类别顺序，不显示 ID。
+
+#### 2.1 涉及文件
+
+- `anylabeling/views/labeling/widgets/label_dialog.py`、`label_status_delegate.py`
+- `anylabeling/views/labeling/utils/label_status.py`
+- `tests/test_labeling/test_label_dialog.py`
+- 设计书 v1.73、结构报告、用户手册、四语言 `.ts/.qm`
+
+#### 2.2 验证
+
+- 定向：`tests/test_labeling/test_label_dialog.py` 等 **84 passed**（新增候选弹窗、Tab/Shift+Tab 循环、禁用类别跳过、ID 与类别顺序一致、无 DB 顺序不显示 ID、delegate 宽度）。
+- 分组全量：`test_dataset_db + test_auto_training + test_labeling + test_utils + test_i18n` **855 passed / 11 failed**，失败集合与 HEAD 基线逐条一致（既有测试债/环境/计时），本批未新增失败。
+- 离屏真实按键验证：输入 `black` 弹出 3 个候选，Tab 依次 `blackline → blackdot → blackspot`，Shift+Tab 回退；数字序号 Tab 仍优先提交。
+- 未执行：真实桌面中文输入法下的 Tab/候选弹窗交互、打包。
+
+#### 2.3 限制
+
+- Tab 只在输入框内循环候选，不改变列表的数据库顺序；ID 只在数据库模式显示，JSON 目录不显示。
+- 候选弹窗替代了原来的“自动补全剩余字符”，需要按 Enter/Tab 选择；这是为多候选可见性做的取舍。
+
 
 ### 1. 外部 `.tlabel` 标注格式的导入与导出
 

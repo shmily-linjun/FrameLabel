@@ -18,7 +18,10 @@ from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.widgets.popup import Popup
 from anylabeling.views.labeling.widgets.panel import RoundedPanel
-from anylabeling.views.labeling.utils.label_status import LABEL_STATUS_ROLE
+from anylabeling.views.labeling.utils.label_status import (
+    LABEL_ID_ROLE,
+    LABEL_STATUS_ROLE,
+)
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import (
     get_cancel_btn_style,
@@ -761,9 +764,29 @@ class LabelQLineEdit(QtWidgets.QLineEdit):
         #: the dialog and returns True when it consumed the key.
         self.numeric_commit = None
         self.numeric_active = False
+        #: fork.91: Tab/Shift+Tab cycles prefix candidates; supplied by the
+        #: dialog so the line edit keeps no knowledge of the category list.
+        self.tab_cycle = None
 
     def set_list_widget(self, list_widget):
         self.list_widget = list_widget
+
+    def event(self, event):
+        # QLineEdit handles Tab as focus traversal inside event(), before
+        # keyPressEvent(), so the candidate cycle must be intercepted here.
+        if event.type() == QtCore.QEvent.Type.KeyPress and event.key() in (
+            QtCore.Qt.Key.Key_Tab,
+            QtCore.Qt.Key.Key_Backtab,
+        ):
+            backward = event.key() == QtCore.Qt.Key.Key_Backtab
+            if self.numeric_active:
+                if self.numeric_commit is not None and self.numeric_commit():
+                    event.accept()
+                    return True
+            elif self.tab_cycle is not None and self.tab_cycle(backward):
+                event.accept()
+                return True
+        return super(LabelQLineEdit, self).event(event)
 
     # QT Overload
     def keyPressEvent(self, e):
@@ -780,10 +803,20 @@ class LabelQLineEdit(QtWidgets.QLineEdit):
                 QtCore.Qt.Key.Key_Return,
                 QtCore.Qt.Key.Key_Enter,
                 QtCore.Qt.Key.Key_Tab,
+                QtCore.Qt.Key.Key_Backtab,
             ]
             and self.numeric_active
         ):
             if self.numeric_commit is not None and self.numeric_commit():
+                e.accept()
+                return
+            super(LabelQLineEdit, self).keyPressEvent(e)
+        elif e.key() in [
+            QtCore.Qt.Key.Key_Tab,
+            QtCore.Qt.Key.Key_Backtab,
+        ]:
+            backward = e.key() == QtCore.Qt.Key.Key_Backtab
+            if self.tab_cycle is not None and self.tab_cycle(backward):
                 e.accept()
                 return
             super(LabelQLineEdit, self).keyPressEvent(e)
@@ -1069,6 +1102,9 @@ class LabelDialog(QtWidgets.QDialog):
         self._numeric_mode = False
         self._numeric_candidate = None
         self._empty_completion_model = QtCore.QStringListModel([], self)
+        self._tab_prefix = ""
+        self._tab_candidates = []
+        self._tab_index = -1
         # label_flags
         if flags is None:
             flags = {}
@@ -1087,12 +1123,17 @@ class LabelDialog(QtWidgets.QDialog):
         model.modelReset.connect(self._refresh_completion_filter)
         model.dataChanged.connect(self._refresh_completion_filter)
         completer = QtWidgets.QCompleter()
+        completer.setCaseSensitivity(
+            QtCore.Qt.CaseSensitivity.CaseInsensitive
+        )
         if completion == "startswith":
+            # fork.91: a popup lists every candidate.  InlineCompletion used to
+            # replace "黑" with "黑线" immediately, hiding "黑点/黑斑" and making
+            # it impossible to pick another class with the keyboard.
             completer.setCompletionMode(
-                QtWidgets.QCompleter.CompletionMode.InlineCompletion
+                QtWidgets.QCompleter.CompletionMode.PopupCompletion
             )
-            # Default settings.
-            # completer.setFilterMode(QtCore.Qt.MatchStartsWith)
+            completer.setFilterMode(QtCore.Qt.MatchFlag.MatchStartsWith)
         elif completion == "contains":
             completer.setCompletionMode(
                 QtWidgets.QCompleter.CompletionMode.PopupCompletion
@@ -1105,6 +1146,7 @@ class LabelDialog(QtWidgets.QDialog):
         # Numeric category jump (fork.86): only user edits trigger it; a
         # programmatic setText (pop_up) must never enter numeric mode.
         self.edit.numeric_commit = self._commit_numeric_candidate
+        self.edit.tab_cycle = self._cycle_tab_candidate
         self.edit.textEdited.connect(self._on_edit_text_edited)
         # Save last label
         self._last_label = ""
@@ -1135,10 +1177,99 @@ class LabelDialog(QtWidgets.QDialog):
             if isinstance(name, str) and name.strip()
         ]
         self._dataset_order = bool(self._category_order)
+        self._reset_tab_cycle()
+        self._apply_category_ids()
         if self._numeric_mode:
             self._on_edit_text_edited(self.edit.text())
 
+    def _apply_category_ids(self):
+        """Paint the 1-based "Classes"-tab id on every matching item."""
+
+        order = self._category_order
+        for row in range(self.label_list.count()):
+            item = self.label_list.item(row)
+            try:
+                value = order.index(item.text()) + 1
+            except ValueError:
+                value = None
+            item.setData(LABEL_ID_ROLE, value)
+        self.label_list.viewport().update()
+
+    def _reset_tab_cycle(self):
+        self._tab_prefix = ""
+        self._tab_candidates = []
+        self._tab_index = -1
+        if not self._numeric_mode:
+            self._set_numeric_hint(
+                "", self._theme["text_secondary"]
+            )
+
+    def _cycle_tab_candidate(self, backward=False):
+        """Cycle the classes sharing the typed prefix (Tab/Shift+Tab)."""
+
+        text = self.edit.text().strip()
+        if not text:
+            return False
+        if not self._tab_candidates or text not in self._tab_candidates:
+            prefix = text.casefold()
+            candidates = []
+            for row in range(self.label_list.count()):
+                item = self.label_list.item(row)
+                if not (
+                    item.flags() & QtCore.Qt.ItemFlag.ItemIsEnabled
+                ):
+                    continue
+                name = item.text()
+                if name.casefold().startswith(prefix):
+                    candidates.append(name)
+            if not candidates:
+                return False
+            if len(candidates) == 1 and candidates[0] == text:
+                # The text is already the only match; let Tab move focus
+                # instead of trapping the keyboard in the class field.
+                return False
+            self._tab_prefix = text
+            self._tab_candidates = candidates
+            self._tab_index = (
+                candidates.index(text) if text in candidates else -1
+            )
+        if (
+            len(self._tab_candidates) == 1
+            and text == self._tab_candidates[0]
+        ):
+            return False
+        step = -1 if backward else 1
+        self._tab_index = (
+            self._tab_index + step
+        ) % len(self._tab_candidates)
+        name = self._tab_candidates[self._tab_index]
+        item = self._item_for(name)
+        if item is not None:
+            self.label_list.blockSignals(True)
+            try:
+                self.label_list.setCurrentItem(item)
+            finally:
+                self.label_list.blockSignals(False)
+        self.edit.setText(name)
+        self.edit.setSelection(0, len(name))
+        completer = self.edit.completer()
+        if completer is not None:
+            popup = completer.popup()
+            if popup is not None:
+                popup.hide()
+        self._set_numeric_hint(
+            self.tr("%d/%d %s (Tab next, Shift+Tab previous)")
+            % (
+                self._tab_index + 1,
+                len(self._tab_candidates),
+                name,
+            ),
+            self._theme["text_secondary"],
+        )
+        return True
+
     def _on_edit_text_edited(self, text):
+        self._reset_tab_cycle()
         if text and text.isdigit() and self._category_order:
             self._enter_numeric_mode(text)
         else:
@@ -1377,6 +1508,7 @@ class LabelDialog(QtWidgets.QDialog):
         if self.label_list.findItems(label, QtCore.Qt.MatchFlag.MatchExactly):
             return
         self.add_category_item(label)
+        self._reset_tab_cycle()
         if self._sort_labels and not self._dataset_order:
             self.sort_labels()
         items = self.label_list.findItems(
@@ -1405,6 +1537,7 @@ class LabelDialog(QtWidgets.QDialog):
     def label_selected(self, item):
         if self._numeric_mode:
             return
+        self._reset_tab_cycle()
         if item is not None:
             status = item.data(LABEL_STATUS_ROLE)
             if status and not is_annotatable(status):
@@ -1424,6 +1557,7 @@ class LabelDialog(QtWidgets.QDialog):
         click handler keeps that single-class list usable without retyping.
         """
         self._exit_numeric_mode()
+        self._reset_tab_cycle()
         self.label_selected(item)
         self.edit.setFocus(QtCore.Qt.FocusReason.MouseFocusReason)
 
@@ -1558,6 +1692,7 @@ class LabelDialog(QtWidgets.QDialog):
         allow_disabled=False,
     ):
         self._exit_numeric_mode()
+        self._reset_tab_cycle()
         self.review_buttons.get(
             review_status, self.review_buttons["pending"]
         ).setChecked(True)

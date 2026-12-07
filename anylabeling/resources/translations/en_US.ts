@@ -3478,77 +3478,77 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>DigitShortcutDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="114" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="117" />
         <source>Digit Shortcut Manager</source>
         <translation>Digit Shortcut Manager</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="131" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="134" />
         <source>Configure digit keys (0-9) for quick shape creation:</source>
         <translation>Configure digit keys (0-9) for quick shape creation:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
         <source>Digit</source>
         <translation>Digit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
         <source>Drawing Mode</source>
         <translation>Drawing Mode</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="144" />
         <source>Label</source>
         <translation>Label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="170" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="173" />
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="224" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="227" />
         <source>Reset</source>
         <translation>Reset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="228" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="231" />
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="232" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="235" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="273" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="276" />
         <source>Required</source>
         <translation>Required</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="280" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="283" />
         <source>Confirm Reset</source>
         <translation>Confirm Reset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="281" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="284" />
         <source>Are you sure you want to reset all shortcuts? This cannot be undone.</source>
         <translation>Are you sure you want to reset all shortcuts? This cannot be undone.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="329" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="332" />
         <source>Validation Error</source>
         <translation>Validation Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="330" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="333" />
         <source>Please provide a label for each enabled drawing mode.</source>
         <translation>Please provide a label for each enabled drawing mode.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="344" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="347" />
         <source>Digit shortcuts saved successfully</source>
         <translation>Digit shortcuts saved successfully</translation>
     </message>
@@ -4859,32 +4859,32 @@ The image files and their annotation files will NOT be deleted.</translation>
 </context><context>
     <name>GroupIDModifyDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="426" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="429" />
         <source>Group ID Change Manager</source>
         <translation>Group ID Change Manager</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="610" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="613" />
         <source>Enter new ID</source>
         <translation>Enter new ID</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="640" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="643" />
         <source>Invalid Range</source>
         <translation>Invalid Range</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="641" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="644" />
         <source>Please enter a valid range.</source>
         <translation>Please enter a valid range.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="690" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="693" />
         <source>Group IDs modified successfully!</source>
         <translation>Group IDs modified successfully!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="698" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="701" />
         <source>An error occurred while updating the Group IDs.</source>
         <translation>An error occurred while updating the Group IDs.</translation>
     </message>
@@ -5001,133 +5001,138 @@ The image files and their annotation files will NOT be deleted.</translation>
 </context><context>
     <name>LabelDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="808" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="841" />
         <source>Enter class</source>
         <translation>Enter class</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="818" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="851" />
         <source>Object Edit</source>
         <translation>Object Edit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="891" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="924" />
         <source>Group ID</source>
         <translation>Group ID</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="901" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="934" />
         <source>useDifficult</source>
         <translation>useDifficult</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="914" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="947" />
         <source>Enter linking, e.g., [0,1]</source>
         <translation>Enter linking, e.g., [0,1]</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="928" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="961" />
         <source>Add</source>
         <translation>Add</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="131" />
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="949" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="982" />
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="950" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="983" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="962" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="995" />
         <source>Object description</source>
         <translation>Object description</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="974" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1007" />
         <source>Pending</source>
         <translation>Pending</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="975" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1008" />
         <source>Missed</source>
         <translation>Missed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="976" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1009" />
         <source>False Positive</source>
         <translation>False Positive</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1018" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1051" />
         <source>Enabled</source>
         <translation>Enabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1019" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1052" />
         <source>Reserved</source>
         <translation>Reserved</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1020" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1053" />
         <source>Disabled</source>
         <translation>Disabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1165" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1258" />
+        <source>%d/%d %s (Tab next, Shift+Tab previous)</source>
+        <translation>%d/%d %s (Tab next, Shift+Tab previous)</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1293" />
         <source>No category with that number</source>
         <translation>No category with that number</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1180" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1308" />
         <source>%d → %s (press Enter to use)</source>
         <translation>%d → %s (press Enter to use)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1187" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1315" />
         <source>%d → %s (not available)</source>
         <translation>%d → %s (not available)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1256" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1384" />
         <source>Reserved category: visible, but not available for annotation</source>
         <translation>Reserved category: visible, but not available for annotation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1261" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1389" />
         <source>Disabled category: not available for annotation</source>
         <translation>Disabled category: not available for annotation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1281" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1409" />
         <source>Duplicate Entry</source>
         <translation>Duplicate Entry</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1282" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1410" />
         <source>This linking pair already exists.</source>
         <translation>This linking pair already exists.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1298" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1426" />
         <source>Invalid Input</source>
         <translation>Invalid Input</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1299" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1427" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>Please enter a valid list of linking pairs like [1,2].</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1458" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1589" />
         <source>Category Not Available</source>
         <translation>Category Not Available</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1459" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1590" />
         <source>The category "%s" is not enabled. Choose an enabled category.</source>
         <translation>The category "%s" is not enabled. Choose an enabled category.</translation>
     </message>

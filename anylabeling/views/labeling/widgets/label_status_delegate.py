@@ -16,10 +16,15 @@ from __future__ import annotations
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
-from ..utils.label_status import LABEL_STATUS_ROLE, status_color
+from ..utils.label_status import (
+    LABEL_ID_ROLE,
+    LABEL_STATUS_ROLE,
+    status_color,
+)
 
-#: Padding around the painted status column.
+#: Padding around the painted status and id columns.
 STATUS_PADDING = 6
+ID_PADDING = 4
 
 
 class LabelStatusDelegate(QtWidgets.QStyledItemDelegate):
@@ -49,9 +54,23 @@ class LabelStatusDelegate(QtWidgets.QStyledItemDelegate):
             return 0
         return self._text_width(option.font, text) + 2 * STATUS_PADDING
 
+    def _id_width(self, option, index):
+        """Width of the painted id column (0 when the item has no id)."""
+
+        value = index.data(LABEL_ID_ROLE)
+        if value in (None, ""):
+            return 0
+        model = index.model()
+        widest = str(model.rowCount()) if model is not None else "000"
+        return (
+            self._text_width(option.font, widest) + 2 * ID_PADDING
+        )
+
     def sizeHint(self, option, index):
         hint = super().sizeHint(option, index)
-        extra = self._status_width(option, index)
+        extra = self._status_width(option, index) + self._id_width(
+            option, index
+        )
         if extra:
             hint.setWidth(hint.width() + extra)
         return hint
@@ -90,8 +109,22 @@ class LabelStatusDelegate(QtWidgets.QStyledItemDelegate):
                 rect.height(),
             )
 
+        id_width = self._id_width(option, index)
+        id_rect = None
+        if id_width:
+            id_rect = QtCore.QRect(
+                rect.left() + ID_PADDING,
+                rect.top(),
+                id_width - 2 * ID_PADDING,
+                rect.height(),
+            )
+
         name_rect = QtCore.QRect(rect)
-        name_rect.setLeft(rect.left() + STATUS_PADDING)
+        name_rect.setLeft(
+            rect.left()
+            + (id_width if id_width else STATUS_PADDING)
+            + STATUS_PADDING
+        )
         if status_rect is not None:
             name_rect.setRight(status_rect.left() - STATUS_PADDING)
         else:
@@ -114,6 +147,17 @@ class LabelStatusDelegate(QtWidgets.QStyledItemDelegate):
 
         painter.save()
         painter.setFont(opt.font)
+        if id_rect is not None:
+            id_color = opt.palette.color(
+                group, QtGui.QPalette.ColorRole.PlaceholderText
+            )
+            painter.setPen(id_color)
+            painter.drawText(
+                id_rect,
+                QtCore.Qt.AlignmentFlag.AlignRight
+                | QtCore.Qt.AlignmentFlag.AlignVCenter,
+                str(index.data(LABEL_ID_ROLE)),
+            )
         painter.setPen(name_color)
         painter.drawText(
             name_rect,
