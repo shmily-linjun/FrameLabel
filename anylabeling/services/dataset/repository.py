@@ -1346,6 +1346,33 @@ class DatasetRepository:
         )
         return cursor.rowcount > 0
 
+    def set_source_label(
+        self,
+        image_id: int,
+        source_label_path: str | None,
+        source_label_format: str = "",
+    ) -> bool:
+        """Record where an imported annotation came from (fork.90).
+
+        The two columns exist for read-only provenance: the source file stays
+        where it is, is never moved and never rewritten.  ``None`` clears the
+        snapshot instead of writing an empty string.
+        """
+
+        cursor = self.db.execute(
+            "UPDATE image_file SET source_label_path = ?, "
+            "source_label_format = ?, updated_at = ? "
+            "WHERE id = ? AND dataset_id = ?",
+            (
+                source_label_path,
+                source_label_format or "",
+                _now(),
+                image_id,
+                self.dataset_id,
+            ),
+        )
+        return cursor.rowcount > 0
+
     def list_trash(self) -> list[dict[str, Any]]:
         rows = self.db.query(
             "SELECT * FROM image_file "

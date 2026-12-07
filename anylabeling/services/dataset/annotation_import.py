@@ -82,17 +82,32 @@ def build_annotation(payload, existing=None):
     :class:`ImageAnnotation`; its objects/flags/tags/relations are kept and
     the payload shapes are appended.  Without it the payload replaces the
     annotation.
+
+    ``tags``, ``extra``, ``editor`` and ``modified_at`` are carried over from
+    the payload too (fork.90): the ``.tlabel`` importer needs them for image
+    tags and attribution.  Format converters that never set them (YOLO upload)
+    keep the previous behaviour because the payload has no such keys.
     """
 
     payload = payload or {}
     shapes = list(existing.shapes) if existing is not None else []
     shapes.extend(_plain_points(payload.get("shapes")))
+    if existing is not None:
+        tags = list(existing.tags)
+        extra = dict(existing.extra)
+        editor = existing.editor
+        modified_at = existing.modified_at
+    else:
+        tags = _normalize_tags(payload.get("tags"))
+        extra = dict(payload.get("extra") or {})
+        editor = str(payload.get("editor") or "")
+        modified_at = str(payload.get("modified_at") or "")
     return ImageAnnotation(
         shapes=shapes,
         flags=dict(existing.flags) if existing is not None else dict(
             payload.get("flags") or {}
         ),
-        tags=list(existing.tags) if existing is not None else [],
+        tags=tags,
         description=(
             existing.description
             if existing is not None
@@ -104,8 +119,26 @@ def build_annotation(payload, existing=None):
             else payload.get("split")
         ),
         relations=list(existing.relations) if existing is not None else [],
-        extra=dict(existing.extra) if existing is not None else {},
+        extra=extra,
+        editor=editor,
+        modified_at=modified_at,
     )
+
+
+def _normalize_tags(tags) -> list:
+    """Keep ``image_tag`` rows unique and ordered, dropping empty values."""
+
+    result = []
+    seen = set()
+    for tag in tags or ():
+        if not isinstance(tag, str):
+            continue
+        value = tag.strip()
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        result.append(value)
+    return result
 
 
 def store_annotation(
@@ -115,12 +148,18 @@ def store_annotation(
     payload,
     *,
     preserve_existing=False,
+    source_label_path=None,
+    source_label_format="",
 ):
     """Write one converted payload into the dataset.
 
     Returns ``(outcome, object_count, reason)`` where ``outcome`` is one of
     :data:`OUTCOME_WRITTEN`, :data:`OUTCOME_SKIPPED` or
     :data:`OUTCOME_FAILED`.
+
+    ``source_label_path``/``source_label_format`` record provenance (fork.90)
+    for importers that read one annotation file per image; the source file is
+    only read, never moved or rewritten.
     """
 
     try:
@@ -137,7 +176,16 @@ def store_annotation(
             else None
         )
         annotation = build_annotation(payload, existing)
-        repository.save_annotation(image["id"], annotation)
+        repository.save_annotation(
+            image["id"],
+            annotation,
+            editor=annotation.editor or None,
+            modified_at=annotation.modified_at or None,
+        )
+        if source_label_path is not None:
+            repository.set_source_label(
+                image["id"], source_label_path, source_label_format
+            )
     except Exception as exc:  # noqa: BLE001 - reported per file by the caller
         return OUTCOME_FAILED, 0, str(exc)
     return OUTCOME_WRITTEN, len(annotation.shapes), ""

@@ -6,6 +6,109 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.90 — 2026-12-07
+
+### 1. 外部 `.tlabel` 标注格式的导入与导出
+
+#### 1.1 背景与原因
+
+产线使用第三方工业视觉标注工具，产出单图一个的 `.tlabel`（JSON，无公开规范）。
+本次需求把这类数据纳入本平台：能进数据集数据库（而不是写 JSON sidecar），
+也能从库里导出回 `.tlabel` 交给对方工具。实测样本为
+`JXLF-OPPO-phone-铝件-中框-092-阳极后-E3-混色_-v38`（10578 个 `.tlabel`、
+10585 张图、121 个子目录）。先做了格式测绘再定契约，避免按猜测实现。
+
+实测结论（决定了实现方式）：
+
+- 坐标全部归一化 0–1；`bboxes[].ybox` 是中心式 `[cx, cy, w, h]`（10469 例验证，
+  另一种“左上角 + 宽高”解读在其中 1034 例不成立）；`segments[].points` 是 4 点多边形。
+- `segments[].rbox` **不可信**：6560/10481 为全零 `{0,0,0,0}`，其余也只是点外接框。
+- `objectName` 才是类别；`objectId` 只是该工具 `obj.names` 的下标，`obj.names` 本身
+  与本批数据不一致（1282 个 segment 的名称不在其中）。
+- `bboxes[i]` 与 `segments[i]` 是同一缺陷的两种任务表示：外接框与 `gradeId`
+  在 10461/10461 对上完全一致；而 `segments` 自身名称有 37.5%（3929/10481）
+  停在工具默认类（`obj.names[0]`）。
+- `imageHash` 是**图片字节的 MD5**（逐字节验证命中）；`annotatedAt` 是无时区本地时间。
+- `tags` 是 35 个固定键的产线元数据槽位，本批全空；2442/10578 张图无任何对象（负样本）。
+
+#### 1.2 实现
+
+- **格式层**（新增 `anylabeling/services/formats/tlabel.py`，Qt-free、只读源文件）：
+  解析（容错 `{"p": [x, y]}` 变体与不完整条目）、转换为 `hbb`/`obb`/`seg` 三种
+  XLABEL payload（`rectangle`/`rotation`/`polygon`）、图片标签派生、导出文档构造与
+  按源格式写出（UTF-8 无 BOM、CRLF、`indent=2`、末尾无换行）。
+- **导入**（新增 `anylabeling/views/labeling/utils/tlabel_upload.py`、`TLabelUploadDialog`）：
+  “上传 → tlabel HBB / OBB / SEG”。范围是**当前数据集已登记的每张图片**，在其所在
+  目录查找同名 `.tlabel`（不做目录树递归扫描）；`hbb` 读 `bboxes`，`obb`/`seg` 读
+  `segments` 且类别取按索引配对的 `bboxes[i]`。写库走
+  `services/dataset/annotation_import.py::store_annotation()`，不产生 JSON sidecar。
+  对话框提供“保留已有标注”与“校验 imageHash（会读取每张图片）”。
+- **对象级属性的落点**（用户 2026-12-07 决策）：`gradeId` 与 `mutilLabel` 的
+  缺陷/位置/形状/程度/颜色 **提升为图片标签**——`等级-3`、`缺陷-压伤`、`位置-RT`、
+  `形状-块状`、`程度-严重`、`颜色-白色`，同图多对象取并集；分隔符用 `-`，因为
+  `tags::` 是精确匹配且 `:` 需要转义。不保留对象级副本。
+- **归属与溯源**：`annotatedBy → image_file.editor`、`annotatedAt → image_file.modified_at`
+  （按本机时区补偏移）；源 `.tlabel` 相对路径写入 `image_file.source_label_path`、
+  `source_label_format='tlabel'`（两列本就为“来源标注文件快照、只读”设计）。
+- **导出**（`utils/export.py::export_tlabel_annotation`）：“导出 → tlabel HBB / OBB / SEG”，
+  复用 `ExportDestinationDialog` 共享目的地壳，镜像图片相对目录写 `<stem>.tlabel`；
+  `rectangle → ybox`、`polygon/rotation/quadrilateral → points + rbox`；
+  `mutilLabel` 由 `objectName` 按 `@` 重建，并先用图片标签的 `维度-值` 校正维度归属
+  （名称可能省略某个维度，纯按位置只有 55% 正确，校正后 98.8%）。
+- **共享代码的连带修改**：`annotation_import.build_annotation()` 改为透传 payload 的
+  `tags`/`extra`/`editor`/`modified_at`（此前会丢弃）；`store_annotation()` 增加
+  `source_label_path`/`source_label_format` 参数；`DatasetRepository` 新增
+  `set_source_label()`。YOLO 上传的 payload 没有这些键，行为不变。
+
+#### 1.3 涉及文件
+
+- 新增：`anylabeling/services/formats/tlabel.py`、`anylabeling/views/labeling/utils/tlabel_upload.py`
+- 修改：`anylabeling/services/dataset/annotation_import.py`、
+  `anylabeling/services/dataset/repository.py`、
+  `anylabeling/views/labeling/utils/export.py`、
+  `anylabeling/views/labeling/utils/__init__.py`、
+  `anylabeling/views/labeling/widgets/upload_dialogs.py`、
+  `anylabeling/views/labeling/actions/builder.py`、
+  `anylabeling/views/labeling/actions/menus.py`
+- 翻译：`resources/translations/{zh_CN,en_US,ja_JP,ko_KR}.ts/.qm`（新增 24 条，zh_CN 已补译文）
+- 测试：`tests/test_utils/test_formats_tlabel.py`、`test_tlabel_upload.py`、
+  `test_tlabel_export.py`、`tests/test_dataset_db/test_annotation_import.py`（增补 4 例）
+- 文档：设计书 §4.2.2 与 v1.72、`CODE_STRUCTURE_REPORT.md`、`docs/开始.md` §十.1 例外条款、
+  `docs/user/zh_cn/user_guide.md`
+
+#### 1.4 行为、接口与兼容性影响
+
+- 用户可见：新增“上传 → tlabel HBB/OBB/SEG”和“导出 → tlabel HBB/OBB/SEG”六个菜单项。
+- 数据契约：`image_file.source_label_path`/`source_label_format` 开始被写入；
+  `image_tag` 新增 `等级-N`、`缺陷-x`、`位置-x`、`形状-x`、`程度-x`、`颜色-x` 形态的标签
+  （与现有自由文本标签同一存储，不新增表）。
+- 归属契约：`docs/开始.md` §十.1 增加例外——源文件自带 `annotatedBy`/`annotatedAt`
+  时按原值写入 `editor`/`modified_at`，无对应字段时仍置空/`none`。
+- 不改变任何既有格式的导入/导出行；`build_annotation()` 的透传只对新键生效。
+
+#### 1.5 验证
+
+- 新增 31 条用例（格式层 21、导入流程 5、导出流程 5）与 `test_annotation_import` 增补 4 条，
+  全部通过；`tests/test_utils` 250 passed、`tests/test_dataset_db` 84 passed、
+  `tests/test_i18n` 18 passed。
+- 真实数据回归（10578 个文件，脚本在 `temporary/`，不进仓库）：**0 解析错误、0 解析告警**；
+  `hbb` 重建后 10469/10469 对象、类别名/图片尺寸/`ybox` **全一致**；`mutilLabel` 仅 123 例
+  （1.2%）与原文不同（这些对象名称本身缺少某个维度值）。解析 + 重建全量耗时 5.8 s。
+- 全量 `tests/` 逐目录运行（`test_pointcloud` 单进程崩溃、未纳入）：既有失败 25 例
+  （符号链接特权、Qt cuboid 交互桩、硬编码字号棘轮、`~` 路径展开、属性上传旧桩等），
+  均与本改动无关；`tests/test_models/test_rfdetr.py` 与 `tests/test_auto_training/test_rfdetr.py`
+  同名导致收集冲突（既有问题）。
+- **未执行**：真实桌面里点菜单导入/导出（本机无 GUI 会话）；用对方工具打开导出文件
+  （无该工具）。
+
+#### 1.6 已知限制
+
+- 多等级图（340 张 / 1672 个对象）的逐对象 `gradeId` 只能写 0（对象级等级未保留）。
+- 名称本身缺少某维度值的 123 个对象，导出后该维度的 `dimen` 与原文不同（值仍在）。
+- `objectId` 写“类别”页顺序下标；对方工具若按自己的 `obj.names` 反查会不一致，
+  类别应以 `objectName` 为准。
+- POSE 未实现：`.tlabel` v4.0 没有关键点字段，需要对方提供真实样例后再评估。
+
 ## 4.3.2+fork.89 — 2026-12-07
 
 ### 1. 打包版翻译路径修复

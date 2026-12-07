@@ -1811,3 +1811,270 @@ def export_vlm_r1_ovd_annotation(self):
             icon=new_icon_path("error", "svg"),
         )
         popup.show_popup(self, position="center")
+
+
+# ---------------------------------------------------------------------------
+# tlabel export (fork.90)
+# ---------------------------------------------------------------------------
+
+
+def _tlabel_source(host, image_file):
+    """Annotation data of one image plus its tags/extra/attribution.
+
+    Database mode reads the dataset tables (the authoritative store); JSON
+    folders fall back to the sidecar file, which is how the other exporters
+    behave there.  ``None`` means "no annotation available for this image".
+    """
+
+    repository = getattr(host, "dataset_repository", None)
+    root = getattr(host, "dataset_root", None)
+    if repository is not None and root:
+        try:
+            relative = osp.relpath(image_file, root).replace(os.sep, "/")
+            row = repository.find_image(relative)
+        except (OSError, ValueError):
+            row = None
+        if row is None:
+            return None
+        annotation = repository.load_annotation(int(row["id"]))
+        return {
+            "shapes": list(annotation.shapes),
+            "tags": list(annotation.tags),
+            "extra": dict(annotation.extra),
+            "editor": annotation.editor or "",
+            "modified_at": annotation.modified_at or "",
+            "width": int(row.get("width") or 0),
+            "height": int(row.get("height") or 0),
+        }
+
+    output_dir = getattr(host, "output_dir", None) or osp.dirname(image_file)
+    label_file = osp.join(
+        output_dir, osp.splitext(osp.basename(image_file))[0] + ".json"
+    )
+    if not osp.isfile(label_file):
+        return None
+    try:
+        with open(label_file, encoding="utf-8") as stream:
+            data = json.load(stream)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    from anylabeling.services.dataset.codec import KNOWN_TOP_LEVEL_KEYS
+
+    return {
+        "shapes": list(data.get("shapes") or []),
+        "tags": list(data.get("tags") or []),
+        "extra": {
+            key: value
+            for key, value in data.items()
+            if key not in KNOWN_TOP_LEVEL_KEYS
+        },
+        "editor": str(data.get("author") or ""),
+        "modified_at": str(data.get("modified_at") or ""),
+        "width": int(data.get("imageWidth") or 0),
+        "height": int(data.get("imageHeight") or 0),
+    }
+
+
+def _tlabel_image_size(image_file, source):
+    width = int(source.get("width") or 0)
+    height = int(source.get("height") or 0)
+    if width > 0 and height > 0:
+        return width, height
+    try:
+        from PIL import Image
+
+        with Image.open(image_file) as image:
+            return image.size
+    except Exception:  # noqa: BLE001 - reported as a per-file failure
+        return 0, 0
+
+
+def _tlabel_grade_tag_count(tags):
+    from anylabeling.services.formats import tlabel as tlabel_format
+
+    prefix = f"{tlabel_format.GRADE_DIMENSION}{tlabel_format.TAG_SEPARATOR}"
+    return sum(
+        1
+        for tag in tags
+        if isinstance(tag, str)
+        and tag.startswith(prefix)
+        and tag[len(prefix):].lstrip("-").isdigit()
+    )
+
+
+def export_tlabel_annotation(self, mode):
+    """Write one ``.tlabel`` file per image, mirroring the folder layout."""
+
+    from anylabeling.services.formats import tlabel as tlabel_format
+
+    if mode not in tlabel_format.SHAPE_TYPES:
+        raise ValueError(f"unsupported tlabel mode: {mode!r}")
+    if not _check_filename_exist(self):
+        return
+
+    def configure(dialog):
+        dialog.export_options = _add_export_options(dialog.content_layout)
+        dialog.tlabel_hash_checkbox = QtWidgets.QCheckBox(
+            QCoreApplication.translate(
+                "LabelingWidget", "Compute imageHash (reads every image)"
+            )
+        )
+        dialog.tlabel_hash_checkbox.setChecked(True)
+        dialog.content_layout.addWidget(dialog.tlabel_hash_checkbox)
+
+    source_root = osp.dirname(osp.abspath(self.filename))
+    chosen = choose_export_destination(
+        self,
+        source_root=source_root,
+        default_parent=osp.realpath(osp.join(source_root, "..")),
+        default_name=default_dataset_name(),
+        configure=configure,
+    )
+    if chosen is None:
+        return
+    save_path, destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
+    save_images, skip_empty_files, *skip_statuses = (
+        option.isChecked() for option in destination_dialog.export_options
+    )
+    compute_hash = bool(
+        destination_dialog.tlabel_hash_checkbox.isChecked()
+    )
+
+    class_index = {
+        name: index
+        for index, name in enumerate(_dataset_category_names(self))
+    }
+    dataset_root = getattr(self, "dataset_root", None)
+    if dataset_root:
+        source_root = osp.abspath(dataset_root)
+
+    image_list = self.image_list if self.image_list else [self.filename]
+
+    progress_dialog = QProgressDialog(
+        self.tr("Exporting..."), self.tr("Cancel"), 0, len(image_list), self
+    )
+    progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
+    progress_dialog.setWindowTitle(self.tr("Progress"))
+    progress_dialog.setMinimumWidth(500)
+    progress_dialog.setMinimumHeight(150)
+    progress_dialog.setStyleSheet(
+        get_progress_dialog_style(color="#1d1d1f", height=20)
+    )
+
+    written = 0
+    objects = 0
+    skipped_empty = 0
+    skipped_missing = 0
+    ambiguous_grade = 0
+    errors = []
+    current_image = None
+
+    try:
+        for index, image_file in enumerate(image_list):
+            current_image = image_file
+            if progress_dialog.wasCanceled():
+                break
+            progress_dialog.setValue(index)
+            source = _tlabel_source(self, image_file)
+            if source is None:
+                skipped_missing += 1
+                continue
+            shapes = source["shapes"]
+            if not shapes and skip_empty_files:
+                skipped_empty += 1
+                continue
+            if not getattr(self, "dataset_repository", None):
+                label_file = osp.join(
+                    osp.dirname(image_file),
+                    osp.splitext(osp.basename(image_file))[0] + ".json",
+                )
+                if _skip_export_status(label_file, skip_statuses):
+                    continue
+
+            width, height = _tlabel_image_size(image_file, source)
+            if width <= 0 or height <= 0:
+                errors.append(
+                    f"{osp.basename(image_file)}: cannot determine the image size"
+                )
+                continue
+            try:
+                relative = osp.relpath(image_file, source_root)
+            except ValueError:
+                relative = osp.basename(image_file)
+            if relative == osp.pardir or relative.startswith(
+                osp.pardir + osp.sep
+            ):
+                relative = osp.basename(image_file)
+            destination = osp.join(
+                save_path,
+                osp.splitext(relative)[0] + tlabel_format.FILE_SUFFIX,
+            )
+            try:
+                stored = source["extra"].get(tlabel_format.EXTRA_KEY) or {}
+                document = tlabel_format.tlabel_document(
+                    shapes,
+                    image_name=osp.basename(image_file),
+                    width=width,
+                    height=height,
+                    tags=source["tags"],
+                    extra=stored,
+                    editor=source["editor"],
+                    modified_at=source["modified_at"],
+                    image_hash=(
+                        tlabel_format.file_md5(image_file)
+                        if compute_hash
+                        else ""
+                    ),
+                    class_index=class_index,
+                )
+                os.makedirs(osp.dirname(destination), exist_ok=True)
+                tlabel_format.write_tlabel_file(destination, document)
+            except Exception as error:  # noqa: BLE001 - per file
+                errors.append(f"{osp.basename(image_file)}: {error}")
+                continue
+
+            written += 1
+            objects += len(document["bboxes"]) + len(document["segments"])
+            if _tlabel_grade_tag_count(source["tags"]) > 1:
+                ambiguous_grade += 1
+            if save_images:
+                image_destination = osp.join(save_path, relative)
+                os.makedirs(osp.dirname(image_destination), exist_ok=True)
+                shutil.copy(image_file, image_destination)
+    finally:
+        progress_dialog.close()
+
+    if errors:
+        logger.error("tlabel export finished with errors: %s", errors[:20])
+        message = self.tr("Failed on image: %s") % current_image
+        message += "\n\n" + self.tr("Reason: %s") % errors[0]
+        message += "\n\n" + self.tr("Failed: %d images.") % len(errors)
+        QtWidgets.QMessageBox.critical(
+            self, self.tr("Export Failed"), message
+        )
+        return
+
+    lines = [
+        self.tr("Exported: %d files, %d objects.") % (written, objects),
+        self.tr("Skipped (no annotation): %d images.") % skipped_missing,
+        self.tr("Skipped (empty annotation): %d images.") % skipped_empty,
+        self.tr("Results have been saved to:\n%s") % save_path,
+    ]
+    if ambiguous_grade:
+        lines.insert(
+            0,
+            self.tr(
+                "gradeId written as 0 for %d images with several grade tags."
+            )
+            % ambiguous_grade,
+        )
+    popup = Popup(
+        "\n".join(lines),
+        self,
+        icon=new_icon_path("copy-green" if written else "error", "svg"),
+    )
+    popup.show_popup(self, position="center")

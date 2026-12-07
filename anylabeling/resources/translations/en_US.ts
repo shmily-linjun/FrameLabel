@@ -2266,293 +2266,293 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>DatasetCenterWindow</name>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="131" />
+        <location filename="..\..\views\dataset_center.py" line="132" />
         <source>Dataset Center</source>
         <translation>Dataset Center</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="146" />
+        <location filename="..\..\views\dataset_center.py" line="147" />
         <source>Add Folder…</source>
         <translation>Add Folder…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="148" />
+        <location filename="..\..\views\dataset_center.py" line="149" />
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="151" />
+        <location filename="..\..\views\dataset_center.py" line="152" />
         <source>Open Dataset</source>
         <translation>Open Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="154" />
+        <location filename="..\..\views\dataset_center.py" line="155" />
         <source>Rename…</source>
         <translation>Rename…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="157" />
+        <location filename="..\..\views\dataset_center.py" line="158" />
         <source>Relocate…</source>
         <translation>Relocate…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="160" />
+        <location filename="..\..\views\dataset_center.py" line="161" />
         <source>Merge…</source>
         <translation>Merge…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="163" />
+        <location filename="..\..\views\dataset_center.py" line="164" />
         <source>Recycle Bin…</source>
         <translation>Recycle Bin…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="167" />
+        <location filename="..\..\views\dataset_center.py" line="168" />
         <source>Delete Dataset…</source>
         <translation>Delete Dataset…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="171" />
+        <location filename="..\..\views\dataset_center.py" line="172" />
         <source>Remove Record</source>
         <translation>Remove Record</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="189" />
+        <location filename="..\..\views\dataset_center.py" line="190" />
         <source>Search datasets…</source>
         <translation>Search datasets…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="200" />
+        <location filename="..\..\views\dataset_center.py" line="201" />
         <source>State</source>
         <translation>State</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="201" />
+        <location filename="..\..\views\dataset_center.py" line="202" />
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="620" />
-        <location filename="..\..\views\dataset_center.py" line="602" />
-        <location filename="..\..\views\dataset_center.py" line="288" />
-        <location filename="..\..\views\dataset_center.py" line="280" />
-        <location filename="..\..\views\dataset_center.py" line="202" />
+        <location filename="..\..\views\dataset_center.py" line="692" />
+        <location filename="..\..\views\dataset_center.py" line="674" />
+        <location filename="..\..\views\dataset_center.py" line="289" />
+        <location filename="..\..\views\dataset_center.py" line="281" />
+        <location filename="..\..\views\dataset_center.py" line="203" />
         <source>Images</source>
         <translation>Images</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="609" />
-        <location filename="..\..\views\dataset_center.py" line="344" />
-        <location filename="..\..\views\dataset_center.py" line="203" />
+        <location filename="..\..\views\dataset_center.py" line="681" />
+        <location filename="..\..\views\dataset_center.py" line="345" />
+        <location filename="..\..\views\dataset_center.py" line="204" />
         <source>Classes</source>
         <translation>Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="345" />
-        <location filename="..\..\views\dataset_center.py" line="204" />
+        <location filename="..\..\views\dataset_center.py" line="346" />
+        <location filename="..\..\views\dataset_center.py" line="205" />
         <source>Tags</source>
         <translation>Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="205" />
+        <location filename="..\..\views\dataset_center.py" line="206" />
         <source>Last opened</source>
         <translation>Last opened</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="206" />
+        <location filename="..\..\views\dataset_center.py" line="207" />
         <source>Path</source>
         <translation>Path</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="239" />
+        <location filename="..\..\views\dataset_center.py" line="240" />
         <source>Overview</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="568" />
-        <location filename="..\..\views\dataset_center.py" line="242" />
+        <location filename="..\..\views\dataset_center.py" line="640" />
+        <location filename="..\..\views\dataset_center.py" line="243" />
         <source>Select a dataset to see its overview.</source>
         <translation>Select a dataset to see its overview.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="253" />
+        <location filename="..\..\views\dataset_center.py" line="254" />
         <source>Metric</source>
         <translation>Metric</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="253" />
+        <location filename="..\..\views\dataset_center.py" line="254" />
         <source>Value</source>
         <translation>Value</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="253" />
+        <location filename="..\..\views\dataset_center.py" line="254" />
         <source>Share</source>
         <translation>Share</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="296" />
-        <location filename="..\..\views\dataset_center.py" line="260" />
+        <location filename="..\..\views\dataset_center.py" line="297" />
+        <location filename="..\..\views\dataset_center.py" line="261" />
         <source>Table</source>
         <translation>Table</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="296" />
-        <location filename="..\..\views\dataset_center.py" line="260" />
+        <location filename="..\..\views\dataset_center.py" line="297" />
+        <location filename="..\..\views\dataset_center.py" line="261" />
         <source>Chart</source>
         <translation>Chart</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="307" />
-        <location filename="..\..\views\dataset_center.py" line="279" />
+        <location filename="..\..\views\dataset_center.py" line="308" />
+        <location filename="..\..\views\dataset_center.py" line="280" />
         <source>Category</source>
         <translation>Category</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="608" />
-        <location filename="..\..\views\dataset_center.py" line="281" />
+        <location filename="..\..\views\dataset_center.py" line="680" />
+        <location filename="..\..\views\dataset_center.py" line="282" />
         <source>Objects</source>
         <translation>Objects</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="288" />
-        <location filename="..\..\views\dataset_center.py" line="282" />
+        <location filename="..\..\views\dataset_center.py" line="289" />
+        <location filename="..\..\views\dataset_center.py" line="283" />
         <source>Image share</source>
         <translation>Image share</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="283" />
+        <location filename="..\..\views\dataset_center.py" line="284" />
         <source>Object share</source>
         <translation>Object share</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="288" />
+        <location filename="..\..\views\dataset_center.py" line="289" />
         <source>Tag</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="681" />
-        <location filename="..\..\views\dataset_center.py" line="615" />
-        <location filename="..\..\views\dataset_center.py" line="604" />
-        <location filename="..\..\views\dataset_center.py" line="308" />
+        <location filename="..\..\views\dataset_center.py" line="753" />
+        <location filename="..\..\views\dataset_center.py" line="687" />
+        <location filename="..\..\views\dataset_center.py" line="676" />
+        <location filename="..\..\views\dataset_center.py" line="309" />
         <source>Train</source>
         <translation>Train</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="682" />
-        <location filename="..\..\views\dataset_center.py" line="616" />
-        <location filename="..\..\views\dataset_center.py" line="605" />
-        <location filename="..\..\views\dataset_center.py" line="309" />
+        <location filename="..\..\views\dataset_center.py" line="754" />
+        <location filename="..\..\views\dataset_center.py" line="688" />
+        <location filename="..\..\views\dataset_center.py" line="677" />
+        <location filename="..\..\views\dataset_center.py" line="310" />
         <source>Val</source>
         <translation>Val</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="683" />
-        <location filename="..\..\views\dataset_center.py" line="617" />
-        <location filename="..\..\views\dataset_center.py" line="606" />
-        <location filename="..\..\views\dataset_center.py" line="310" />
+        <location filename="..\..\views\dataset_center.py" line="755" />
+        <location filename="..\..\views\dataset_center.py" line="689" />
+        <location filename="..\..\views\dataset_center.py" line="678" />
+        <location filename="..\..\views\dataset_center.py" line="311" />
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="684" />
-        <location filename="..\..\views\dataset_center.py" line="618" />
-        <location filename="..\..\views\dataset_center.py" line="607" />
-        <location filename="..\..\views\dataset_center.py" line="311" />
+        <location filename="..\..\views\dataset_center.py" line="756" />
+        <location filename="..\..\views\dataset_center.py" line="690" />
+        <location filename="..\..\views\dataset_center.py" line="679" />
+        <location filename="..\..\views\dataset_center.py" line="312" />
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="669" />
-        <location filename="..\..\views\dataset_center.py" line="312" />
+        <location filename="..\..\views\dataset_center.py" line="741" />
+        <location filename="..\..\views\dataset_center.py" line="313" />
         <source>Total</source>
         <translation>Total</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="313" />
+        <location filename="..\..\views\dataset_center.py" line="314" />
         <source>Notes</source>
         <translation>Notes</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="340" />
+        <location filename="..\..\views\dataset_center.py" line="341" />
         <source>Summary</source>
         <translation>Summary</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="342" />
+        <location filename="..\..\views\dataset_center.py" line="343" />
         <source>Distribution</source>
         <translation>Distribution</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="350" />
+        <location filename="..\..\views\dataset_center.py" line="351" />
         <source>Dataset note</source>
         <translation>Dataset note</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="354" />
+        <location filename="..\..\views\dataset_center.py" line="355" />
         <source>Notes about this dataset (requires login)</source>
         <translation>Notes about this dataset (requires login)</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="360" />
+        <location filename="..\..\views\dataset_center.py" line="361" />
         <source>Save Note</source>
         <translation>Save Note</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="468" />
+        <location filename="..\..\views\dataset_center.py" line="540" />
         <source>No datasets yet. Use Add Folder… to register one.</source>
         <translation>No datasets yet. Use Add Folder… to register one.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="566" />
+        <location filename="..\..\views\dataset_center.py" line="638" />
         <source>%d datasets selected.</source>
         <translation>%d datasets selected.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="579" />
+        <location filename="..\..\views\dataset_center.py" line="651" />
         <source>This dataset is %s: %s</source>
         <translation>This dataset is %s: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="591" />
+        <location filename="..\..\views\dataset_center.py" line="663" />
         <source>Name: %s</source>
         <translation>Name: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="593" />
+        <location filename="..\..\views\dataset_center.py" line="665" />
         <source>Path: %s</source>
         <translation>Path: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="603" />
+        <location filename="..\..\views\dataset_center.py" line="675" />
         <source>Recycle bin</source>
         <translation>Recycle bin</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="610" />
+        <location filename="..\..\views\dataset_center.py" line="682" />
         <source>Tag kinds</source>
         <translation>Tag kinds</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="702" />
+        <location filename="..\..\views\dataset_center.py" line="774" />
         <source>Login required</source>
         <translation>Login required</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="703" />
+        <location filename="..\..\views\dataset_center.py" line="775" />
         <source>Please log in before changing a dataset.</source>
         <translation>Please log in before changing a dataset.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="724" />
+        <location filename="..\..\views\dataset_center.py" line="796" />
         <source>Add Dataset Folder</source>
         <translation>Add Dataset Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="735" />
+        <location filename="..\..\views\dataset_center.py" line="807" />
         <source>Cannot add dataset</source>
         <translation>Cannot add dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="736" />
+        <location filename="..\..\views\dataset_center.py" line="808" />
         <source>The folder must contain an existing xanylabeling.db dataset database.
 
 %s</source>
@@ -2561,103 +2561,103 @@ Example: person.car.bicycle</translation>
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="758" />
+        <location filename="..\..\views\dataset_center.py" line="830" />
         <source>Select exactly one dataset to open its recycle bin.</source>
         <translation>Select exactly one dataset to open its recycle bin.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="764" />
+        <location filename="..\..\views\dataset_center.py" line="836" />
         <source>The recycling bin is available for active datasets.</source>
         <translation>The recycling bin is available for active datasets.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="774" />
+        <location filename="..\..\views\dataset_center.py" line="846" />
         <source>Cannot open the dataset: %s</source>
         <translation>Cannot open the dataset: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="797" />
+        <location filename="..\..\views\dataset_center.py" line="869" />
         <source>Dataset unavailable</source>
         <translation>Dataset unavailable</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="798" />
+        <location filename="..\..\views\dataset_center.py" line="870" />
         <source>This dataset is missing or deleted.</source>
         <translation>This dataset is missing or deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="820" />
+        <location filename="..\..\views\dataset_center.py" line="892" />
         <source>Rename Dataset</source>
         <translation>Rename Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="821" />
+        <location filename="..\..\views\dataset_center.py" line="893" />
         <source>New name:</source>
         <translation>New name:</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="830" />
+        <location filename="..\..\views\dataset_center.py" line="902" />
         <source>Rename failed</source>
         <translation>Rename failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="843" />
+        <location filename="..\..\views\dataset_center.py" line="915" />
         <source>Select the folder that contains xanylabeling.db</source>
         <translation>Select the folder that contains xanylabeling.db</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="855" />
+        <location filename="..\..\views\dataset_center.py" line="927" />
         <source>Relocate failed</source>
         <translation>Relocate failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="884" />
-        <location filename="..\..\views\dataset_center.py" line="874" />
+        <location filename="..\..\views\dataset_center.py" line="956" />
+        <location filename="..\..\views\dataset_center.py" line="946" />
         <source>Cannot save the note</source>
         <translation>Cannot save the note</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="916" />
+        <location filename="..\..\views\dataset_center.py" line="988" />
         <source>Dataset is open</source>
         <translation>Dataset is open</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="917" />
+        <location filename="..\..\views\dataset_center.py" line="989" />
         <source>This dataset is open in the labeling window. Switch to another dataset before deleting it.</source>
         <translation>This dataset is open in the labeling window. Switch to another dataset before deleting it.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="926" />
+        <location filename="..\..\views\dataset_center.py" line="998" />
         <source>Delete dataset</source>
         <translation>Delete dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="929" />
+        <location filename="..\..\views\dataset_center.py" line="1001" />
         <source>Delete “%s”?</source>
         <translation>Delete “%s”?</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="932" />
+        <location filename="..\..\views\dataset_center.py" line="1004" />
         <source>The database is backed up first. “Database and images” also deletes the image files and cannot be undone.</source>
         <translation>The database is backed up first. “Database and images” also deletes the image files and cannot be undone.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="938" />
+        <location filename="..\..\views\dataset_center.py" line="1010" />
         <source>Database only</source>
         <translation>Database only</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="941" />
+        <location filename="..\..\views\dataset_center.py" line="1013" />
         <source>Database and images</source>
         <translation>Database and images</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="959" />
+        <location filename="..\..\views\dataset_center.py" line="1031" />
         <source>Backup failed</source>
         <translation>Backup failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="960" />
+        <location filename="..\..\views\dataset_center.py" line="1032" />
         <source>The dataset was not deleted.
 
 %s</source>
@@ -2666,12 +2666,12 @@ Example: person.car.bicycle</translation>
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="968" />
+        <location filename="..\..\views\dataset_center.py" line="1040" />
         <source>Delete failed</source>
         <translation>Delete failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="969" />
+        <location filename="..\..\views\dataset_center.py" line="1041" />
         <source>Backup: %s
 
 %s</source>
@@ -2680,22 +2680,22 @@ Example: person.car.bicycle</translation>
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1020" />
+        <location filename="..\..\views\dataset_center.py" line="1092" />
         <source>Remove record</source>
         <translation>Remove record</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1021" />
+        <location filename="..\..\views\dataset_center.py" line="1093" />
         <source>Remove %d record(s) from the registry? The dataset files are not touched.</source>
         <translation>Remove %d record(s) from the registry? The dataset files are not touched.</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1050" />
+        <location filename="..\..\views\dataset_center.py" line="1122" />
         <source>Merge datasets</source>
         <translation>Merge datasets</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1051" />
+        <location filename="..\..\views\dataset_center.py" line="1123" />
         <source>Select at least one available dataset to merge.</source>
         <translation>Select at least one available dataset to merge.</translation>
     </message>
@@ -5658,6 +5658,11 @@ Results have been saved to:
 %s</translation>
     </message>
     <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="1920" />
+        <source>Compute imageHash (reads every image)</source>
+        <translation>Compute imageHash (reads every image)</translation>
+    </message>
+    <message>
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="53" />
         <source>Edit Relation</source>
         <translation>Edit Relation</translation>
@@ -6974,137 +6979,182 @@ Results have been saved to:
         <translation>Upload Custom VLM-R1 OVD Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1210" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1204" />
+        <source>tlabel HBB</source>
+        <translation>tlabel HBB</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1208" />
+        <source>Import external tlabel horizontal bounding boxes into the dataset database</source>
+        <translation>Import external tlabel horizontal bounding boxes into the dataset database</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1213" />
+        <source>tlabel OBB</source>
+        <translation>tlabel OBB</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1217" />
+        <source>Import external tlabel oriented bounding boxes into the dataset database</source>
+        <translation>Import external tlabel oriented bounding boxes into the dataset database</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1222" />
+        <source>tlabel SEG</source>
+        <translation>tlabel SEG</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1226" />
+        <source>Import external tlabel segmentation polygons into the dataset database</source>
+        <translation>Import external tlabel segmentation polygons into the dataset database</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1237" />
         <source>Export Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>Export Custom YOLO Horizontal Bounding Boxes Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1219" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1246" />
         <source>Export Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>Export Custom YOLO Oriented Bounding Boxes Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1228" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1255" />
         <source>Export Custom YOLO Segmentation Annotations</source>
         <translation>Export Custom YOLO Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1235" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1262" />
         <source>Export Custom YOLO Pose Annotations</source>
         <translation>Export Custom YOLO Pose Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1242" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1269" />
         <source>Export Custom PASCAL VOC Detection Annotations</source>
         <translation>Export Custom PASCAL VOC Detection Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1249" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1276" />
         <source>Export Custom PASCAL VOC Segmentation Annotations</source>
         <translation>Export Custom PASCAL VOC Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1256" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1283" />
         <source>Export Custom COCO Rectangle Annotations</source>
         <translation>Export Custom COCO Rectangle Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1263" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1290" />
         <source>Export Custom COCO Instance Segmentation Annotations</source>
         <translation>Export Custom COCO Instance Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1272" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1299" />
         <source>Export Custom COCO Keypoint Annotations</source>
         <translation>Export Custom COCO Keypoint Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1279" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1306" />
         <source>Export Custom DOTA Annotations</source>
         <translation>Export Custom DOTA Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1286" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1313" />
         <source>Export Custom MASK Annotations - RGB/Gray</source>
         <translation>Export Custom MASK Annotations - RGB/Gray</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1293" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1320" />
         <source>Export Custom Multi-Object-Tracking Annotations</source>
         <translation>Export Custom Multi-Object-Tracking Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1296" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1323" />
         <source>MOTS</source>
         <translation>MOTS</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1300" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1327" />
         <source>Export Custom Multi-Object-Tracking-Segmentation Annotations</source>
         <translation>Export Custom Multi-Object-Tracking-Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1309" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1336" />
         <source>Export Custom Object Detection Visual Grounding Annotations</source>
         <translation>Export Custom Object Detection Visual Grounding Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1318" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1345" />
         <source>Export Custom PPOCR Recognition Annotations</source>
         <translation>Export Custom PPOCR Recognition Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1325" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1352" />
         <source>Export Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>Export Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1334" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1361" />
         <source>Export Custom VLM-R1 OVD Annotations</source>
         <translation>Export Custom VLM-R1 OVD Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1356" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1368" />
+        <source>Export tlabel horizontal bounding box annotations</source>
+        <translation>Export tlabel horizontal bounding box annotations</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1375" />
+        <source>Export tlabel oriented bounding box annotations</source>
+        <translation>Export tlabel oriented bounding box annotations</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1382" />
+        <source>Export tlabel segmentation annotations</source>
+        <translation>Export tlabel segmentation annotations</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="1404" />
         <source>Edit Label</source>
         <translation>Edit Label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1360" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1408" />
         <source>Modify the label of the selected polygon</source>
         <translation>Modify the label of the selected polygon</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1365" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1413" />
         <source>Fill Drawing Polygon</source>
         <translation>Fill Drawing Polygon</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1369" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1417" />
         <source>Fill polygon while drawing</source>
         <translation>Fill polygon while drawing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1376" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1424" />
         <source>Navigator</source>
         <translation>Navigator</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1380" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1428" />
         <source>Show/hide the navigator window</source>
         <translation>Show/hide the navigator window</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1386" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1434" />
         <source>Image Tags</source>
         <translation>Image Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1389" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1437" />
         <source>Edit image tags</source>
         <translation>Edit image tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1403" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1451" />
         <source>Auto Labeling</source>
         <translation>Auto Labeling</translation>
     </message>
@@ -8175,96 +8225,128 @@ Original images backed up to:
         <translation>Select a specific coco-pose config file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1085" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1087" />
         <source>Select a specific color_map file</source>
         <translation>Select a specific color_map file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1096" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1098" />
         <source>Export options</source>
         <translation>Export options</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1105" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1107" />
         <source>Export path</source>
         <translation>Export path</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1117" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1119" />
         <source>Select Export Directory</source>
         <translation>Select Export Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1141" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1143" />
         <source>Include images without labels?</source>
         <translation>Include images without labels?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1147" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1149" />
         <source>Only export checked images?</source>
         <translation>Only export checked images?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1538" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1542" />
         <source>Export VLM-R1 OVD Annotation</source>
         <translation>Export VLM-R1 OVD Annotation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1548" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1552" />
         <source>Export to</source>
         <translation>Export to</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1564" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1568" />
         <source>Select Export File</source>
         <translation>Select Export File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1594" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1598" />
         <source>Prefix:</source>
         <translation>Prefix:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1605" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1609" />
         <source>Optional prefix for image filenames (e.g., 'path/to/images/')</source>
         <translation>Optional prefix for image filenames (e.g., 'path/to/images/')</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1620" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1624" />
         <source>{}</source>
         <translation>{}</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1630" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1634" />
         <source>Use specific classes? (Optional)</source>
         <translation>Use specific classes? (Optional)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1665" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1669" />
         <source>Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export.</source>
         <translation>Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1705" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1709" />
         <source>File Exists!</source>
         <translation>File Exists!</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1706" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1710" />
         <source>File already exists. Choose an action:</source>
         <translation>File already exists. Choose an action:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1708" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1712" />
         <source>• Overwrite - Replace existing file
 • Cancel - Abort export</source>
         <translation>• Overwrite - Replace existing file
 • Cancel - Abort export</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1738" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1742" />
         <source>Error initializing export: %s</source>
         <translation>Error initializing export: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="2055" />
+        <source>Failed: %d images.</source>
+        <translation>Failed: %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="2062" />
+        <source>Exported: %d files, %d objects.</source>
+        <translation>Exported: %d files, %d objects.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="2063" />
+        <source>Skipped (no annotation): %d images.</source>
+        <translation>Skipped (no annotation): %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="2064" />
+        <source>Skipped (empty annotation): %d images.</source>
+        <translation>Skipped (empty annotation): %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="2065" />
+        <source>Results have been saved to:
+%s</source>
+        <translation>Results have been saved to:
+%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="2070" />
+        <source>gradeId written as 0 for %d images with several grade tags.</source>
+        <translation>gradeId written as 0 for %d images with several grade tags.</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\utils\shape.py" line="355" />
@@ -8295,6 +8377,46 @@ Original images backed up to:
         <location filename="..\..\views\labeling\utils\shape.py" line="406" />
         <source>Error occurred while converting shapes!</source>
         <translation>Error occurred while converting shapes!</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="116" />
+        <source>tlabel annotations can only be imported into a dataset database. Please open a dataset folder first.</source>
+        <translation>tlabel annotations can only be imported into a dataset database. Please open a dataset folder first.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="178" />
+        <source>cannot determine the image size</source>
+        <translation>cannot determine the image size</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="252" />
+        <source>Imported: %d images, %d objects.</source>
+        <translation>Imported: %d images, %d objects.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="253" />
+        <source>Skipped (no .tlabel next to the image): %d images.</source>
+        <translation>Skipped (no .tlabel next to the image): %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="255" />
+        <source>Skipped (not in the dataset): %d images.</source>
+        <translation>Skipped (not in the dataset): %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="260" />
+        <source>imageHash does not match the image: %d images.</source>
+        <translation>imageHash does not match the image: %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="265" />
+        <source>Parsed with warnings: %d images.</source>
+        <translation>Parsed with warnings: %d images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\tlabel_upload.py" line="268" />
+        <source>First errors:</source>
+        <translation>First errors:</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\utils\upload.py" line="84" />
@@ -8396,21 +8518,6 @@ Results have been saved to:
         <location filename="..\..\views\labeling\utils\upload.py" line="1246" />
         <source>Skipped (no matching .txt): %d images.</source>
         <translation>Skipped (no matching .txt): %d images.</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\upload.py" line="1250" />
-        <source>Skipped (not in the dataset): %d images.</source>
-        <translation>Skipped (not in the dataset): %d images.</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\upload.py" line="1253" />
-        <source>Failed: %d images.</source>
-        <translation>Failed: %d images.</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\upload.py" line="1256" />
-        <source>First errors:</source>
-        <translation>First errors:</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\utils\upload.py" line="1271" />
@@ -13681,6 +13788,28 @@ You can download the models again in the new directory.</translation>
         <translation>No labeled data available</translation>
     </message>
 </context><context>
+    <name>TLabelUploadDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="86" />
+        <source>Import tlabel Annotations</source>
+        <translation>Import tlabel Annotations</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="88" />
+        <source>For each of the %d images registered in this dataset, the annotations are read from the same folder with the same name and the .tlabel suffix. Source files are only read; they are never moved, renamed or rewritten.</source>
+        <translation>For each of the %d images registered in this dataset, the annotations are read from the same folder with the same name and the .tlabel suffix. Source files are only read; they are never moved, renamed or rewritten.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="98" />
+        <source>Preserve existing annotations</source>
+        <translation>Preserve existing annotations</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="102" />
+        <source>Verify imageHash (reads every image, slower)</source>
+        <translation>Verify imageHash (reads every image, slower)</translation>
+    </message>
+</context><context>
     <name>TagLibraryWidget</name>
     <message>
         <location filename="..\..\views\labeling\widgets\tag_library.py" line="44" />
@@ -14028,49 +14157,49 @@ You can download the models again in the new directory.</translation>
 </context><context>
     <name>UploadCategorySection</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="131" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="171" />
         <source>Category Settings</source>
         <translation>Category Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="151" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="191" />
         <source>Threshold:</source>
         <translation>Threshold:</translation>
     </message>
 </context><context>
     <name>UploadConfirmDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="82" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="122" />
         <source>Warning</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="92" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="132" />
         <source>New annotations will be merged with existing ones</source>
         <translation>New annotations will be merged with existing ones</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="95" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="135" />
         <source>You are going to add new annotations to this task. Existing annotations will be preserved. Continue?</source>
         <translation>You are going to add new annotations to this task. Existing annotations will be preserved. Continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="101" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="141" />
         <source>Current annotation will be lost</source>
         <translation>Current annotation will be lost</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="103" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="143" />
         <source>You are going to upload new annotations to this task. Continue?</source>
         <translation>You are going to upload new annotations to this task. Continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="111" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="151" />
         <source>Current labels will be lost</source>
         <translation>Current labels will be lost</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="113" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="153" />
         <source>You are going to upload new labels to this task. Continue?</source>
         <translation>You are going to upload new labels to this task. Continue?</translation>
     </message>
@@ -14100,17 +14229,17 @@ You can download the models again in the new directory.</translation>
 </context><context>
     <name>UploadProgressDialog</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="174" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="214" />
         <source>Progress</source>
         <translation>Progress</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="175" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="215" />
         <source>Uploading...</source>
         <translation>Uploading...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="176" />
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="216" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
@@ -14991,17 +15120,17 @@ Response preview:
 </context><context>
     <name>_SecondLoginDialog</name>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="77" />
+        <location filename="..\..\views\dataset_center.py" line="78" />
         <source>Confirm your password</source>
         <translation>Confirm your password</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="84" />
+        <location filename="..\..\views\dataset_center.py" line="85" />
         <source>Operator: %s</source>
         <translation>Operator: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="91" />
+        <location filename="..\..\views\dataset_center.py" line="92" />
         <source>Password</source>
         <translation>Password</translation>
     </message>

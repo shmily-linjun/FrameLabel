@@ -156,6 +156,10 @@ def build_menus(host):
             host.actions.upload_ppocr_kie_annotation,
             None,
             host.actions.upload_vlm_r1_ovd_annotation,
+            None,
+            host.actions.upload_tlabel_hbb_annotation,
+            host.actions.upload_tlabel_obb_annotation,
+            host.actions.upload_tlabel_seg_annotation,
         ),
     )
     utils.add_actions(
@@ -184,6 +188,10 @@ def build_menus(host):
             host.actions.export_pporc_kie_annotation,
             None,
             host.actions.export_vlm_r1_ovd_annotation,
+            None,
+            host.actions.export_tlabel_hbb_annotation,
+            host.actions.export_tlabel_obb_annotation,
+            host.actions.export_tlabel_seg_annotation,
         ),
     )
     utils.add_actions(

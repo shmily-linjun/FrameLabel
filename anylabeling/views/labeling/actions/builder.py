@@ -1200,6 +1200,33 @@ def build_actions(host):  # noqa: C901
         icon=upload_export_icon,
         tip=host.tr("Upload Custom VLM-R1 OVD Annotations"),
     )
+    upload_tlabel_hbb_annotation = action(
+        host.tr("tlabel HBB"),
+        lambda: utils.upload_tlabel_annotation(host, "hbb"),
+        None,
+        icon=upload_export_icon,
+        tip=host.tr(
+            "Import external tlabel horizontal bounding boxes into the dataset database"
+        ),
+    )
+    upload_tlabel_obb_annotation = action(
+        host.tr("tlabel OBB"),
+        lambda: utils.upload_tlabel_annotation(host, "obb"),
+        None,
+        icon=upload_export_icon,
+        tip=host.tr(
+            "Import external tlabel oriented bounding boxes into the dataset database"
+        ),
+    )
+    upload_tlabel_seg_annotation = action(
+        host.tr("tlabel SEG"),
+        lambda: utils.upload_tlabel_annotation(host, "seg"),
+        None,
+        icon=upload_export_icon,
+        tip=host.tr(
+            "Import external tlabel segmentation polygons into the dataset database"
+        ),
+    )
 
     # Export
     export_yolo_hbb_annotation = action(
@@ -1332,6 +1359,27 @@ def build_actions(host):  # noqa: C901
         None,
         icon=upload_export_icon,
         tip=host.tr("Export Custom VLM-R1 OVD Annotations"),
+    )
+    export_tlabel_hbb_annotation = action(
+        host.tr("tlabel HBB"),
+        lambda: utils.export_tlabel_annotation(host, "hbb"),
+        None,
+        icon=upload_export_icon,
+        tip=host.tr("Export tlabel horizontal bounding box annotations"),
+    )
+    export_tlabel_obb_annotation = action(
+        host.tr("tlabel OBB"),
+        lambda: utils.export_tlabel_annotation(host, "obb"),
+        None,
+        icon=upload_export_icon,
+        tip=host.tr("Export tlabel oriented bounding box annotations"),
+    )
+    export_tlabel_seg_annotation = action(
+        host.tr("tlabel SEG"),
+        lambda: utils.export_tlabel_annotation(host, "seg"),
+        None,
+        icon=upload_export_icon,
+        tip=host.tr("Export tlabel segmentation annotations"),
     )
 
     # Group zoom controls into a list for easier toggling.
@@ -1498,6 +1546,9 @@ def build_actions(host):  # noqa: C901
         upload_ppocr_rec_annotation=upload_ppocr_rec_annotation,
         upload_ppocr_kie_annotation=upload_ppocr_kie_annotation,
         upload_vlm_r1_ovd_annotation=upload_vlm_r1_ovd_annotation,
+        upload_tlabel_hbb_annotation=upload_tlabel_hbb_annotation,
+        upload_tlabel_obb_annotation=upload_tlabel_obb_annotation,
+        upload_tlabel_seg_annotation=upload_tlabel_seg_annotation,
         export_yolo_hbb_annotation=export_yolo_hbb_annotation,
         export_yolo_obb_annotation=export_yolo_obb_annotation,
         export_yolo_seg_annotation=export_yolo_seg_annotation,
@@ -1515,6 +1566,9 @@ def build_actions(host):  # noqa: C901
         export_pporc_rec_annotation=export_pporc_rec_annotation,
         export_pporc_kie_annotation=export_pporc_kie_annotation,
         export_vlm_r1_ovd_annotation=export_vlm_r1_ovd_annotation,
+        export_tlabel_hbb_annotation=export_tlabel_hbb_annotation,
+        export_tlabel_obb_annotation=export_tlabel_obb_annotation,
+        export_tlabel_seg_annotation=export_tlabel_seg_annotation,
         zoom=zoom,
         zoom_in=zoom_in,
         zoom_out=zoom_out,

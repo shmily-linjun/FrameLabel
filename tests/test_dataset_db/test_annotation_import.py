@@ -177,3 +177,90 @@ def test_build_annotation_keeps_existing_metadata():
     assert annotation.description == "kept"
     assert annotation.split == "train"
     assert annotation.extra == {"source": "import"}
+
+
+def test_build_annotation_carries_payload_tags_extra_and_attribution():
+    annotation = build_annotation(
+        {
+            "shapes": [],
+            "tags": ["等级-3", "等级-3", " ", "缺陷-划伤"],
+            "extra": {"tlabel": {"version": "v4.0"}},
+            "editor": "tester",
+            "modified_at": "2026-10-21T23:34:34+08:00",
+        }
+    )
+    assert annotation.tags == ["等级-3", "缺陷-划伤"]
+    assert annotation.extra == {"tlabel": {"version": "v4.0"}}
+    assert annotation.editor == "tester"
+    assert annotation.modified_at == "2026-10-21T23:34:34+08:00"
+
+
+def test_store_annotation_persists_tags_attribution_and_source_label(
+    dataset_tmp,
+):
+    repository, database, image_dir = make_dataset(dataset_tmp)
+    try:
+        payload = payload_for(image_dir, "a")
+        payload["tags"] = ["等级-4", "缺陷-划伤"]
+        payload["extra"] = {"tlabel": {"version": "v4.0"}}
+        payload["editor"] = "tester"
+        payload["modified_at"] = "2026-10-21T23:34:34+08:00"
+        outcome, count, _reason = store_annotation(
+            repository,
+            dataset_tmp,
+            str(image_dir / "a.png"),
+            payload,
+            source_label_path="images/train/a.tlabel",
+            source_label_format="tlabel",
+        )
+        assert (outcome, count) == (OUTCOME_WRITTEN, 1)
+
+        image = repository.find_image("images/train/a.png")
+        annotation = repository.load_annotation(image["id"])
+        assert annotation.tags == ["等级-4", "缺陷-划伤"]
+        assert annotation.extra == {"tlabel": {"version": "v4.0"}}
+        assert annotation.editor == "tester"
+        assert annotation.modified_at == "2026-10-21T23:34:34+08:00"
+        assert image["source_label_path"] == "images/train/a.tlabel"
+        assert image["source_label_format"] == "tlabel"
+    finally:
+        database.close()
+
+
+def test_store_annotation_without_attribution_leaves_it_untouched(dataset_tmp):
+    """A YOLO upload must not clear an existing editor (fork.90)."""
+
+    repository, database, image_dir = make_dataset(dataset_tmp)
+    try:
+        image_path = str(image_dir / "a.png")
+        payload = payload_for(image_dir, "a")
+        payload["editor"] = "tester"
+        payload["modified_at"] = "2026-10-21T23:34:34+08:00"
+        store_annotation(repository, dataset_tmp, image_path, payload)
+
+        store_annotation(
+            repository, dataset_tmp, image_path, payload_for(image_dir, "a")
+        )
+        image = repository.find_image("images/train/a.png")
+        assert image["editor"] == "tester"
+        assert image["modified_at"] == "2026-10-21T23:34:34+08:00"
+        assert image["source_label_path"] is None
+    finally:
+        database.close()
+
+
+def test_set_source_label_is_scoped_to_the_dataset(dataset_tmp):
+    repository, database, image_dir = make_dataset(dataset_tmp)
+    try:
+        image = repository.find_image("images/train/a.png")
+        assert repository.set_source_label(image["id"], "a.tlabel", "tlabel")
+        stored = repository.find_image("images/train/a.png")
+        assert stored["source_label_path"] == "a.tlabel"
+        assert stored["source_label_format"] == "tlabel"
+        assert repository.set_source_label(image["id"], None, "")
+        cleared = repository.find_image("images/train/a.png")
+        assert cleared["source_label_path"] is None
+        assert cleared["source_label_format"] == ""
+        assert not repository.set_source_label(999999, "a.tlabel", "tlabel")
+    finally:
+        database.close()

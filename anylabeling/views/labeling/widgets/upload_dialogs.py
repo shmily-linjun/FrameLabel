@@ -73,6 +73,46 @@ class UploadFolderDialog(BaseDialog):
         return ""
 
 
+class TLabelUploadDialog(BaseDialog):
+    """Options for importing external ``.tlabel`` annotations (fork.90).
+
+    There is no folder to pick: the importer looks for ``<stem>.tlabel`` next
+    to every image that is already registered in the open dataset, so the
+    dialog only explains the scope and carries the two switches.
+    """
+
+    def __init__(self, parent=None, *, image_count=0):
+        super().__init__(parent)
+        self.setWindowTitle(self.tr("Import tlabel Annotations"))
+        hint = self.add_label(
+            self.tr(
+                "For each of the %d images registered in this dataset, the "
+                "annotations are read from the same folder with the same name "
+                "and the .tlabel suffix. Source files are only read; they are "
+                "never moved, renamed or rewritten."
+            )
+            % int(image_count)
+        )
+        hint.setWordWrap(True)
+        self.preserve_checkbox = self.add_checkbox(
+            self.tr("Preserve existing annotations"),
+            checked=False,
+        )
+        self.verify_checkbox = self.add_checkbox(
+            self.tr("Verify imageHash (reads every image, slower)"),
+            checked=True,
+        )
+        self.add_buttons()
+
+    @property
+    def preserve_existing(self) -> bool:
+        return bool(self.preserve_checkbox.isChecked())
+
+    @property
+    def verify_hash(self) -> bool:
+        return bool(self.verify_checkbox.isChecked())
+
+
 class UploadConfirmDialog(QtWidgets.QMessageBox):
     """Warning shown before existing annotations are overwritten."""
 
