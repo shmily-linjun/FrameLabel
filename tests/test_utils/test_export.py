@@ -29,6 +29,11 @@ from anylabeling.views.labeling.label_converter import (
     PoseClassError,
     PoseGroupError,
 )
+from anylabeling.services.export.destination import default_dataset_name
+from anylabeling.views.labeling.widgets.export_destination_dialog import (
+    ExportDestinationDialog,
+    choose_export_destination,
+)
 
 
 @pytest.mark.parametrize(
@@ -306,7 +311,7 @@ def test_yolo_seg_export_uses_split_directories_and_data_yaml(tmp_path):
     ):
         export_yolo_annotation(widget, "seg")
 
-    save_path = tmp_path / "yolo_dataset"
+    save_path = tmp_path / default_dataset_name()
     for split in ("train", "val", "test", "none"):
         assert (save_path / "images" / split).is_dir()
         assert (save_path / "labels" / split).is_dir()
@@ -375,7 +380,7 @@ def test_yolo_export_preserves_nested_directories(tmp_path, mode):
     ):
         export_yolo_annotation(widget, mode)
 
-    save_path = tmp_path / "yolo_dataset"
+    save_path = tmp_path / default_dataset_name()
     if mode in ("hbb", "obb", "seg"):
         label_root = save_path / "labels" / "none"
         image_root = save_path / "images" / "none"
@@ -455,7 +460,7 @@ def test_yolo_export_rejects_conflicting_label_paths(tmp_path):
     assert str(first_image) in str(error)
     assert str(second_image) in str(error)
     converter.custom_to_yolo.assert_not_called()
-    assert not (tmp_path / "yolo_dataset").exists()
+    assert not (tmp_path / default_dataset_name()).exists()
     widget.close()
     app.processEvents()
 
@@ -598,11 +603,13 @@ def test_export_skips_selected_status_and_image(tmp_path, export_format):
         if export_format == "yolo":
             export_yolo_annotation(widget, "hbb")
             converter.custom_to_yolo.assert_called_once()
-            output_dir = tmp_path / "yolo_dataset" / "images" / "none"
+            output_dir = (
+                tmp_path / default_dataset_name() / "images" / "none"
+            )
         else:
             export_voc_annotation(widget, "hbb")
             converter.custom_to_voc.assert_called_once()
-            output_dir = tmp_path / "Annotations"
+            output_dir = tmp_path / default_dataset_name()
     assert (output_dir / "passed.png").exists()
     assert not (output_dir / "failed.png").exists()
     widget.close()
@@ -669,3 +676,115 @@ def test_dataset_annotation_data_reads_the_database_instead_of_json():
 
 def test_dataset_annotation_data_returns_none_without_a_database():
     assert _dataset_annotation_data(SimpleNamespace(), "/root/a.png") is None
+
+
+def test_export_destination_dialog_validates_the_name_inline(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    dialog = ExportDestinationDialog(
+        None,
+        source_root=str(tmp_path / "images"),
+        parent_dir=str(tmp_path),
+        dataset_name="",
+    )
+
+    dialog.name_edit.setText("bad/name")
+    dialog.accept()
+
+    assert dialog.result() != QtWidgets.QDialog.DialogCode.Accepted
+    assert "path separators" in dialog.error_label.text()
+
+    dialog.name_edit.setText("dataset_20261207")
+    dialog.accept()
+
+    assert dialog.result() == QtWidgets.QDialog.DialogCode.Accepted
+    assert dialog.final_path() == str(tmp_path / "dataset_20261207")
+    dialog.close()
+    app.processEvents()
+
+
+def test_choosing_an_empty_directory_does_not_ask_to_merge(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    destination = tmp_path / "dataset_20261207"
+    destination.mkdir()
+
+    with (
+        mock.patch.object(
+            ExportDestinationDialog,
+            "exec",
+            return_value=QtWidgets.QDialog.DialogCode.Accepted,
+        ),
+        mock.patch(
+            "anylabeling.views.labeling.widgets.export_destination_dialog."
+            "_ask_existing_directory"
+        ) as ask,
+    ):
+        chosen = choose_export_destination(
+            None,
+            source_root=str(tmp_path / "images"),
+            default_parent=str(tmp_path),
+            default_name="dataset_20261207",
+        )
+
+    ask.assert_not_called()
+    assert chosen[0] == str(destination)
+    app.processEvents()
+
+
+def test_choosing_a_non_empty_directory_asks_to_merge(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    destination = tmp_path / "dataset_20261207"
+    destination.mkdir()
+    (destination / "old.txt").write_text("x", encoding="utf-8")
+
+    with (
+        mock.patch.object(
+            ExportDestinationDialog,
+            "exec",
+            return_value=QtWidgets.QDialog.DialogCode.Accepted,
+        ),
+        mock.patch(
+            "anylabeling.views.labeling.widgets.export_destination_dialog."
+            "_ask_existing_directory",
+            return_value="merge",
+        ) as ask,
+    ):
+        chosen = choose_export_destination(
+            None,
+            source_root=str(tmp_path / "images"),
+            default_parent=str(tmp_path),
+            default_name="dataset_20261207",
+        )
+
+    ask.assert_called_once()
+    assert chosen[0] == str(destination)
+    app.processEvents()
+
+
+def test_choosing_a_non_empty_directory_can_be_cancelled(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    destination = tmp_path / "dataset_20261207"
+    destination.mkdir()
+    (destination / "old.txt").write_text("x", encoding="utf-8")
+
+    with (
+        mock.patch.object(
+            ExportDestinationDialog,
+            "exec",
+            return_value=QtWidgets.QDialog.DialogCode.Accepted,
+        ),
+        mock.patch(
+            "anylabeling.views.labeling.widgets.export_destination_dialog."
+            "_ask_existing_directory",
+            return_value="cancel",
+        ),
+    ):
+        assert (
+            choose_export_destination(
+                None,
+                source_root=str(tmp_path / "images"),
+                default_parent=str(tmp_path),
+                default_name="dataset_20261207",
+            )
+            is None
+        )
+    app.processEvents()

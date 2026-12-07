@@ -608,6 +608,8 @@ X-AnyLabeling 支持导入和导出 YOLO 目标检测、实例分割、旋转框
 **导出**时仍使用同样的规则（数据库模式读“类别”页顺序）。YOLO 关键点（Pose）导入/导出都需要关键点配置文件，参考 [yolov8_pose.yaml](../../../assets/yolov8_pose.yaml)，其中 `has_visible` 参数请参考[官方定义](https://docs.ultralytics.com/datasets/pose/#ultralytics-yolo-format)。
 
 > **数据库数据集**：正常打开一个图片文件夹时，如果目录里没有 `xanylabeling.db`，应用会先自动建库并把现有 JSON 标注迁移进去；之后所有读写都走数据库，不再进入单独的“JSON 模式”。因此导出 YOLO（检测/分割/旋转框）、COCO（矩形/多边形）、DOTA、MOT/MOTS/ODVG 时不再询问 `classes.txt`，而是直接使用右侧 **类别/Classes** 页的顺序（`category.sort_index`）。导出 YOLO 时标注也直接读数据库，不依赖图片旁的 JSON 文件；YOLO Seg 会把矩形/四边形标注转成多边形，因此矩形框不必重新画成多边形也能导出分割标签。请先在“类别”页用上移/下移调整导出顺序；这样导出的类别编号与界面顺序一致。YOLO Pose/COCO Pose 仍需选择关键点配置文件（其中包含类别与关键点定义）。
+
+**导出位置与数据集名称**：所有导出对话框（YOLO/VOC/COCO/DOTA/MOT）统一为“父目录 + 数据集名称”，默认名称是 `dataset_YYYYMMDD`（当天日期），下方显示最终目录预览；点“浏览”选择父目录，名称可自行修改。目录不存在或为空时直接导出，不再弹“目录已存在”；目录非空时只询问“合并 / 重命名 / 取消”，**不再提供删除现有目录**。名称不能包含 `\ / : * ? " < > |`、不能以空格或点结尾，也不能使用 Windows 保留名（如 `CON`）。
 >
 > 数据库模式下，**上传 YOLO 检测/分割/旋转框/姿态**会直接写入当前数据集（自动建立缺失类别），不再生成 JSON 旁边文件；上传后文件表对象数、统计与画布会立即刷新。其他上传格式（COCO/VOC/DOTA/MOT/MMGD/Mask/ODVG/PPOCR/VLM-R1）暂不支持写入数据集，会给出提示而不是静默无效果。
 >

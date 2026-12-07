@@ -15,6 +15,10 @@ from PyQt6.QtWidgets import (
     QProgressDialog,
 )
 
+from anylabeling.services.export.destination import (
+    default_dataset_name,
+    validate_destination_path,
+)
 from anylabeling.views.labeling.label_converter import (
     LabelConverter,
     PoseClassError,
@@ -22,6 +26,10 @@ from anylabeling.views.labeling.label_converter import (
 )
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.widgets import Popup
+from anylabeling.views.labeling.widgets.export_destination_dialog import (
+    choose_export_destination,
+    create_export_directory,
+)
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import *
 from anylabeling.views.labeling.utils.dataset_statistics import normalize_split
@@ -220,28 +228,31 @@ def _get_yolo_source_root(filename, last_open_dir):
 
 
 def _validate_yolo_export_path(source_root, save_path):
-    if not save_path:
-        raise ValueError("Please select an export root directory.")
-
-    source_root = osp.realpath(source_root)
-    save_path = osp.realpath(save_path)
-    if osp.exists(save_path) and not osp.isdir(save_path):
-        raise ValueError("The export root path must be a directory.")
+    """Backward-compatible wrapper around the shared destination rules."""
 
     try:
-        common_path = osp.commonpath((source_root, save_path))
-    except ValueError:
-        return
-    if common_path == source_root:
-        raise ValueError(
-            "The export root directory cannot be the loaded image directory "
-            "or one of its subdirectories."
-        )
-    if common_path == save_path:
-        raise ValueError(
-            "The export root directory cannot contain the loaded image "
-            "directory."
-        )
+        validate_destination_path(source_root, save_path)
+    except ValueError as error:
+        code = getattr(error, "code", "")
+        if code == "empty_destination":
+            raise ValueError(
+                "Please select an export root directory."
+            ) from error
+        if code == "destination_is_file":
+            raise ValueError(
+                "The export root path must be a directory."
+            ) from error
+        if code == "destination_inside_source":
+            raise ValueError(
+                "The export root directory cannot be the loaded image "
+                "directory or one of its subdirectories."
+            ) from error
+        if code == "destination_contains_source":
+            raise ValueError(
+                "The export root directory cannot contain the loaded image "
+                "directory."
+            ) from error
+        raise
 
 
 def _strip_images_prefix(relative_path):
@@ -520,113 +531,39 @@ def export_yolo_annotation(self, mode):
         self.filename, getattr(self, "last_open_dir", None)
     )
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(
-        QCoreApplication.translate("LabelingWidget", "Export options")
-    )
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
+    split_layout = mode in ("hbb", "obb", "seg")
 
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(
-        QCoreApplication.translate("LabelingWidget", "Export path")
-    )
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(
-        osp.realpath(osp.join(source_root, "..", "yolo_dataset"))
-    )
-    path_edit.setPlaceholderText(
-        QCoreApplication.translate("LabelingWidget", "Select Export Directory")
-    )
-
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            QCoreApplication.translate(
-                "LabelingWidget", "Select Export Directory"
-            ),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(
-        QCoreApplication.translate("LabelingWidget", "Browse")
-    )
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-    if mode in ("hbb", "obb", "seg"):
-        split_note = QtWidgets.QLabel(
-            QCoreApplication.translate(
-                "LabelingWidget",
-                "Images and labels are written to train/val/test/none "
-                "subdirectories; data.yaml is generated.",
+    def configure(dialog):
+        if split_layout:
+            dialog.set_note(
+                QCoreApplication.translate(
+                    "LabelingWidget",
+                    "Images and labels are written to train/val/test/none "
+                    "subdirectories; data.yaml is generated.",
+                )
             )
-        )
-        split_note.setWordWrap(True)
-        layout.addWidget(split_note)
+        dialog.export_options = _add_export_options(dialog.content_layout)
 
-    options = _add_export_options(layout)
-
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(
-        QCoreApplication.translate("LabelingWidget", "Cancel")
+    chosen = choose_export_destination(
+        self,
+        source_root=source_root,
+        default_parent=osp.realpath(osp.join(source_root, "..")),
+        default_name=default_dataset_name(),
+        configure=configure,
     )
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(
-        QCoreApplication.translate("LabelingWidget", "OK")
-    )
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    if chosen is None:
         return
-
+    save_path, destination_dialog = chosen
     save_images, skip_empty_files, *skip_statuses = (
-        option.isChecked() for option in options
+        option.isChecked() for option in destination_dialog.export_options
     )
-    save_path = path_edit.text()
     image_list = self.image_list if self.image_list else [self.filename]
-
-    try:
-        _validate_yolo_export_path(source_root, save_path)
-    except ValueError as error:
-        _show_yolo_export_error(self, None, error)
-        return
 
     def get_label_file(image_file):
         label_file_name = osp.splitext(osp.basename(image_file))[0] + ".json"
         label_dir = self.output_dir or osp.dirname(image_file)
         return osp.join(label_dir, label_file_name)
 
-    split_layout = mode in ("hbb", "obb", "seg")
     split_by_image = None
     if split_layout:
         split_by_image = {
@@ -642,6 +579,9 @@ def export_yolo_annotation(self, mode):
         )
     except ValueError as error:
         _show_yolo_export_error(self, None, error)
+        return
+
+    if not create_export_directory(self, save_path):
         return
 
     obb_boundary_policy = "keep"
@@ -700,53 +640,6 @@ def export_yolo_annotation(self, mode):
                 return
             if response == QtWidgets.QMessageBox.StandardButton.No:
                 obb_boundary_policy = "skip"
-
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(
-            QCoreApplication.translate(
-                "LabelingWidget", "Output Directory Exists!"
-            )
-        )
-        msg_box.setText(
-            QCoreApplication.translate(
-                "LabelingWidget",
-                "Directory already exists. Choose an action:",
-            )
-        )
-        msg_box.setInformativeText(
-            QCoreApplication.translate(
-                "LabelingWidget",
-                "• Yes    - Merge with existing files\n"
-                "• No     - Delete existing directory\n"
-                "• Cancel - Abort export",
-            )
-        )
-
-        msg_box.addButton(
-            QCoreApplication.translate("LabelingWidget", "Yes"),
-            QtWidgets.QMessageBox.ButtonRole.YesRole,
-        )
-        no_button = msg_box.addButton(
-            QCoreApplication.translate("LabelingWidget", "No"),
-            QtWidgets.QMessageBox.ButtonRole.NoRole,
-        )
-        cancel_button = msg_box.addButton(
-            QCoreApplication.translate("LabelingWidget", "Cancel"),
-            QtWidgets.QMessageBox.ButtonRole.RejectRole,
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == no_button:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-        elif clicked_button == cancel_button:
-            return
-    else:
-        os.makedirs(save_path)
 
     if split_layout:
         for split in YOLO_SPLITS:
@@ -856,109 +749,26 @@ def export_voc_annotation(self, mode):
     if not _check_filename_exist(self):
         return
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export options"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
+    def configure(dialog):
+        dialog.export_options = _add_export_options(dialog.content_layout)
 
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export path"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(
-        osp.realpath(osp.join(osp.dirname(self.filename), "..", "Annotations"))
+    chosen = choose_export_destination(
+        self,
+        source_root=osp.dirname(self.filename),
+        default_parent=osp.realpath(
+            osp.join(osp.dirname(self.filename), "..")
+        ),
+        default_name=default_dataset_name(),
+        configure=configure,
     )
-    path_edit.setPlaceholderText(self.tr("Select Export Directory"))
-
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            self.tr("Select Export Directory"),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-
-    options = _add_export_options(layout)
-
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    if chosen is None:
         return
-
+    save_path, destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
     save_images, skip_empty_files, *skip_statuses = (
-        option.isChecked() for option in options
+        option.isChecked() for option in destination_dialog.export_options
     )
-    save_path = path_edit.text()
-
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("Output Directory Exists!"))
-        msg_box.setText(self.tr("Directory already exists. Choose an action:"))
-        msg_box.setInformativeText(
-            self.tr(
-                "• Yes    - Merge with existing files\n"
-                "• No     - Delete existing directory\n"
-                "• Cancel - Abort export"
-            )
-        )
-
-        msg_box.addButton(
-            self.tr("Yes"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        no_button = msg_box.addButton(
-            self.tr("No"), QtWidgets.QMessageBox.ButtonRole.NoRole
-        )
-        cancel_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == no_button:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-        elif clicked_button == cancel_button:
-            return
-    else:
-        os.makedirs(save_path)
 
     converter = LabelConverter()
 
@@ -1074,104 +884,23 @@ def export_coco_annotation(self, mode):
                 return
             converter = LabelConverter(classes_file=self.classes_file)
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export options"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
-
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export path"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
     label_dir_path = osp.dirname(self.filename)
     if self.output_dir:
         label_dir_path = self.output_dir
 
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(
-        osp.realpath(osp.join(label_dir_path, "..", "annotations"))
+    chosen = choose_export_destination(
+        self,
+        source_root=osp.dirname(self.filename),
+        default_parent=osp.realpath(
+            osp.join(osp.dirname(self.filename), "..")
+        ),
+        default_name=default_dataset_name(),
     )
-    path_edit.setPlaceholderText(self.tr("Select Export Directory"))
-
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            self.tr("Select Export Directory"),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    if chosen is None:
         return
-
-    save_path = path_edit.text()
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("Output Directory Exists!"))
-        msg_box.setText(self.tr("Directory already exists. Choose an action:"))
-        msg_box.setInformativeText(
-            self.tr(
-                "• Overwrite - Overwrite existing directory\n"
-                "• Cancel - Abort export"
-            )
-        )
-
-        msg_box.addButton(
-            self.tr("Overwrite"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        cancel_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == cancel_button:
-            return
-        else:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-    else:
-        os.makedirs(save_path)
-
+    save_path, _destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
     image_list = self.image_list if self.image_list else [self.filename]
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, 0, self
@@ -1238,110 +967,19 @@ def export_dota_annotation(self):
         if not self.classes_file:
             return
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export options"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
-
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export path"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(
-        osp.realpath(osp.join(osp.dirname(self.filename), "..", "labelTxt"))
+    chosen = choose_export_destination(
+        self,
+        source_root=osp.dirname(self.filename),
+        default_parent=osp.realpath(
+            osp.join(osp.dirname(self.filename), "..")
+        ),
+        default_name=default_dataset_name(),
     )
-    path_edit.setPlaceholderText(self.tr("Select Export Directory"))
-
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            self.tr("Select Export Directory"),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    if chosen is None:
         return
-
-    save_path = path_edit.text()
-
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("Output Directory Exists!"))
-        msg_box.setText(self.tr("Directory already exists. Choose an action:"))
-        msg_box.setInformativeText(
-            self.tr(
-                "• Yes    - Merge with existing files\n"
-                "• No     - Delete existing directory\n"
-                "• Cancel - Abort export"
-            )
-        )
-
-        msg_box.addButton(
-            self.tr("Yes"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        no_button = msg_box.addButton(
-            self.tr("No"), QtWidgets.QMessageBox.ButtonRole.NoRole
-        )
-        cancel_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == no_button:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-        elif clicked_button == cancel_button:
-            return
-    else:
-        os.makedirs(save_path)
-
-    converter = LabelConverter(
-        classes=dataset_classes,
-        classes_file=self.classes_file if not dataset_classes else None,
-    )
-
+    save_path, _destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
     image_list = self.image_list if self.image_list else [self.filename]
 
     progress_dialog = QProgressDialog(
@@ -1640,102 +1278,23 @@ def export_mot_annotation(self, mode):
             return
         converter = LabelConverter(classes_file=self.classes_file)
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export options"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
-
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export path"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
     label_dir_path = osp.dirname(self.filename)
     if self.output_dir:
         label_dir_path = self.output_dir
 
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(osp.realpath(osp.join(label_dir_path, "..", mode)))
-    path_edit.setPlaceholderText(self.tr("Select Export Directory"))
-
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            self.tr("Select Export Directory"),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    chosen = choose_export_destination(
+        self,
+        source_root=osp.dirname(self.filename),
+        default_parent=osp.realpath(
+            osp.join(osp.dirname(self.filename), "..")
+        ),
+        default_name=default_dataset_name(),
+    )
+    if chosen is None:
         return
-
-    save_path = path_edit.text()
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("Output Directory Exists!"))
-        msg_box.setText(self.tr("Directory already exists. Choose an action:"))
-        msg_box.setInformativeText(
-            self.tr(
-                "• Overwrite - Overwrite existing directory\n"
-                "• Cancel - Abort export"
-            )
-        )
-
-        msg_box.addButton(
-            self.tr("Overwrite"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        cancel_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == cancel_button:
-            return
-        else:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-    else:
-        os.makedirs(save_path)
-
+    save_path, _destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
     image_list = self.image_list if self.image_list else [self.filename]
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, 0, self

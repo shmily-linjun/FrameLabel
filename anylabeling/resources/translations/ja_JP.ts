@@ -3816,6 +3816,146 @@ Original images backed up to:
         <translation>EXIF処理が完了しました</translation>
     </message>
 </context><context>
+    <name>ExportDestinationDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="58" />
+        <source>Export options</source>
+        <translation>エクスポートオプション</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="67" />
+        <source>Export location (parent folder)</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="145" />
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="73" />
+        <source>Select Export Directory</source>
+        <translation>エクスポート先ディレクトリを選択</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="75" />
+        <source>Browse</source>
+        <translation>参照</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="82" />
+        <source>Dataset name</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="259" />
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="108" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="111" />
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="161" />
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="156" />
+        <source>Final directory: —</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="164" />
+        <source>Final directory: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="188" />
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="170" />
+        <source>Please select an export location.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="171" />
+        <source>The export location must be a folder.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="174" />
+        <source>Please enter a dataset name.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="175" />
+        <source>The dataset name cannot contain path separators or any of \ / : * ? " &lt; &gt; |.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="179" />
+        <source>The dataset name cannot end with a space or a dot.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="182" />
+        <source>The dataset name is reserved by Windows.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="185" />
+        <source>The dataset name is too long (max 100 characters).</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="191" />
+        <source>The final directory is a file, not a folder.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="194" />
+        <source>The final directory cannot be the loaded image directory or one of its subdirectories.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="198" />
+        <source>The final directory cannot contain the loaded image directory.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="203" />
+        <source>The export destination is invalid.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="233" />
+        <source>Output Directory Not Empty</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="238" />
+        <source>The directory already exists and is not empty:
+%s
+
+Merge with existing files? Files with the same names will be overwritten.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="247" />
+        <source>Merge</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="253" />
+        <source>Rename</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="323" />
+        <source>Export Failed</source>
+        <translation>エクスポート失敗</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="326" />
+        <source>Failed to create the export directory:
+%s</source>
+        <translation type="unfinished" />
+    </message>
+</context><context>
     <name>ExportDialog</name>
     <message>
         <location filename="..\..\views\labeling\video_classifier\export_dialog.py" line="31" />
@@ -4925,57 +5065,57 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1161" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1165" />
         <source>No category with that number</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1176" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1180" />
         <source>%d → %s (press Enter to use)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1183" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1187" />
         <source>%d → %s (not available)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1252" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1256" />
         <source>Reserved category: visible, but not available for annotation</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1257" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1261" />
         <source>Disabled category: not available for annotation</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1277" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1281" />
         <source>Duplicate Entry</source>
         <translation>重複エントリ</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1278" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1282" />
         <source>This linking pair already exists.</source>
         <translation>このリンクペアは既に存在します。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1294" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1298" />
         <source>Invalid Input</source>
         <translation>無効な入力</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1295" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1299" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>有効なリンクを入力してください（例：[1,2]）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1454" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1458" />
         <source>Category Not Available</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1455" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1459" />
         <source>The category "%s" is not enabled. Choose an enabled category.</source>
         <translation type="unfinished" />
     </message>
@@ -5363,187 +5503,129 @@ Continue?</source>
         <translation>比較ビューを閉じてもよろしいですか？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="167" />
+        <location filename="..\..\views\labeling\utils\export.py" line="175" />
         <source>Failed on image: %s</source>
         <translation>画像のエクスポートに失敗しました：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="170" />
+        <location filename="..\..\views\labeling\utils\export.py" line="178" />
         <source>Export failed.</source>
         <translation>エクスポートに失敗しました。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="173" />
+        <location filename="..\..\views\labeling\utils\export.py" line="181" />
         <source>Reason: Pose instance grouping is incomplete or mismatched.
 Please ensure that each instance has one bounding box and that its bounding box and keypoints use the same numeric group ID.</source>
         <translation>原因：姿勢インスタンスのグループ情報が不完全か、一致していません。
 各インスタンスにバウンディングボックスを1つ設定し、そのボックスとキーポイントに同じ数値のグループ ID を使用してください。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="180" />
+        <location filename="..\..\views\labeling\utils\export.py" line="188" />
         <source>Reason: The bounding box label is not defined in the pose configuration.
 Please ensure that the bounding box label is listed under classes in the pose YAML file.</source>
         <translation>原因：バウンディングボックスのラベルが姿勢設定で定義されていません。
 バウンディングボックスのラベルが姿勢 YAML ファイルの classes に含まれていることを確認してください。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="187" />
+        <location filename="..\..\views\labeling\utils\export.py" line="195" />
         <source>Reason: %s</source>
         <translation>原因：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="194" />
+        <location filename="..\..\views\labeling\utils\export.py" line="202" />
         <source>Export Failed</source>
         <translation>エクスポート失敗</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="370" />
+        <location filename="..\..\views\labeling\utils\export.py" line="428" />
         <source>Export Options</source>
         <translation>エクスポートオプション</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="375" />
+        <location filename="..\..\views\labeling\utils\export.py" line="433" />
         <source>Save with images?</source>
         <translation>画像も保存しますか？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="380" />
+        <location filename="..\..\views\labeling\utils\export.py" line="438" />
         <source>Skip empty labels?</source>
         <translation>空のラベルをスキップしますか？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="385" />
+        <location filename="..\..\views\labeling\utils\export.py" line="443" />
         <source>Skip unchecked?</source>
         <translation>未確認をスキップ？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="388" />
+        <location filename="..\..\views\labeling\utils\export.py" line="446" />
         <source>Skip passed?</source>
         <translation>合格をスキップ？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="391" />
+        <location filename="..\..\views\labeling\utils\export.py" line="449" />
         <source>Skip failed?</source>
         <translation>不合格をスキップ？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="423" />
+        <location filename="..\..\views\labeling\utils\export.py" line="481" />
         <source>Classes Files (*.yaml);;All Files (*)</source>
         <translation>クラスファイル (*.yaml);;すべてのファイル (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="428" />
+        <location filename="..\..\views\labeling\utils\export.py" line="486" />
         <source>Select a specific yolo-pose config file</source>
         <translation>YOLO-Pose 設定ファイルを選択</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="442" />
+        <location filename="..\..\views\labeling\utils\export.py" line="500" />
         <source>Invalid pose config file:
 %s</source>
         <translation>無効な姿勢設定ファイル：
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="457" />
+        <location filename="..\..\views\labeling\utils\export.py" line="515" />
         <source>Classes Files (*.txt);;All Files (*)</source>
         <translation>クラスファイル (*.txt);;すべてのファイル (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="462" />
+        <location filename="..\..\views\labeling\utils\export.py" line="520" />
         <source>Select a specific classes file</source>
         <translation>クラスファイルを選択</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="478" />
-        <source>Export options</source>
-        <translation>エクスポートオプション</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="489" />
-        <source>Export path</source>
-        <translation>エクスポート先</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="507" />
-        <location filename="..\..\views\labeling\utils\export.py" line="501" />
-        <source>Select Export Directory</source>
-        <translation>エクスポート先ディレクトリを選択</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="516" />
-        <source>Browse</source>
-        <translation>参照</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="527" />
+        <location filename="..\..\views\labeling\utils\export.py" line="539" />
         <source>Images and labels are written to train/val/test/none subdirectories; data.yaml is generated.</source>
         <translation>画像とラベルは train/val/test/none サブディレクトリに書き込まれ、data.yaml が生成されます。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="124" />
-        <location filename="..\..\views\labeling\utils\export.py" line="712" />
-        <location filename="..\..\views\labeling\utils\export.py" line="686" />
-        <location filename="..\..\views\labeling\utils\export.py" line="543" />
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="245" />
-        <location filename="..\..\views\labeling\utils\export.py" line="549" />
-        <source>OK</source>
-        <translation>OK</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="629" />
+        <location filename="..\..\views\labeling\utils\export.py" line="619" />
         <source>Out-of-bounds OBBs</source>
         <translation>境界外の回転バウンディングボックス</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="634" />
+        <location filename="..\..\views\labeling\utils\export.py" line="624" />
         <source>Detected %d oriented bounding boxes with points outside the image boundaries. Keep them?</source>
         <translation>画像境界外の点を含む回転バウンディングボックスを %d 個検出しました。保持しますか？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="658" />
-        <source>Output Directory Exists!</source>
-        <translation>出力ディレクトリは既に存在します！</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="663" />
-        <source>Directory already exists. Choose an action:</source>
-        <translation>ディレクトリは既に存在します。操作を選択してください：</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="669" />
-        <source>• Yes    - Merge with existing files
-• No     - Delete existing directory
-• Cancel - Abort export</source>
-        <translation>• はい       - 既存ファイルとマージ
-• いいえ     - 既存ディレクトリを削除
-• キャンセル - エクスポートを中止</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="678" />
-        <source>Yes</source>
-        <translation>はい</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="682" />
-        <source>No</source>
-        <translation>いいえ</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="711" />
+        <location filename="..\..\views\labeling\utils\export.py" line="654" />
         <source>Exporting...</source>
         <translation>エクスポート中...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="719" />
+        <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="124" />
+        <location filename="..\..\views\labeling\utils\export.py" line="655" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="662" />
         <source>Progress</source>
         <translation>進行状況</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="764" />
+        <location filename="..\..\views\labeling\utils\export.py" line="718" />
         <source>Exporting annotations successfully!
 Results have been saved to:
 %s</source>
@@ -5601,6 +5683,11 @@ Results have been saved to:
         <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="180" />
         <source>Close</source>
         <translation>閉じる</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\relation_dialog.py" line="245" />
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="37" />
@@ -8012,6 +8099,11 @@ Original images backed up to:
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="..\..\views\labeling\utils\crop.py" line="279" />
+        <source>Browse</source>
+        <translation>参照</translation>
+    </message>
+    <message>
         <location filename="..\..\views\labeling\utils\crop.py" line="293" />
         <source>Minimum width:</source>
         <translation type="unfinished"></translation>
@@ -8020,6 +8112,16 @@ Original images backed up to:
         <location filename="..\..\views\labeling\utils\crop.py" line="301" />
         <source>Minimum height:</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\crop.py" line="337" />
+        <source>Output Directory Exists!</source>
+        <translation>出力ディレクトリは既に存在します！</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\crop.py" line="338" />
+        <source>Directory already exists. Choose an action:</source>
+        <translation>ディレクトリは既に存在します。操作を選択してください：</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\utils\crop.py" line="340" />
@@ -8038,88 +8140,103 @@ Original images backed up to:
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="111" />
+        <location filename="..\..\views\labeling\utils\export.py" line="119" />
         <source>%d non-enabled categories still have objects; the export keeps their class order.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="983" />
+        <location filename="..\..\views\labeling\utils\export.py" line="854" />
         <source>Select a specific coco-pose config file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1388" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1085" />
         <source>Select a specific color_map file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1444" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1096" />
+        <source>Export options</source>
+        <translation>エクスポートオプション</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="1105" />
+        <source>Export path</source>
+        <translation>エクスポート先</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="1117" />
+        <source>Select Export Directory</source>
+        <translation>エクスポート先ディレクトリを選択</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\export.py" line="1141" />
         <source>Include images without labels?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1450" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1147" />
         <source>Only export checked images?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1922" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1538" />
         <source>Export VLM-R1 OVD Annotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1932" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1548" />
         <source>Export to</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1948" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1564" />
         <source>Select Export File</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1978" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1594" />
         <source>Prefix:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="1989" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1605" />
         <source>Optional prefix for image filenames (e.g., 'path/to/images/')</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2004" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1620" />
         <source>{}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2014" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1630" />
         <source>Use specific classes? (Optional)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2049" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1665" />
         <source>Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2089" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1705" />
         <source>File Exists!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2090" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1706" />
         <source>File already exists. Choose an action:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2092" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1708" />
         <source>• Overwrite - Replace existing file
 • Cancel - Abort export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\utils\export.py" line="2122" />
+        <location filename="..\..\views\labeling\utils\export.py" line="1738" />
         <source>Error initializing export: %s</source>
         <translation type="unfinished"></translation>
     </message>

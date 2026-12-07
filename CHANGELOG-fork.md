@@ -6,7 +6,48 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
-## 4.3.2+fork.87 — 2026-12-07
+## 4.3.2+fork.88 — 2026-12-07
+
+### 1. 导出目的地：父目录 + 数据集名称（壳式）
+
+#### 1.1 背景
+
+- 旧的“导出路径”是最终目录，用户无法单独填写数据集名称，只能手打完整路径。
+- 旧代码只判断 `osp.exists(save_path)`：即使目录为空也弹“输出目录已存在”，属于缺陷。
+- 旧对话框的“否 - 删除现有目录”会直接 `shutil.rmtree()`，单击误触即可清空上一次导出。
+- 各格式各自复制一份“路径 + 已存在提示”对话框，违反“UI 只做壳、格式无关”的 MVC 约定。
+
+用户 2026-12-07 确认：方案 A（父目录 + 名称）、默认名 `dataset_20261207`、YOLO/VOC/COCO/DOTA/MOT 一起改、移除删除。
+
+#### 1.2 实现
+
+- Qt-free 服务 `anylabeling/services/export/destination.py`：`default_dataset_name()`（`dataset_YYYYMMDD`）、`validate_parent()`、`validate_dataset_name()`（Windows 非法字符/保留名/尾随点/长度）、`destination_path()`、`validate_destination_path()`（禁止落在图片目录内或包含图片目录）、`directory_state()`（missing/empty/non_empty/file）、`prepare_destination()`。
+- 壳 `anylabeling/views/labeling/widgets/export_destination_dialog.py`：`ExportDestinationDialog`（父目录 + 名称 + 最终路径预览 + 内联错误；`content_layout` 供格式注入选项；`accept()` 校验后才关闭）；`choose_export_destination()`（目录不存在/为空直接使用；非空仅提供 **合并 / 重命名 / 取消**，不再删除）；`create_export_directory()` 在格式校验通过后才建目录。
+- YOLO/VOC/COCO/DOTA/MOT 的目的地对话框全部替换为该壳；格式选项仍由各导出函数注入，格式写盘逻辑未变。YOLO 的“冲突标签路径”检查失败时不再留下空目录。
+- 设计书新增 §4.2.1 UI 壳与 MVC 约定；`docs/开始.md` T25 记录未迁移的 MASK/PPOCR/VLM 目的地对话框与仍在 `views/labeling/utils/export.py` 的导出控制器。
+
+#### 1.3 涉及文件
+
+- `anylabeling/services/export/{__init__,destination}.py`（新增）
+- `anylabeling/views/labeling/widgets/export_destination_dialog.py`（新增）
+- `anylabeling/views/labeling/utils/export.py`
+- `tests/test_utils/{test_export,test_export_destination}.py`
+- 设计书 v1.71、结构报告、用户手册、四语言 `.ts/.qm`
+
+#### 1.4 影响与限制
+
+- **用户可观察**：导出对话框改为“父目录 + 数据集名称”，默认 `dataset_YYYYMMDD`；空目录/不存在的目录不再弹“已存在”；非空目录只问合并/重命名/取消；删除目录选项消失。
+- **默认输出目录变化**：YOLO 原 `.../yolo_dataset` 改为 `.../dataset_YYYYMMDD`；VOC/COCO/DOTA/MOT 也统一为日期名（不再默认 `Annotations`/`annotations`/`labelTxt`/`mot`）。需要旧名称时在名称框手填。
+- MASK/PPOCR/VLM 仍使用旧对话框；导出控制器尚未拆出视图层（T25）。
+- 合并只覆盖同名文件，不清理旧文件；非空目录取消不会改动任何内容。
+
+### 2. 验证
+
+- 定向：`tests/test_utils` + `tests/test_i18n` **237 passed**（新增目的地服务 8 例、对话框内联校验/空目录不提示/非空合并/取消 5 例；导出测试更新为新默认目录）。
+- 分组全量：`test_utils + test_dataset_db + test_auto_training + test_labeling + test_i18n` **812 passed / 11 failed**，失败集合与 HEAD 基线逐条一致（既有测试债/环境/计时），本批未新增失败。
+- 离屏渲染新对话框（560×423）布局正常；`py_compile` 与 `git diff --check` 通过。
+- 未执行：真实桌面点击完整导出流程、Windows 原生“新建文件夹”交互、MASK/PPOCR/VLM 迁移、打包。
+
 
 ### 1. 数据库模式 YOLO 导出标签为空（hbb/obb/seg/pose）
 
