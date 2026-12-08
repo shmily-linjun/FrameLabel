@@ -1245,14 +1245,25 @@ class LabelingWidget(LabelDialog):
         and the statistics read ``category``, while ``LabelDialog.label_list``
         is a session list seeded from ``.xanylabelingrc``.  Without this sync
         the dialog could show a stale list next to the real categories
-        (fork.67).
+        (fork.67).  When no dataset is open, restore the config labels instead
+        of leaving the previous dataset's categories in the dialog (fork.92).
         """
 
         from .label_categories import refresh_from_repository
 
+        repository = getattr(self, "dataset_repository", None)
+        if repository is None:
+            labels = [
+                str(label).strip()
+                for label in (self._config.get("labels") or ())
+                if str(label).strip()
+            ]
+            return self.label_dialog.set_dataset_labels(
+                labels, dataset_order=False
+            )
         return refresh_from_repository(
             self.label_dialog,
-            getattr(self, "dataset_repository", None),
+            repository,
             logger=logger,
         )
 
@@ -2002,6 +2013,12 @@ class LabelingWidget(LabelDialog):
 
     def show_trash_dialog(self):
         return FileSession(self).show_trash_dialog()
+
+    def move_images_to_trash(self, paths):
+        return FileSession(self).move_images_to_trash(paths)
+
+    def register_dataset(self, directory):
+        return FileSession(self)._register_dataset(directory)
 
     # -- auto labeling handoff -------------------------------------------
     # The merge/finish rules live in ``auto_labeling_handoff.py``; the widget

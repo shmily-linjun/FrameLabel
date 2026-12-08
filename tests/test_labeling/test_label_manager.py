@@ -301,6 +301,19 @@ class TestLabelManagerPanel(unittest.TestCase):
         self.panel.ensure_built()
         self.assertEqual(self.row_labels(), ["dog", "cat"])
 
+    def test_switching_dataset_rebuilds_without_an_invalidate(self):
+        self.host.dataset_repository = FakeCategoryRepository(["first"])
+        self.panel.ensure_built()
+        self.assertEqual(self.row_labels(), ["first"])
+
+        # A different repository object represents another dataset; the
+        # panel must not keep the previous rows just because the file list and
+        # the dirty flag look unchanged (fork.92).
+        self.host.dataset_repository = FakeCategoryRepository(["second"])
+        self.panel.ensure_built()
+
+        self.assertEqual(self.row_labels(), ["second"])
+
     def test_categories_without_objects_are_listed(self):
         repository = FakeCategoryRepository(["cat", "dog"])
         repository.category_counts = lambda: [

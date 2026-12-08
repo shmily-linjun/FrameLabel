@@ -1489,18 +1489,32 @@ class LabelDialog(QtWidgets.QDialog):
         finally:
             self.label_list.blockSignals(False)
 
-    def set_dataset_labels(self, labels):
+    def set_dataset_labels(self, labels, dataset_order=True):
         """Replace the class list with the dataset categories (DB mode).
 
         ``label_list`` is a session list only: it is seeded from the config
         file and grows as objects are created, so a dataset whose categories
         come from the database would otherwise show a stale, unrelated list
         (fork.67 report: 3 categories in the "Classes" tab, 1 in this dialog).
+        ``dataset_order=False`` restores plain config labels for JSON mode:
+        no 1-based ids are painted and the list may follow the Sort Labels
+        setting (fork.92).
         """
 
         from ..label_categories import apply_categories
 
-        return apply_categories(self, labels, sort=False)
+        if not dataset_order:
+            labels = [label for label in labels if str(label).strip()]
+            self.set_category_order([])
+            if not labels:
+                self.label_list.clear()
+                return True
+        return apply_categories(
+            self,
+            labels,
+            sort=not dataset_order,
+            track_order=dataset_order,
+        )
 
     def add_label_history(self, label, update_last_label=True):
         if update_last_label:

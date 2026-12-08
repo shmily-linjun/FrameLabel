@@ -116,6 +116,10 @@ class LabelManagerPanel(QtWidgets.QWidget):
         self._editing_enabled = False
         self._dirty = True
         self._built_for = None
+        #: Dataset identity the cached rows belong to.  The file list alone is
+        #: not enough: two datasets can expose the same relative names, and a
+        #: zero-image dataset has an empty list (fork.92).
+        self._built_dataset = None
         self._status_by_label = {}
         #: Persisted lifecycle status labels (fork.85).
         self._status_text = {
@@ -389,9 +393,22 @@ class LabelManagerPanel(QtWidgets.QWidget):
         self._refresh_timer.stop()
         self._refresh_if_visible()
 
+    def _dataset_key(self):
+        """Identity of the dataset whose categories are cached."""
+
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None:
+            return ("json", str(root or ""))
+        return ("db", id(repository), str(root or ""))
+
     def ensure_built(self):
         files = self._files()
-        if not self._dirty and files == self._built_for:
+        if (
+            not self._dirty
+            and files == self._built_for
+            and self._dataset_key() == self._built_dataset
+        ):
             return
         self.rebuild()
 
@@ -402,6 +419,7 @@ class LabelManagerPanel(QtWidgets.QWidget):
         previous_range = (self.from_input.value(), self.to_input.value())
         previous_label = self._selected_category()
         self._built_for = list(files)
+        self._built_dataset = self._dataset_key()
         self._dirty = False
         rows = self._collect_rows(files)
         self._status_by_label = {

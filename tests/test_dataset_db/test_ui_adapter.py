@@ -2,6 +2,7 @@
 
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
+from anylabeling.services.dataset.registry import RegistryStore
 from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.views.labeling.annotation_editor import AnnotationEditor
 from anylabeling.views.labeling.file_session import FileSession
@@ -188,6 +189,29 @@ def test_open_dataset_for_folder_and_file_rows(dataset_tmp):
         assert meta.tags == ("a",)
         assert meta.import_time > 0
         assert host.opened is None
+    finally:
+        session._close_dataset()
+
+
+def test_opening_a_dataset_registers_it_in_platform_db(dataset_tmp):
+    root = dataset_tmp / "dataset"
+    root.mkdir()
+    database, _, _ = make_db(root)
+    database.close()
+    registry = RegistryStore(str(dataset_tmp / "platform.db"))
+
+    host = FakeHost()
+    host.dataset_registry = lambda: registry
+    session = FileSession(host)
+    repository = session._open_dataset_for_folder(root)
+    try:
+        assert repository is not None
+        entry = registry.get_by_path(
+            str(root / "xanylabeling.db")
+        )
+        assert entry is not None
+        assert entry.state == "active"
+        assert entry.root_path == str(root.resolve())
     finally:
         session._close_dataset()
 

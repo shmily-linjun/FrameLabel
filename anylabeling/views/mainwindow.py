@@ -163,6 +163,13 @@ class MainWindow(FramelessWindow):
             output_dir=output_dir,
         )
         main_layout.addWidget(self.labeling_widget)
+        # Let the file session record every opened/created dataset in the
+        # machine-level registry (platform.db) without importing Qt there.
+        self.labeling_widget.view.dataset_registry = self._dataset_registry
+        if getattr(self.labeling_widget.view, "dataset_root", None):
+            self.labeling_widget.view.register_dataset(
+                self.labeling_widget.view.dataset_root
+            )
         widget = QWidget()
         widget.setLayout(main_layout)
         self.set_content_widget(widget)

@@ -6,7 +6,55 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
-## 4.3.2+fork.91 — 2026-12-07
+## 4.3.2+fork.92 — 2026-12-08
+
+### 1. 文件列表右键：数据库模式“移除列表”改为移动到回收站
+
+#### 1.1 背景与裁决
+
+原 `Remove from List` 只从表格删行，数据库模式下下次重建会重新出现；用户希望该动作进入回收站。裁决：数据库模式改为 **Move to Recycle Bin**（可恢复、不物理删除）；JSON 目录没有回收站，保留“移出列表”。回收站图片在所有导出/统计/训练查询中均被 `is_deleted=1` 过滤，只有回收站的“彻底删除”才物理删除 `.trash`。
+
+#### 1.2 实现
+
+- `FileSession.move_images_to_trash(paths)`：按 `rel_path` 找图片，移动到 `<root>/.trash/<image_id>/<basename>`，再 `repository.delete_image()`；每张图移动/软删失败会回滚文件；批量部分成功会返回错误列表。
+- `FileListController.trash_rows()`：确认框（可恢复）、调用 host 的批量方法、显示失败项；成功后重新加载当前数据集并尽量保持当前图片选中。
+- 右键菜单：数据库模式显示 `Move to Recycle Bin` / `Move %d Files to Recycle Bin`；JSON 模式仍是 `Remove from List`。顶部 `Recycle Bin…` 入口保留。
+
+### 2. 打开/创建数据集立即登记 `platform.db`
+
+#### 2.1 根因
+
+`_open_dataset_for_folder()` / `_ensure_dataset_for_folder()` 只建/开 `xanylabeling.db`，没有写注册表；只有 `DatasetCenterWindow.refresh()` 的 `_register_current_dataset()` 会补登记。因此“打开文件夹后不打开数据集中心”时 `platform.db` 没有记录。
+
+#### 2.2 实现
+
+- `FileSession._register_dataset()`：在打开/创建数据库后调用 `RegistryStore.add_from_folder()`（已存在则跳过），失败只记日志；`MainWindow` 把 `_dataset_registry` provider 注入真实 `LabelingWidget`，测试 host 无 provider，不会污染机器级库。
+- 数据集中心刷新时的兜底登记保留。
+
+### 3. 类别缓存按数据集隔离
+
+- 根因：`LabelManagerPanel.ensure_built()` 只比较 `_dirty` 与文件列表；两个数据集可能有同名文件，零图库列表为空，切换时可能复用上一个库的缓存。关闭数据集时也没有刷新“类别”页/对象编辑。
+- 实现：`_dataset_key()` 绑定 `dataset_repository`/`dataset_root`，`ensure_built()`/`rebuild()` 据此重建；`_close_dataset()` 调 `panel.invalidate()` + `refresh_label_dialog_categories()`。
+- JSON 模式恢复 `.xanylabelingrc` 的 labels，使用 `apply_categories(..., track_order=False)` 清除序号/ID；空类别时清空列表。
+
+### 4. 文档：补全 `platform.db`
+
+设计书 §4.7 把过时的 `datasets.json` 改为 `platform.db`，写明三平台路径、`meta.schema_version`、`operator`/`meta`/`dataset_registry`/`dataset_registry_event` 表、状态与审计、自动登记规则；用户手册新增 §1.6。
+
+#### 4.1 涉及文件
+
+- `anylabeling/views/labeling/file_session.py`、`label_widget.py`、`mainwindow.py`
+- `anylabeling/views/labeling/file_list/controller.py`
+- `anylabeling/views/labeling/widgets/label_manager.py`
+- `anylabeling/views/labeling/label_categories.py`、`widgets/label_dialog.py`
+- `tests/test_dataset_db/test_ui_adapter.py`、`tests/test_labeling/{test_file_table,test_label_manager,test_label_dialog}.py`
+- 设计书 v1.74、结构报告、用户手册；四语言 `.ts/.qm`
+
+#### 4.2 验证
+
+- 新增：打开数据集自动登记 platform.db；批量回收站移动（文件在 `.trash`、DB 软删、`image_summaries()` 仅剩活动图）；切换 repository 无 invalidate 也重建类别；JSON labels 清除 ID/顺序。
+- 定向与全量回归结果见 `CODE_STRUCTURE_REPORT.md` §16；未执行真实桌面右键/回收站恢复点击与打包。
+
 
 ### 1. 对象编辑：类别候选弹窗与 Tab 循环
 

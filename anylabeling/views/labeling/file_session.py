@@ -94,6 +94,29 @@ class FileSession:
     def __init__(self, host):
         self.host = host
 
+    def _register_dataset(self, directory):
+        """Record an opened/created dataset in platform.db (best effort).
+
+        The registry provider is installed by ``MainWindow`` on the real
+        labeling widget; unit-test hosts leave it unset, so tests never write
+        into the machine-level database.  Registration failures must not stop
+        opening the dataset.
+        """
+
+        provider = getattr(self.host, "dataset_registry", None)
+        if provider is None:
+            return
+        try:
+            registry = provider() if callable(provider) else provider
+            root = str(Path(directory).resolve())
+            db_path = str(Path(root) / "xanylabeling.db")
+            if registry.get_by_path(db_path) is None:
+                registry.add_from_folder(
+                    root, display_name=Path(root).name
+                )
+        except Exception:  # noqa: BLE001 - opening must still work
+            logger.exception("failed to register dataset: %s", directory)
+
     def _ensure_dataset_for_folder(self, directory):
         """Create ``xanylabeling.db`` for a JSON-only folder on first open.
 
@@ -172,6 +195,7 @@ class FileSession:
                 )
                 % len(report.errors)
             )
+        self._register_dataset(directory)
         return True
 
     def _open_dataset_for_folder(self, directory):
@@ -202,6 +226,7 @@ class FileSession:
         self.host.dataset_image_id = None
         self.host.output_dir = None
         self._emit_dataset_changed()
+        self._register_dataset(directory)
         # The DB's imported_at is authoritative; a legacy JSON-mode sidecar
         # would only confuse users and is no longer read in DB mode.
         legacy_sidecar = Path(directory) / ".xanylabeling_import_time.json"
@@ -228,6 +253,16 @@ class FileSession:
         self.host.dataset_root = None
         self.host.dataset_image_id = None
         self._emit_dataset_changed()
+        # A widget from the previous dataset must not stay visible in the
+        # "Classes" tab or the object-edit dialog (fork.92).
+        panel = getattr(self.host, "label_manager_widget", None)
+        if panel is not None:
+            panel.invalidate()
+        refresh_categories = getattr(
+            self.host, "refresh_label_dialog_categories", None
+        )
+        if refresh_categories is not None:
+            refresh_categories()
 
     def import_project_dialog(self):
         """Import X-AnyLabeling JSON files into a dataset DB, then open it."""
@@ -314,6 +349,100 @@ class FileSession:
         dialog.exec()
         if getattr(self.host, "dataset_repository", None) is not None:
             self.host.import_image_folder(self.host.dataset_root, load=True)
+
+    def move_images_to_trash(self, paths):
+        """Move several dataset images to ``.trash`` and soft-delete them.
+
+        Returns ``(moved, errors)``.  The file move and the database update are
+        performed per image and rolled back together; a failure on one image
+        does not stop the rest.  This is the batch counterpart of
+        :meth:`_trash_current_image` used by the file-list context menu.
+        """
+
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            return 0, []
+        root_path = Path(root)
+        current = (
+            osp.normcase(osp.abspath(str(self.host.filename)))
+            if getattr(self.host, "filename", None)
+            else None
+        )
+        moved = 0
+        errors = []
+        seen = set()
+        for raw_path in paths:
+            image_path = Path(str(raw_path))
+            key = osp.normcase(osp.abspath(str(image_path)))
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                relative = osp.relpath(
+                    image_path, root_path
+                ).replace(os.sep, "/")
+            except ValueError:
+                errors.append(f"{image_path.name}: outside the dataset")
+                continue
+            image = repository.find_image(relative)
+            if image is None:
+                errors.append(f"{image_path.name}: not in the dataset")
+                continue
+            source = root_path / image["rel_path"]
+            target = (
+                root_path
+                / ".trash"
+                / str(image["id"])
+                / source.name
+            )
+            if not source.is_file():
+                errors.append(f"{source.name}: file is missing")
+                continue
+            if target.exists():
+                errors.append(f"{source.name}: already in the recycle bin")
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.move(str(source), str(target))
+                repository.delete_image(image["id"])
+            except Exception as exc:  # noqa: BLE001 - roll back this image
+                if target.exists() and not source.exists():
+                    shutil.move(str(target), str(source))
+                errors.append(f"{source.name}: {exc}")
+                continue
+            moved += 1
+
+        if moved:
+            self.host.dataset_image_id = None
+            self._load_database_folder(
+                root,
+                repository,
+                load=False,
+                select_first=False,
+            )
+            if self.host.file_list_widget.count() > 0:
+                target_row = 0
+                if current is not None:
+                    for row in range(self.host.file_list_widget.count()):
+                        candidate = self.host._file_path_at(row)
+                        if candidate and osp.normcase(
+                            osp.abspath(candidate)
+                        ) == current:
+                            target_row = row
+                            break
+                self.host.filename = None
+                self.host.file_list_widget.setCurrentRow(target_row)
+                selected = self.host._file_path_at(target_row)
+                if selected:
+                    self.host.load_file(selected)
+            else:
+                self.host.reset_state()
+            self.host.status(
+                self.host.tr("Moved %d image(s) to the recycle bin.")
+                % moved
+            )
+        return moved, errors
 
     def _trash_current_image(self):
         repository = getattr(self.host, "dataset_repository", None)

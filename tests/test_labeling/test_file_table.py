@@ -777,6 +777,44 @@ def test_batch_split_applies_to_all_selected_rows(window, tmp_path):
         assert table.item(row, FILE_COL_SPLIT).text() == "Train"
 
 
+def test_batch_trash_moves_files_to_the_recycle_bin(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    widget = window.labeling_widget.view
+    images, _first, second, third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    widget.dirty = False
+    app.processEvents()
+    table = widget.file_list_widget
+    repository = widget.dataset_repository
+    second_id = repository.find_image("second.png")["id"]
+    third_id = repository.find_image("third.png")["id"]
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "question",
+        lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes,
+    )
+
+    rows = [
+        widget.fn_to_index[str(second)],
+        widget.fn_to_index[str(third)],
+    ]
+    widget.files.trash_rows(rows)
+    app.processEvents()
+
+    assert table.rowCount() == 1
+    assert not second.exists()
+    assert not third.exists()
+    assert (images / ".trash" / str(second_id) / "second.png").is_file()
+    assert (images / ".trash" / str(third_id) / "third.png").is_file()
+    assert repository.get_image(second_id) is None
+    assert repository.get_image(third_id) is None
+    assert [
+        row["rel_path"] for row in repository.image_summaries()
+    ] == ["first.png"]
+
+
 def test_batch_remove_keeps_files_and_reindexes(window, tmp_path, monkeypatch):
     app = QtWidgets.QApplication.instance()
     widget = window.labeling_widget.view

@@ -64,13 +64,15 @@ def _add_item(dialog, name, status):
     dialog.label_list.addItem(name)
 
 
-def apply_categories(dialog, rows, *, sort=True):
+def apply_categories(dialog, rows, *, sort=True, track_order=True):
     """Replace ``dialog.label_list`` with ``rows``; ``True`` when changed.
 
     ``rows`` is a list of category rows (``name``/``status``) or plain names.
     ``sort=False`` keeps the given order (the dataset ``sort_index`` order):
     the "Classes" tab is the authoritative order and the object-edit list must
     not be re-sorted by name in database mode (fork.87).
+    ``track_order=False`` applies plain labels for JSON mode: no 1-based
+    category ids are assigned and the dataset-order flag stays false (fork.92).
     ``dialog`` only needs ``label_list`` (a ``QListWidget``), ``edit`` (the
     class text box), ``_sort_labels`` and ``sort_labels()`` — exactly what
     ``LabelDialog`` provides.  ``add_category_item(name, status)`` is used when
@@ -80,16 +82,18 @@ def apply_categories(dialog, rows, *, sort=True):
     wanted = _normalize(rows)
     order = [name for name, _status in wanted]
     if not wanted:
-        clear_order = getattr(dialog, "set_category_order", None)
-        if clear_order is not None:
-            clear_order([])
+        if track_order:
+            clear_order = getattr(dialog, "set_category_order", None)
+            if clear_order is not None:
+                clear_order([])
         return False
     if _existing(dialog) == wanted:
         # The items already match, but the dataset order may still have
         # changed (for example a reorder whose name-sorted list is identical).
-        set_order = getattr(dialog, "set_category_order", None)
-        if set_order is not None:
-            set_order(order)
+        if track_order:
+            set_order = getattr(dialog, "set_category_order", None)
+            if set_order is not None:
+                set_order(order)
         return False
     label_list = dialog.label_list
     edit = getattr(dialog, "edit", None)
@@ -111,9 +115,10 @@ def apply_categories(dialog, rows, *, sort=True):
                 break
     # fork.86: 1-based numbers typed in the object-edit dialog point at this
     # order (the "Classes" tab order), not at the name-sorted list order.
-    set_order = getattr(dialog, "set_category_order", None)
-    if set_order is not None:
-        set_order(order)
+    if track_order:
+        set_order = getattr(dialog, "set_category_order", None)
+        if set_order is not None:
+            set_order(order)
     return True
 
 
@@ -139,4 +144,10 @@ def refresh_from_repository(dialog, repository, logger=None):
             )
         return False
     # Database mode: keep category.sort_index order, never the name sort.
+    if not rows:
+        dialog.label_list.clear()
+        clear_order = getattr(dialog, "set_category_order", None)
+        if clear_order is not None:
+            clear_order([])
+        return True
     return apply_categories(dialog, rows, sort=False)

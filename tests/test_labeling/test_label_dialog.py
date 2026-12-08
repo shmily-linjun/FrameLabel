@@ -179,6 +179,28 @@ class LabelDialogTest(unittest.TestCase):
         )
         self.assertTrue(self.dialog._dataset_order)
 
+    def test_plain_labels_clear_the_dataset_order_and_ids(self):
+        self.dialog.set_dataset_labels(["db_category"])
+
+        self.dialog.set_dataset_labels(["cfg_b", "cfg_a"], dataset_order=False)
+
+        self.assertEqual(
+            [
+                self.dialog.label_list.item(row).text()
+                for row in range(self.dialog.label_list.count())
+            ],
+            ["cfg_a", "cfg_b"],
+        )
+        self.assertFalse(self.dialog._dataset_order)
+        self.assertEqual(self.dialog._category_order, [])
+        self.assertEqual(
+            [
+                self.dialog.label_list.item(row).data(LABEL_ID_ROLE)
+                for row in range(self.dialog.label_list.count())
+            ],
+            [None, None],
+        )
+
     def test_new_history_label_appends_instead_of_resorting(self):
         apply_categories(
             self.dialog,

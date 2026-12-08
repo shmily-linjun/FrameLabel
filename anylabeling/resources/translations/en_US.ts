@@ -4213,7 +4213,7 @@ Merge with existing files? Files with the same names will be overwritten.</trans
         <translation>Inference</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="717" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="718" />
         <location filename="..\..\views\labeling\file_list\controller.py" line="663" />
         <location filename="..\..\views\labeling\file_list\controller.py" line="131" />
         <source>Split</source>
@@ -4246,555 +4246,595 @@ Merge with existing files? Files with the same names will be overwritten.</trans
         <translation>Editor: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="680" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="681" />
         <source>Import Files</source>
         <translation>Import Files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="684" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="685" />
         <source>Import Folder</source>
         <translation>Import Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="689" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="690" />
         <source>Recycle Bin…</source>
         <translation>Recycle Bin…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="706" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="707" />
         <source>Copy File Names</source>
         <translation>Copy File Names</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="708" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="709" />
         <source>Copy File Name</source>
         <translation>Copy File Name</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="712" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="713" />
         <source>Copy File Paths</source>
         <translation>Copy File Paths</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="714" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="715" />
         <source>Copy File Path</source>
         <translation>Copy File Path</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="736" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="737" />
         <source>Set Tags…</source>
         <translation>Set Tags…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="740" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="741" />
         <source>Move to Folder…</source>
         <translation>Move to Folder…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="744" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="745" />
         <source>Hide Thumbnails</source>
         <translation>Hide Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="746" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="747" />
         <source>Show Thumbnails</source>
         <translation>Show Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="749" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="751" />
+        <source>Move %d Files to Recycle Bin</source>
+        <translation>Move %d Files to Recycle Bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1011" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="753" />
+        <source>Move to Recycle Bin</source>
+        <translation>Move to Recycle Bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="757" />
         <source>Remove %d Files from List</source>
         <translation>Remove %d Files from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="751" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="759" />
         <source>Remove from List</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="846" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="858" />
         <source>Failed to update split for %s</source>
         <translation>Failed to update split for %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="852" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="864" />
         <source>Split of %s set to %s</source>
         <translation>Split of %s set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="860" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="872" />
         <source>Split of %d files set to %s</source>
         <translation>Split of %d files set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="905" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="917" />
         <source>Batch Set Image Tags</source>
         <translation>Batch Set Image Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="906" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="918" />
         <source>Delete all image tags from %d files?</source>
         <translation>Delete all image tags from %d files?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="949" />
         <source>Failed to update tags for %d files</source>
         <translation>Failed to update tags for %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="942" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="954" />
         <source>Tags updated for %d files</source>
         <translation>Tags updated for %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="947" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="959" />
         <source>Tags unchanged for %d files</source>
         <translation>Tags unchanged for %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="985" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
+        <source>Move "%s" to the Recycle Bin?
+The image and its annotation are moved to the dataset recycle bin and can be restored.</source>
+        <translation>Move "%s" to the Recycle Bin?
+The image and its annotation are moved to the dataset recycle bin and can be restored.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1004" />
+        <source>Move %d files to the Recycle Bin?
+The images and their annotations are moved to the dataset recycle bin and can be restored.</source>
+        <translation>Move %d files to the Recycle Bin?
+The images and their annotations are moved to the dataset recycle bin and can be restored.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1025" />
+        <source>Recycle Bin</source>
+        <translation>Recycle Bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1029" />
+        <source>No images were moved to the recycle bin.</source>
+        <translation>No images were moved to the recycle bin.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1046" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="991" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1052" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1059" />
         <source>Remove File</source>
         <translation>Remove File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1126" />
         <source>Move to Folder</source>
         <translation>Move to Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1093" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1154" />
         <source>Move out of Dataset</source>
         <translation>Move out of Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1094" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1155" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d file(s) will leave the dataset and be removed from the current list. Continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1130" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1191" />
         <source>Failed to move: %s</source>
         <translation>Failed to move: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1133" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1194" />
         <source>Moved %d files</source>
         <translation>Moved %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1135" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1196" />
         <source>(%d moved out of the dataset)</source>
         <translation>(%d moved out of the dataset)</translation>
     </message>
 </context><context>
     <name>FileSession</name>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="129" />
+        <location filename="..\..\views\labeling\file_session.py" line="152" />
         <source>Dataset creation cancelled.</source>
         <translation>Dataset creation cancelled.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="140" />
+        <location filename="..\..\views\labeling\file_session.py" line="163" />
         <source>Creating dataset database…</source>
         <translation>Creating dataset database…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="148" />
+        <location filename="..\..\views\labeling\file_session.py" line="171" />
         <source>Dataset database</source>
         <translation>Dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="149" />
+        <location filename="..\..\views\labeling\file_session.py" line="172" />
         <source>Could not create a dataset database in &lt;b&gt;%s&lt;/b&gt;:&lt;br/&gt;%s</source>
         <translation>Could not create a dataset database in &lt;b&gt;%s&lt;/b&gt;:&lt;br/&gt;%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="158" />
+        <location filename="..\..\views\labeling\file_session.py" line="181" />
         <source>Dataset database created: %s (duplicates skipped: %d, merged: %d)</source>
         <translation>Dataset database created: %s (duplicates skipped: %d, merged: %d)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="170" />
+        <location filename="..\..\views\labeling\file_session.py" line="193" />
         <source>Dataset database created with %d file errors; see logs.</source>
         <translation>Dataset database created with %d file errors; see logs.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="194" />
+        <location filename="..\..\views\labeling\file_session.py" line="218" />
         <source>Error opening dataset</source>
         <translation>Error opening dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="577" />
-        <location filename="..\..\views\labeling\file_session.py" line="195" />
+        <location filename="..\..\views\labeling\file_session.py" line="706" />
+        <location filename="..\..\views\labeling\file_session.py" line="219" />
         <source>&lt;b&gt;%s&lt;/b&gt;&lt;br/&gt;%s</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;&lt;br/&gt;%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="237" />
+        <location filename="..\..\views\labeling\file_session.py" line="272" />
         <source>Import Project (X-AnyLabeling)</source>
         <translation>Import Project (X-AnyLabeling)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="300" />
-        <location filename="..\..\views\labeling\file_session.py" line="246" />
+        <location filename="..\..\views\labeling\file_session.py" line="335" />
+        <location filename="..\..\views\labeling\file_session.py" line="281" />
         <source>Import Project</source>
         <translation>Import Project</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="248" />
+        <location filename="..\..\views\labeling\file_session.py" line="283" />
         <source>A dataset database already exists in this directory.</source>
         <translation>A dataset database already exists in this directory.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="253" />
+        <location filename="..\..\views\labeling\file_session.py" line="288" />
         <source>Skip existing images or replace their annotations?</source>
         <translation>Skip existing images or replace their annotations?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="258" />
+        <location filename="..\..\views\labeling\file_session.py" line="293" />
         <source>Skip Existing</source>
         <translation>Skip Existing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="262" />
+        <location filename="..\..\views\labeling\file_session.py" line="297" />
         <source>Replace Existing</source>
         <translation>Replace Existing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="266" />
+        <location filename="..\..\views\labeling\file_session.py" line="301" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="281" />
+        <location filename="..\..\views\labeling\file_session.py" line="316" />
         <source>Import failed</source>
         <translation>Import failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="352" />
-        <location filename="..\..\views\labeling\file_session.py" line="281" />
+        <location filename="..\..\views\labeling\file_session.py" line="481" />
+        <location filename="..\..\views\labeling\file_session.py" line="316" />
         <source>&lt;b&gt;%s&lt;/b&gt;</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="285" />
+        <location filename="..\..\views\labeling\file_session.py" line="320" />
         <source>Images: %d</source>
         <translation>Images: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="286" />
+        <location filename="..\..\views\labeling\file_session.py" line="321" />
         <source>Labeled: %d</source>
         <translation>Labeled: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="287" />
+        <location filename="..\..\views\labeling\file_session.py" line="322" />
         <source>Objects: %d</source>
         <translation>Objects: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="288" />
+        <location filename="..\..\views\labeling\file_session.py" line="323" />
         <source>Skipped: %d</source>
         <translation>Skipped: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="289" />
+        <location filename="..\..\views\labeling\file_session.py" line="324" />
         <source>Errors: %d</source>
         <translation>Errors: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="293" />
+        <location filename="..\..\views\labeling\file_session.py" line="328" />
         <source>Backup: %s</source>
         <translation>Backup: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="308" />
+        <location filename="..\..\views\labeling\file_session.py" line="343" />
         <source>Recycle bin is available in dataset mode only.</source>
         <translation>Recycle bin is available in dataset mode only.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="322" />
+        <location filename="..\..\views\labeling\file_session.py" line="442" />
+        <source>Moved %d image(s) to the recycle bin.</source>
+        <translation>Moved %d image(s) to the recycle bin.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="451" />
         <source>No dataset image is open.</source>
         <translation>No dataset image is open.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="351" />
-        <location filename="..\..\views\labeling\file_session.py" line="339" />
-        <location filename="..\..\views\labeling\file_session.py" line="333" />
+        <location filename="..\..\views\labeling\file_session.py" line="480" />
+        <location filename="..\..\views\labeling\file_session.py" line="468" />
+        <location filename="..\..\views\labeling\file_session.py" line="462" />
         <source>Error deleting image</source>
         <translation>Error deleting image</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="334" />
+        <location filename="..\..\views\labeling\file_session.py" line="463" />
         <source>&lt;b&gt;%s&lt;/b&gt; does not exist.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; does not exist.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="340" />
+        <location filename="..\..\views\labeling\file_session.py" line="469" />
         <source>&lt;b&gt;%s&lt;/b&gt; already exists.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; already exists.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="359" />
+        <location filename="..\..\views\labeling\file_session.py" line="488" />
         <source>Image moved to the recycle bin.</source>
         <translation>Image moved to the recycle bin.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="529" />
+        <location filename="..\..\views\labeling\file_session.py" line="658" />
         <source>Dataset database: %s</source>
         <translation>Dataset database: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="760" />
-        <location filename="..\..\views\labeling\file_session.py" line="682" />
-        <location filename="..\..\views\labeling\file_session.py" line="650" />
-        <location filename="..\..\views\labeling\file_session.py" line="576" />
-        <location filename="..\..\views\labeling\file_session.py" line="567" />
-        <location filename="..\..\views\labeling\file_session.py" line="559" />
-        <location filename="..\..\views\labeling\file_session.py" line="552" />
+        <location filename="..\..\views\labeling\file_session.py" line="889" />
+        <location filename="..\..\views\labeling\file_session.py" line="811" />
+        <location filename="..\..\views\labeling\file_session.py" line="779" />
+        <location filename="..\..\views\labeling\file_session.py" line="705" />
+        <location filename="..\..\views\labeling\file_session.py" line="696" />
+        <location filename="..\..\views\labeling\file_session.py" line="688" />
+        <location filename="..\..\views\labeling\file_session.py" line="681" />
         <source>Error opening file</source>
         <translation>Error opening file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="553" />
+        <location filename="..\..\views\labeling\file_session.py" line="682" />
         <source>&lt;b&gt;%s&lt;/b&gt; is outside the dataset root.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; is outside the dataset root.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="560" />
+        <location filename="..\..\views\labeling\file_session.py" line="689" />
         <source>Image is not registered in the dataset: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>Image is not registered in the dataset: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="568" />
+        <location filename="..\..\views\labeling\file_session.py" line="697" />
         <source>Failed opening image file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>Failed opening image file: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="651" />
+        <location filename="..\..\views\labeling\file_session.py" line="780" />
         <source>No such file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>No such file: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="683" />
+        <location filename="..\..\views\labeling\file_session.py" line="812" />
         <source>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</source>
         <translation>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="766" />
-        <location filename="..\..\views\labeling\file_session.py" line="689" />
+        <location filename="..\..\views\labeling\file_session.py" line="895" />
+        <location filename="..\..\views\labeling\file_session.py" line="818" />
         <source>Error reading %s</source>
         <translation>Error reading %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="715" />
+        <location filename="..\..\views\labeling\file_session.py" line="844" />
         <source>File Not Found</source>
         <translation>File Not Found</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="718" />
+        <location filename="..\..\views\labeling\file_session.py" line="847" />
         <source>&lt;b&gt;%s&lt;/b&gt; is missing.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; is missing.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="722" />
+        <location filename="..\..\views\labeling\file_session.py" line="851" />
         <source>Remove it from the file list, or skip it for now?</source>
         <translation>Remove it from the file list, or skip it for now?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="727" />
+        <location filename="..\..\views\labeling\file_session.py" line="856" />
         <source>Remove from List</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="731" />
+        <location filename="..\..\views\labeling\file_session.py" line="860" />
         <source>Skip</source>
         <translation>Skip</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="745" />
+        <location filename="..\..\views\labeling\file_session.py" line="874" />
         <source>Image Description</source>
         <translation>Image Description</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="761" />
+        <location filename="..\..\views\labeling\file_session.py" line="890" />
         <source>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</source>
         <translation>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="999" />
+        <location filename="..\..\views\labeling\file_session.py" line="1128" />
         <source>Image &amp; Label files (%s)</source>
         <translation>Image &amp; Label files (%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1004" />
+        <location filename="..\..\views\labeling\file_session.py" line="1133" />
         <source>%s - Choose Image or Label file</source>
         <translation>%s - Choose Image or Label file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1015" />
+        <location filename="..\..\views\labeling\file_session.py" line="1144" />
         <source>Changing the output directory is not available in dataset mode.</source>
         <translation>Changing the output directory is not available in dataset mode.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1028" />
+        <location filename="..\..\views\labeling\file_session.py" line="1157" />
         <source>%s - Save/Load Annotations in Directory</source>
         <translation>%s - Save/Load Annotations in Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1041" />
+        <location filename="..\..\views\labeling\file_session.py" line="1170" />
         <source>%s . Annotations will be saved/loaded in %s</source>
         <translation>%s . Annotations will be saved/loaded in %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1071" />
+        <location filename="..\..\views\labeling\file_session.py" line="1200" />
         <source>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</source>
         <translation>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1082" />
+        <location filename="..\..\views\labeling\file_session.py" line="1211" />
         <source>Save As is not available in dataset mode yet.</source>
         <translation>Save As is not available in dataset mode yet.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1087" />
+        <location filename="..\..\views\labeling\file_session.py" line="1216" />
         <source>Label files (*%s)</source>
         <translation>Label files (*%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1099" />
+        <location filename="..\..\views\labeling\file_session.py" line="1228" />
         <source>Choose File</source>
         <translation>Choose File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1131" />
+        <location filename="..\..\views\labeling\file_session.py" line="1260" />
         <source>Dataset closed</source>
         <translation>Dataset closed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1250" />
-        <location filename="..\..\views\labeling\file_session.py" line="1236" />
-        <location filename="..\..\views\labeling\file_session.py" line="1219" />
-        <location filename="..\..\views\labeling\file_session.py" line="1193" />
-        <location filename="..\..\views\labeling\file_session.py" line="1179" />
-        <location filename="..\..\views\labeling\file_session.py" line="1165" />
+        <location filename="..\..\views\labeling\file_session.py" line="1379" />
+        <location filename="..\..\views\labeling\file_session.py" line="1365" />
+        <location filename="..\..\views\labeling\file_session.py" line="1348" />
+        <location filename="..\..\views\labeling\file_session.py" line="1322" />
+        <location filename="..\..\views\labeling\file_session.py" line="1308" />
+        <location filename="..\..\views\labeling\file_session.py" line="1294" />
         <source>Attention</source>
         <translation>Attention</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1220" />
-        <location filename="..\..\views\labeling\file_session.py" line="1166" />
+        <location filename="..\..\views\labeling\file_session.py" line="1349" />
+        <location filename="..\..\views\labeling\file_session.py" line="1295" />
         <source>Move this image and its annotation to the recycle bin?</source>
         <translation>Move this image and its annotation to the recycle bin?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1180" />
+        <location filename="..\..\views\labeling\file_session.py" line="1309" />
         <source>Please disable 'Keep Previous Annotation' before deleting the label file.</source>
         <translation>Please disable 'Keep Previous Annotation' before deleting the label file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1187" />
+        <location filename="..\..\views\labeling\file_session.py" line="1316" />
         <source>You are about to permanently delete this label file, proceed anyway?</source>
         <translation>You are about to permanently delete this label file, proceed anyway?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1237" />
+        <location filename="..\..\views\labeling\file_session.py" line="1366" />
         <source>Please disable 'Keep Previous Annotation' before deleting the image file.</source>
         <translation>Please disable 'Keep Previous Annotation' before deleting the image file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1244" />
+        <location filename="..\..\views\labeling\file_session.py" line="1373" />
         <source>You are about to permanently delete this image file, proceed anyway?</source>
         <translation>You are about to permanently delete this image file, proceed anyway?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1322" />
+        <location filename="..\..\views\labeling\file_session.py" line="1451" />
         <source>Save annotations?</source>
         <translation>Save annotations?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1358" />
+        <location filename="..\..\views\labeling\file_session.py" line="1487" />
         <source>%s - Import Files</source>
         <translation>%s - Import Files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1360" />
+        <location filename="..\..\views\labeling\file_session.py" line="1489" />
         <source>Image files (%s)</source>
         <translation>Image files (%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1381" />
+        <location filename="..\..\views\labeling\file_session.py" line="1510" />
         <source>%s - Open Directory</source>
         <translation>%s - Open Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1499" />
-        <location filename="..\..\views\labeling\file_session.py" line="1457" />
-        <location filename="..\..\views\labeling\file_session.py" line="1436" />
-        <location filename="..\..\views\labeling\file_session.py" line="1423" />
-        <location filename="..\..\views\labeling\file_session.py" line="1414" />
+        <location filename="..\..\views\labeling\file_session.py" line="1628" />
+        <location filename="..\..\views\labeling\file_session.py" line="1586" />
+        <location filename="..\..\views\labeling\file_session.py" line="1565" />
+        <location filename="..\..\views\labeling\file_session.py" line="1552" />
+        <location filename="..\..\views\labeling\file_session.py" line="1543" />
         <source>Open YOLO Dataset…</source>
         <translation>Open YOLO Dataset…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1416" />
+        <location filename="..\..\views\labeling\file_session.py" line="1545" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML Files (*.yaml *.yml);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1434" />
+        <location filename="..\..\views\labeling\file_session.py" line="1563" />
         <source>Importing the YOLO dataset…</source>
         <translation>Importing the YOLO dataset…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1458" />
+        <location filename="..\..\views\labeling\file_session.py" line="1587" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation>Failed to import the YOLO dataset: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1467" />
+        <location filename="..\..\views\labeling\file_session.py" line="1596" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1480" />
+        <location filename="..\..\views\labeling\file_session.py" line="1609" />
         <source>%d files could not be imported; see the log.</source>
         <translation>%d files could not be imported; see the log.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1493" />
+        <location filename="..\..\views\labeling\file_session.py" line="1622" />
         <source>Detect</source>
         <translation>Detect</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1494" />
+        <location filename="..\..\views\labeling\file_session.py" line="1623" />
         <source>Segment</source>
         <translation>Segment</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1495" />
+        <location filename="..\..\views\labeling\file_session.py" line="1624" />
         <source>OBB</source>
         <translation>OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1500" />
+        <location filename="..\..\views\labeling\file_session.py" line="1629" />
         <source>Task type:</source>
         <translation>Task type:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1545" />
+        <location filename="..\..\views\labeling\file_session.py" line="1674" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</translation>
     </message>
@@ -5077,62 +5117,62 @@ The image files and their annotation files will NOT be deleted.</translation>
         <translation>Disabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1258" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1261" />
         <source>%d/%d %s (Tab next, Shift+Tab previous)</source>
         <translation>%d/%d %s (Tab next, Shift+Tab previous)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1293" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1296" />
         <source>No category with that number</source>
         <translation>No category with that number</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1308" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1311" />
         <source>%d → %s (press Enter to use)</source>
         <translation>%d → %s (press Enter to use)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1315" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1318" />
         <source>%d → %s (not available)</source>
         <translation>%d → %s (not available)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1384" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1387" />
         <source>Reserved category: visible, but not available for annotation</source>
         <translation>Reserved category: visible, but not available for annotation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1389" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1392" />
         <source>Disabled category: not available for annotation</source>
         <translation>Disabled category: not available for annotation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1409" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1412" />
         <source>Duplicate Entry</source>
         <translation>Duplicate Entry</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1410" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1413" />
         <source>This linking pair already exists.</source>
         <translation>This linking pair already exists.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1426" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1429" />
         <source>Invalid Input</source>
         <translation>Invalid Input</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1427" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1430" />
         <source>Please enter a valid list of linking pairs like [1,2].</source>
         <translation>Please enter a valid list of linking pairs like [1,2].</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1589" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1606" />
         <source>Category Not Available</source>
         <translation>Category Not Available</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1590" />
+        <location filename="..\..\views\labeling\widgets\label_dialog.py" line="1607" />
         <source>The category "%s" is not enabled. Choose an enabled category.</source>
         <translation>The category "%s" is not enabled. Choose an enabled category.</translation>
     </message>
@@ -5482,52 +5522,52 @@ Continue?</translation>
         <translation>Copy Successful</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1375" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1386" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | Total: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1379" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1390" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1383" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1394" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | C: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1395" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1406" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1539" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1550" />
         <source>Login to edit annotations</source>
         <translation>Login to edit annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1872" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1883" />
         <source>Please open an image first</source>
         <translation>Please open an image first</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1877" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1888" />
         <source>Select Compare Image Directory</source>
         <translation>Select Compare Image Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1886" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1897" />
         <source>Invalid compare directory</source>
         <translation>Invalid compare directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1897" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1908" />
         <source>Close Compare View</source>
         <translation>Close Compare View</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1898" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1909" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>Are you sure you want to close the compare view?</translation>
     </message>
@@ -7354,501 +7394,540 @@ Results have been saved to:
         <translation>Editor: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="680" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="681" />
         <source>Import Files</source>
         <translation>Import Files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="684" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="685" />
         <source>Import Folder</source>
         <translation>Import Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="706" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="707" />
         <source>Copy File Names</source>
         <translation>Copy File Names</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="708" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="709" />
         <source>Copy File Name</source>
         <translation>Copy File Name</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="712" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="713" />
         <source>Copy File Paths</source>
         <translation>Copy File Paths</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="714" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="715" />
         <source>Copy File Path</source>
         <translation>Copy File Path</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="736" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="737" />
         <source>Set Tags…</source>
         <translation>Set Tags…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="740" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="741" />
         <source>Move to Folder…</source>
         <translation>Move to Folder…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="744" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="745" />
         <source>Hide Thumbnails</source>
         <translation>Hide Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="746" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="747" />
         <source>Show Thumbnails</source>
         <translation>Show Thumbnails</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="749" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="751" />
+        <source>Move %d Files to Recycle Bin</source>
+        <translation>Move %d Files to Recycle Bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="753" />
+        <source>Move to Recycle Bin</source>
+        <translation>Move to Recycle Bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="757" />
         <source>Remove %d Files from List</source>
         <translation>Remove %d Files from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="751" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="759" />
         <source>Remove from List</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="846" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="858" />
         <source>Failed to update split for %s</source>
         <translation>Failed to update split for %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="852" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="864" />
         <source>Split of %s set to %s</source>
         <translation>Split of %s set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="860" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="872" />
         <source>Split of %d files set to %s</source>
         <translation>Split of %d files set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="905" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="917" />
         <source>Batch Set Image Tags</source>
         <translation>Batch Set Image Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="906" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="918" />
         <source>Delete all image tags from %d files?</source>
         <translation>Delete all image tags from %d files?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="949" />
         <source>Failed to update tags for %d files</source>
         <translation>Failed to update tags for %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="942" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="954" />
         <source>Tags updated for %d files</source>
         <translation>Tags updated for %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="947" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="959" />
         <source>Tags unchanged for %d files</source>
         <translation>Tags unchanged for %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="985" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
+        <source>Move "%s" to the Recycle Bin?
+The image and its annotation are moved to the dataset recycle bin and can be restored.</source>
+        <translation>Move "%s" to the Recycle Bin?
+The image and its annotation are moved to the dataset recycle bin and can be restored.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1004" />
+        <source>Move %d files to the Recycle Bin?
+The images and their annotations are moved to the dataset recycle bin and can be restored.</source>
+        <translation>Move %d files to the Recycle Bin?
+The images and their annotations are moved to the dataset recycle bin and can be restored.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1025" />
+        <source>Recycle Bin</source>
+        <translation>Recycle Bin</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1029" />
+        <source>No images were moved to the recycle bin.</source>
+        <translation>No images were moved to the recycle bin.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1046" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="991" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1052" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1059" />
         <source>Remove File</source>
         <translation>Remove File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1126" />
         <source>Move to Folder</source>
         <translation>Move to Folder</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1093" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1154" />
         <source>Move out of Dataset</source>
         <translation>Move out of Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1094" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1155" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d file(s) will leave the dataset and be removed from the current list. Continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1130" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1191" />
         <source>Failed to move: %s</source>
         <translation>Failed to move: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1133" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1194" />
         <source>Moved %d files</source>
         <translation>Moved %d files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1135" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1196" />
         <source>(%d moved out of the dataset)</source>
         <translation>(%d moved out of the dataset)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="129" />
+        <location filename="..\..\views\labeling\file_session.py" line="152" />
         <source>Dataset creation cancelled.</source>
         <translation>Dataset creation cancelled.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="140" />
+        <location filename="..\..\views\labeling\file_session.py" line="163" />
         <source>Creating dataset database…</source>
         <translation>Creating dataset database…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="148" />
+        <location filename="..\..\views\labeling\file_session.py" line="171" />
         <source>Dataset database</source>
         <translation>Dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="149" />
+        <location filename="..\..\views\labeling\file_session.py" line="172" />
         <source>Could not create a dataset database in &lt;b&gt;%s&lt;/b&gt;:&lt;br/&gt;%s</source>
         <translation>Could not create a dataset database in &lt;b&gt;%s&lt;/b&gt;:&lt;br/&gt;%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="158" />
+        <location filename="..\..\views\labeling\file_session.py" line="181" />
         <source>Dataset database created: %s (duplicates skipped: %d, merged: %d)</source>
         <translation>Dataset database created: %s (duplicates skipped: %d, merged: %d)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="170" />
+        <location filename="..\..\views\labeling\file_session.py" line="193" />
         <source>Dataset database created with %d file errors; see logs.</source>
         <translation>Dataset database created with %d file errors; see logs.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="194" />
+        <location filename="..\..\views\labeling\file_session.py" line="218" />
         <source>Error opening dataset</source>
         <translation>Error opening dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="195" />
+        <location filename="..\..\views\labeling\file_session.py" line="219" />
         <source>&lt;b&gt;%s&lt;/b&gt;&lt;br/&gt;%s</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;&lt;br/&gt;%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="237" />
+        <location filename="..\..\views\labeling\file_session.py" line="272" />
         <source>Import Project (X-AnyLabeling)</source>
         <translation>Import Project (X-AnyLabeling)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="246" />
+        <location filename="..\..\views\labeling\file_session.py" line="281" />
         <source>Import Project</source>
         <translation>Import Project</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="248" />
+        <location filename="..\..\views\labeling\file_session.py" line="283" />
         <source>A dataset database already exists in this directory.</source>
         <translation>A dataset database already exists in this directory.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="253" />
+        <location filename="..\..\views\labeling\file_session.py" line="288" />
         <source>Skip existing images or replace their annotations?</source>
         <translation>Skip existing images or replace their annotations?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="258" />
+        <location filename="..\..\views\labeling\file_session.py" line="293" />
         <source>Skip Existing</source>
         <translation>Skip Existing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="262" />
+        <location filename="..\..\views\labeling\file_session.py" line="297" />
         <source>Replace Existing</source>
         <translation>Replace Existing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="281" />
+        <location filename="..\..\views\labeling\file_session.py" line="316" />
         <source>Import failed</source>
         <translation>Import failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="285" />
+        <location filename="..\..\views\labeling\file_session.py" line="320" />
         <source>Images: %d</source>
         <translation>Images: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="286" />
+        <location filename="..\..\views\labeling\file_session.py" line="321" />
         <source>Labeled: %d</source>
         <translation>Labeled: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="287" />
+        <location filename="..\..\views\labeling\file_session.py" line="322" />
         <source>Objects: %d</source>
         <translation>Objects: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="288" />
+        <location filename="..\..\views\labeling\file_session.py" line="323" />
         <source>Skipped: %d</source>
         <translation>Skipped: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="289" />
+        <location filename="..\..\views\labeling\file_session.py" line="324" />
         <source>Errors: %d</source>
         <translation>Errors: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="293" />
+        <location filename="..\..\views\labeling\file_session.py" line="328" />
         <source>Backup: %s</source>
         <translation>Backup: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="308" />
+        <location filename="..\..\views\labeling\file_session.py" line="343" />
         <source>Recycle bin is available in dataset mode only.</source>
         <translation>Recycle bin is available in dataset mode only.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="322" />
+        <location filename="..\..\views\labeling\file_session.py" line="442" />
+        <source>Moved %d image(s) to the recycle bin.</source>
+        <translation>Moved %d image(s) to the recycle bin.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="451" />
         <source>No dataset image is open.</source>
         <translation>No dataset image is open.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="333" />
+        <location filename="..\..\views\labeling\file_session.py" line="462" />
         <source>Error deleting image</source>
         <translation>Error deleting image</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="334" />
+        <location filename="..\..\views\labeling\file_session.py" line="463" />
         <source>&lt;b&gt;%s&lt;/b&gt; does not exist.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; does not exist.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="340" />
+        <location filename="..\..\views\labeling\file_session.py" line="469" />
         <source>&lt;b&gt;%s&lt;/b&gt; already exists.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; already exists.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="359" />
+        <location filename="..\..\views\labeling\file_session.py" line="488" />
         <source>Image moved to the recycle bin.</source>
         <translation>Image moved to the recycle bin.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="529" />
+        <location filename="..\..\views\labeling\file_session.py" line="658" />
         <source>Dataset database: %s</source>
         <translation>Dataset database: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="552" />
+        <location filename="..\..\views\labeling\file_session.py" line="681" />
         <source>Error opening file</source>
         <translation>Error opening file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="553" />
+        <location filename="..\..\views\labeling\file_session.py" line="682" />
         <source>&lt;b&gt;%s&lt;/b&gt; is outside the dataset root.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; is outside the dataset root.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="560" />
+        <location filename="..\..\views\labeling\file_session.py" line="689" />
         <source>Image is not registered in the dataset: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>Image is not registered in the dataset: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="568" />
+        <location filename="..\..\views\labeling\file_session.py" line="697" />
         <source>Failed opening image file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>Failed opening image file: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="651" />
+        <location filename="..\..\views\labeling\file_session.py" line="780" />
         <source>No such file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>No such file: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="683" />
+        <location filename="..\..\views\labeling\file_session.py" line="812" />
         <source>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</source>
         <translation>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="689" />
+        <location filename="..\..\views\labeling\file_session.py" line="818" />
         <source>Error reading %s</source>
         <translation>Error reading %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="715" />
+        <location filename="..\..\views\labeling\file_session.py" line="844" />
         <source>File Not Found</source>
         <translation>File Not Found</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="718" />
+        <location filename="..\..\views\labeling\file_session.py" line="847" />
         <source>&lt;b&gt;%s&lt;/b&gt; is missing.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; is missing.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="722" />
+        <location filename="..\..\views\labeling\file_session.py" line="851" />
         <source>Remove it from the file list, or skip it for now?</source>
         <translation>Remove it from the file list, or skip it for now?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="731" />
+        <location filename="..\..\views\labeling\file_session.py" line="860" />
         <source>Skip</source>
         <translation>Skip</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="761" />
+        <location filename="..\..\views\labeling\file_session.py" line="890" />
         <source>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</source>
         <translation>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="999" />
+        <location filename="..\..\views\labeling\file_session.py" line="1128" />
         <source>Image &amp; Label files (%s)</source>
         <translation>Image &amp; Label files (%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1004" />
+        <location filename="..\..\views\labeling\file_session.py" line="1133" />
         <source>%s - Choose Image or Label file</source>
         <translation>%s - Choose Image or Label file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1015" />
+        <location filename="..\..\views\labeling\file_session.py" line="1144" />
         <source>Changing the output directory is not available in dataset mode.</source>
         <translation>Changing the output directory is not available in dataset mode.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1028" />
+        <location filename="..\..\views\labeling\file_session.py" line="1157" />
         <source>%s - Save/Load Annotations in Directory</source>
         <translation>%s - Save/Load Annotations in Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1041" />
+        <location filename="..\..\views\labeling\file_session.py" line="1170" />
         <source>%s . Annotations will be saved/loaded in %s</source>
         <translation>%s . Annotations will be saved/loaded in %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1071" />
+        <location filename="..\..\views\labeling\file_session.py" line="1200" />
         <source>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</source>
         <translation>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1082" />
+        <location filename="..\..\views\labeling\file_session.py" line="1211" />
         <source>Save As is not available in dataset mode yet.</source>
         <translation>Save As is not available in dataset mode yet.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1087" />
+        <location filename="..\..\views\labeling\file_session.py" line="1216" />
         <source>Label files (*%s)</source>
         <translation>Label files (*%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1099" />
+        <location filename="..\..\views\labeling\file_session.py" line="1228" />
         <source>Choose File</source>
         <translation>Choose File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1131" />
+        <location filename="..\..\views\labeling\file_session.py" line="1260" />
         <source>Dataset closed</source>
         <translation>Dataset closed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1165" />
+        <location filename="..\..\views\labeling\file_session.py" line="1294" />
         <source>Attention</source>
         <translation>Attention</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1166" />
+        <location filename="..\..\views\labeling\file_session.py" line="1295" />
         <source>Move this image and its annotation to the recycle bin?</source>
         <translation>Move this image and its annotation to the recycle bin?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1180" />
+        <location filename="..\..\views\labeling\file_session.py" line="1309" />
         <source>Please disable 'Keep Previous Annotation' before deleting the label file.</source>
         <translation>Please disable 'Keep Previous Annotation' before deleting the label file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1187" />
+        <location filename="..\..\views\labeling\file_session.py" line="1316" />
         <source>You are about to permanently delete this label file, proceed anyway?</source>
         <translation>You are about to permanently delete this label file, proceed anyway?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1237" />
+        <location filename="..\..\views\labeling\file_session.py" line="1366" />
         <source>Please disable 'Keep Previous Annotation' before deleting the image file.</source>
         <translation>Please disable 'Keep Previous Annotation' before deleting the image file.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1244" />
+        <location filename="..\..\views\labeling\file_session.py" line="1373" />
         <source>You are about to permanently delete this image file, proceed anyway?</source>
         <translation>You are about to permanently delete this image file, proceed anyway?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1322" />
+        <location filename="..\..\views\labeling\file_session.py" line="1451" />
         <source>Save annotations?</source>
         <translation>Save annotations?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1358" />
+        <location filename="..\..\views\labeling\file_session.py" line="1487" />
         <source>%s - Import Files</source>
         <translation>%s - Import Files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1360" />
+        <location filename="..\..\views\labeling\file_session.py" line="1489" />
         <source>Image files (%s)</source>
         <translation>Image files (%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1381" />
+        <location filename="..\..\views\labeling\file_session.py" line="1510" />
         <source>%s - Open Directory</source>
         <translation>%s - Open Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1416" />
+        <location filename="..\..\views\labeling\file_session.py" line="1545" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML Files (*.yaml *.yml);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1434" />
+        <location filename="..\..\views\labeling\file_session.py" line="1563" />
         <source>Importing the YOLO dataset…</source>
         <translation>Importing the YOLO dataset…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1458" />
+        <location filename="..\..\views\labeling\file_session.py" line="1587" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation>Failed to import the YOLO dataset: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1467" />
+        <location filename="..\..\views\labeling\file_session.py" line="1596" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1480" />
+        <location filename="..\..\views\labeling\file_session.py" line="1609" />
         <source>%d files could not be imported; see the log.</source>
         <translation>%d files could not be imported; see the log.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1493" />
+        <location filename="..\..\views\labeling\file_session.py" line="1622" />
         <source>Detect</source>
         <translation>Detect</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1494" />
+        <location filename="..\..\views\labeling\file_session.py" line="1623" />
         <source>Segment</source>
         <translation>Segment</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1495" />
+        <location filename="..\..\views\labeling\file_session.py" line="1624" />
         <source>OBB</source>
         <translation>OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1500" />
+        <location filename="..\..\views\labeling\file_session.py" line="1629" />
         <source>Task type:</source>
         <translation>Task type:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1545" />
+        <location filename="..\..\views\labeling\file_session.py" line="1674" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</translation>
     </message>
@@ -8867,34 +8946,34 @@ Reset the label as {}.</translation>
 </context><context>
     <name>MainWindow</name>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="256" />
+        <location filename="..\..\views\mainwindow.py" line="259" />
         <source>Exit Full Screen</source>
         <translation>Exit Full Screen</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="258" />
+        <location filename="..\..\views\mainwindow.py" line="261" />
         <source>Full Screen</source>
         <translation>Full Screen</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="554" />
-        <location filename="..\..\views\mainwindow.py" line="528" />
+        <location filename="..\..\views\mainwindow.py" line="557" />
+        <location filename="..\..\views\mainwindow.py" line="531" />
         <source>Dock Toolbar at Top</source>
         <translation>Dock Toolbar at Top</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="555" />
-        <location filename="..\..\views\mainwindow.py" line="536" />
+        <location filename="..\..\views\mainwindow.py" line="558" />
+        <location filename="..\..\views\mainwindow.py" line="539" />
         <source>Dock Toolbar at Left</source>
         <translation>Dock Toolbar at Left</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="543" />
+        <location filename="..\..\views\mainwindow.py" line="546" />
         <source>Show Toolbar</source>
         <translation>Show Toolbar</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="557" />
+        <location filename="..\..\views\mainwindow.py" line="560" />
         <source>Hide Toolbar</source>
         <translation>Hide Toolbar</translation>
     </message>
@@ -15149,282 +15228,282 @@ Response preview:
 </context>  <context>
     <name>LabelManagerPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="122" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="126" />
         <source>Enabled</source>
         <translation>Enabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="123" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="127" />
         <source>Reserved</source>
         <translation>Reserved</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="124" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="128" />
         <source>Disabled</source>
         <translation>Disabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="163" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
         <source>Category</source>
         <translation>Category</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="164" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
         <source>Status</source>
         <translation>Status</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="165" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="169" />
         <source>Delete Objects</source>
         <translation>Delete Objects</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="166" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="170" />
         <source>Visible</source>
         <translation>Visible</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="167" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="171" />
         <source>Lock</source>
         <translation>Lock</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="168" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="172" />
         <source>Color</source>
         <translation>Color</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="221" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="225" />
         <source>Go</source>
         <translation>Go</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="227" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="231" />
         <source>From</source>
         <translation>From</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="229" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="233" />
         <source>To</source>
         <translation>To</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="240" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="244" />
         <source>Move Up</source>
         <translation>Move Up</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="243" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="247" />
         <source>Move Down</source>
         <translation>Move Down</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="259" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="263" />
         <source>Batch import is only available for dataset folders.</source>
         <translation>Batch import is only available for dataset folders.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="266" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="270" />
         <source>Batch Import Categories</source>
         <translation>Batch Import Categories</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="267" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="271" />
         <source>Enter category names separated by commas, spaces, or newlines:</source>
         <translation>Enter category names separated by commas, spaces, or newlines:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="277" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="281" />
         <source>Enter at least one category.</source>
         <translation>Enter at least one category.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="292" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="296" />
         <source>An error occurred while importing categories.</source>
         <translation>An error occurred while importing categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="298" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="302" />
         <source>Imported %d categories.</source>
         <translation>Imported %d categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="524" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="542" />
         <source>Status is only available for dataset folders</source>
         <translation>Status is only available for dataset folders</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="530" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="548" />
         <source>Last changed by %s at %s</source>
         <translation>Last changed by %s at %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="535" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="553" />
         <source>Last changed at %s</source>
         <translation>Last changed at %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="545" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="563" />
         <source>Double-click to rename the category</source>
         <translation>Double-click to rename the category</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="566" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="584" />
         <source>Delete this category from the images in the range</source>
         <translation>Delete this category from the images in the range</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="578" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="596" />
         <source>Show or hide the category in this session</source>
         <translation>Show or hide the category in this session</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="591" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="609" />
         <source>Session-only category lock; independent of the range</source>
         <translation>Session-only category lock; independent of the range</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="652" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="670" />
         <source>Browse mode - editing annotations requires login</source>
         <translation>Browse mode - editing annotations requires login</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="675" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="693" />
         <source>Category order is stored in the dataset database</source>
         <translation>Category order is stored in the dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="712" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="730" />
         <source>An error occurred while reordering the categories.</source>
         <translation>An error occurred while reordering the categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="761" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="779" />
         <source>Select All</source>
         <translation>Select All</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="762" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="780" />
         <source>Deselect All</source>
         <translation>Deselect All</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="775" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="793" />
         <source>Copy Category</source>
         <translation>Copy Category</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="788" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="806" />
         <source>Batch Enable</source>
         <translation>Batch Enable</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="789" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="807" />
         <source>Batch Reserve</source>
         <translation>Batch Reserve</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="790" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="808" />
         <source>Batch Disable</source>
         <translation>Batch Disable</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="793" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="811" />
         <source>Batch Delete…</source>
         <translation>Batch Delete…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="857" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="875" />
         <source>Category status is only available for dataset folders.</source>
         <translation>Category status is only available for dataset folders.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="871" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="889" />
         <source>Disable Categories</source>
         <translation>Disable Categories</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="872" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="890" />
         <source>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</source>
         <translation>%d categories still have objects. Disabling only marks the status; the objects, statistics, exports and training are unchanged.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="886" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="904" />
         <source>Failed to update the category status.</source>
         <translation>Failed to update the category status.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="890" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="908" />
         <source>No category status was changed.</source>
         <translation>No category status was changed.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="898" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="916" />
         <source>Updated the status of %d categories.</source>
         <translation>Updated the status of %d categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="907" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="925" />
         <source>Deleting categories is only available for dataset folders.</source>
         <translation>Deleting categories is only available for dataset folders.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="931" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="949" />
         <source>Delete %d categories? %d of them still have %d active objects and %d objects in the recycle bin; those objects are deleted too. This cannot be undone in the interface.</source>
         <translation>Delete %d categories? %d of them still have %d active objects and %d objects in the recycle bin; those objects are deleted too. This cannot be undone in the interface.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="942" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="960" />
         <source>Delete %d categories? Their rows are removed from the dataset vocabulary; this cannot be undone in the interface.</source>
         <translation>Delete %d categories? Their rows are removed from the dataset vocabulary; this cannot be undone in the interface.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="948" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="966" />
         <source>Delete Categories</source>
         <translation>Delete Categories</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="962" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="980" />
         <source>Failed to delete the categories.</source>
         <translation>Failed to delete the categories.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="968" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="986" />
         <source>Some categories were not deleted because they still have objects.</source>
         <translation>Some categories were not deleted because they still have objects.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="975" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="993" />
         <source>Deleted %d categories and %d objects.</source>
         <translation>Deleted %d categories and %d objects.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1020" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1038" />
         <source>Category cannot be empty</source>
         <translation>Category cannot be empty</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1024" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1042" />
         <source>Duplicate category: %s</source>
         <translation>Duplicate category: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1037" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1055" />
         <source>No images loaded</source>
         <translation>No images loaded</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1044" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1062" />
         <source>Please enter a valid range.</source>
         <translation>Please enter a valid range.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1057" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1075" />
         <source>An error occurred while updating the labels.</source>
         <translation>An error occurred while updating the labels.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1067" />
+        <location filename="..\..\views\labeling\widgets\label_manager.py" line="1085" />
         <source>Labels modified successfully!</source>
         <translation>Labels modified successfully!</translation>
     </message>

@@ -46,3 +46,27 @@ def _skip_duplicate_review_dialog(monkeypatch):
     from anylabeling.services.dataset import importer
 
     monkeypatch.setattr(importer, "scan_duplicates", lambda folder: [])
+
+
+class _NoopRegistry:
+    """Registry stand-in so UI tests never write the machine-level DB."""
+
+    def get_by_path(self, path):
+        return None
+
+    def add_from_folder(self, *args, **kwargs):
+        return None
+
+
+@pytest.fixture(autouse=True)
+def _keep_platform_db_untouched(monkeypatch):
+    """Do not register temporary test datasets in ``platform.db``."""
+
+    import anylabeling.views.mainwindow as mainwindow
+
+    monkeypatch.setattr(
+        mainwindow.MainWindow,
+        "_dataset_registry",
+        lambda self: _NoopRegistry(),
+        raising=True,
+    )

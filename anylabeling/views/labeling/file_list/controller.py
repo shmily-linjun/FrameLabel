@@ -673,6 +673,7 @@ class FileListController:
 
     def pop_context_menu(self, point):
         host = self.host
+        repository = getattr(host, "dataset_repository", None)
         item = self.table.itemAt(point)
         menu = QtWidgets.QMenu(self.table)
         import_files_action = menu.addAction(
@@ -746,9 +747,17 @@ class FileListController:
                 else host.tr("Show Thumbnails")
             )
             remove_action = menu.addAction(
-                host.tr("Remove %d Files from List") % len(paths)
-                if multi
-                else host.tr("Remove from List")
+                (
+                    host.tr("Move %d Files to Recycle Bin") % len(paths)
+                    if multi
+                    else host.tr("Move to Recycle Bin")
+                )
+                if repository is not None
+                else (
+                    host.tr("Remove %d Files from List") % len(paths)
+                    if multi
+                    else host.tr("Remove from List")
+                )
             )
 
         chosen = menu.exec(self.table.viewport().mapToGlobal(point))
@@ -778,7 +787,10 @@ class FileListController:
         elif chosen is thumbnail_action:
             self.set_thumbnails_visible(not self._show_thumbnails)
         elif chosen is remove_action:
-            self.remove_rows(targets)
+            if repository is not None:
+                self.trash_rows(targets)
+            else:
+                self.remove_rows(targets)
         elif chosen in split_actions:
             self.set_split_rows(targets, split_actions[chosen])
 
@@ -966,6 +978,55 @@ class FileListController:
             if widget is not None:
                 widget.set_tags(tags)
             return
+
+    def trash_rows(self, rows, confirm=True):
+        """Move dataset rows to the recycle bin (file list context menu)."""
+
+        host = self.host
+        repository = getattr(host, "dataset_repository", None)
+        if repository is None:
+            return self.remove_rows(rows, confirm=confirm)
+        targets = sorted(
+            {row for row in rows if 0 <= row < self.table.rowCount()}
+        )
+        paths = [self.path_at(row) for row in targets]
+        paths = [path for path in paths if path]
+        if not paths:
+            return
+        if confirm:
+            if len(paths) == 1:
+                question = host.tr(
+                    'Move "%s" to the Recycle Bin?\n'
+                    "The image and its annotation are moved to the dataset "
+                    "recycle bin and can be restored."
+                ) % osp.basename(paths[0])
+            else:
+                question = host.tr(
+                    "Move %d files to the Recycle Bin?\n"
+                    "The images and their annotations are moved to the "
+                    "dataset recycle bin and can be restored."
+                ) % len(paths)
+            answer = QtWidgets.QMessageBox.question(
+                host,
+                host.tr("Move to Recycle Bin"),
+                question,
+                QtWidgets.QMessageBox.StandardButton.Yes
+                | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No,
+            )
+            if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+        move = getattr(host, "move_images_to_trash", None)
+        if move is None:
+            return
+        moved, errors = move(paths)
+        if errors:
+            host.error_message(
+                host.tr("Recycle Bin"),
+                "\n".join(str(error) for error in errors),
+            )
+        if not moved:
+            host.status(host.tr("No images were moved to the recycle bin."))
 
     def remove_row(self, row):
         self.remove_rows([row])
