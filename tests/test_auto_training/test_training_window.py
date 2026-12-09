@@ -6,6 +6,7 @@ state machine, the environment probe and the auto-labeling registration.
 """
 
 import json
+import threading
 
 import pytest
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -362,3 +363,46 @@ def test_no_preview_widget_when_the_framework_does_not_support_it(app, tmp_path)
     finally:
         window.close()
         host.close()
+
+
+def test_append_log_from_a_worker_thread_is_marshalled(app, tmp_path):
+    controller = FakeController()
+    host, window, _settings = _window(tmp_path, controller)
+    try:
+        thread = threading.Thread(
+            target=window.append_log, args=("from worker",)
+        )
+        thread.start()
+        thread.join()
+        app.processEvents()
+        assert "from worker" in window.metrics_panel.log_text()
+    finally:
+        host.close()
+
+
+def test_training_state_text_uses_qt_placeholders(app):
+    from types import SimpleNamespace
+
+    from anylabeling.views.labeling.label_widget import LabelingWidget
+
+    texts = []
+    label = SimpleNamespace(setText=texts.append)
+    progress = SimpleNamespace(
+        setRange=lambda *args: None, setValue=lambda *args: None
+    )
+    stop = SimpleNamespace(setEnabled=lambda *args: None)
+    fake = SimpleNamespace(
+        sender=lambda: None,
+        tr=lambda text: text,
+        training_status_widget=SimpleNamespace(setVisible=lambda *args: None),
+        training_status_label=label,
+        training_progress=progress,
+        training_stop_btn=stop,
+        _last_training_window=None,
+    )
+
+    LabelingWidget._on_training_state(
+        fake, {"state": "running", "epoch": 10, "total": 100}
+    )
+
+    assert texts == ["Training: 10/100"]

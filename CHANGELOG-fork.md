@@ -1164,6 +1164,47 @@ T22 第一版只给 `QDialog` 加了 `Qt.Window` 标志，parent 仍是主窗。
 - `test_training_windows.py` **5 passed**；全量 `test_auto_training` **200 passed /
   2 failed**（既有基线）。
 - 仍需用户在 Windows 上目视：任务栏按钮、最小化/最大化/还原、状态栏恢复。
+### 15. 修复 YOLO 训练崩溃：占位符格式化 + 跨线程日志（2026-12-09）
+
+#### 15.1 崩溃原因
+
+状态栏代码写的是：
+
+```python
+self.tr("Training: %1/%2") % (epoch, total)
+```
+
+Qt 的 `%1/%2` 是给 `QString.arg` 用的占位符，不是 Python 的 `%` 格式。Python 会把
+`%1` 当成格式说明的一部分，在 `/` 处报
+`ValueError: unsupported format character '/' (0x2f) at index 6`，槽函数抛异常导致
+PyQt 进程崩溃。同类的 `training_window.py` 早已用 `.replace("%1", ...)`，状态栏这处漏了。
+
+#### 15.2 同一条日志里的 Qt 警告
+
+`QObject: Cannot create children for a parent that is in a different thread` 表示有
+`QTextDocument`（日志框的文档）在非 GUI 线程被写。虽然本次崩溃的直接原因是上面的
+`ValueError`，但跨线程写日志属于隐患，已一并加固：
+
+- `TrainingWindow.append_log()` 先检查 `QThread.currentThread() != self.thread()`，
+  非 GUI 线程时通过内部 `_log_requested` 信号（QueuedConnection）转回主线程；
+- `_on_metrics()` 同样用 `_metrics_requested` 排队，保证面板/图表只在主线程更新；
+- 状态栏 `_on_training_state()` 的文案改为 `.replace("%1", ...).replace("%2", ...)`。
+
+#### 15.3 验证
+
+- 新增 `test_append_log_from_a_worker_thread_is_marshalled`（子线程写日志，排队后出现在
+  日志框）与 `test_training_state_text_uses_qt_placeholders`（“Training: 10/100”）；
+  `test_training_window.py` **14 passed**。
+- 全量：`test_auto_training + test_i18n + test_dataset_db + test_settings +
+  test_font_tokens` = **361 passed / 3 failed / 1 skipped**；其中 2 条既有基线，另 1 条是
+  字号棘轮（`font_tokens` 基线 136、当前 140），新增的 4 处 `font-size` 来自仓库中其他
+  模块（非本次改动），待用户确认是令牌化还是更新基线。
+
+#### 15.4 仍需观察
+
+若真实训练中该 Qt 跨线程警告仍出现，说明还有别的路径（环境回调/导出回调）在 worker
+线程直接碰 UI；下一步把控制器的事件回调统一经 `UltralyticsSignals` 的 QObject 信号中转
+（controller 目前是普通 Python 对象，QueuedConnection 对非 QObject 接收者不一定生效）。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

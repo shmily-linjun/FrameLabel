@@ -835,7 +835,9 @@ class LabelingWidget(LabelDialog):
         epoch = (payload or {}).get("epoch", 0)
         total = (payload or {}).get("total", 0)
         if state == "running":
-            text = self.tr("Training: %1/%2") % (epoch, total)
+            text = self.tr("Training: %1/%2").replace(
+                "%1", str(epoch)
+            ).replace("%2", str(total))
         elif state == "completed":
             text = self.tr("Training finished")
         elif state == "error":

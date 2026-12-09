@@ -13,7 +13,7 @@ through that contract, so adding a model family never touches this file.
 import os
 import sys
 
-from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -59,6 +59,10 @@ class TrainingWindow(QWidget):
     #: `{"state": "running|completed|error|stopped", "epoch": n, "total": m}`
     state_changed = pyqtSignal(dict)
 
+    #: Internal marshalling: log/metrics may arrive from a worker thread.
+    _log_requested = pyqtSignal(str)
+    _metrics_requested = pyqtSignal(dict)
+
     def __init__(self, controller, settings_path="", parent=None):
         super().__init__(None)
         self.controller = controller
@@ -83,6 +87,12 @@ class TrainingWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
         self.resize(1200, 800)
         self.controller.prepare_window(self)
+        self._log_requested.connect(
+            self._append_log_message, Qt.ConnectionType.QueuedConnection
+        )
+        self._metrics_requested.connect(
+            self._on_metrics, Qt.ConnectionType.QueuedConnection
+        )
         self._build_ui()
         self._connect_signals()
         self._restore_settings()
@@ -434,10 +444,21 @@ class TrainingWindow(QWidget):
 
     # -- manager events ------------------------------------------------
     def append_log(self, message):
+        if not message:
+            return
+        if QThread.currentThread() != self.thread():
+            self._log_requested.emit(str(message))
+            return
+        self._append_log_message(message)
+
+    def _append_log_message(self, message):
         if message:
             self.metrics_panel.append_log(message)
 
     def _on_metrics(self, data):
+        if QThread.currentThread() != self.thread():
+            self._metrics_requested.emit(dict(data or {}))
+            return
         self.metrics_panel.ingest(data)
         self._emit_state("running")
 
