@@ -143,3 +143,20 @@ def test_worker_probe_reports_a_missing_training_stack(capsys):
     output = capsys.readouterr().out
     assert "environment_error" in output
     assert "torch_missing" in output or "rfdetr_missing" in output
+
+
+def test_out_of_memory_errors_get_an_actionable_message():
+    from anylabeling.services.auto_training.rfdetr import worker
+
+    class OutOfMemoryError(Exception):
+        pass
+
+    error_type, message = worker.describe_training_error(
+        OutOfMemoryError("CUDA out of memory")
+    )
+    assert error_type == "out_of_memory"
+    assert "Batch size" in message
+    assert worker.describe_training_error(ValueError("bad")) == (
+        "ValueError",
+        "bad",
+    )

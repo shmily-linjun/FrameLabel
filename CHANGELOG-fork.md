@@ -1353,6 +1353,24 @@ PyQt 进程崩溃。同类的 `training_window.py` 早已用 `.replace("%1", ...
 - 用例更新：默认禁用、勾选后启用并可设 1000、取消勾选后再次禁用。
 - 	est_rfdetr_dialog.py **8 passed**；	est_auto_training + test_i18n **223 passed /
   2 failed**（既有基线）。
+### 18. RF-DETR Seg2XLarge OOM 诊断与错误提示（2026-12-12）
+
+用户现象：RFDETRSeg2XLarge + resolution 768 + batch 32 在 24GB 显卡上首次迭代
+	orch.OutOfMemoryError（segmentation head 的 spatial_features_proj 卷积，申请 614MiB）。
+
+分析：这是**显存容量/配置问题，不是本次 UI/耐心值改动**。Seg2XLarge 是最大档位，
+768 分辨率 + batch 32 的激活和分割头开销远超 24GB；AMP 已是 bf16，仍不足。日志里
+82.03 GiB allocated、每个 PID 显示 17179869184 GiB 是 Windows/WDDM 在显存耗尽时
+的统计异常，但也提醒可能有其他进程占用 GPU。
+
+改进：worker 捕获 OOM 时不再把整段 CUDA traceback 当错误文本，改为
+error_type=out_of_memory + 可行动提示（降低 batch/分辨率、换小档位、关闭其他 GPU
+进程）；新增 describe_training_error() 与用例。
+
+建议配置（24GB）：batch 2–4（用 grad_accum 保持等效 batch）、resolution 384/480/576
+（需能被档位步长整除）、或改用 SegLarge/Medium；先 
+vidia-smi 确认无其他训练进程；
+可设 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True 降低碎片。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

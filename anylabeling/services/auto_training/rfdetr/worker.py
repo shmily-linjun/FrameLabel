@@ -350,6 +350,21 @@ def export(payload):
     emit("export_completed", model_path=onnx_files[-1], output_dir=output_dir)
 
 
+def describe_training_error(error):
+    """Map exceptions to the UI error payload (OOM gets an actionable text)."""
+
+    message = str(error)
+    error_type = type(error).__name__
+    if error_type == "OutOfMemoryError" or "out of memory" in message.lower():
+        return (
+            "out_of_memory",
+            "GPU 显存不足（CUDA out of memory）。请降低 Batch size 或 "
+            "Resolution，或改用更小的 RF-DETR 变体（Large/Medium），"
+            "并关闭其他占用 GPU 的程序。",
+        )
+    return error_type, message
+
+
 def main(payload_path):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -387,11 +402,11 @@ def main(payload_path):
         raise
     except Exception as error:  # noqa: BLE001 - always report to the app
         traceback.print_exc()
-        event = "training_error"
+        error_type, message = describe_training_error(error)
         emit(
-            event,
-            error=str(error),
-            error_type=type(error).__name__,
+            "training_error",
+            error=message,
+            error_type=error_type,
             traceback=traceback.format_exc(),
         )
         return 1
