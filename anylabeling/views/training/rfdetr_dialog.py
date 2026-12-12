@@ -11,6 +11,7 @@ import os
 import sys
 
 from PyQt6.QtCore import QCoreApplication
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -28,9 +29,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from anylabeling.views.labeling.utils.qt import new_icon
 from anylabeling.views.labeling.utils.style import FONT_SMALL, qss_font
+from .widgets.ultralytics_widgets.style import get_advanced_toggle_btn_style
 
 from ...services.auto_training.rfdetr import config as rfdetr_config
+from ...services.auto_training.ultralytics.config import ICON_SIZE_NORMAL
 from ...services.auto_training.rfdetr import environment as rfdetr_env
 from ...services.auto_training.rfdetr.export_auto_labeling import (
     create_rfdetr_auto_labeling_config,
@@ -141,31 +145,82 @@ class RFDETRConfigPage(QWidget):
             self.tr("Encoder learning rate"), self.lr_encoder_spin
         )
 
-        self.ema_check = QCheckBox(self.tr("Use EMA weights"))
-        self.ema_check.setChecked(True)
-        train_form.addRow("", self.ema_check)
         self.early_check = QCheckBox(self.tr("Early stopping"))
         train_form.addRow("", self.early_check)
-        self.tensorboard_check = QCheckBox(self.tr("TensorBoard logs"))
-        self.tensorboard_check.setChecked(True)
-        train_form.addRow("", self.tensorboard_check)
+
+        self.patience_spin = QSpinBox()
+        self.patience_spin.setRange(1, 100000)
+        self.patience_spin.setValue(
+            rfdetr_config.DEFAULT_TRAINING_CONFIG[
+                "early_stopping_patience"
+            ]
+        )
+        train_form.addRow(
+            self.tr("Early stopping patience"), self.patience_spin
+        )
         outer.addWidget(train_group)
 
-        advanced_group = QGroupBox(self.tr("Advanced"))
-        advanced_group.setCheckable(True)
-        advanced_group.setChecked(False)
-        advanced_form = QFormLayout(advanced_group)
+        # Advanced settings: same collapsible header/button style as YOLO.
+        advanced_container = QWidget()
+        advanced_container_layout = QVBoxLayout(advanced_container)
+        advanced_container_layout.setContentsMargins(0, 0, 0, 0)
+
+        header_widget = QWidget()
+        header_layout = QHBoxLayout(header_widget)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(5)
+        advanced_label = QLabel(self.tr("Advanced Settings"))
+        advanced_label.setStyleSheet("font-weight: bold;")
+        header_layout.addWidget(advanced_label)
+        self.advanced_toggle_btn = QPushButton()
+        self.advanced_toggle_btn.setFixedSize(*ICON_SIZE_NORMAL)
+        self.advanced_toggle_btn.setStyleSheet(
+            get_advanced_toggle_btn_style()
+        )
+        self.advanced_toggle_btn.setIcon(
+            QIcon(new_icon("caret-down", "svg"))
+        )
+        self.advanced_toggle_btn.clicked.connect(
+            self.toggle_advanced_settings
+        )
+        header_layout.addWidget(self.advanced_toggle_btn)
+        header_layout.addStretch()
+        advanced_container_layout.addWidget(header_widget)
+
+        self.advanced_content_widget = QWidget()
+        self.advanced_content_widget.setVisible(False)
+        advanced_content_layout = QVBoxLayout(
+            self.advanced_content_widget
+        )
+
+        strategy_group = QGroupBox(self.tr("Training Strategy"))
+        strategy_form = QFormLayout(strategy_group)
+        self.ema_check = QCheckBox(self.tr("Use EMA weights"))
+        self.ema_check.setChecked(True)
+        strategy_form.addRow("", self.ema_check)
+        self.tensorboard_check = QCheckBox(self.tr("TensorBoard logs"))
+        self.tensorboard_check.setChecked(True)
+        strategy_form.addRow("", self.tensorboard_check)
+        advanced_content_layout.addWidget(strategy_group)
+
+        model_group = QGroupBox(self.tr("Model"))
+        model_form = QFormLayout(model_group)
         self.backbone_label = QLabel()
         self.backbone_label.setWordWrap(True)
         self.backbone_label.setStyleSheet(qss_font(FONT_SMALL))
-        advanced_form.addRow(self.tr("Backbone"), self.backbone_label)
+        model_form.addRow(self.tr("Backbone"), self.backbone_label)
         self.resume_edit = QLineEdit()
         self.resume_edit.setPlaceholderText(
             self.tr("Optional checkpoint (.pth/.ckpt) to resume from")
         )
-        advanced_form.addRow(self.tr("Resume"), self.resume_edit)
-        self.advanced_group = advanced_group
-        outer.addWidget(advanced_group)
+        model_form.addRow(self.tr("Resume"), self.resume_edit)
+        advanced_content_layout.addWidget(model_group)
+
+        advanced_container_layout.addWidget(
+            self.advanced_content_widget
+        )
+        outer.addWidget(advanced_container)
+        self.advanced_group = self.advanced_content_widget
 
         outer.addStretch(1)
         scroll = QScrollArea()
@@ -231,6 +286,15 @@ class RFDETRConfigPage(QWidget):
         if directory:
             self.output_edit.setText(directory)
 
+    def toggle_advanced_settings(self):
+        """Collapse/expand the advanced section (same look as YOLO)."""
+
+        visible = self.advanced_content_widget.isHidden()
+        self.advanced_content_widget.setVisible(visible)
+        self.advanced_toggle_btn.setIcon(
+            QIcon(new_icon("caret-up" if visible else "caret-down", "svg"))
+        )
+
     # -- data path -----------------------------------------------------
     def dataset_directory(self):
         """The folder RF-DETR receives: the folder that holds data.yaml."""
@@ -286,9 +350,10 @@ class RFDETRConfigPage(QWidget):
             "lr_encoder": self.lr_encoder_spin.value(),
             "use_ema": self.ema_check.isChecked(),
             "early_stopping": self.early_check.isChecked(),
+            "early_stopping_patience": self.patience_spin.value(),
             "tensorboard": self.tensorboard_check.isChecked(),
             "resume": self.resume_edit.text().strip()
-            if self.advanced_group.isChecked()
+            if not self.advanced_content_widget.isHidden()
             else "",
         }
 
@@ -306,6 +371,7 @@ class RFDETRConfigPage(QWidget):
             "lr_encoder": self.lr_encoder_spin.value(),
             "use_ema": self.ema_check.isChecked(),
             "early_stopping": self.early_check.isChecked(),
+            "early_stopping_patience": self.patience_spin.value(),
             "tensorboard": self.tensorboard_check.isChecked(),
         }
 
@@ -331,6 +397,7 @@ class RFDETRConfigPage(QWidget):
         for key, widget in (
             ("epochs", self.epochs_spin),
             ("grad_accum_steps", self.accum_spin),
+            ("early_stopping_patience", self.patience_spin),
         ):
             value = settings.get(key)
             if isinstance(value, int) and value >= 1:

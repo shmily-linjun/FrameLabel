@@ -72,11 +72,11 @@ def build_menus(host):
         menus.train,
         (
             host.actions.ultralytics_train,
+            host.actions.rf_detr_tool,
             host.actions.show_training,
             None,
             host.actions.training_analysis,
             host.actions.sam_tool,
-            host.actions.rf_detr_tool,
             host.actions.efficient_tool,
         ),
     )

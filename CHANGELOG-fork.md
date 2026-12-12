@@ -1205,6 +1205,45 @@ PyQt 进程崩溃。同类的 `training_window.py` 早已用 `.replace("%1", ...
 若真实训练中该 Qt 跨线程警告仍出现，说明还有别的路径（环境回调/导出回调）在 worker
 线程直接碰 UI；下一步把控制器的事件回调统一经 `UltralyticsSignals` 的 QObject 信号中转
 （controller 目前是普通 Python 对象，QueuedConnection 对非 QObject 接收者不一定生效）。
+### 16. RF-DETR 高级设置对齐 YOLO、早停耐心值可设、菜单顺序（2026-12-12）
+
+#### 16.1 壳化检查
+
+两个训练入口都已经走同一个壳：`TrainingWindow(controller, settings_path, host)`，只有
+配置页/控制器不同（`ultralytics_page.py` / `rfdetr_dialog.py`）。因此“高级设置不一样”
+不是壳的问题，而是两张配置页各自实现：YOLO 用“标题 + 折叠按钮 + 分组内容”的自定义
+折叠区，RF-DETR 之前用的是可勾选 `QGroupBox`，只有 Backbone/Resume 两行，视觉和内容都
+不同。
+
+#### 16.2 RF-DETR 高级设置改为 YOLO 样式
+
+- 标题“Advanced Settings” + `caret-down/caret-up` 折叠按钮，复用
+  `get_advanced_toggle_btn_style()` 与 `ICON_SIZE_NORMAL`；
+- 内容分两组：
+  - **Training Strategy**：Use EMA、TensorBoard logs；
+  - **Model**：Backbone（只读）、Resume checkpoint（恢复训练时才传给 worker）。
+- 训练组保留 Early stopping 复选框，并在其下新增 **Early stopping patience** 数字框
+  （1–100000，默认 100，可设 100/1000）。
+- 折叠状态用 `isHidden()` 判断（窗口未显示时也正确），resume 参数按折叠状态收集。
+
+#### 16.3 早停耐心值
+
+- `DEFAULT_TRAINING_CONFIG["early_stopping_patience"]` 由 10 改为 **100**；
+- UI 值进入 `collect_args()["early_stopping_patience"]`、`collect_settings()`/`apply_settings()`；
+- `validate_train_args()` 校验必须为 ≥1 的整数；
+- worker 已支持该参数，无需改协议。
+
+#### 16.4 菜单顺序
+
+训练菜单改为：`Ultralytics` → `RF-DETR` → `显示训练窗口` → 分隔符 → 其余项。
+
+#### 16.5 验证
+
+- 新增 `test_advanced_section_is_collapsible_and_sets_early_stopping`：折叠切换、
+  默认耐心值 100、改为 1000 后进入 args；
+- `test_rfdetr_dialog.py` **8 passed**；`test_auto_training + test_i18n` **223 passed /
+  2 failed**（既有基线）；
+- 文案补“Early stopping patience/早停耐心值”，i18n 测试通过。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

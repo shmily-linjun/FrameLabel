@@ -564,7 +564,7 @@ class UltralyticsConfigPage(QWidget):
     # -- train/advanced settings --------------------------------------
     def toggle_advanced_settings(self):
         """Toggle the visibility of advanced settings"""
-        if self.advanced_content_widget.isVisible():
+        if not self.advanced_content_widget.isHidden():
             self.advanced_content_widget.setVisible(False)
             self.advanced_toggle_btn.setIcon(
                 QIcon(new_icon("caret-down", "svg"))

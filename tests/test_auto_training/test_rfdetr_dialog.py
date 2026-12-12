@@ -153,3 +153,25 @@ def test_page_is_a_plain_widget_for_the_shell(app):
         assert isinstance(page, QWidget)
     finally:
         page.close()
+
+
+def test_advanced_section_is_collapsible_and_sets_early_stopping(
+    app, tmp_path
+):
+    host, dialog, page = _dialog(tmp_path)
+    try:
+        assert page.patience_spin.value() == 100
+        assert page.advanced_content_widget.isHidden()
+
+        page.toggle_advanced_settings()
+        assert not page.advanced_content_widget.isHidden()
+        page.toggle_advanced_settings()
+        assert page.advanced_content_widget.isHidden()
+
+        page.patience_spin.setValue(1000)
+        args = page.collect_args()
+        assert args["early_stopping_patience"] == 1000
+        assert args["early_stopping"] is False
+    finally:
+        dialog.close()
+        host.close()

@@ -119,7 +119,7 @@ DEFAULT_TRAINING_CONFIG = {
     "lr_encoder": 1.5e-4,
     "use_ema": True,
     "early_stopping": False,
-    "early_stopping_patience": 10,
+    "early_stopping_patience": 100,
     "eval_interval": 1,
     "tensorboard": True,
 }
@@ -218,6 +218,13 @@ def validate_train_args(args):
             problems.append("Gradient accumulation steps must be at least 1")
     except (TypeError, ValueError):
         problems.append("Gradient accumulation steps must be an integer")
+
+    try:
+        patience = int(args.get("early_stopping_patience", 100))
+        if patience < 1:
+            problems.append("Early stopping patience must be at least 1")
+    except (TypeError, ValueError):
+        problems.append("Early stopping patience must be an integer")
 
     if variant is not None:
         resolution = args.get("resolution") or 0

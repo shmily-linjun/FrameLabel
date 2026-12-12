@@ -5492,82 +5492,82 @@ Continue?</translation>
         <translation>Training: %1/%2</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="840" />
+        <location filename="..\..\views\labeling\label_widget.py" line="842" />
         <source>Training finished</source>
         <translation>Training finished</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="842" />
+        <location filename="..\..\views\labeling\label_widget.py" line="844" />
         <source>Training failed</source>
         <translation>Training failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="844" />
+        <location filename="..\..\views\labeling\label_widget.py" line="846" />
         <source>Training stopped</source>
         <translation>Training stopped</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="862" />
+        <location filename="..\..\views\labeling\label_widget.py" line="864" />
         <source>No training window is open</source>
         <translation>No training window is open</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="988" />
+        <location filename="..\..\views\labeling\label_widget.py" line="990" />
         <source>Open Last Dir: %s</source>
         <translation>Open Last Dir: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1111" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1113" />
         <source>Copy Successful</source>
         <translation>Copy Successful</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1386" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1388" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | Total: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1390" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1392" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1394" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1396" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | C: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1406" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1408" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1550" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1552" />
         <source>Login to edit annotations</source>
         <translation>Login to edit annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1883" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1885" />
         <source>Please open an image first</source>
         <translation>Please open an image first</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1888" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1890" />
         <source>Select Compare Image Directory</source>
         <translation>Select Compare Image Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1897" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1899" />
         <source>Invalid compare directory</source>
         <translation>Invalid compare directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1908" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1910" />
         <source>Close Compare View</source>
         <translation>Close Compare View</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1909" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1911" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>Are you sure you want to close the compare view?</translation>
     </message>
@@ -8946,34 +8946,34 @@ Reset the label as {}.</translation>
 </context><context>
     <name>MainWindow</name>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="259" />
+        <location filename="..\..\views\mainwindow.py" line="263" />
         <source>Exit Full Screen</source>
         <translation>Exit Full Screen</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="261" />
+        <location filename="..\..\views\mainwindow.py" line="265" />
         <source>Full Screen</source>
         <translation>Full Screen</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="557" />
-        <location filename="..\..\views\mainwindow.py" line="531" />
+        <location filename="..\..\views\mainwindow.py" line="561" />
+        <location filename="..\..\views\mainwindow.py" line="535" />
         <source>Dock Toolbar at Top</source>
         <translation>Dock Toolbar at Top</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="558" />
-        <location filename="..\..\views\mainwindow.py" line="539" />
+        <location filename="..\..\views\mainwindow.py" line="562" />
+        <location filename="..\..\views\mainwindow.py" line="543" />
         <source>Dock Toolbar at Left</source>
         <translation>Dock Toolbar at Left</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="546" />
+        <location filename="..\..\views\mainwindow.py" line="550" />
         <source>Show Toolbar</source>
         <translation>Show Toolbar</translation>
     </message>
     <message>
-        <location filename="..\..\views\mainwindow.py" line="560" />
+        <location filename="..\..\views\mainwindow.py" line="564" />
         <source>Hide Toolbar</source>
         <translation>Hide Toolbar</translation>
     </message>
@@ -11846,158 +11846,169 @@ The main application remains available.</translation>
 </context><context>
     <name>RFDETRConfigPage</name>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="60" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="64" />
         <source>Dataset</source>
         <translation>Dataset</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="257" />
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="62" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="321" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="66" />
         <source>Not selected</source>
         <translation>Not selected</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="66" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="70" />
         <source>Dataset directory</source>
         <translation>Dataset directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="71" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="75" />
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="73" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="77" />
         <source>Output directory</source>
         <translation>Output directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="76" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="206" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="80" />
         <source>Model</source>
         <translation>Model</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="79" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="83" />
         <source>Segment</source>
         <translation>Segment</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="79" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="83" />
         <source>Detect</source>
         <translation>Detect</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="81" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="85" />
         <source>Segmentation is the primary task; Detect uses the same data page and pipeline</source>
         <translation>Segmentation is the primary task; Detect uses the same data page and pipeline</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="86" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="90" />
         <source>Task</source>
         <translation>Task</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="88" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="92" />
         <source>Model variant</source>
         <translation>Model variant</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="91" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="95" />
         <source>Resolution</source>
         <translation>Resolution</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="98" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="102" />
         <source>Training</source>
         <translation>Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="102" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="106" />
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="103" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="107" />
         <source>Device</source>
         <translation>Device</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="110" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="114" />
         <source>Epochs</source>
         <translation>Epochs</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="117" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="121" />
         <source>Batch size</source>
         <translation>Batch size</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="124" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="128" />
         <source>Gradient accumulation</source>
         <translation>Gradient accumulation</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="131" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="135" />
         <source>Learning rate</source>
         <translation>Learning rate</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="141" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="145" />
         <source>Encoder learning rate</source>
         <translation>Encoder learning rate</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="144" />
-        <source>Use EMA weights</source>
-        <translation>Use EMA weights</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="147" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="148" />
         <source>Early stopping</source>
         <translation>Early stopping</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="149" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="159" />
+        <source>Early stopping patience</source>
+        <translation>Early stopping patience</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="172" />
+        <source>Advanced Settings</source>
+        <translation>Advanced Settings</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="196" />
+        <source>Training Strategy</source>
+        <translation>Training Strategy</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="198" />
+        <source>Use EMA weights</source>
+        <translation>Use EMA weights</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="201" />
         <source>TensorBoard logs</source>
         <translation>TensorBoard logs</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="154" />
-        <source>Advanced</source>
-        <translation>Advanced</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="161" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="211" />
         <source>Backbone</source>
         <translation>Backbone</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="164" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="214" />
         <source>Optional checkpoint (.pth/.ckpt) to resume from</source>
         <translation>Optional checkpoint (.pth/.ckpt) to resume from</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="166" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="216" />
         <source>Resume</source>
         <translation>Resume</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="210" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="265" />
         <source>Model default</source>
         <translation>Model default</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="216" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="271" />
         <source>Must be divisible by %1; empty uses the model default</source>
         <translation>Must be divisible by %1; empty uses the model default</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="221" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="276" />
         <source>Determined by the model variant (%1); pick another variant to change it</source>
         <translation>Determined by the model variant (%1); pick another variant to change it</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="229" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="284" />
         <source>Select Output Directory</source>
         <translation>Select Output Directory</translation>
     </message>
@@ -15511,12 +15522,12 @@ Response preview:
   <context>
     <name>RFDETRDialog</name>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="361" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="428" />
         <source>RF-DETR Training</source>
         <translation>RF-DETR Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="362" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="429" />
         <source>Export ONNX</source>
         <translation>Export ONNX</translation>
     </message>
@@ -15524,197 +15535,197 @@ Response preview:
   <context>
     <name>TrainingWindow</name>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="117" />
+        <location filename="..\..\views\training\training_window.py" line="127" />
         <source>Data</source>
         <translation>Data</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="126" />
+        <location filename="..\..\views\training\training_window.py" line="136" />
         <source>Config</source>
         <translation>Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="127" />
+        <location filename="..\..\views\training\training_window.py" line="137" />
         <source>Train</source>
         <translation>Train</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="134" />
+        <location filename="..\..\views\training\training_window.py" line="144" />
         <source>Training environment</source>
         <translation>Training environment</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="144" />
+        <location filename="..\..\views\training\training_window.py" line="154" />
         <source>Python executable that has the training stack installed</source>
         <translation>Python executable that has the training stack installed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="147" />
+        <location filename="..\..\views\training\training_window.py" line="157" />
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="148" />
+        <location filename="..\..\views\training\training_window.py" line="158" />
         <source>Check environment</source>
         <translation>Check environment</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="152" />
+        <location filename="..\..\views\training\training_window.py" line="162" />
         <source>Not checked</source>
         <translation>Not checked</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="172" />
+        <location filename="..\..\views\training\training_window.py" line="182" />
         <source>Import Config</source>
         <translation>Import Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="173" />
+        <location filename="..\..\views\training\training_window.py" line="183" />
         <source>Export Config</source>
         <translation>Export Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="177" />
+        <location filename="..\..\views\training\training_window.py" line="187" />
         <source>Start Training</source>
         <translation>Start Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="179" />
+        <location filename="..\..\views\training\training_window.py" line="189" />
         <source>Open the Train tab to start</source>
         <translation>Open the Train tab to start</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="180" />
+        <location filename="..\..\views\training\training_window.py" line="190" />
         <source>Stop</source>
         <translation>Stop</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="184" />
+        <location filename="..\..\views\training\training_window.py" line="194" />
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="302" />
+        <location filename="..\..\views\training\training_window.py" line="312" />
         <source>Error</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="302" />
+        <location filename="..\..\views\training\training_window.py" line="312" />
         <source>Failed to export config</source>
         <translation>Failed to export config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="320" />
+        <location filename="..\..\views\training\training_window.py" line="330" />
         <source>This config belongs to %1</source>
         <translation>This config belongs to %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="328" />
+        <location filename="..\..\views\training\training_window.py" line="338" />
         <source>Failed to import config</source>
         <translation>Failed to import config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="347" />
+        <location filename="..\..\views\training\training_window.py" line="357" />
         <source>Select Python Executable</source>
         <translation>Select Python Executable</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="367" />
+        <location filename="..\..\views\training\training_window.py" line="377" />
         <source>Not available</source>
         <translation>Not available</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="371" />
+        <location filename="..\..\views\training\training_window.py" line="381" />
         <source>Checking environment...</source>
         <translation>Checking environment...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="385" />
+        <location filename="..\..\views\training\training_window.py" line="395" />
         <source>Environment ready: %1</source>
         <translation>Environment ready: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="392" />
+        <location filename="..\..\views\training\training_window.py" line="402" />
         <source>Environment error: %1</source>
         <translation>Environment error: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="403" />
+        <location filename="..\..\views\training\training_window.py" line="413" />
         <source>Invalid Configuration</source>
         <translation>Invalid Configuration</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="412" />
+        <location filename="..\..\views\training\training_window.py" line="422" />
         <source>Training Error</source>
         <translation>Training Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="418" />
+        <location filename="..\..\views\training\training_window.py" line="428" />
         <source>Stopping training...</source>
         <translation>Stopping training...</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="423" />
+        <location filename="..\..\views\training\training_window.py" line="433" />
         <source>Export</source>
         <translation>Export</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="423" />
+        <location filename="..\..\views\training\training_window.py" line="433" />
         <source>Train a model before exporting</source>
         <translation>Train a model before exporting</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="449" />
+        <location filename="..\..\views\training\training_window.py" line="470" />
         <source>Training</source>
         <translation>Training</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="461" />
+        <location filename="..\..\views\training\training_window.py" line="482" />
         <source>Finished early at %1/%2</source>
         <translation>Finished early at %1/%2</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="466" />
+        <location filename="..\..\views\training\training_window.py" line="487" />
         <source>Completed</source>
         <translation>Completed</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="471" />
+        <location filename="..\..\views\training\training_window.py" line="492" />
         <source>Training finished: %1</source>
         <translation>Training finished: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="490" />
+        <location filename="..\..\views\training\training_window.py" line="511" />
         <source>Stopped at %1/%2</source>
         <translation>Stopped at %1/%2</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="495" />
+        <location filename="..\..\views\training\training_window.py" line="516" />
         <source>Stopped</source>
         <translation>Stopped</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="502" />
+        <location filename="..\..\views\training\training_window.py" line="523" />
         <source>Exported model: %1</source>
         <translation>Exported model: %1</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="510" />
+        <location filename="..\..\views\training\training_window.py" line="531" />
         <source>Apply Error</source>
         <translation>Apply Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="525" />
+        <location filename="..\..\views\training\training_window.py" line="546" />
         <source>Failed to load the exported model</source>
         <translation>Failed to load the exported model</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="588" />
+        <location filename="..\..\views\training\training_window.py" line="609" />
         <source>Background Task Running</source>
         <translation>Background Task Running</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\training_window.py" line="589" />
+        <location filename="..\..\views\training\training_window.py" line="610" />
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>A training or export task is still running. Stop it and exit?</translation>
     </message>
