@@ -216,6 +216,30 @@ def test_opening_a_dataset_registers_it_in_platform_db(dataset_tmp):
         session._close_dataset()
 
 
+def test_reopening_a_dataset_stamps_its_open_time(dataset_tmp):
+    """fork.93: the chip lists recent datasets, so opening must touch them."""
+
+    root = dataset_tmp / "dataset"
+    root.mkdir()
+    database, _, _ = make_db(root)
+    database.close()
+    registry = RegistryStore(str(dataset_tmp / "platform.db"))
+
+    host = FakeHost()
+    host.dataset_registry = lambda: registry
+    session = FileSession(host)
+    session._open_dataset_for_folder(root)
+    first = registry.get_by_path(str(root / "xanylabeling.db"))
+    assert first is not None
+    assert first.last_opened_at == ""
+
+    session._open_dataset_for_folder(root)
+    again = registry.get_by_path(str(root / "xanylabeling.db"))
+    assert again is not None
+    assert again.last_opened_at
+    session._close_dataset()
+
+
 def test_database_folder_search_uses_annotation_payload(dataset_tmp):
     root = dataset_tmp / "dataset"
     root.mkdir()

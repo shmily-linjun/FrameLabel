@@ -164,6 +164,51 @@ def test_requires_login_for_changes(window, monkeypatch):
     assert warnings
 
 
+def test_dataset_counters_are_read_lazily(app, tmp_path):
+    """fork.93: opening the center must not aggregate every dataset.
+
+    The window used to run ``overview()`` (several correlated sub-queries) for
+    every registry entry while filling the table, which took seconds once
+    several datasets were known.  Only the selected row is read up front; the
+    rest are filled one per event-loop turn.
+    """
+
+    app_db = str(tmp_path / "platform.db")
+    registry = RegistryStore(app_db)
+    for name in ("Alpha", "Bravo"):
+        root = tmp_path / name
+        root.mkdir()
+        database = DatasetDatabase.create(
+            root / "xanylabeling.db", name=name
+        )
+        repository = DatasetRepository(database)
+        repository.add_image("images/a.jpg", split="train")
+        database.close()
+        registry.add_from_folder(str(root))
+    operator_service = OperatorService(db_path=app_db)
+    operator_service.register("tester", "abcd")
+
+    center = DatasetCenterWindow(
+        registry=registry, operator_service=operator_service
+    )
+    try:
+        assert center.table.rowCount() == 2
+        # The selected row is read immediately...
+        assert center.table.item(0, 2).text() == "1"
+        # ...the other one only once the event loop runs again.
+        assert center.table.item(1, 2).text() == ""
+        assert center._count_fill_queue
+        for _ in range(50):
+            app.processEvents()
+            if center.table.item(1, 2).text():
+                break
+        assert center.table.item(1, 2).text() == "1"
+        assert center._count_fill_queue == []
+    finally:
+        center.deleteLater()
+        app.processEvents()
+
+
 def test_registers_the_dataset_open_in_the_window(app, tmp_path):
     """Opening a folder must make the center list that dataset (fork.54)."""
 

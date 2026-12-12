@@ -166,12 +166,21 @@ class LabelManagerPanel(QtWidgets.QWidget):
             [
                 self._tr("Category"),
                 self._tr("Status"),
-                self._tr("Delete Objects"),
+                # fork.93: the column read "Delete Objects", but the checkbox
+                # deletes the category's objects from the images in the range,
+                # i.e. the category as seen on those images.  The header now
+                # says so, matching the checkbox tooltip.
+                self._tr("Delete Categories"),
                 self._tr("Visible"),
                 self._tr("Lock"),
                 self._tr("Color"),
             ]
         )
+        delete_header = self.table.horizontalHeaderItem(self.COL_DELETE)
+        if delete_header is not None:
+            delete_header.setToolTip(
+                self._tr("Delete this category from the images in the range")
+            )
         self.table.setEditTriggers(
             QtWidgets.QAbstractItemView.EditTrigger.DoubleClicked
             | QtWidgets.QAbstractItemView.EditTrigger.EditKeyPressed

@@ -71,6 +71,12 @@ class WindowButton(QtWidgets.QToolButton):
         return self._theme.button_text
 
     def paintEvent(self, event):  # noqa: N802 - Qt naming
+        # Paint the QSS background first: the chrome stylesheet already maps
+        # ``:hover``/``:pressed`` to the theme colours, and ``QToolButton``'s
+        # own painting is what renders it.  Skipping ``super()`` (as this
+        # widget did before fork.93) left the buttons visually dead on hover —
+        # only the hand-drawn glyph was ever painted.
+        super().paintEvent(event)
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         pen = QtGui.QPen(QtGui.QColor(self._glyph_color()))

@@ -277,7 +277,7 @@ def test_right_sidebar_widgets_are_translated():
             assert panel_headers == [
                 "类别",
                 "状态",
-                "删除对象",
+                "删除类别",
                 "可见",
                 "锁定",
                 "颜色",

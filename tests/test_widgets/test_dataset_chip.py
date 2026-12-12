@@ -23,13 +23,14 @@ def _registry(entries):
     return SimpleNamespace(list=lambda: entries)
 
 
-def _entry(name, root, state="active"):
+def _entry(name, root, state="active", opened=""):
     return SimpleNamespace(
         display_name=name,
         root_path=root,
         db_path=os.path.join(root, "xanylabeling.db"),
         state=state,
         uuid="uuid-" + name,
+        last_opened_at=opened,
     )
 
 
@@ -51,7 +52,7 @@ def test_chip_without_dataset_offers_the_center(app):
         switch = next(
             action
             for action in _actions(chip.menu())
-            if action.text() == "Switch dataset"
+            if action.text() == "Recent datasets"
         )
         assert not switch.isEnabled() or switch.menu() is not None
         empty = [
@@ -80,7 +81,7 @@ def test_chip_shows_name_and_switches(app):
         switch = next(
             action
             for action in _actions(chip.menu())
-            if action.text() == "Switch dataset"
+            if action.text() == "Recent datasets"
         )
         labels = [action.text() for action in switch.menu().actions()]
         assert labels == ["Same"]
@@ -106,6 +107,62 @@ def test_chip_close_signal(app):
         )
         close.trigger()
         assert closed == [True]
+    finally:
+        chip.deleteLater()
+
+
+def test_switch_menu_lists_the_most_recently_opened_datasets_first(app):
+    """fork.93: the menu used to follow the registry order (alphabetical)."""
+
+    entries = [
+        _entry("Alpha", "C:/data/alpha", opened="2026-12-01T09:00:00+08:00"),
+        _entry("Bravo", "C:/data/bravo", opened="2026-12-11T18:00:00+08:00"),
+        _entry("Charlie", "C:/data/charlie", opened="2026-12-05T12:00:00+08:00"),
+        _entry("Delta", "C:/data/delta", opened=""),
+    ]
+    chip = DatasetChip(registry_provider=lambda: _registry(entries))
+    try:
+        chip._rebuild_menu()
+        switch = next(
+            action
+            for action in _actions(chip.menu())
+            if action.text() == "Recent datasets"
+        )
+        assert [action.text() for action in switch.menu().actions()] == [
+            "Bravo",
+            "Charlie",
+            "Alpha",
+            "Delta",
+        ]
+    finally:
+        chip.deleteLater()
+
+
+def test_switch_menu_caps_the_list_and_points_at_the_center(app):
+    from anylabeling.views.labeling.widgets.dataset_chip import (
+        MAX_RECENT_DATASETS,
+    )
+
+    entries = [
+        _entry(f"ds{index:02d}", f"C:/data/ds{index:02d}", opened="")
+        for index in range(MAX_RECENT_DATASETS + 3)
+    ]
+    chip = DatasetChip(registry_provider=lambda: _registry(entries))
+    opened = []
+    chip.open_center_requested.connect(lambda: opened.append(True))
+    try:
+        chip._rebuild_menu()
+        switch = next(
+            action
+            for action in _actions(chip.menu())
+            if action.text() == "Recent datasets"
+        )
+        labels = [action.text() for action in switch.menu().actions()]
+        assert len(labels) == MAX_RECENT_DATASETS + 1
+        assert labels[0] == "ds00"
+        assert labels[-1] == "3 more in Dataset Center…"
+        switch.menu().actions()[-1].trigger()
+        assert opened == [True]
     finally:
         chip.deleteLater()
 

@@ -44,7 +44,6 @@ from .labeling.utils.style import (
     get_dialog_style,
     get_ok_btn_style,
 )
-from .labeling.utils.theme import get_theme
 from anylabeling.views.file_dialogs import choose_directory
 
 logger = __import__("logging").getLogger(__name__)
@@ -129,6 +128,13 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.current_dataset_provider = current_dataset_provider
         self._entries = []
         self._overview_cache = {}
+        #: Entries whose counters are still missing from the table.  Filled one
+        #: dataset per event-loop turn so the window opens without aggregating
+        #: every dataset first (fork.93).
+        self._count_fill_queue = []
+        self._count_fill_timer = QtCore.QTimer(self)
+        self._count_fill_timer.setInterval(0)
+        self._count_fill_timer.timeout.connect(self._fill_next_counters)
         self.setWindowTitle(self.tr("Dataset Center"))
         self.setModal(False)
         self.resize(1040, 620)
@@ -489,34 +495,22 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             logger.exception("failed to register the open dataset")
 
     def _fill_table(self) -> None:
+        self._count_fill_timer.stop()
+        self._count_fill_queue = []
         self.table.blockSignals(True)
         self.table.setRowCount(0)
-        theme = get_theme()
         for entry in self._entries:
             row = self.table.rowCount()
             self.table.insertRow(row)
-            counts = {"images": "", "categories": "", "tags": ""}
-            if entry.state == STATE_ACTIVE and not self._is_remote_path(
-                entry.db_path
-            ):
-                # Network shares are intentionally not opened while the
-                # table is being populated; a dead SMB path must not freeze
-                # the window.  Selecting the remote row loads its overview
-                # explicitly.
-                overview = self._load_overview(entry)
-                if overview is not None:
-                    totals = overview["totals"]
-                    counts = {
-                        "images": str(totals["images"]),
-                        "categories": str(totals["categories"]),
-                        "tags": str(totals["tag_kinds"]),
-                    }
+            # The counters are filled lazily: aggregating every dataset here
+            # made opening the center take seconds once the registry had many
+            # entries.  The list only needs ``platform.db`` (fork.93).
             values = [
                 STATE_LABELS.get(entry.state, entry.state),
                 entry.display_name or entry.uuid[:8],
-                counts["images"],
-                counts["categories"],
-                counts["tags"],
+                "",
+                "",
+                "",
                 _format_time(entry.last_opened_at),
                 entry.db_path,
             ]
@@ -535,11 +529,65 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         if self._entries:
             self.table.selectRow(0)
             self._on_selection_changed()
+            self._start_counter_fill()
         else:
             self.overview_hint.setText(
                 self.tr("No datasets yet. Use Add Folder… to register one.")
             )
             self.note_edit.clear()
+
+    def _start_counter_fill(self) -> None:
+        """Queue the datasets whose counters still have to be read."""
+
+        self._count_fill_queue = [
+            entry
+            for entry in self._entries
+            if entry.state == STATE_ACTIVE
+            and not self._is_remote_path(entry.db_path)
+        ]
+        if self._count_fill_queue:
+            self._count_fill_timer.start()
+
+    def _fill_next_counters(self) -> None:
+        """Fill one row's counters, then let the event loop run again.
+
+        Repeated database aggregation in a tight loop would simply move the
+        delay from "open" to "first paint"; one dataset per timer tick keeps
+        the window responsive while the columns fill in (fork.93).
+        """
+
+        while self._count_fill_queue:
+            entry = self._count_fill_queue.pop(0)
+            overview = self._load_overview(entry)
+            if overview is None:
+                continue
+            row = self._row_for_uuid(entry.uuid)
+            if row is not None:
+                self._set_row_counters(row, overview)
+            break
+        else:
+            self._count_fill_timer.stop()
+            self._apply_filter(self.search_edit.text())
+
+    def _row_for_uuid(self, uuid):
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, COLUMN_NAME)
+            if item is not None and item.data(
+                QtCore.Qt.ItemDataRole.UserRole
+            ) == uuid:
+                return row
+        return None
+
+    def _set_row_counters(self, row, overview) -> None:
+        totals = overview["totals"]
+        for column, value in (
+            (COLUMN_IMAGES, totals["images"]),
+            (COLUMN_CATEGORIES, totals["categories"]),
+            (COLUMN_TAGS, totals["tag_kinds"]),
+        ):
+            item = self.table.item(row, column)
+            if item is not None:
+                item.setText(str(value))
 
     def _apply_filter(self, text: str) -> None:
         needle = (text or "").strip().casefold()
@@ -655,6 +703,9 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 )
             )
             return
+        row = self._row_for_uuid(entry.uuid)
+        if row is not None:
+            self._set_row_counters(row, overview)
         totals = overview["totals"]
         splits = overview["splits"]
         dataset = overview["dataset"]

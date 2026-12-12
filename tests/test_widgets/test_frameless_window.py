@@ -289,6 +289,59 @@ class TestFramelessWindow(unittest.TestCase):
         self.app.processEvents()
         self.assertFalse(window.isFullScreen())
 
+    def test_window_buttons_paint_the_hover_and_pressed_background(self):
+        """fork.93: the window controls must react to hover.
+
+        ``WindowButton.paintEvent`` used to draw only the glyph, so the QSS
+        ``:hover``/``:pressed`` background was never painted and the three
+        caption buttons looked dead.
+        """
+
+        window = self._make_window(True)
+        window.show()
+        self.app.processEvents()
+        theme = window.title_bar._theme
+
+        def pixel(button):
+            return button.grab().toImage().pixelColor(3, 3)
+
+        minimize = window.title_bar.minimize_button
+        self.assertEqual(pixel(minimize).alpha(), 0)
+        QtWidgets.QApplication.sendEvent(
+            minimize,
+            QtGui.QEnterEvent(
+                QtCore.QPointF(10, 10),
+                QtCore.QPointF(10, 10),
+                QtCore.QPointF(10, 10),
+            ),
+        )
+        self.app.processEvents()
+        hovered = pixel(minimize)
+        self.assertEqual(hovered.alpha(), 255)
+        self.assertEqual(
+            hovered.name().lower(), theme.button_bg_hover.lower()
+        )
+        minimize.setDown(True)
+        self.app.processEvents()
+        self.assertEqual(
+            pixel(minimize).name().lower(), theme.button_bg_pressed.lower()
+        )
+        minimize.setDown(False)
+
+        close = window.title_bar.close_button
+        QtWidgets.QApplication.sendEvent(
+            close,
+            QtGui.QEnterEvent(
+                QtCore.QPointF(10, 10),
+                QtCore.QPointF(10, 10),
+                QtCore.QPointF(10, 10),
+            ),
+        )
+        self.app.processEvents()
+        self.assertEqual(
+            pixel(close).name().lower(), theme.close_hover.lower()
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

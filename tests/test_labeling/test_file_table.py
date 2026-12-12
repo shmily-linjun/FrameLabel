@@ -815,6 +815,72 @@ def test_batch_trash_moves_files_to_the_recycle_bin(
     ] == ["first.png"]
 
 
+def test_trashing_the_open_image_keeps_the_cursor_at_its_place(
+    window, tmp_path, monkeypatch
+):
+    """fork.93: the cursor must not jump back to the first row.
+
+    Trashing the image the operator is looking at replaces it with the file
+    that slid into its slot; the list used to reload at row 0.
+    """
+
+    app = QtWidgets.QApplication.instance()
+    widget = window.labeling_widget.view
+    images, first, second, third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    widget.dirty = False
+    app.processEvents()
+    table = widget.file_list_widget
+    table.setCurrentRow(1)
+    app.processEvents()
+    assert widget.filename == str(second)
+
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "question",
+        lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes,
+    )
+    widget.files.trash_rows([1])
+    app.processEvents()
+
+    assert table.rowCount() == 2
+    assert table.currentRow() == 1
+    assert widget.filename == str(third)
+    assert not second.exists()
+    assert third.exists()
+    assert first.exists()
+
+
+def test_trashing_the_last_open_image_falls_back_to_the_previous_row(
+    window, tmp_path, monkeypatch
+):
+    """fork.93: the single-image path opens the previous file, not row 0."""
+
+    app = QtWidgets.QApplication.instance()
+    widget = window.labeling_widget.view
+    images, first, second, third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    widget.dirty = False
+    app.processEvents()
+    table = widget.file_list_widget
+    table.setCurrentRow(2)
+    app.processEvents()
+    assert widget.filename == str(third)
+
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "question",
+        lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes,
+    )
+    widget.delete_image_file()
+    app.processEvents()
+
+    assert table.rowCount() == 2
+    assert table.currentRow() == 1
+    assert widget.filename == str(second)
+    assert not third.exists()
+
+
 def test_batch_remove_keeps_files_and_reindexes(window, tmp_path, monkeypatch):
     app = QtWidgets.QApplication.instance()
     widget = window.labeling_widget.view

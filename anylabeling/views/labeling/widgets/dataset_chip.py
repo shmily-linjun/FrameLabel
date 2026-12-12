@@ -8,6 +8,8 @@ the current one.  See the design doc §4.7 (fork.56).
 
 from __future__ import annotations
 
+import datetime
+
 from PyQt6 import QtCore, QtWidgets
 
 from ..utils.theme import get_theme
@@ -20,6 +22,9 @@ from ..utils.theme import get_theme
 MAX_TEXT_WIDTH = 460
 #: Characters kept in the menu entry (the menu may be as wide as needed).
 MENU_ELIDE_LIMIT = 60
+#: How many datasets the switch submenu lists.  The submenu is the "recent
+#: datasets" shortcut; the dataset center remains the full list (fork.93).
+MAX_RECENT_DATASETS = 12
 
 
 def _elide(text: str, limit: int = MENU_ELIDE_LIMIT) -> str:
@@ -27,6 +32,40 @@ def _elide(text: str, limit: int = MENU_ELIDE_LIMIT) -> str:
     if len(value) <= limit:
         return value
     return value[: limit - 1] + "…"
+
+
+def _opened_at(entry) -> float:
+    """Return the entry's open time as a timestamp (0.0 when never opened)."""
+
+    raw = (getattr(entry, "last_opened_at", "") or "").strip()
+    if not raw:
+        return 0.0
+    try:
+        return datetime.datetime.fromisoformat(
+            raw.replace("Z", "+00:00")
+        ).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def recent_entries(entries) -> list:
+    """Order registry entries by most recently opened.
+
+    The registry lists entries alphabetically, which made the title-bar menu
+    look arbitrary once several datasets existed; the operator expects the
+    list they just worked in first (fork.93).  Entries that were never opened
+    keep the registry's alphabetical order at the end.
+    """
+
+    def key(entry):
+        moment = _opened_at(entry)
+        return (
+            moment <= 0.0,
+            -moment,
+            (getattr(entry, "display_name", "") or "").casefold(),
+        )
+
+    return sorted(entries, key=key)
 
 
 class DatasetChip(QtWidgets.QToolButton):
@@ -196,13 +235,13 @@ class DatasetChip(QtWidgets.QToolButton):
         )
         entries = [
             entry
-            for entry in self._entries()
+            for entry in recent_entries(self._entries())
             if not self._root
             or entry.root_path.casefold() != self._root.casefold()
         ]
-        switch_menu = menu.addMenu(self.tr("Switch dataset"))
+        switch_menu = menu.addMenu(self.tr("Recent datasets"))
         if entries:
-            for entry in entries[:20]:
+            for entry in entries[:MAX_RECENT_DATASETS]:
                 label = entry.display_name or entry.uuid[:8]
                 action = switch_menu.addAction(label)
                 action.setToolTip(entry.db_path)
@@ -210,6 +249,14 @@ class DatasetChip(QtWidgets.QToolButton):
                     lambda _checked=False, root=entry.root_path: (
                         self.open_dataset_requested.emit(root)
                     )
+                )
+            if len(entries) > MAX_RECENT_DATASETS:
+                more = switch_menu.addAction(
+                    self.tr("%d more in Dataset Center…")
+                    % (len(entries) - MAX_RECENT_DATASETS)
+                )
+                more.triggered.connect(
+                    lambda: self.open_center_requested.emit()
                 )
         else:
             empty = switch_menu.addAction(self.tr("No other datasets"))

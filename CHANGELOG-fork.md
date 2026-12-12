@@ -6,6 +6,106 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.93 — 2026-12-12
+
+本批是用户 2026-12-12 反馈的 5 条界面问题，全部属于“用户可观察行为变化”，同批升一次 fork 版本并推送。改动点：无边框窗口按钮悬停、数据集中心打开性能、标题栏最近数据集、类别页列名、回收站后光标位置。
+
+### 1. 三大金刚键没有悬停效果
+
+#### 1.1 根因
+
+`WindowButton`（最小化/最大化/还原/关闭）为画矢量字形完全覆写了 `paintEvent()`，且**没有调用** `super().paintEvent(event)`。`FramelessTheme.stylesheet()` 里早已有 `QToolButton#FramelessWindowButton:hover/:pressed` 与 `#FramelessCloseButton:hover/:pressed` 的配色，但 `QToolButton` 自己的绘制（QSS 背景）从未执行，所以按钮只有字形、没有悬停/按下反馈。
+
+#### 1.2 实现
+
+`anylabeling/widgets/frameless/window_buttons.py`：`paintEvent()` 先 `super().paintEvent(event)` 让宿主 QSS 画背景，再创建画笔字形。配色仍由 `theme.stylesheet()` 单点定义（普通键 `surface_hover`/`surface_pressed`，关闭键 `close_hover` `#FF453A` / `close_pressed` `#d70015`），没有第二份颜色来源。
+
+#### 1.3 验证
+
+离屏探针（`temporary/window-button-hover/`）对三种实现取 `grab()` 像素：原实现悬停仍 `alpha=0`；补 `super()` 后普通键 `#e5e5e5`、按下 `#d5d5d5`，关闭键悬停 `#ff453a`、按下 `#d70015`，全部与主题一致。新增回归用例 `test_window_buttons_paint_the_hover_and_pressed_background`（`tests/test_widgets/test_frameless_window.py`）。
+
+### 2. 数据集中心条目变多后打开缓慢
+
+#### 2.1 根因与实测
+
+`DatasetCenterWindow.refresh()` 在填表时对**每个**注册表条目调用 `_load_overview()`（`DatasetRepository.overview()` + `category_split_counts()`，含多个相关子查询），打开窗口等于把 N 个数据集全部聚合一遍。约定是“打开只读 `platform.db` 注册表”，现状与约定不符。实测（`temporary/bench-dataset-center/`，30 个数据集 × 2000 张图 × 10000 对象）：打开 **1264 ms**，其中 `overview+split` 占 1015 ms；`registry.list()` 仅 11 ms、`check_dataset` 30 次仅 101 ms。
+
+#### 2.2 实现
+
+`anylabeling/views/dataset_center.py`：
+- `_fill_table()` 只读注册表事实（状态/名称/最后打开/路径），计数三列留空；
+- 新增 `_start_counter_fill()`/`_fill_next_counters()` 与 0ms `_count_fill_timer`：每个事件循环只读一个数据集并填该行，队列空时停表并重跑搜索过滤；
+- 选中行仍由 `_on_selection_changed()` 立即聚合（并写 `_overview_cache`），所以概览/分布/类别/标签页到手即用；
+- 远程（UNC）条目仍不参与计数预取。
+
+#### 2.3 验证
+
+同一基准：打开 **174 ms**（约 7.3× 提升），`refresh()` 1133 ms → 146 ms；`_count_fill_queue` 30 条，事件循环跑完后 30 行计数全部填充（`all rows filled: True`），全程界面不阻塞。新增用例 `test_dataset_counters_are_read_lazily`（第二个数据集的计数在打开时为空、事件循环后为 1）。
+
+### 3. 标题栏切换数据集只给“最新条目”
+
+#### 3.1 根因
+
+`DatasetChip._entries()` 直接返回 `RegistryStore.list()` 的顺序（`state, display_name COLLATE NOCASE, db_path`，即字母序），再取前 20，所以菜单既不是最近打开、还会把后面的条目截掉。另外 `last_opened_at` 只有“数据集中心 → 打开”会刷新（`DatasetCenterWindow._open_selected()` 里的 `registry.touch()`），从 chip/菜单/对话框打开都不写，最近顺序本就不可信。
+
+#### 3.2 实现
+
+- `FileSession._register_dataset()`：已存在条目时调用 `RegistryStore.touch()`（记录 `last_opened_at`、`last_opened_by`，写 `open` 审计事件，并把状态复位为 `active`）；新建条目仍走 `add_from_folder()`。所有打开路径（chip、打开文件夹、数据集中心）都经过它。
+- `dataset_chip.py`：新增 `_opened_at()`/`recent_entries()`，按“最近打开优先、从未打开按名称垫底”排序；子菜单改名 **Recent datasets**（zh：最近的数据集），上限 `MAX_RECENT_DATASETS`=12，超出追加“**%d more in Dataset Center…**”（点击打开数据集中心）。`Dataset Center…`/`Close dataset` 保持在菜单中。
+
+#### 3.3 验证
+
+`tests/test_widgets/test_dataset_chip.py` 新增“乱序时间戳 → 菜单按最近排序”“15 条 → 12 条 + 3 more”两例；`tests/test_dataset_db/test_ui_adapter.py` 新增 `test_reopening_a_dataset_stamps_its_open_time`（首次打开 `last_opened_at == ""`，再次打开非空）。
+
+### 4. “类别”页“删除对象”列更名为“删除类别”
+
+用户口径：列名应为“删除类别”。该列复选框 + `Go` 的实际动作是“删除 From/To 范围内该类别名下的对象”，类别行仍留在词表（整类删除走右键“批量删除…”）。按用户确认的最小口径处理：**只改列名与提示，不改行为**。
+
+- `label_manager.py`：表头 `Delete Objects` → `Delete Categories`（zh 复用既有译文“删除类别”），并为该表头补 tooltip（复用复选框说明“Delete this category from the images in the range”），避免列名与行为不一致；
+- `tests/test_i18n/test_translations.py` 表头断言同步为“删除类别”。
+
+### 5. 移到回收站后光标回到第一行
+
+#### 5.1 根因
+
+`FileSession.move_images_to_trash()` 在重建列表后只按“当前打开图片是否还在列表”定位，当前图被删时 `target_row` 落回 0；单图 `_trash_current_image()` 直接 `_load_database_folder(..., load=True)` 又固定选第 0 行。于是删掉正在看的图就跳回第一张。
+
+#### 5.2 实现
+
+两条路径都在重建列表前记录 `file_list_widget.currentRow()`，重建后：
+- 当前图仍在列表 → 回到它的新行号（行为不变）；
+- 当前图已被删 → 落在“同一位置”的邻居行：批量路径把**上方被删的行数**从旧行号里抵扣，再夹紧到 `count()-1`；单图路径 `min(old_row, count-1)`（末尾删除时落到上一张）；
+- 列表清空时仍走 `reset_state()`。
+
+#### 5.3 验证
+
+`tests/test_labeling/test_file_table.py` 新增两例：删中间当前图 → 光标停在原位置、打开后一张；删末尾当前图（单图路径）→ 打开上一张。既有批量回收站/移除用例保持通过。
+
+### 6. 涉及文件
+
+- `anylabeling/widgets/frameless/window_buttons.py`
+- `anylabeling/views/dataset_center.py`
+- `anylabeling/views/labeling/widgets/dataset_chip.py`
+- `anylabeling/views/labeling/widgets/label_manager.py`
+- `anylabeling/views/labeling/file_session.py`
+- `anylabeling/app_info.py`（`4.3.2+fork.93`）
+- 测试：`tests/test_widgets/{test_frameless_window,test_dataset_chip,test_dataset_center}.py`、`tests/test_dataset_db/test_ui_adapter.py`、`tests/test_labeling/test_file_table.py`、`tests/test_i18n/test_translations.py`
+- 四语言 `.ts/.qm`、`docs/dev/CODE_STRUCTURE_REPORT.md`、设计书 v1.75、用户手册
+
+### 7. 验证与未执行
+
+- 定向：`tests/test_widgets/test_dataset_center.py tests/test_i18n tests/test_dataset_db/test_ui_adapter.py tests/test_widgets/test_dataset_chip.py tests/test_widgets/test_frameless_window.py` **61 passed**；`tests/test_labeling/test_file_table.py -k "trash or remove"` **6 passed**。
+- 包级：`tests/test_widgets tests/test_dataset_db tests/test_utils tests/test_i18n tests/test_identity tests/test_config tests/test_settings` **559 passed / 2 failed**；`tests/test_labeling` **304 passed / 9 failed**。为确认失败归属，用 `git worktree add --detach` 拉取 pristine HEAD 复跑：`tests/test_labeling` **302 passed / 9 failed（失败集合完全相同，差异即本批新增的 2 例通过）**，`test_font_tokens` 棘轮 140 > 136（fork.84 之后的提交加了字面量字号未降基线）与 `test_canvas_adjustment` 节流计时（既有计时抖动）在 HEAD 上同样失败——两条都属既有测试债，非本批引入；`tests/test_labeling` 的 9 条同属既有债（4 条文件表 DB/JSON 语义、3 条 `SimpleNamespace` 桩、2 条上传属性）。
+- 本机环境限制：pytest 临时目录用 `os.mkdir(mode=0o700)`，在本机 DSH 沙箱下该 DACL 让创建进程也无法列目录（`WinError 5`）；按 fork.31/fork.63 记录的做法用 `temporary/fork93/shim/sitecustomize.py` 放宽 mode 后运行，应用代码不受影响。
+- **未执行**：真实桌面点击标题栏三键/数据集 chip 菜单/类别页表头、真实多数据集下的体感验证；未跑 `black`/`flake8`（环境未安装，按规则未自行安装）。
+
+### 8. 已知限制
+
+- 数据集中心打开后计数列会有短暂空白并逐行填充（每个条目一次聚合），条目很多时最后几行可能晚 1 秒左右；这是刻意换取“打开不阻塞”。
+- `last_opened_at` 只在真正打开数据集时刷新；仅浏览数据集中心不会改变最近顺序。
+- 类别页“删除类别”列仍是“删除范围内对象”，整类删除仍需右键“批量删除…”（用户确认的最小改动口径）。
+
+
 ## 4.3.2+fork.92 — 2026-12-08
 
 ### 1. 文件列表右键：数据库模式“移除列表”改为移动到回收站

@@ -101,6 +101,11 @@ class FileSession:
         labeling widget; unit-test hosts leave it unset, so tests never write
         into the machine-level database.  Registration failures must not stop
         opening the dataset.
+
+        Re-opening a known dataset refreshes ``last_opened_at`` so the
+        title-bar chip can list the most recently opened datasets, no matter
+        whether the folder was opened from the chip, the menu or a dialog
+        (fork.93).
         """
 
         provider = getattr(self.host, "dataset_registry", None)
@@ -110,10 +115,13 @@ class FileSession:
             registry = provider() if callable(provider) else provider
             root = str(Path(directory).resolve())
             db_path = str(Path(root) / "xanylabeling.db")
-            if registry.get_by_path(db_path) is None:
+            entry = registry.get_by_path(db_path)
+            if entry is None:
                 registry.add_from_folder(
                     root, display_name=Path(root).name
                 )
+            else:
+                registry.touch(entry.uuid)
         except Exception:  # noqa: BLE001 - opening must still work
             logger.exception("failed to register dataset: %s", directory)
 
@@ -415,6 +423,18 @@ class FileSession:
 
         if moved:
             self.host.dataset_image_id = None
+            # The cursor must stay where the operator left it: rows removed
+            # above it shift it up, and when the open image itself goes to the
+            # bin the file that took its place (or the previous one) is opened
+            # instead of jumping back to the first row (fork.93).
+            old_row = self.host.file_list_widget.currentRow()
+            removed_before = 0
+            for row in range(max(old_row, 0)):
+                candidate = self.host._file_path_at(row)
+                if candidate and osp.normcase(
+                    osp.abspath(str(candidate))
+                ) in seen:
+                    removed_before += 1
             self._load_database_folder(
                 root,
                 repository,
@@ -422,7 +442,7 @@ class FileSession:
                 select_first=False,
             )
             if self.host.file_list_widget.count() > 0:
-                target_row = 0
+                target_row = None
                 if current is not None:
                     for row in range(self.host.file_list_widget.count()):
                         candidate = self.host._file_path_at(row)
@@ -431,6 +451,14 @@ class FileSession:
                         ) == current:
                             target_row = row
                             break
+                if target_row is None:
+                    target_row = max(
+                        0,
+                        min(
+                            old_row - removed_before,
+                            self.host.file_list_widget.count() - 1,
+                        ),
+                    )
                 self.host.filename = None
                 self.host.file_list_widget.setCurrentRow(target_row)
                 selected = self.host._file_path_at(target_row)
@@ -470,6 +498,11 @@ class FileSession:
             )
             return False
         trash_dir.mkdir(parents=True, exist_ok=True)
+        # Remember the cursor before the list is rebuilt: the trashed image is
+        # the current one, so the list must open its neighbour (the file that
+        # slid into this slot, else the previous one) instead of row 0
+        # (fork.93).
+        old_row = self.host.file_list_widget.currentRow()
         try:
             shutil.move(str(source), str(target))
             repository.delete_image(image_id)
@@ -482,9 +515,21 @@ class FileSession:
             )
             return False
         self.host.dataset_image_id = None
-        self._load_database_folder(root, repository, load=True)
+        self._load_database_folder(
+            root, repository, load=False, select_first=False
+        )
         if self.host.file_list_widget.count() == 0:
             self.host.reset_state()
+        else:
+            target_row = max(
+                0,
+                min(old_row, self.host.file_list_widget.count() - 1),
+            )
+            self.host.filename = None
+            self.host.file_list_widget.setCurrentRow(target_row)
+            selected = self.host._file_path_at(target_row)
+            if selected:
+                self.host.load_file(selected)
         self.host.status(self.host.tr("Image moved to the recycle bin."))
         return True
 
