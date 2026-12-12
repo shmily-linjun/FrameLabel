@@ -11815,7 +11815,7 @@ The main application remains available.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="321" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="334" />
         <location filename="..\..\views\training\rfdetr_dialog.py" line="66" />
         <source>Not selected</source>
         <translation type="unfinished" />
@@ -11836,7 +11836,7 @@ The main application remains available.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="206" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="213" />
         <location filename="..\..\views\training\rfdetr_dialog.py" line="80" />
         <source>Model</source>
         <translation type="unfinished" />
@@ -11912,67 +11912,67 @@ The main application remains available.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="148" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="152" />
         <source>Early stopping</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="159" />
-        <source>Early stopping patience</source>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="153" />
+        <source>Patience:</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="172" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="179" />
         <source>Advanced Settings</source>
         <translation>고급 설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="196" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="203" />
         <source>Training Strategy</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="198" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="205" />
         <source>Use EMA weights</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="201" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="208" />
         <source>TensorBoard logs</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="211" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="218" />
         <source>Backbone</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="214" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="221" />
         <source>Optional checkpoint (.pth/.ckpt) to resume from</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="216" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="223" />
         <source>Resume</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="265" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="272" />
         <source>Model default</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="271" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="278" />
         <source>Must be divisible by %1; empty uses the model default</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="276" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="283" />
         <source>Determined by the model variant (%1); pick another variant to change it</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="284" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="291" />
         <source>Select Output Directory</source>
         <translation type="unfinished" />
     </message>
@@ -15486,12 +15486,12 @@ Response preview:
   <context>
     <name>RFDETRDialog</name>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="428" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="441" />
         <source>RF-DETR Training</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="429" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="442" />
         <source>Export ONNX</source>
         <translation type="unfinished"></translation>
     </message>

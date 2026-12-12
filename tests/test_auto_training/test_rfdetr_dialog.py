@@ -168,10 +168,16 @@ def test_advanced_section_is_collapsible_and_sets_early_stopping(
         page.toggle_advanced_settings()
         assert page.advanced_content_widget.isHidden()
 
+        # Patience is only editable while early stopping is enabled.
+        assert not page.patience_spin.isEnabled()
+        page.early_check.setChecked(True)
+        assert page.patience_spin.isEnabled()
         page.patience_spin.setValue(1000)
         args = page.collect_args()
         assert args["early_stopping_patience"] == 1000
-        assert args["early_stopping"] is False
+        assert args["early_stopping"] is True
+        page.early_check.setChecked(False)
+        assert not page.patience_spin.isEnabled()
     finally:
         dialog.close()
         host.close()

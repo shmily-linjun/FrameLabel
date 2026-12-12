@@ -10811,7 +10811,7 @@ Results have been saved to:
     <message>
         <location filename="..\..\views\labeling\widgets\pointcloud_dialog.py" line="719" />
         <source>Cancel unfinished selection</source>
-        <translation>取消未完成的选区</translation>
+        <translation>取消未完成的框选</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\pointcloud_dialog.py" line="726" />
@@ -11848,7 +11848,7 @@ The main application remains available.</source>
         <translation>数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="321" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="334" />
         <location filename="..\..\views\training\rfdetr_dialog.py" line="66" />
         <source>Not selected</source>
         <translation>未选择</translation>
@@ -11869,7 +11869,7 @@ The main application remains available.</source>
         <translation>输出目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="206" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="213" />
         <location filename="..\..\views\training\rfdetr_dialog.py" line="80" />
         <source>Model</source>
         <translation>模型</translation>
@@ -11945,67 +11945,67 @@ The main application remains available.</source>
         <translation>编码器学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="148" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="152" />
         <source>Early stopping</source>
         <translation>早停</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="159" />
-        <source>Early stopping patience</source>
-        <translation>早停耐心值</translation>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="153" />
+        <source>Patience:</source>
+        <translation>早停耐心值：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="172" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="179" />
         <source>Advanced Settings</source>
         <translation>高级设置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="196" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="203" />
         <source>Training Strategy</source>
         <translation>训练策略</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="198" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="205" />
         <source>Use EMA weights</source>
         <translation>使用 EMA 权重</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="201" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="208" />
         <source>TensorBoard logs</source>
         <translation>TensorBoard 日志</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="211" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="218" />
         <source>Backbone</source>
         <translation>骨干网络</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="214" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="221" />
         <source>Optional checkpoint (.pth/.ckpt) to resume from</source>
         <translation>可选的断点文件（.pth/.ckpt），用于继续训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="216" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="223" />
         <source>Resume</source>
         <translation>断点续训</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="265" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="272" />
         <source>Model default</source>
         <translation>模型默认</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="271" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="278" />
         <source>Must be divisible by %1; empty uses the model default</source>
         <translation>必须能被 %1 整除；留空使用模型默认值</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="276" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="283" />
         <source>Determined by the model variant (%1); pick another variant to change it</source>
         <translation>由模型档位决定（%1）；切换档位即可更换</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="284" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="291" />
         <source>Select Output Directory</source>
         <translation>选择输出目录</translation>
     </message>
@@ -15519,12 +15519,12 @@ Response preview:
   <context>
     <name>RFDETRDialog</name>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="428" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="441" />
         <source>RF-DETR Training</source>
         <translation>RF-DETR 训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\rfdetr_dialog.py" line="429" />
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="442" />
         <source>Export ONNX</source>
         <translation>导出 ONNX</translation>
     </message>

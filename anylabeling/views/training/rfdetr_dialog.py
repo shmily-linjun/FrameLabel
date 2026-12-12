@@ -145,9 +145,12 @@ class RFDETRConfigPage(QWidget):
             self.tr("Encoder learning rate"), self.lr_encoder_spin
         )
 
+        early_row = QWidget()
+        early_layout = QHBoxLayout(early_row)
+        early_layout.setContentsMargins(0, 0, 0, 0)
+        early_layout.setSpacing(6)
         self.early_check = QCheckBox(self.tr("Early stopping"))
-        train_form.addRow("", self.early_check)
-
+        self.patience_label = QLabel(self.tr("Patience:"))
         self.patience_spin = QSpinBox()
         self.patience_spin.setRange(1, 100000)
         self.patience_spin.setValue(
@@ -155,9 +158,13 @@ class RFDETRConfigPage(QWidget):
                 "early_stopping_patience"
             ]
         )
-        train_form.addRow(
-            self.tr("Early stopping patience"), self.patience_spin
-        )
+        early_layout.addWidget(self.early_check)
+        early_layout.addWidget(self.patience_label)
+        early_layout.addWidget(self.patience_spin)
+        early_layout.addStretch()
+        train_form.addRow("", early_row)
+        self.early_check.toggled.connect(self._update_patience_enabled)
+        self._update_patience_enabled(self.early_check.isChecked())
         outer.addWidget(train_group)
 
         # Advanced settings: same collapsible header/button style as YOLO.
@@ -285,6 +292,12 @@ class RFDETRConfigPage(QWidget):
         )
         if directory:
             self.output_edit.setText(directory)
+
+    def _update_patience_enabled(self, enabled):
+        """Patience only matters while early stopping is enabled."""
+
+        self.patience_spin.setEnabled(bool(enabled))
+        self.patience_label.setEnabled(bool(enabled))
 
     def toggle_advanced_settings(self):
         """Collapse/expand the advanced section (same look as YOLO)."""

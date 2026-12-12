@@ -1244,6 +1244,15 @@ PyQt 进程崩溃。同类的 `training_window.py` 早已用 `.replace("%1", ...
 - `test_rfdetr_dialog.py` **8 passed**；`test_auto_training + test_i18n` **223 passed /
   2 failed**（既有基线）；
 - 文案补“Early stopping patience/早停耐心值”，i18n 测试通过。
+### 17. RF-DETR 早停联动与同行布局（2026-12-12）
+
+- “Early stopping” 复选框与 “Patience:” 数字框改为**同一行**（checkbox + label + spin +
+  stretch），去掉原来单独一行造成的空白。
+- 联动：未勾选早停时 Patience 标签与输入框禁用；勾选后可编辑（1–100000，默认 100）。
+- collect_args() 仍按实际勾选/数值传参；设置恢复时勾选状态会重新决定可用性。
+- 用例更新：默认禁用、勾选后启用并可设 1000、取消勾选后再次禁用。
+- 	est_rfdetr_dialog.py **8 passed**；	est_auto_training + test_i18n **223 passed /
+  2 failed**（既有基线）。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）
