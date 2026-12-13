@@ -82,6 +82,20 @@ class TestConfigNormalization(unittest.TestCase):
         normalized = normalize_user_config(user_config)
         self.assertFalse(normalized["canvas"]["crosshair"]["show"])
 
+    def test_old_ctrl_a_auto_label_default_is_migrated(self):
+        """fork.94: Ctrl+A belongs to the focused table/list ("select all")."""
+
+        normalized = normalize_user_config(
+            {"shortcuts": {"auto_label": "Ctrl+A"}}
+        )
+        self.assertEqual(normalized["shortcuts"]["auto_label"], "Ctrl+Alt+A")
+
+    def test_a_custom_auto_label_shortcut_is_kept(self):
+        normalized = normalize_user_config(
+            {"shortcuts": {"auto_label": "F5"}}
+        )
+        self.assertEqual(normalized["shortcuts"]["auto_label"], "F5")
+
 
 class _RecordingLogger:
     def __init__(self):

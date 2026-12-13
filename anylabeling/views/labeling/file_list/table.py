@@ -107,10 +107,11 @@ class FileTableWidget(QtWidgets.QTableWidget):
         return self._selection_only_gesture
 
     def event(self, event):
-        # ``Ctrl+A`` is a window-level shortcut of the auto-labeling action
-        # (``shortcuts.auto_label``).  Accepting the override makes Qt deliver
-        # the key press here instead, so the table can select all rows while it
-        # has the focus and the rest of the window keeps the old meaning.
+        # ``Ctrl+A`` is a *window* shortcut whenever the user assigns one (the
+        # auto-labeling panel used to own it before fork.94).  Accepting the
+        # override makes Qt deliver the key press here instead, so the table
+        # can select all rows while it has the focus and the rest of the window
+        # keeps the assigned meaning.
         if (
             event.type() == QtCore.QEvent.Type.ShortcutOverride
             and self._is_select_all(event)

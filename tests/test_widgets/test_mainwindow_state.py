@@ -230,3 +230,38 @@ def test_dataset_chip_is_centered_in_the_title_bar(window_factory):
     centre = chip.geometry().center().x()
     assert abs(centre - bar.width() // 2) <= bar.width() // 6
     assert chip.geometry().right() < bar.minimize_button.geometry().left()
+
+
+def test_standard_editing_keys_belong_to_the_focused_widget(window_factory):
+    """fork.94: Ctrl+A/C/V/Z must not be reserved by one tool.
+
+    Every list/table in the window uses Ctrl+A, and text fields use all four,
+    so the annotation actions may only claim them while the canvas has the
+    focus.
+    """
+
+    app = window_factory.app
+    window = window_factory.make()
+    window.show()
+    app.processEvents()
+    view = window.labeling_widget.view
+    actions = view.actions
+
+    # Ctrl+A is free for Qt's select-all in every list/table.
+    assert (
+        actions.toggle_auto_labeling_widget.shortcut().toString()
+        == "Ctrl+Alt+A"
+    )
+
+    # Copy/paste/undo keep their annotation meaning, but only inside the canvas.
+    for action in (
+        actions.copy,
+        actions.paste,
+        actions.undo,
+        actions.undo_last_point,
+    ):
+        assert (
+            action.shortcutContext()
+            == QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut
+        ), action.text()
+        assert action in view.canvas.actions()

@@ -1717,6 +1717,16 @@ def build_actions(host):  # noqa: C901
     ):
         host.addAction(digit_action)
 
+    # Standard editing keys belong to the focused control.  Ctrl+C / Ctrl+V /
+    # Ctrl+Z keep their annotation meaning only while the canvas owns the
+    # keyboard; a file list, object list or text field in the same window keeps
+    # the platform behaviour instead of being stolen by the canvas (fork.94).
+    for canvas_shortcut in (copy, paste, undo, undo_last_point):
+        canvas_shortcut.setShortcutContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        host.canvas.addAction(canvas_shortcut)
+
     host.canvas.vertex_selected.connect(
         actions.remove_point.setEnabled
     )

@@ -144,6 +144,11 @@ def normalize_user_config(config):
                 shortcuts[key] = _normalize_multi_shortcut_value(value)
             else:
                 shortcuts[key] = _normalize_shortcut_value(value)
+        # fork.94: Ctrl+A belongs to the focused list/table ("select all"), so
+        # the auto-labeling panel moved to Ctrl+Alt+A.  Only the old default is
+        # migrated; a key the user picked is kept.
+        if shortcuts.get("auto_label") == "Ctrl+A":
+            shortcuts["auto_label"] = "Ctrl+Alt+A"
     return normalized
 
 

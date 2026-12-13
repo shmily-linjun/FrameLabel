@@ -63,7 +63,7 @@ from anylabeling.services.training.dataset.view import (
     build_database_training_view,
     build_training_view,
 )
-from anylabeling.views.file_dialogs import choose_open_file
+from anylabeling.views.file_dialogs import choose_directory, choose_open_file
 
 #: Translation context kept from the old one-file dialog.  Moving the strings
 #: to new classes must not change their context, or the existing ``.qm`` files
@@ -267,6 +267,21 @@ class UltralyticsConfigPage(QWidget):
         parent_layout.addWidget(config_widget)
 
     # -- basic/model settings -----------------------------------------
+    def browse_project_dir(self):
+        current = self.config_widgets["project"].text().strip()
+        directory = choose_directory(
+            self,
+            self._tr("Select Project Directory"),
+            current,
+        )
+        if not directory:
+            return
+        self.config_widgets["project"].setText(directory)
+        # An explicitly picked folder is the operator's choice: stop following
+        # the per-task default, exactly like editing the field by hand
+        # (fork.94).
+        self._auto_project = False
+
     def browse_model_file(self):
         file_path = choose_open_file(
             self,
@@ -505,7 +520,18 @@ class UltralyticsConfigPage(QWidget):
         self.config_widgets["project"].textEdited.connect(
             self._on_project_edited
         )
-        layout.addRow(self._tr("Project:"), self.config_widgets["project"])
+        # The project is a directory (Ultralytics writes ``project/name``), so it
+        # needs a folder picker: typing or pasting the path was the only way to
+        # change it before fork.94.
+        project_layout = QHBoxLayout()
+        project_browse_btn = SecondaryButton(self._tr("Browse"))
+        project_browse_btn.setToolTip(
+            self._tr("Select the output directory of the training runs")
+        )
+        project_browse_btn.clicked.connect(self.browse_project_dir)
+        project_layout.addWidget(self.config_widgets["project"])
+        project_layout.addWidget(project_browse_btn)
+        layout.addRow(self._tr("Project:"), project_layout)
 
         self.config_widgets["name"] = CustomLineEdit()
         self.config_widgets["name"].setText("exp")

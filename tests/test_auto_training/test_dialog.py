@@ -575,12 +575,14 @@ def test_basic_settings_adds_editable_project_and_environment():
     host = QWidget()
     layout = QVBoxLayout(host)
     env_widget = QLineEdit("/training/python")
+    project_browse_calls = []
     page = SimpleNamespace(
         _tr=lambda text: text,
         selected_task_type="Detect",
         training_python_setting="/training/python",
         window=SimpleNamespace(env_edit=env_widget),
         config_widgets={},
+        browse_project_dir=lambda: project_browse_calls.append(True),
         browse_training_environment=lambda: None,
         configure_training_environment=lambda _value: None,
         browse_model_file=lambda: None,
@@ -595,6 +597,17 @@ def test_basic_settings_adds_editable_project_and_environment():
     app.processEvents()
 
     assert not page.config_widgets["project"].isReadOnly()
+    # fork.94: the project row has its own folder picker (typing/pasting was the
+    # only way to change the run output directory before).
+    project_browse = [
+        button
+        for button in host.findChildren(QPushButton)
+        if button.toolTip()
+        == "Select the output directory of the training runs"
+    ]
+    assert len(project_browse) == 1
+    project_browse[0].click()
+    assert project_browse_calls == [True]
     # The environment field is shell-owned: the page binds to the same widget.
     assert page.config_widgets["env"] is env_widget
     assert page.config_widgets["env"].text() == "/training/python"

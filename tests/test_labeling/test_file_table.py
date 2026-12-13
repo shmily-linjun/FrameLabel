@@ -711,8 +711,14 @@ def test_ctrl_a_selects_every_row_instead_of_auto_labeling(window, tmp_path):
     app.processEvents()
     auto_labeling_visible = widget.auto_labeling_widget.isVisible()
 
-    table.setFocus()
-    app.processEvents()
+    # fork.94: loading the image must not move the keyboard to the canvas.  The
+    # table the operator clicked keeps the focus, so Ctrl+A is a table gesture
+    # without clicking a second time.
+    assert app.focusWidget() is table
+    assert widget.actions.toggle_auto_labeling_widget.shortcut().toString() != (
+        "Ctrl+A"
+    )
+
     QTest.keyClick(
         table,
         QtCore.Qt.Key.Key_A,

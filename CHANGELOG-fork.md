@@ -6,6 +6,79 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.94 — 2026-12-13
+
+本批是用户 2026-12-13 反馈的 2 条问题：训练配置页的“项目”无法用浏览按钮选择；文件列表 `Ctrl+A` 有时不生效。第 2 条经用户补充口径后按“标准编辑键归焦点控件”处理（不是给某个工具独占）。两项都属用户可观察的行为变化，同批升一次 fork 版本。
+
+### 1. YOLO 训练 → 配置 → 项目无法通过浏览按钮调整
+
+#### 1.1 根因
+
+`UltralyticsConfigPage.init_basic_settings()` 的 `Project:` 行只放了一个 `CustomLineEdit`，**从未创建浏览按钮**（同一页的 `Model:`、`Pose Config:` 都有）；`project` 是目录（Ultralytics 在其下建 `名称` 子目录），所以只能复制粘贴路径。
+
+#### 1.2 实现
+
+- `ultralytics_page.py`：`Project:` 行改为 `CustomLineEdit + SecondaryButton("浏览")`，按钮 tooltip「选择训练运行的输出目录」；新增 `browse_project_dir()` → `views/file_dialogs.choose_directory()`（原生文件夹对话框，与 fork.42/60 的对话框策略一致）。
+- 选完目录后置 `_auto_project = False`（与手工编辑 `textEdited` 同一语义），否则切换任务类型时 `apply_default_project()` 会把用户选的目录改回默认值。
+
+#### 1.3 验证
+
+`tests/test_auto_training/test_dialog.py::test_basic_settings_adds_editable_project_and_environment` 增加断言：项目行存在唯一一个 tooltip 为该文案的按钮，点击即回调 `browse_project_dir`。
+
+### 2. 文件列表 `Ctrl+A` 有时无法激活
+
+#### 2.1 根因（有实测证据）
+
+两层叠加：
+
+1. `shortcuts.auto_label`（自动标注面板）默认就是 **`Ctrl+A`**，是窗口级 `QAction`。`FileTableWidget` 只能在**自己持有焦点**时通过 `ShortcutOverride` 认领 `Ctrl+A`，否则按下就被自动标注吃掉。
+2. `FileSession._load_image_common()` 在每次加载图片后**无条件** `canvas.setFocus()`。而点击文件行必然触发 `load_file`，于是“点行 → 图片加载 → 焦点交给画布”，文件列表**永远拿不到焦点**。离屏探针（`temporary/fork94/test_focus_probe.py`）实测：导入后焦点 `Canvas`、手动 `setFocus()` 后 `FileTableWidget`、**点一行后又是 `Canvas`**，同时 `auto_label` 快捷键为 `Ctrl+A`。
+
+所以 `Ctrl+A` 只在极少数“列表没被抢焦点”的时机可用，表现为“有时候不生效”。
+
+#### 2.2 实现（按“标准编辑键归焦点控件”）
+
+- **焦点**：`FileSession._focus_canvas_after_load()` 取代无条件 `setFocus()`——当前焦点是 `QAbstractItemView`/`QLineEdit`/`QAbstractSpinBox`/`QComboBox`/`QTextEdit`/`QPlainTextEdit` 时保留焦点；否则（窗口/画布等）才把键盘交给画布。绘制与标注快捷键本身是窗口级动作，不依赖画布焦点。
+- **`Ctrl+A`**：`auto_label` 默认改 **`Ctrl+Alt+A`**（配置表 + 设置对话框同步可见）；`config.normalize_user_config()` 对旧默认值 `Ctrl+A` 做一次性迁移，用户自己设过的其他键不动。`FileTableWidget` 的 `ShortcutOverride` 认领保留，防止用户日后又把某个窗口级动作绑回 `Ctrl+A`。
+- **`Ctrl+C/V/Z`**：`build_actions()` 末尾把 `copy`/`paste`/`undo`/`undo_last_point` 设为 `Qt.ShortcutContext.WidgetWithChildrenShortcut` 并 `host.canvas.addAction()`——只有画布（及其子控件）有焦点时才是“复制/粘贴对象、撤销”；文件列表、对象列表、类别/统计表格、文本框有焦点时回到平台语义（文本框仍是文本复制/粘贴/撤销，表格不触发画布操作）。
+- 未一并收敛的同类键：`Delete`（删除选中对象）与 `Ctrl+D`（快速复制）。它们同样是“标准键”，但 `Delete` 收敛后会出现“点了文件行、没点画布就删不掉对象”，需先定义“文件列表有焦点时 Delete 该做什么”，已记入 `开始.md` 待办（未授权不实施）。
+
+#### 2.3 验证
+
+- `tests/test_labeling/test_file_table.py::test_ctrl_a_selects_every_row_instead_of_auto_labeling` 改为：点一行后断言 `QApplication.focusWidget() is table`、`auto_label` 快捷键不再是 `Ctrl+A`，并且**不额外点一下**直接 `Ctrl+A` 即选中全部行、当前图不变。
+- `tests/test_widgets/test_mainwindow_state.py::test_standard_editing_keys_belong_to_the_focused_widget`：断言 `auto_label` 为 `Ctrl+Alt+A`，`copy/paste/undo/undo_last_point` 的 `shortcutContext()` 为 `WidgetWithChildrenShortcut` 且在 `canvas.actions()` 中。
+- `tests/test_config/test_normalization.py`：旧 `Ctrl+A` 迁移、自定义键（`F5`）保留。
+
+### 3. 涉及文件
+
+- `anylabeling/views/training/ultralytics_page.py`（Project 浏览）
+- `anylabeling/views/labeling/file_session.py`（`_focus_canvas_after_load()`）
+- `anylabeling/views/labeling/actions/builder.py`（画布作用域快捷键）
+- `anylabeling/views/labeling/file_list/table.py`（注释与约定）
+- `anylabeling/configs/xanylabeling_config.yaml`、`anylabeling/config.py`（默认键与迁移）
+- 四语言 `.ts/.qm`（新增 2 条文案并补 zh_CN 译文）、`app_info.py`（`4.3.2+fork.94`）
+- 测试：`tests/test_auto_training/test_dialog.py`、`tests/test_labeling/test_file_table.py`、`tests/test_widgets/test_mainwindow_state.py`、`tests/test_config/test_normalization.py`
+- `docs/dev/CODE_STRUCTURE_REPORT.md`、设计书 v1.79、`docs/user/zh_cn/user_guide.md`
+
+### 4. 行为与兼容性影响
+
+- 训练配置页“项目”可用浏览按钮选目录；选过后不会被任务类型切换覆盖。
+- 点击文件列表的行后焦点留在列表：`Ctrl+A` 全选、`Ctrl+C/V/Z` 不再触发画布操作；要复制/粘贴对象或撤销，先点一下画布。
+- 自动标注面板快捷键 `Ctrl+A` → `Ctrl+Alt+A`（旧配置自动迁移）；菜单/工具栏入口不变。
+- 已有用户配置里若手工把 `auto_label` 设成 `Ctrl+A`，同样会被迁移一次（无法区分“旧默认”与“手工设成默认值”，与 fork.4 的 `open_classifier` 迁移同一取舍）。
+
+### 5. 验证与未执行
+
+- 定向：`test_auto_training/test_dialog.py::test_basic_settings_adds_editable_project_and_environment`、`test_labeling/test_file_table.py -k "ctrl_a"`、`test_widgets/test_mainwindow_state.py -k editing_keys`、`test_config` **11 passed**；`test_i18n` **18 passed**。
+- 包级回归结果见 `CODE_STRUCTURE_REPORT.md` §16（同一提交记录）。
+- **未执行**：真实桌面点击“项目→浏览”、真实键盘 `Ctrl+A/C/V/Z` 在四类焦点控件上的手测（本机无 GUI 会话，离屏无法驱动 Qt 快捷键映射表）。
+
+### 6. 已知限制
+
+- `Ctrl+Shift+A` 已被“上一个未检查标注”占用，故自动标注改用 `Ctrl+Alt+A`；用户可在 设置 → 快捷键 中改成任意组合。
+- `Delete`/`Ctrl+D` 仍是窗口级（见 §2.2），属同类的下一批候选。
+- 文件列表保留焦点意味着“点行后立刻按 `Ctrl+Z`”不会撤销画布操作，这是本批刻意选择的一致语义。
+
 ## 4.3.2+fork.93 — 2026-12-12
 
 本批是用户 2026-12-12 反馈的 5 条界面问题，全部属于“用户可观察行为变化”，同批升一次 fork 版本并推送。改动点：无边框窗口按钮悬停、数据集中心打开性能、标题栏最近数据集、类别页列名、回收站后光标位置。

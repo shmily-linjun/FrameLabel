@@ -913,6 +913,33 @@ class FileSession:
             return True
         return False
 
+    #: Widgets that own the standard editing keys while they have the focus.
+    #: Loading an image must not take the keyboard away from them: after
+    #: clicking a file row the table keeps the focus, so ``Ctrl+A`` selects all
+    #: files instead of opening the auto-labeling panel (fork.94).
+    _KEYBOARD_WIDGETS = (
+        QtWidgets.QAbstractItemView,
+        QtWidgets.QLineEdit,
+        QtWidgets.QAbstractSpinBox,
+        QtWidgets.QComboBox,
+        QtWidgets.QTextEdit,
+        QtWidgets.QPlainTextEdit,
+    )
+
+    def _focus_canvas_after_load(self):
+        """Give the canvas the keyboard only when no input widget owns it.
+
+        The canvas used to grab the focus on every load, which silently moved
+        the keyboard away from the file list the operator had just clicked
+        (fork.94).  Drawing/annotation actions themselves are window-level
+        shortcuts, so they keep working without the canvas focus.
+        """
+
+        focus = QtWidgets.QApplication.focusWidget()
+        if isinstance(focus, self._KEYBOARD_WIDGETS):
+            return
+        self.host.canvas.setFocus()
+
     def _load_image_common(self, filename):
         """Load image data already prepared by the JSON/DB branch."""
 
@@ -1074,7 +1101,7 @@ class FileSession:
         self.host.paint_canvas()
         self.host.add_recent_file(self.host.filename)
         self.host.toggle_actions(True)
-        self.host.canvas.setFocus()
+        self._focus_canvas_after_load()
         self.host._sync_annotation_checked_state()
         self.host.update_thumbnail_display()
 
