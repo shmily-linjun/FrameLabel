@@ -16078,347 +16078,377 @@ If not, please manually modify the `Name` field value.</translation>
         <translation>Device:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="605" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="610" />
+        <source>Applied efficiency preset: imgsz 800, workers 0, mosaic/overlap off, mask ratio 1, plots off</source>
+        <translation>Applied efficiency preset: imgsz 800, workers 0, mosaic/overlap off, mask ratio 1, plots off</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="630" />
         <source>Train Settings</source>
         <translation>Train Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="609" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="634" />
         <source>Basic</source>
         <translation>Basic</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="611" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="636" />
         <source>Epochs:</source>
         <translation>Epochs:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="619" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="644" />
         <source>Batch:</source>
         <translation>Batch:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="625" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="650" />
         <source>Image Size:</source>
         <translation>Image Size:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="631" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="656" />
         <source>Workers:</source>
         <translation>Workers:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="640" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="665" />
         <source>Single Class</source>
         <translation>Single Class</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="660" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="685" />
         <source>Advanced Settings</source>
         <translation>Advanced Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="679" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="696" />
+        <source>Efficiency preset</source>
+        <translation>Efficiency preset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="698" />
+        <source>Match the standalone train.py: imgsz 800, workers 0, no mosaic/overlap, mask ratio 1, no plots</source>
+        <translation>Match the standalone train.py: imgsz 800, workers 0, no mosaic/overlap, mask ratio 1, no plots</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="713" />
         <source>Training Strategy</source>
         <translation>Training Strategy</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="681" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="715" />
         <source>Time (h):</source>
         <translation>Time (h):</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="684" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="718" />
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="687" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="721" />
         <source>Patience:</source>
         <translation>Patience:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="695" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="729" />
         <source>Close Mosaic:</source>
         <translation>Close Mosaic:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="703" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="737" />
         <source>Optimizer:</source>
         <translation>Optimizer:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="708" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="742" />
         <source>Cosine LR</source>
         <translation>Cosine LR</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="713" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="747" />
         <source>AMP</source>
         <translation>AMP</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="717" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="751" />
         <source>Multi Scale</source>
         <translation>Multi Scale</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="727" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="761" />
         <source>Learning Rate</source>
         <translation>Learning Rate</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="729" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="763" />
         <source>LR0:</source>
         <translation>LR0:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="735" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="769" />
         <source>LRF:</source>
         <translation>LRF:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="741" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="775" />
         <source>Momentum:</source>
         <translation>Momentum:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="749" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="783" />
         <source>Weight Decay:</source>
         <translation>Weight Decay:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="760" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="794" />
         <source>Warmup Parameters</source>
         <translation>Warmup Parameters</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="762" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="796" />
         <source>Warmup Epochs:</source>
         <translation>Warmup Epochs:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="770" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="804" />
         <source>Warmup Momentum:</source>
         <translation>Warmup Momentum:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="778" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="812" />
         <source>Warmup Bias LR:</source>
         <translation>Warmup Bias LR:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="789" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="823" />
         <source>Augmentation Settings</source>
         <translation>Augmentation Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="794" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="828" />
         <source>HSV Hue:</source>
         <translation>HSV Hue:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="802" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="836" />
         <source>HSV Saturation:</source>
         <translation>HSV Saturation:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="810" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="844" />
         <source>HSV Value:</source>
         <translation>HSV Value:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="818" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="852" />
         <source>Rotation Degrees:</source>
         <translation>Rotation Degrees:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="826" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="860" />
         <source>Translate:</source>
         <translation>Translate:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="834" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="868" />
         <source>Scale:</source>
         <translation>Scale:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="842" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="876" />
         <source>Shear:</source>
         <translation>Shear:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="850" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="884" />
         <source>Perspective:</source>
         <translation>Perspective:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="890" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="923" />
+        <source>Mosaic:</source>
+        <translation>Mosaic:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="932" />
+        <source>Overlap Mask</source>
+        <translation>Overlap Mask</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="938" />
+        <source>Mask Ratio:</source>
+        <translation>Mask Ratio:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="950" />
         <source>Regularization</source>
         <translation>Regularization</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="892" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="952" />
         <source>Dropout:</source>
         <translation>Dropout:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="900" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="960" />
         <source>Fraction:</source>
         <translation>Fraction:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="908" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="968" />
         <source>Rectangular</source>
         <translation>Rectangular</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="915" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="975" />
         <source>Loss Weights</source>
         <translation>Loss Weights</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="917" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="977" />
         <source>Box:</source>
         <translation>Box:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="923" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="983" />
         <source>Cls:</source>
         <translation>Cls:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="929" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="989" />
         <source>DFL:</source>
         <translation>DFL:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="935" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="995" />
         <source>Pose:</source>
         <translation>Pose:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="941" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1001" />
         <source>Kobj:</source>
         <translation>Kobj:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="950" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1010" />
         <source>Checkpoint and Validation</source>
         <translation>Checkpoint and Validation</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="952" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1012" />
         <source>Save Period:</source>
         <translation>Save Period:</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="959" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1019" />
         <source>Disabled</source>
         <translation>Disabled</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="963" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1023" />
         <source>Validation</source>
         <translation>Validation</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="966" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1026" />
         <source>Plots</source>
         <translation>Plots</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="971" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1031" />
         <source>Save</source>
         <translation>Save</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="974" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1034" />
         <source>Resume</source>
         <translation>Resume</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="979" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1039" />
         <source>Cache</source>
         <translation>Cache</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1083" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1143" />
         <source>Import Config</source>
         <translation>Import Config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1093" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1153" />
         <source>Success</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1094" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1154" />
         <source>Config imported successfully</source>
         <translation>Config imported successfully</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1098" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1158" />
         <source>Error</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1098" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1158" />
         <source>Failed to import config</source>
         <translation>Failed to import config</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1209" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1272" />
         <source>Configuration saved successfully to %s</source>
         <translation>Configuration saved successfully to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1222" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1285" />
         <source>Please select a task type first</source>
         <translation>Please select a task type first</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1230" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1293" />
         <source>Select the training dataset first: export the project with the Export menu, then pick data.yaml here.</source>
         <translation>Select the training dataset first: export the project with the Export menu, then pick data.yaml here.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1244" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1307" />
         <source>The selected dataset is not usable.</source>
         <translation>The selected dataset is not usable.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1248" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1311" />
         <source>The dataset defines no class name.</source>
         <translation>The dataset defines no class name.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1250" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1313" />
         <source>The dataset contains no image.</source>
         <translation>The dataset contains no image.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1254" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1317" />
         <source>A classification task needs a folder whose sub folders are the classes.</source>
         <translation>A classification task needs a folder whose sub folders are the classes.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1261" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1324" />
         <source>This dataset is a classification folder; pick a data.yaml for detection, segmentation, OBB or pose.</source>
         <translation>This dataset is a classification folder; pick a data.yaml for detection, segmentation, OBB or pose.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1266" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1329" />
         <source>The dataset has no train/val split and only one image, so it cannot be partitioned.</source>
         <translation>The dataset has no train/val split and only one image, so it cannot be partitioned.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1276" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1339" />
         <source>The dataset database can be materialized for Detect, Segment and OBB only; pick a classification folder for Classify.</source>
         <translation>The dataset database can be materialized for Detect, Segment and OBB only; pick a classification folder for Classify.</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1284" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1347" />
         <source>Select a dataset database (xanylabeling.db) first.</source>
         <translation>Select a dataset database (xanylabeling.db) first.</translation>
     </message>

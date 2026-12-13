@@ -588,6 +588,31 @@ class UltralyticsConfigPage(QWidget):
         self._auto_project = False
 
     # -- train/advanced settings --------------------------------------
+    def apply_efficiency_preset(self):
+        """Match the standalone train.py for maximum speed on Windows."""
+
+        for key, value in (
+            ("imgsz", 800),
+            ("workers", 0),
+            ("mosaic", 0.0),
+            ("overlap_mask", False),
+            ("mask_ratio", 1),
+            ("plots", False),
+        ):
+            widget = self.config_widgets.get(key)
+            if widget is None:
+                continue
+            if isinstance(value, bool):
+                widget.setChecked(value)
+            else:
+                widget.setValue(value)
+        self.append_training_log(
+            self._tr(
+                "Applied efficiency preset: imgsz 800, workers 0, "
+                "mosaic/overlap off, mask ratio 1, plots off"
+            )
+        )
+
     def toggle_advanced_settings(self):
         """Toggle the visibility of advanced settings"""
         if not self.advanced_content_widget.isHidden():
@@ -668,6 +693,15 @@ class UltralyticsConfigPage(QWidget):
         self.advanced_toggle_btn.setIcon(QIcon(new_icon("caret-down", "svg")))
         self.advanced_toggle_btn.clicked.connect(self.toggle_advanced_settings)
         header_layout.addWidget(self.advanced_toggle_btn)
+        self.efficiency_btn = QPushButton(self._tr("Efficiency preset"))
+        self.efficiency_btn.setToolTip(
+            self._tr(
+                "Match the standalone train.py: imgsz 800, workers 0, "
+                "no mosaic/overlap, mask ratio 1, no plots"
+            )
+        )
+        self.efficiency_btn.clicked.connect(self.apply_efficiency_preset)
+        header_layout.addWidget(self.efficiency_btn)
         header_layout.addStretch()
         advanced_container_layout.addWidget(header_widget)
 
@@ -884,6 +918,32 @@ class UltralyticsConfigPage(QWidget):
         for col in range(8, 10):
             grid_layout.setColumnStretch(col, 1)
         augment_layout.addLayout(grid_layout)
+
+        seg_layout = QHBoxLayout()
+        seg_layout.addWidget(QLabel(self._tr("Mosaic:")))
+        self.config_widgets["mosaic"] = CustomDoubleSpinBox()
+        self.config_widgets["mosaic"].setRange(0.0, 1.0)
+        self.config_widgets["mosaic"].setDecimals(2)
+        self.config_widgets["mosaic"].setValue(
+            DEFAULT_TRAINING_CONFIG["mosaic"]
+        )
+        seg_layout.addWidget(self.config_widgets["mosaic"])
+        self.config_widgets["overlap_mask"] = CustomCheckBox(
+            self._tr("Overlap Mask")
+        )
+        self.config_widgets["overlap_mask"].setChecked(
+            DEFAULT_TRAINING_CONFIG["overlap_mask"]
+        )
+        seg_layout.addWidget(self.config_widgets["overlap_mask"])
+        seg_layout.addWidget(QLabel(self._tr("Mask Ratio:")))
+        self.config_widgets["mask_ratio"] = CustomSpinBox()
+        self.config_widgets["mask_ratio"].setRange(1, 8)
+        self.config_widgets["mask_ratio"].setValue(
+            DEFAULT_TRAINING_CONFIG["mask_ratio"]
+        )
+        seg_layout.addWidget(self.config_widgets["mask_ratio"])
+        seg_layout.addStretch()
+        augment_layout.addLayout(seg_layout)
         advanced_layout.addWidget(augment_group)
 
         # 5. Regularization
@@ -1170,6 +1230,9 @@ class UltralyticsConfigPage(QWidget):
                 "warmup_bias_lr": get_widget_value("warmup_bias_lr"),
             },
             "augment": {
+                "mosaic": get_widget_value("mosaic"),
+                "overlap_mask": get_widget_value("overlap_mask"),
+                "mask_ratio": get_widget_value("mask_ratio"),
                 "hsv_h": get_widget_value("hsv_h"),
                 "hsv_s": get_widget_value("hsv_s"),
                 "hsv_v": get_widget_value("hsv_v"),

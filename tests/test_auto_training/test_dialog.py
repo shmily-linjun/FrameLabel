@@ -1466,3 +1466,33 @@ def test_database_source_materializes_the_training_dataset(
         dialog.close()
         host.close()
         database.close()
+
+
+def test_efficiency_preset_matches_the_standalone_train_script():
+    from types import SimpleNamespace
+
+    values = {}
+    checks = {}
+    widgets = {
+        key: SimpleNamespace(setValue=lambda v, k=key: values.__setitem__(k, v))
+        for key in ("imgsz", "workers", "mosaic", "mask_ratio")
+    }
+    for key in ("overlap_mask", "plots"):
+        widgets[key] = SimpleNamespace(
+            setChecked=lambda v, k=key: checks.__setitem__(k, v)
+        )
+    page = SimpleNamespace(
+        config_widgets=widgets,
+        _tr=lambda text: text,
+        append_training_log=lambda _text: None,
+    )
+
+    UltralyticsConfigPage.apply_efficiency_preset(page)
+
+    assert values == {
+        "imgsz": 800,
+        "workers": 0,
+        "mosaic": 0.0,
+        "mask_ratio": 1,
+    }
+    assert checks == {"overlap_mask": False, "plots": False}

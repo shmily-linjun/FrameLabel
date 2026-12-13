@@ -48,6 +48,40 @@ def emit(event: str, **data) -> None:
     stream.flush()
 
 
+def _font_path():
+    try:
+        from ultralytics.utils import USER_CONFIG_DIR
+
+        return Path(USER_CONFIG_DIR) / "Arial.Unicode.ttf"
+    except Exception:  # noqa: BLE001 - fall back to the default config dir
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return Path(base) / "Ultralytics" / "Arial.Unicode.ttf"
+
+
+def ensure_plots_available(train_args: dict) -> dict:
+    """Disable plots when Ultralytics' font asset is missing.
+
+    Ultralytics tries to download Arial.Unicode.ttf for plotting; on locked-down
+    Windows profiles the rename can fail (WinError 5), which aborts dataset
+    checks.  Training itself does not need the font.
+    """
+
+    if not train_args.get("plots"):
+        return train_args
+    if _font_path().is_file():
+        return train_args
+    result = dict(train_args)
+    result["plots"] = False
+    emit(
+        "training_log",
+        message=(
+            "Arial.Unicode.ttf 未找到，已自动关闭 plots，避免字体下载失败中断训练；"
+            "需要训练曲线/标签图时，请手动放置该字体后重新勾选 Plots。"
+        ),
+    )
+    return result
+
+
 def _results_csv_path(train_args: dict) -> str:
     project = str(train_args.get("project") or "").strip()
     name = str(train_args.get("name") or "").strip()
@@ -310,6 +344,9 @@ def run_train(payload: dict) -> None:
         "warmup_epochs",
         "warmup_momentum",
         "warmup_bias_lr",
+        "mosaic",
+        "overlap_mask",
+        "mask_ratio",
         "hsv_h",
         "hsv_s",
         "hsv_v",
@@ -338,6 +375,8 @@ def run_train(payload: dict) -> None:
         raise ValueError(
             f"Unsupported training arguments: {', '.join(sorted(unsupported))}"
         )
+    train_args = ensure_plots_available(train_args)
+
     import torch
 
     validate_selected_device(torch, train_args.get("device"))

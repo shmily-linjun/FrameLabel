@@ -379,3 +379,20 @@ def test_export_accepts_directory_output(monkeypatch, tmp_path):
             "format": "openvino",
         }
     ]
+
+
+def test_plots_are_disabled_when_the_font_asset_is_missing(
+    monkeypatch, tmp_path
+):
+    from anylabeling.services.auto_training.ultralytics import worker
+
+    monkeypatch.setattr(
+        worker, "_font_path", lambda: tmp_path / "missing.ttf"
+    )
+    assert worker.ensure_plots_available({"plots": True})["plots"] is False
+    assert worker.ensure_plots_available({"plots": False})["plots"] is False
+
+    font = tmp_path / "Arial.Unicode.ttf"
+    font.write_bytes(b"font")
+    monkeypatch.setattr(worker, "_font_path", lambda: font)
+    assert worker.ensure_plots_available({"plots": True})["plots"] is True

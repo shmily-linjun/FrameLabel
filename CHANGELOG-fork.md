@@ -1444,6 +1444,37 @@ error_type=out_of_memory + 可行动提示（降低 batch/分辨率、换小档�
 （需能被档位步长整除）、或改用 SegLarge/Medium；先 
 vidia-smi 确认无其他训练进程；
 可设 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True 降低碎片。
+### 19. YOLO 字体下载卡死与训练效率对齐 train.py（2026-12-13）
+
+#### 19.1 现象
+
+日志停在 Arial.Unicode.ttf 下载失败（WinError 5 重命名、416 Range），随后
+Dataset ... error，但 GPU 仍占用。根因是 Ultralytics 在 plots 开启时检查/下载
+Arial.Unicode.ttf；Windows 上 .part -> 字体 的重命名被占用/权限拦截，重试 5/10/20 秒
+后数据集检查失败。GPU 仍占用通常是**另一次后台训练**（T22 关闭=隐藏）或上一进程未退出。
+
+#### 19.2 修复
+
+- worker 新增 ensure_plots_available()：font 不存在时自动把 plots 置 False 并写日志，
+  训练继续；font 存在时保持用户选择。需要曲线/标签图时，手动把字体放到 Ultralytics
+  配置目录（默认 %APPDATA%/Ultralytics/Arial.Unicode.ttf）再勾选 Plots。
+- 训练页 Advanced 头部新增 **Efficiency preset**：一键设 imgsz=800, workers=0,
+  mosaic=0, overlap_mask=False, mask_ratio=1, plots=False，对齐独立 train.py。
+- 新增可配置项：Mosaic、Overlap Mask、Mask Ratio（此前这三项不可见且沿用 Ultralytics
+  重量级默认值），并进入 args/settings/校验。
+
+#### 19.3 效率差异说明
+
+用户日志：imgsz 1280、workers 8、mosaic 1.0、overlap_mask True、mask_ratio 4、plots True；
+train.py：imgsz 800、workers 0、mosaic False、overlap False、mask_ratio 1、augment False。
+1280 的像素量是 800 的 2.56 倍，叠加 mosaic/overlap/mask_ratio 4/plots，单轮明显更慢。
+点效率预设后参数与 train.py 对齐，后续可逐项调回。
+
+#### 19.4 验证
+
+- 新增 	est_efficiency_preset_matches_the_standalone_train_script、
+  	est_plots_are_disabled_when_the_font_asset_is_missing；
+- 	est_auto_training + test_i18n **226 passed / 2 failed**（既有基线）；文案已补 4 语言。
 ## 4.3.2+fork.83 — 2026-12-02
 
 ### 12. 数据页兼容层移除（2026-12-02，不升版）

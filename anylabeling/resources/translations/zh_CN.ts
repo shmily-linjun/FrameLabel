@@ -16075,347 +16075,377 @@ If not, please manually modify the `Name` field value.</source>
         <translation>设备：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="605" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="610" />
+        <source>Applied efficiency preset: imgsz 800, workers 0, mosaic/overlap off, mask ratio 1, plots off</source>
+        <translation>已应用效率预设：imgsz 800、workers 0、关闭 mosaic/overlap、mask ratio 1、关闭 plots</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="630" />
         <source>Train Settings</source>
         <translation>训练设置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="609" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="634" />
         <source>Basic</source>
         <translation>基础</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="611" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="636" />
         <source>Epochs:</source>
         <translation>训练轮数：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="619" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="644" />
         <source>Batch:</source>
         <translation>批大小：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="625" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="650" />
         <source>Image Size:</source>
         <translation>图像尺寸：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="631" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="656" />
         <source>Workers:</source>
         <translation>工作线程：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="640" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="665" />
         <source>Single Class</source>
         <translation>单类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="660" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="685" />
         <source>Advanced Settings</source>
         <translation>高级设置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="679" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="696" />
+        <source>Efficiency preset</source>
+        <translation>效率预设</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="698" />
+        <source>Match the standalone train.py: imgsz 800, workers 0, no mosaic/overlap, mask ratio 1, no plots</source>
+        <translation>对齐独立 train.py：imgsz 800、workers 0、关闭 mosaic/overlap、mask ratio 1、关闭 plots</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="713" />
         <source>Training Strategy</source>
         <translation>训练策略</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="681" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="715" />
         <source>Time (h):</source>
         <translation>时长（小时）：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="684" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="718" />
         <source>None</source>
         <translation>空</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="687" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="721" />
         <source>Patience:</source>
         <translation>早停耐心值：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="695" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="729" />
         <source>Close Mosaic:</source>
         <translation>关闭马赛克增强：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="703" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="737" />
         <source>Optimizer:</source>
         <translation>优化器：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="708" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="742" />
         <source>Cosine LR</source>
         <translation>余弦学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="713" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="747" />
         <source>AMP</source>
         <translation>混合精度</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="717" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="751" />
         <source>Multi Scale</source>
         <translation>多尺度</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="727" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="761" />
         <source>Learning Rate</source>
         <translation>学习率</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="729" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="763" />
         <source>LR0:</source>
         <translation>初始学习率：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="735" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="769" />
         <source>LRF:</source>
         <translation>最终学习率系数：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="741" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="775" />
         <source>Momentum:</source>
         <translation>动量：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="749" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="783" />
         <source>Weight Decay:</source>
         <translation>权重衰减：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="760" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="794" />
         <source>Warmup Parameters</source>
         <translation>预热参数</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="762" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="796" />
         <source>Warmup Epochs:</source>
         <translation>预热轮数：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="770" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="804" />
         <source>Warmup Momentum:</source>
         <translation>预热动量：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="778" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="812" />
         <source>Warmup Bias LR:</source>
         <translation>预热偏置学习率：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="789" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="823" />
         <source>Augmentation Settings</source>
         <translation>数据增强</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="794" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="828" />
         <source>HSV Hue:</source>
         <translation>HSV 色调：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="802" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="836" />
         <source>HSV Saturation:</source>
         <translation>HSV 饱和度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="810" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="844" />
         <source>HSV Value:</source>
         <translation>HSV 明度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="818" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="852" />
         <source>Rotation Degrees:</source>
         <translation>旋转角度：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="826" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="860" />
         <source>Translate:</source>
         <translation>平移：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="834" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="868" />
         <source>Scale:</source>
         <translation>缩放：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="842" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="876" />
         <source>Shear:</source>
         <translation>错切：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="850" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="884" />
         <source>Perspective:</source>
         <translation>透视：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="890" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="923" />
+        <source>Mosaic:</source>
+        <translation>Mosaic：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="932" />
+        <source>Overlap Mask</source>
+        <translation>重叠掩码</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="938" />
+        <source>Mask Ratio:</source>
+        <translation>掩码比例</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="950" />
         <source>Regularization</source>
         <translation>正则化</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="892" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="952" />
         <source>Dropout:</source>
         <translation>Dropout：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="900" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="960" />
         <source>Fraction:</source>
         <translation>数据使用比例：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="908" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="968" />
         <source>Rectangular</source>
         <translation>矩形训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="915" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="975" />
         <source>Loss Weights</source>
         <translation>损失权重</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="917" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="977" />
         <source>Box:</source>
         <translation>框损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="923" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="983" />
         <source>Cls:</source>
         <translation>分类损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="929" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="989" />
         <source>DFL:</source>
         <translation>DFL 损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="935" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="995" />
         <source>Pose:</source>
         <translation>姿态损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="941" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1001" />
         <source>Kobj:</source>
         <translation>关键点目标性损失：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="950" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1010" />
         <source>Checkpoint and Validation</source>
         <translation>检查点与验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="952" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1012" />
         <source>Save Period:</source>
         <translation>保存周期：</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="959" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1019" />
         <source>Disabled</source>
         <translation>禁用</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="963" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1023" />
         <source>Validation</source>
         <translation>验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="966" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1026" />
         <source>Plots</source>
         <translation>绘图</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="971" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1031" />
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="974" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1034" />
         <source>Resume</source>
         <translation>断点续训</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="979" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1039" />
         <source>Cache</source>
         <translation>缓存</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1083" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1143" />
         <source>Import Config</source>
         <translation>导入配置</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1093" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1153" />
         <source>Success</source>
         <translation>成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1094" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1154" />
         <source>Config imported successfully</source>
         <translation>配置导入成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1098" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1158" />
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1098" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1158" />
         <source>Failed to import config</source>
         <translation>导入配置失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1209" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1272" />
         <source>Configuration saved successfully to %s</source>
         <translation>配置已成功保存到 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1222" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1285" />
         <source>Please select a task type first</source>
         <translation>请先选择任务类型</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1230" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1293" />
         <source>Select the training dataset first: export the project with the Export menu, then pick data.yaml here.</source>
         <translation>请先选择训练数据集：用“导出”菜单导出项目，再在此选择 data.yaml。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1244" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1307" />
         <source>The selected dataset is not usable.</source>
         <translation>所选数据集不可用。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1248" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1311" />
         <source>The dataset defines no class name.</source>
         <translation>数据集未定义任何类别名。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1250" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1313" />
         <source>The dataset contains no image.</source>
         <translation>数据集中没有图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1254" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1317" />
         <source>A classification task needs a folder whose sub folders are the classes.</source>
         <translation>分类任务需要选择以子文件夹为类别的目录。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1261" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1324" />
         <source>This dataset is a classification folder; pick a data.yaml for detection, segmentation, OBB or pose.</source>
         <translation>该数据集是分类文件夹；检测、分割、旋转框或姿态任务请选择 data.yaml。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1266" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1329" />
         <source>The dataset has no train/val split and only one image, so it cannot be partitioned.</source>
         <translation>数据集没有训练/验证划分且只有一张图片，无法划分。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1276" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1339" />
         <source>The dataset database can be materialized for Detect, Segment and OBB only; pick a classification folder for Classify.</source>
         <translation>数据集库目前只能物化为检测/分割/旋转框训练数据；分类任务请选择分类文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\training\ultralytics_page.py" line="1284" />
+        <location filename="..\..\views\training\ultralytics_page.py" line="1347" />
         <source>Select a dataset database (xanylabeling.db) first.</source>
         <translation>请先选择数据集库（xanylabeling.db）。</translation>
     </message>
