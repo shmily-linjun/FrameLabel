@@ -90,6 +90,13 @@ class ShapeCommands:
         union_shape = shape.copy()
         union_shape.other_data.pop("shape_id", None)
         union_shape._relation_identity = uuid4().hex
+        if any(shape.holes for shape in self.host.canvas.selected_shapes):
+            # The merge below rasterizes outer rings only; carrying stale
+            # interior rings onto the merged outline would corrupt the result.
+            logger.warning(
+                "Union ignores polygon holes; the merged shape is filled"
+            )
+        union_shape.holes = []
 
         if len(rectangle_shapes) > 0:
             min_x = min([bbox[0] for bbox in rectangle_shapes])

@@ -197,30 +197,35 @@ Review the prompt before generating.</translation>
 </context><context>
     <name>AnnotationEditor</name>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="306" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="276" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="268" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="128" />
+        <source>Object split into %d parts (group %s); training and statistics count each part</source>
+        <translation>Object split into %d parts (group %s); training and statistics count each part</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="334" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="304" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
         <source>Error saving label data</source>
         <translation>Error saving label data</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="307" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="268" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="335" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
         <source>&lt;b&gt;%s&lt;/b&gt;</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="277" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="305" />
         <source>Current image is not registered in the dataset.</source>
         <translation>Current image is not registered in the dataset.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="387" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="415" />
         <source>Invalid label</source>
         <translation>Invalid label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="388" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="416" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>Invalid label '{}' with validation type '{}'</translation>
     </message>
@@ -982,99 +987,104 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>Canvas</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="282" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="286" />
         <source>Loading...</source>
         <translation>Loading...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1656" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1952" />
         <source>Auto Labeling</source>
         <translation>Auto Labeling</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1659" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1955" />
         <source>Magic Wand</source>
         <translation>Magic Wand</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1660" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1956" />
         <source>Drawing</source>
         <translation>Drawing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1662" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1959" />
+        <source>Edit Brush</source>
+        <translation>Edit Brush</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1960" />
         <source>Editing</source>
         <translation>Editing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1664" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1962" />
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1753" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2051" />
         <source>Click &amp; drag to erase points of shape '%s'</source>
         <translation>Click &amp; drag to erase points of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1958" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2256" />
         <source>Click or drag to rotate shape '%s'</source>
         <translation>Click or drag to rotate shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2532" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2830" />
         <source>Click &amp; drag to adjust cuboid depth of shape '%s'</source>
         <translation>Click &amp; drag to adjust cuboid depth of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2539" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2837" />
         <source>Click &amp; drag to adjust rear edge of cuboid shape '%s'</source>
         <translation>Click &amp; drag to adjust rear edge of cuboid shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2616" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2546" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2914" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2844" />
         <source>Click &amp; drag to move point of shape '%s'</source>
         <translation>Click &amp; drag to move point of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2676" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2564" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2974" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2862" />
         <source>Click &amp; drag to move shape '%s'</source>
         <translation>Click &amp; drag to move shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2584" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2882" />
         <source>Click &amp; drag to adjust cuboid %s face of shape '%s'</source>
         <translation>Click &amp; drag to adjust cuboid %s face of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2638" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2936" />
         <source>Click to create point of shape '%s'</source>
         <translation>Click to create point of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2668" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2966" />
         <source>Locked shape '%s'</source>
         <translation>Locked shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2671" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2969" />
         <source>Click &amp; drag to move shape '%s %s'</source>
         <translation>Click &amp; drag to move shape '%s %s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3726" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4028" />
         <source>Group %s · %d shapes</source>
         <translation>Group %s · %d shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3728" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4030" />
         <source>Locked %s</source>
         <translation>Locked %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3730" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4032" />
         <source>Click &amp; drag to move %s</source>
         <translation>Click &amp; drag to move %s</translation>
     </message>
@@ -3602,6 +3612,23 @@ Example: person.car.bicycle</translation>
         <translation>No data to plot</translation>
     </message>
 </context><context>
+    <name>DrawModeController</name>
+    <message>
+        <location filename="..\..\views\labeling\draw_modes.py" line="203" />
+        <source>Select one polygon before using the edit brush</source>
+        <translation>Select one polygon before using the edit brush</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\draw_modes.py" line="209" />
+        <source>The edit brush only works on one unlocked polygon</source>
+        <translation>The edit brush only works on one unlocked polygon</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\draw_modes.py" line="226" />
+        <source>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</source>
+        <translation>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</translation>
+    </message>
+</context><context>
     <name>DropZone</name>
     <message>
         <location filename="..\..\views\labeling\video_classifier\drop_zone.py" line="49" />
@@ -5517,62 +5544,62 @@ Continue?</translation>
         <translation>No training window is open</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="990" />
+        <location filename="..\..\views\labeling\label_widget.py" line="994" />
         <source>Open Last Dir: %s</source>
         <translation>Open Last Dir: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1113" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1117" />
         <source>Copy Successful</source>
         <translation>Copy Successful</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1388" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1392" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | Total: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1392" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1396" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1396" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1400" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | C: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1408" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1412" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1552" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1556" />
         <source>Login to edit annotations</source>
         <translation>Login to edit annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1885" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1889" />
         <source>Please open an image first</source>
         <translation>Please open an image first</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1890" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1894" />
         <source>Select Compare Image Directory</source>
         <translation>Select Compare Image Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1899" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1903" />
         <source>Invalid compare directory</source>
         <translation>Invalid compare directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1910" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1914" />
         <source>Close Compare View</source>
         <translation>Close Compare View</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1911" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1915" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>Are you sure you want to close the compare view?</translation>
     </message>
@@ -6235,8 +6262,8 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="481" />
-        <source>Select one polygon, then paint to add, hold Ctrl to erase, and use Alt+Wheel to resize the brush</source>
-        <translation>Select one polygon, then paint to add, hold Ctrl to erase, and use Alt+Wheel to resize the brush</translation>
+        <source>Select one polygon, then paint to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</source>
+        <translation>Select one polygon, then paint to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="490" />
@@ -7269,27 +7296,32 @@ Results have been saved to:
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="268" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="128" />
+        <source>Object split into %d parts (group %s); training and statistics count each part</source>
+        <translation>Object split into %d parts (group %s); training and statistics count each part</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
         <source>&lt;b&gt;%s&lt;/b&gt;</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="268" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
         <source>Error saving label data</source>
         <translation>Error saving label data</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="277" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="305" />
         <source>Current image is not registered in the dataset.</source>
         <translation>Current image is not registered in the dataset.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="387" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="415" />
         <source>Invalid label</source>
         <translation>Invalid label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="388" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="416" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>Invalid label '{}' with validation type '{}'</translation>
     </message>
@@ -7352,6 +7384,21 @@ Results have been saved to:
         <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="148" />
         <source>Image Description</source>
         <translation>Image Description</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\draw_modes.py" line="203" />
+        <source>Select one polygon before using the edit brush</source>
+        <translation>Select one polygon before using the edit brush</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\draw_modes.py" line="209" />
+        <source>The edit brush only works on one unlocked polygon</source>
+        <translation>The edit brush only works on one unlocked polygon</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\draw_modes.py" line="226" />
+        <source>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</source>
+        <translation>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\file_list\controller.py" line="127" />
@@ -7982,22 +8029,22 @@ The image files and their annotation files will NOT be deleted.</translation>
         <translation>The information has been copied to the clipboard.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="107" />
+        <location filename="..\..\views\labeling\object_editor.py" line="111" />
         <source>Toggle shapes visibility is unavailable while a label or group filter is active</source>
         <translation>Toggle shapes visibility is unavailable while a label or group filter is active</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="119" />
+        <location filename="..\..\views\labeling\object_editor.py" line="123" />
         <source>Show all shapes</source>
         <translation>Show all shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="325" />
+        <location filename="..\..\views\labeling\object_editor.py" line="329" />
         <source>Batch Edit</source>
         <translation>Batch Edit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="326" />
+        <location filename="..\..\views\labeling\object_editor.py" line="330" />
         <source>You are about to edit multiple shapes in batch mode. This operation cannot be undone.
 
 This warning will only be shown once. Do you want to continue?</source>
@@ -8093,32 +8140,32 @@ You can download the models again in the new directory.</translation>
         <translation>Model Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="180" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="187" />
         <source>Error pasting shapes</source>
         <translation>Error pasting shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="181" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="188" />
         <source>Error decoding shapes: %s</source>
         <translation>Error decoding shapes: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="272" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="279" />
         <source>Delete Group</source>
         <translation>Delete Group</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="273" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="280" />
         <source>Deleting this group will remove %d shapes. This action cannot be undone. Do you want to continue?</source>
         <translation>Deleting this group will remove %d shapes. This action cannot be undone. Do you want to continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="306" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="313" />
         <source>Object Description</source>
         <translation>Object Description</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="320" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="327" />
         <source>Description</source>
         <translation>Description</translation>
     </message>
@@ -8894,57 +8941,57 @@ Reset the label as {}.</translation>
         <translation>Value '{}' is not defined in the current attribute configuration.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="296" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="297" />
         <source>Please wait...</source>
         <translation>Please wait...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="346" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="347" />
         <source>Toggle right panel</source>
         <translation>Toggle right panel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="377" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="378" />
         <source>Update available</source>
         <translation>Update available</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="399" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="400" />
         <source>Color by label</source>
         <translation>Color by label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="400" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="401" />
         <source>Color by instance</source>
         <translation>Color by instance</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="401" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="402" />
         <source>Color by group</source>
         <translation>Color by group</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="402" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="403" />
         <source>Binary mask</source>
         <translation>Binary mask</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="595" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="596" />
         <source>Classes</source>
         <translation>Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="596" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="597" />
         <source>Image Attributes</source>
         <translation>Image Attributes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="598" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="599" />
         <source>Statistics</source>
         <translation>Statistics</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="653" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="654" />
         <source>Import</source>
         <translation>Import</translation>
     </message>
@@ -9836,27 +9883,27 @@ Continue?</translation>
 </context><context>
     <name>ObjectEditor</name>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="107" />
+        <location filename="..\..\views\labeling\object_editor.py" line="111" />
         <source>Toggle shapes visibility is unavailable while a label or group filter is active</source>
         <translation>Toggle shapes visibility is unavailable while a label or group filter is active</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="116" />
+        <location filename="..\..\views\labeling\object_editor.py" line="120" />
         <source>Hide all shapes</source>
         <translation>Hide all shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="119" />
+        <location filename="..\..\views\labeling\object_editor.py" line="123" />
         <source>Show all shapes</source>
         <translation>Show all shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="325" />
+        <location filename="..\..\views\labeling\object_editor.py" line="329" />
         <source>Batch Edit</source>
         <translation>Batch Edit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="326" />
+        <location filename="..\..\views\labeling\object_editor.py" line="330" />
         <source>You are about to edit multiple shapes in batch mode. This operation cannot be undone.
 
 This warning will only be shown once. Do you want to continue?</source>
@@ -9865,14 +9912,14 @@ This warning will only be shown once. Do you want to continue?</source>
 This warning will only be shown once. Do you want to continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="458" />
-        <location filename="..\..\views\labeling\object_editor.py" line="363" />
+        <location filename="..\..\views\labeling\object_editor.py" line="462" />
+        <location filename="..\..\views\labeling\object_editor.py" line="367" />
         <source>Invalid label</source>
         <translation>Invalid label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="459" />
-        <location filename="..\..\views\labeling\object_editor.py" line="364" />
+        <location filename="..\..\views\labeling\object_editor.py" line="463" />
+        <location filename="..\..\views\labeling\object_editor.py" line="368" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>Invalid label '{}' with validation type '{}'</translation>
     </message>
@@ -13555,37 +13602,37 @@ You can download the models again in the new directory.</translation>
 </context><context>
     <name>ShapeCommands</name>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="180" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="187" />
         <source>Error pasting shapes</source>
         <translation>Error pasting shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="181" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="188" />
         <source>Error decoding shapes: %s</source>
         <translation>Error decoding shapes: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="272" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="279" />
         <source>Delete Group</source>
         <translation>Delete Group</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="273" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="280" />
         <source>Deleting this group will remove %d shapes. This action cannot be undone. Do you want to continue?</source>
         <translation>Deleting this group will remove %d shapes. This action cannot be undone. Do you want to continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="306" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="313" />
         <source>Object Description</source>
         <translation>Object Description</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="312" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="319" />
         <source>Image Description</source>
         <translation>Image Description</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="320" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="327" />
         <source>Description</source>
         <translation>Description</translation>
     </message>
@@ -13734,39 +13781,39 @@ You can download the models again in the new directory.</translation>
         <translation>Deleted %s image files</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="522" />
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="419" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="533" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="430" />
         <source>Processing...</source>
         <translation>Processing...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="523" />
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="420" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="534" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="431" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="426" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="437" />
         <source>Removing Shapes</source>
         <translation>Removing Shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="499" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="510" />
         <source>Removed %s shapes</source>
         <translation>Removed %s shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="529" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="540" />
         <source>Adding Shapes</source>
         <translation>Adding Shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="629" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="640" />
         <source>Added %s shapes</source>
         <translation>Added %s shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="632" />
+        <location filename="..\..\views\labeling\widgets\shape_dialog.py" line="643" />
         <source> and skipped %s out-of-bounds shapes</source>
         <translation> and skipped %s out-of-bounds shapes</translation>
     </message>

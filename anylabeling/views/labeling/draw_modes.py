@@ -9,6 +9,13 @@ for permission before a tool that edits annotations is entered.
 from ...services.auto_labeling.types import AutoLabelingMode
 from .shape import Shape
 
+# pylupdate6 only records `tr()` calls inside class bodies.  These
+# modules also translate text through `host.tr`/`self.tr` in free
+# functions and helpers, where the receiver is the LabelingWidget; the
+# constant tells `scripts/translation_scan.py` which context to use
+# (see docs/dev/CODE_STRUCTURE_REPORT.md).
+TR_CONTEXT = "LabelingWidget"
+
 
 class DrawModeController:
     """Tool mode state machine of the labeling canvas."""
@@ -184,12 +191,25 @@ class DrawModeController:
                 self.host.actions.edit_brush_mode.setChecked(False)
                 return
             selected_shapes = self.host.canvas.selected_shapes
-            if (
-                len(selected_shapes) != 1
-                or selected_shapes[0].shape_type != "polygon"
-                or selected_shapes[0].locked
-            ):
+            can_brush_edit = (
+                len(selected_shapes) == 1
+                and selected_shapes[0].shape_type == "polygon"
+                and not selected_shapes[0].locked
+            )
+            if not can_brush_edit:
                 self.host.actions.edit_brush_mode.setChecked(False)
+                if not selected_shapes:
+                    self.host.status(
+                        self.host.tr(
+                            "Select one polygon before using the edit brush"
+                        )
+                    )
+                else:
+                    self.host.status(
+                        self.host.tr(
+                            "The edit brush only works on one unlocked polygon"
+                        )
+                    )
                 return
             if self.host.canvas.current is not None:
                 self.host.canvas.current = None
@@ -199,6 +219,15 @@ class DrawModeController:
             self.host.toggle_draw_mode(True, preserve_brush_mode=True)
             self.host.set_text_editing(True)
             self.host.canvas.set_brush_mode(True)
+            if not self.host.canvas.is_brush_mode:
+                self.host.actions.edit_brush_mode.setChecked(False)
+                return
+            self.host.status(
+                self.host.tr(
+                    "Edit Brush: drag to add, Ctrl+drag to erase, click to "
+                    "punch a hole, Alt+Wheel to resize"
+                )
+            )
             self.host.update_labeling_instruction()
             return
 

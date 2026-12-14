@@ -104,6 +104,34 @@ class AnnotationEditor:
         if refresh_filters:
             self.host._refresh_shape_filters()
 
+    def on_shapes_split(self, parts):
+        """Update the object list after one brush edit split an object.
+
+        ``parts[0]`` is the original shape (its row only needs a new group
+        suffix); the remaining shapes are new rows.  Every part shares the
+        same ``group_id`` so the UI can still treat them as one object.
+        """
+        if not parts:
+            return
+        original = parts[0]
+        item = self.host.label_list.find_item_by_shape(original)
+        if item is not None:
+            item.setText(
+                format_label_list_text(original.label, original.group_id)
+            )
+        for shape in parts[1:]:
+            self.add_label(
+                shape, update_last_label=False, refresh_filters=False
+            )
+        self.host._refresh_shape_filters()
+        self.host.status(
+            self.host.tr(
+                "Object split into %d parts (group %s); training and "
+                "statistics count each part"
+            )
+            % (len(parts), original.group_id)
+        )
+
     def load_labels(self, labels, clear_existing=True):
         """
         Load labels to the unique label list widget.

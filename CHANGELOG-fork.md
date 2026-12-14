@@ -6,6 +6,45 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.95 — 2026-12-13
+
+本批把“编辑笔刷”升级为可挖孔的笔刷，并在标注层引入真实孔洞几何（用户 2026-12-13 确认：主库存 `outer+holes`，YOLO/COCO/VOC 导出时生成零宽开缝；擦断对象拆成多个对象并共享新 `group_id`；工具名保留“编辑笔刷”，单击挖孔不做“超过一半面积拒绝”的保护）。这属于用户可观察行为与数据契约变化，同批升一次 fork 版本。
+
+### 1. 背景
+
+- 环形缺陷此前只能标成实心圆：编辑笔刷把掩膜转回多边形时只取 `RETR_EXTERNAL` 最大外轮廓，并主动 `pop("holes")`，中心孔被填实；面积、环宽和材料区域分割都会失真。
+- 数据库 codec 与设计书早已预留 `{"schema_version":1,"outer":[...],"holes":[...]}`（`services/dataset/codec.py`、设计书 §5.1/§5.2/§6.6），但 `Shape`、画布绘制、命中、变换、导出和训练物化都没有使用它。
+- 原编辑笔刷只改轮廓：在对象内部涂抹不改变掩膜，且拖动时只有半透明填充、松手才更新轮廓；未选中/选错类型时按钮静默弹回。用户因此认为它“没有编辑功能”。本批把“单击挖孔”并入同一个工具，并补齐入口提示。
+
+### 2. 实现
+
+- **Shape（`views/labeling/shape.py`）**：新增 `holes` 一等字段并加入 `KEYS`；`to_dict()` 仅在非空时输出 `holes`（保持旧 JSON 字节级兼容）；`load_from_dict()` 规范化并丢弃非法环；非 polygon 的 holes 直接忽略；`make_path()/paint()` 用 `QPainterPath` 奇偶填充绘制内环（洞内不填充、命中测试自动排除洞内）；`move_by()` 同步平移 holes；`copy()` 随 deepcopy 保留 holes。
+- **画布（`views/labeling/widgets/canvas.py`）**：独立掩膜填充层同样按外环+内环绘制；`end_move(copy=False)`、旋转、`_restore_brush_original_geometry` 同步 holes；`_polygon_to_mask()` 先填外环再清孔；新增 `_mask_components()`（`RETR_CCOMP`，外环+直接子环、按面积排序）、`_apply_component_to_shape()`；`_update_shape_points_from_mask()` 写回 points+holes（magic wand 仍只取最大分量）；新增 `_commit_brush_geometry()`，擦断成多个连通块时保留最大块为原对象、其余复制成新对象并共享 `group_id`；新增 `shapes_split` 信号。
+- **编辑笔刷交互**：左键拖动=扩边，`Ctrl`+拖动=擦边；**单击（不拖动）= 挖孔**——用魔棒的颜色距离/阈值求连通区，与当前掩膜求交后扣除，按下即红色预览、松手提交；`Ctrl`+单击仍是单点擦除；`Alt+滚轮` 调半径；右键/`Esc` 结束；笔内撤销不变。入口新增“请先选中一个多边形”“只能用于一个未锁定的多边形”的状态栏提示，进入后提示手势；`Canvas.get_mode()` 在笔刷模式显示“编辑笔刷”。
+- **拆分后的对象列表**：新增 `Canvas.shapes_split` → `LabelingWidget.on_shapes_split()` → `AnnotationEditor.on_shapes_split()`，为新增部件补对象行、更新原对象行的组后缀，并在状态栏说明“训练与统计按每一块计数”；一次 `Ctrl+Z` 恢复为一个对象。
+- **导出/训练（零宽开缝）**：新增 Qt-free 的 `services/formats/geometry.py`（`ring_area()`、`holes_to_slit()`：最近优先的零宽桥、多孔链式、跨边/越界校验、环向归一化）。`LabelConverter.custom_to_yolo(seg)`、`custom_to_coco(polygon)`、`custom_to_voc(polygon)` 和训练物化 `render_yolo_lines(seg)` 共用该适配器；`custom_to_mask()` 改为“填外环、清孔”；`.tlabel` 写出同样使用零宽桥；`duplicates.annotation_hash()` 与对象锁 key、批量删除的“形状相同”判断都纳入 holes；并集无法保留孔时清空结果 holes 并记录 warning。
+- **翻译/文档**：新增/修改 6 条文案进入 `.ts` 并重编 `.qm`（`zh_CN` 已填译文，占位符顺序保持 `%d`/`%s`），用户手册、结构报告、设计书、`docs/开始.md` 待办同步。
+
+### 3. 行为、接口与兼容性
+
+- XLABEL JSON 的 `shapes[].holes` 为可选字段；空孔不写，旧文件/旧 DB 行为不变。DB `points_json` 现在实际写入 non-empty `holes`，仍为 `schema_version=1`（扁平 outer+holes，不含多部件数组）。
+- YOLO TXT / COCO polygon / VOC polygon 写出的是**弱简单单环**（零宽桥）：`cv2.fillPoly`、pycocotools、Qt 奇偶填充都按孔洞栅格化，面积与 `outer - holes` 一致；严格的多边形校验器可能判 `Ring Self-intersection`，shapely `buffer(0)` 可恢复为带内环的合法 Polygon。
+- 擦断对象 → 多个对象、共享新 `group_id`；对象行数、统计和 YOLO 行数都按块计，COCO 导出按“同 label + 同 gid”合并回一个 annotation。
+- 限制：孔洞顶点暂不可拖动/插入/删除（通过擦/补间接修改）；导入侧暂不把 YOLO 开缝或 COCO RLE 还原成 holes（已登记 T26）；并集会填孔并记 warning。
+
+### 4. 验证
+
+- 新增 `tests/test_canvas/test_shape_holes.py`（往返、命中、绘制、移动/复制）、`tests/test_canvas/test_brush_edit.py` 的挖孔/拆分/保留孔用例、`tests/test_utils/test_geometry_slit.py`、`tests/test_utils/test_export_holes.py`。
+- 定向运行：`test_canvas/test_brush_edit + test_shape_copy + test_magic_wand + test_shape_holes` **67 passed**（11 subtests）；新增几何/孔洞/导出用例 **34 passed**；`test_display_modes + test_label_widget_brush_mode` **15 passed**；`.tlabel` 相关 **28 passed**；`tests/test_i18n` **17 passed / 1 error**（错误为 `tmp_path` 环境问题，见下）。
+- 真实 `MainWindow` 离屏冒烟：白色图 + 黑色中心孔，选中实心 polygon → 编辑笔刷单击中心挖孔（`holes=1`）→ 横向擦断 → 退出后 `shapes=2`、对象列表 2 行、两行均显示 `ring (1)`、两对象同 `group_id=1`。
+- 项目环境探针：零宽开缝 `cv2.contourArea`/shoelace 面积精确（80×80 外环 − 20×20 孔 = 6000），`fillPoly` 孔心 0、环 1；Qt `OddEvenFill` 孔心 `contains=False`；`pycocotools.frPyObjects` 面积 6000、孔心 0；YOLO/COCO/掩膜落盘后重新栅格化均保留孔。
+- 全量回归（2026-12-14，完全权限）：`test_canvas + test_labeling + test_utils + test_dataset_db + test_i18n + test_auto_training/test_db_dataset` **1001 passed / 15 failed / 243 subtests**；15 条均为既有基线（5 条 cuboid 测试桩、1 条组标签字号、4 条文件表 JSON/import-time 语义、2 条 `SimpleNamespace` 桩、1 条上传信号、2 条上传属性），不在本批改动路径；`tests/test_i18n` **18 passed**。workspace-write 下 pytest 的 `tmp_path`/`TemporaryDirectory` 清理会因 `chmod` 被拒报 `WinError 5`，上述全量在 `danger-full-access` 下运行。**未执行**：真实训练器（ultralytics/torch 本机未安装）对零宽桥标签的端到端验证、真实桌面手工点击、打包。
+
+### 5. 已知限制与后续
+
+- 计划在 T26 处理导入侧：YOLO 开缝还原 holes、COCO RLE 带孔导入、掩膜导入保留内环。
+- COCO RLE 导出、孔洞顶点编辑、多部件单对象（schema v2）不在本批。
+
 ## 4.3.2+fork.94 — 2026-12-13
 
 本批是用户 2026-12-13 反馈的 2 条问题：训练配置页的“项目”无法用浏览按钮选择；文件列表 `Ctrl+A` 有时不生效。第 2 条经用户补充口径后按“标准编辑键归焦点控件”处理（不是给某个工具独占）。两项都属用户可观察的行为变化，同批升一次 fork 版本。

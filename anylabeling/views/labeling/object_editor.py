@@ -52,6 +52,10 @@ class ObjectEditor:
             shape.shape_type,
             shape.group_id,
             tuple((point.x(), point.y()) for point in shape.points),
+            tuple(
+                tuple((point.x(), point.y()) for point in ring)
+                for ring in shape.holes
+            ),
         )
 
     def _remember_shape_locks(self):

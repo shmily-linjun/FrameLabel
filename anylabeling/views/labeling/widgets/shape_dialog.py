@@ -382,6 +382,17 @@ class ShapeModifyDialog(QDialog):
                 or abs(p1.y() - p2.y()) > tolerance
             ):
                 return False
+        if len(shape1.holes) != len(shape2.holes):
+            return False
+        for ring1, ring2 in zip(shape1.holes, shape2.holes):
+            if len(ring1) != len(ring2):
+                return False
+            for p1, p2 in zip(ring1, ring2):
+                if (
+                    abs(p1.x() - p2.x()) > tolerance
+                    or abs(p1.y() - p2.y()) > tolerance
+                ):
+                    return False
         return True
 
     def is_shape_within_bounds(self, shape, image_width, image_height):

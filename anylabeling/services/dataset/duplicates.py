@@ -77,6 +77,9 @@ def annotation_hash(shapes, tags) -> str:
                 "label": str(shape.get("label", "")),
                 "shape_type": str(shape.get("shape_type", "")),
                 "points": _points(shape.get("points")),
+                "holes": [
+                    _points(ring) for ring in (shape.get("holes") or [])
+                ],
                 "attributes": shape.get("attributes") or {},
                 "flags": shape.get("flags") or {},
                 "difficult": bool(shape.get("difficult", False)),

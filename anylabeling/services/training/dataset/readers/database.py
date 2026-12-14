@@ -20,6 +20,7 @@ import json
 import os
 
 from ..contract import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
+from ....formats.geometry import holes_to_slit
 
 #: Training task -> ``LabelConverter`` mode.
 TASK_MODES = {"Detect": "hbb", "Segment": "seg", "OBB": "obb"}
@@ -61,12 +62,24 @@ def clamp_points(points, width, height):
 
 
 def _outer_points(shape):
-    """Points of a stored object; polygon holes are not representable."""
+    """Outer points of a stored object."""
 
     points = shape.get("points")
     if isinstance(points, dict):
         return points.get("outer") or []
     return points or []
+
+
+def _shape_holes(shape):
+    """Interior rings of a stored object."""
+
+    holes = shape.get("holes")
+    if holes:
+        return holes
+    points = shape.get("points")
+    if isinstance(points, dict):
+        return points.get("holes") or []
+    return []
 
 
 def render_yolo_lines(
@@ -115,6 +128,15 @@ def render_yolo_lines(
                 skipped += 1
                 continue
             clamped = clamp_points(points, width, height)
+            holes = _shape_holes(shape)
+            if holes:
+                clamped_holes = [
+                    clamp_points(ring, width, height)
+                    for ring in holes
+                    if isinstance(ring, (list, tuple)) and len(ring) >= 3
+                ]
+                if clamped_holes:
+                    clamped = holes_to_slit(clamped, clamped_holes)
             coordinates = []
             for point in clamped:
                 coordinates.append("%.6f" % (point[0] / width))

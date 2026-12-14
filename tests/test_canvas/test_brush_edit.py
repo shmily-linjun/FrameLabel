@@ -318,3 +318,122 @@ class TestCanvasBrushEdit(unittest.TestCase):
             self.canvas._push_brush_undo_state()
 
         self.assertEqual(len(self.canvas._brush_undo_stack), 2)
+
+    # -- holes / click-to-punch / split ---------------------------------
+
+    def _paint_hole_pixmap(self):
+        pixmap = QtGui.QPixmap(100, 100)
+        pixmap.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(pixmap)
+        painter.fillRect(
+            QtCore.QRectF(30, 30, 40, 40), QtGui.QColor("black")
+        )
+        painter.end()
+        self.canvas.pixmap = pixmap
+
+    def _click(self, x, y, ctrl=False):
+        modifiers = (
+            QtCore.Qt.KeyboardModifier.ControlModifier
+            if ctrl
+            else QtCore.Qt.KeyboardModifier.NoModifier
+        )
+        press = QtGui.QMouseEvent(
+            QtCore.QEvent.Type.MouseButtonPress,
+            QtCore.QPointF(x, y),
+            QtCore.QPointF(x, y),
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.MouseButton.LeftButton,
+            modifiers,
+        )
+        self.canvas._brush_mouse_press(press, QtCore.QPointF(x, y))
+        release = QtGui.QMouseEvent(
+            QtCore.QEvent.Type.MouseButtonRelease,
+            QtCore.QPointF(x, y),
+            QtCore.QPointF(x, y),
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.MouseButton.NoButton,
+            modifiers,
+        )
+        self.canvas._brush_mouse_release(release)
+
+    def test_click_punch_creates_a_hole(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+
+        self._click(50, 50)
+
+        self.assertTrue(shape.holes)
+        self.assertEqual(shape.mask[50, 50], 0)
+        self.assertEqual(shape.mask[20, 50], 255)
+        self.canvas.set_brush_mode(False)
+        self.assertTrue(shape.holes)
+
+    def test_control_click_is_a_dab_not_a_punch(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+
+        modifiers = QtCore.Qt.KeyboardModifier.ControlModifier
+        press = QtGui.QMouseEvent(
+            QtCore.QEvent.Type.MouseButtonPress,
+            QtCore.QPointF(50, 50),
+            QtCore.QPointF(50, 50),
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.MouseButton.LeftButton,
+            modifiers,
+        )
+        self.canvas._brush_mouse_press(press, QtCore.QPointF(50, 50))
+
+        self.assertFalse(self.canvas._brush_punch_active)
+        self.assertEqual(shape.mask[50, 50], 0)
+        self.assertEqual(shape.mask[35, 50], 255)
+        self.canvas.cancel_brush_mode()
+
+    def test_severing_stroke_splits_into_grouped_parts(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+        self._click(50, 50)
+        # Cut the left side of the ring from top to bottom.
+        for y in range(9, 92, 4):
+            self.canvas._apply_brush_to_mask(
+                shape.mask, 20, y, radius=6, add=False
+            )
+        self.canvas._brush_modified = True
+        parts = []
+        self.canvas.shapes_split.connect(parts.extend)
+
+        self.canvas.set_brush_mode(False)
+
+        self.assertEqual(len(self.canvas.shapes), 2)
+        self.assertEqual(len(parts), 2)
+        self.assertEqual({part.group_id for part in parts}, {1})
+
+    def test_brush_exit_keeps_existing_holes_when_unchanged(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        shape.holes = [
+            [
+                QtCore.QPointF(30, 30),
+                QtCore.QPointF(30, 70),
+                QtCore.QPointF(70, 70),
+                QtCore.QPointF(70, 30),
+            ]
+        ]
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+        self.canvas.set_brush_mode(False)
+
+        self.assertEqual(len(shape.holes), 1)

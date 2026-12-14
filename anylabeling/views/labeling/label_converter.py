@@ -20,6 +20,7 @@ from PIL import Image
 from typing import Any, Dict, List
 
 from anylabeling.app_info import __version__
+from anylabeling.services.formats.geometry import holes_to_slit
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.schema import create_xlabel_template
 from anylabeling.views.labeling.utils.shape import rectangle_from_diagonal
@@ -390,6 +391,28 @@ class LabelConverter:
             ]
             for p in points
         ]
+
+    def polygon_with_holes(self, shape, points, image_width, image_height):
+        """Return ``points`` as a single ring, preserving holes via bridges.
+
+        Formats whose polygon field cannot express interior rings (YOLO TXT,
+        COCO polygon, VOC polygon) receive the weakly-simple ring produced by
+        :func:`holes_to_slit`; rasterizing it reproduces the hole because the
+        bridges have zero width.
+        """
+        holes = shape.get("holes") or []
+        if not holes:
+            return points
+        clamped_holes = []
+        for ring in holes:
+            if not isinstance(ring, (list, tuple)) or len(ring) < 3:
+                continue
+            clamped_holes.append(
+                self.clamp_points(ring, image_width, image_height)
+            )
+        if not clamped_holes:
+            return points
+        return holes_to_slit(points, clamped_holes)
 
     @staticmethod
     def extract_bbox_answer(content):
@@ -1506,6 +1529,9 @@ class LabelConverter:
                             "Please update your code to accommodate the new four-point mode."
                         )
                         points = rectangle_from_diagonal(points)
+                    points = self.polygon_with_holes(
+                        shape, points, image_width, image_height
+                    )
                     points = np.array(points)
                     if len(points) < 3:
                         continue
@@ -1721,6 +1747,9 @@ class LabelConverter:
                 ET.SubElement(bndbox, "xmax").text = str(int(xmax))
                 ET.SubElement(bndbox, "ymax").text = str(int(ymax))
             elif shape["shape_type"] == "polygon" and mode == "polygon":
+                points = self.polygon_with_holes(
+                    shape, points, image_width, image_height
+                )
                 if len(points) < 3:
                     continue
                 is_emtpy_file = False
@@ -1891,6 +1920,11 @@ class LabelConverter:
 
                     if label == "__ignore__" or label not in class_name_to_id:
                         continue
+
+                    if shape.get("holes"):
+                        points = self.polygon_with_holes(
+                            shape, points, image_width, image_height
+                        )
 
                     instance = (label, group_id)
 
@@ -2094,10 +2128,21 @@ class LabelConverter:
             for point in points:
                 x, y = point
                 polygon.append((int(x), int(y)))
+            holes = []
+            for ring in shape.get("holes") or []:
+                if not isinstance(ring, (list, tuple)) or len(ring) < 3:
+                    continue
+                clamped_ring = self.clamp_points(
+                    ring, image_width, image_height
+                )
+                holes.append(
+                    [(int(point[0]), int(point[1])) for point in clamped_ring]
+                )
             polygons.append(
                 {
                     "label": shape["label"],
                     "polygon": polygon,
+                    "holes": holes,
                     "layer_index": layer_index,
                 }
             )
@@ -2137,6 +2182,12 @@ class LabelConverter:
                         [np.array(polygon, dtype=np.int32)],
                         mapping_color[label],
                     )
+                    for hole in item["holes"]:
+                        cv2.fillPoly(
+                            binary_mask,
+                            [np.array(hole, dtype=np.int32)],
+                            0,
+                        )
 
             cv2.imencode(".png", binary_mask)[1].tofile(output_file)
 
@@ -2155,6 +2206,12 @@ class LabelConverter:
                         [np.array(polygon, dtype=np.int32)],
                         color,
                     )
+                    for hole in item["holes"]:
+                        cv2.fillPoly(
+                            color_mask,
+                            [np.array(hole, dtype=np.int32)],
+                            0,
+                        )
 
             cv2.imencode(".png", cv2.cvtColor(color_mask, cv2.COLOR_BGR2RGB))[
                 1

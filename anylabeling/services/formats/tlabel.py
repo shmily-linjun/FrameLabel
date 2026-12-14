@@ -59,6 +59,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
+from .geometry import holes_to_slit
+
 #: ``import_session.source_format`` / ``image_file.source_label_format`` value.
 SOURCE_FORMAT = "tlabel"
 
@@ -684,6 +686,23 @@ def _shape_points(shape: Mapping[str, Any]) -> list[tuple[float, float]]:
         if x is None or y is None:
             continue
         points.append((x, y))
+    holes = shape.get("holes") or []
+    if points and holes:
+        clamped = [
+            [
+                (x, y)
+                for x, y in (
+                    (_as_float(point[0]), _as_float(point[1]))
+                    for point in ring
+                    if isinstance(point, (list, tuple)) and len(point) >= 2
+                )
+                if x is not None and y is not None
+            ]
+            for ring in holes
+        ]
+        clamped = [ring for ring in clamped if len(ring) >= 3]
+        if clamped:
+            points = holes_to_slit(points, clamped)
     return points
 
 

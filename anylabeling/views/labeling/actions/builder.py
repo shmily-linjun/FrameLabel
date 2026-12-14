@@ -480,7 +480,7 @@ def build_actions(host):  # noqa: C901
         "brush",
         host.tr(
             "Select one polygon, then paint to add, hold Ctrl to erase, "
-            "and use Alt+Wheel to resize the brush"
+            "click to punch a hole, and use Alt+Wheel to resize the brush"
         ),
         enabled=False,
         checkable=True,

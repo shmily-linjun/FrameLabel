@@ -88,6 +88,10 @@ class Canvas(
     # Emitted when brush-edit mode is toggled on/off (keeps the UI in sync).
     brush_mode_changed = QtCore.pyqtSignal(bool)
     brush_history_changed = QtCore.pyqtSignal(bool)
+    # Emitted after a brush edit split one object into several disconnected
+    # parts.  The list always starts with the original shape and continues
+    # with the newly created parts.
+    shapes_split = QtCore.pyqtSignal(list)
 
     CREATE, EDIT = 0, 1
 
@@ -315,6 +319,15 @@ class Canvas(
         self._brush_redo_stack = []
         self._brush_baseline_mask = None
         self._brush_stroke_dirty = False
+        # Click-to-punch state (single click without dragging).
+        self._brush_press_pos = None
+        self._brush_press_view = None
+        self._brush_dragging = False
+        self._brush_punch_mask = None
+        self._brush_punch_path = None
+        self._brush_punch_active = False
+        # A few view pixels of movement turn a click into a brush stroke.
+        self._brush_punch_tolerance = 3.0
         self._brush_max_undo_steps = max(
             1, int(self.brush_config.get("max_undo_steps", 30))
         )
@@ -869,7 +882,8 @@ class Canvas(
         x, y, width, height = cv2.boundingRect(self._magic_wand_mask)
         self._magic_wand_path = self._polylines_to_painter_path(
             self._mask_to_polylines(
-                self._magic_wand_mask[y : y + height, x : x + width]
+                self._magic_wand_mask[y : y + height, x : x + width],
+                include_holes=True,
             )
         )
         self._magic_wand_path.translate(x, y)
@@ -949,12 +963,19 @@ class Canvas(
     # ------------------------------------------------------------------ #
 
     @staticmethod
-    def _polygon_to_mask(points_xy: list, shape_hw: tuple) -> np.ndarray:
-        """Rasterize polygon vertices into a binary ``uint8`` mask.
+    def _polygon_to_mask(
+        points_xy: list, shape_hw: tuple, holes_xy: list | None = None
+    ) -> np.ndarray:
+        """Rasterize an outer ring and its interior rings into a mask.
+
+        The outer ring is filled first and every hole ring is then cleared,
+        which is the same order the design contract prescribes for
+        outer+holes rasterization.
 
         Args:
-            points_xy: Polygon vertices as ``(x, y)`` integer pairs.
+            points_xy: Outer polygon vertices as ``(x, y)`` integer pairs.
             shape_hw: Target mask shape as ``(height, width)``.
+            holes_xy: Optional interior rings, each a list of ``(x, y)``.
 
         Returns:
             A ``(height, width)`` ``uint8`` array with filled pixels set
@@ -966,18 +987,26 @@ class Canvas(
             return mask
         pts = np.array(points_xy, dtype=np.int32).reshape((-1, 1, 2))
         cv2.fillPoly(mask, [pts], 255)
+        for ring in holes_xy or []:
+            hole = np.array(ring, dtype=np.int32).reshape((-1, 1, 2))
+            if len(hole) >= 3:
+                cv2.fillPoly(mask, [hole], 0)
         return mask
 
     @staticmethod
-    def _mask_to_polylines(mask: np.ndarray) -> list:
-        """Extract a mask's external contours as polylines.
+    def _mask_components(mask: np.ndarray) -> list:
+        """Return foreground components with their hole contours.
+
+        Uses ``RETR_CCOMP`` so every exterior contour keeps its direct child
+        contours as interior rings (holes).  Components are sorted from the
+        largest area to the smallest so callers that keep a single component
+        retain the historic "largest wins" behaviour.
 
         Args:
             mask: A 2D ``uint8`` mask whose non-zero pixels are foreground.
 
         Returns:
-            A list of polylines, each a list of ``(x, y)`` integer tuples.
-            Contours with fewer than three points are dropped.
+            A list of ``(outer_contour, [hole_contours])`` tuples.
         """
         if mask is None:
             return []
@@ -985,15 +1014,59 @@ class Canvas(
             mask = (mask > 0).astype(np.uint8) * 255
         if mask.ndim != 2:
             mask = mask.squeeze()
-        contours, _ = cv2.findContours(
-            mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        contours, hierarchy = cv2.findContours(
+            mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE
         )
-        polylines = []
-        for cnt in contours:
-            if cnt is None or len(cnt) < 3:
+        if hierarchy is None or not len(contours):
+            return []
+        hierarchy = hierarchy[0]
+        components = []
+        for index, contour in enumerate(contours):
+            if contour is None or len(contour) < 3:
                 continue
-            pts = cnt.reshape(-1, 2)
+            if hierarchy[index][3] != -1:
+                # Interior ring: attached to its exterior below.
+                continue
+            holes = []
+            child = hierarchy[index][2]
+            while child != -1:
+                hole = contours[child]
+                if hole is not None and len(hole) >= 3:
+                    holes.append(hole)
+                child = hierarchy[child][0]
+            components.append((contour, holes))
+        components.sort(
+            key=lambda item: float(cv2.contourArea(item[0])), reverse=True
+        )
+        return components
+
+    @staticmethod
+    def _mask_to_polylines(mask: np.ndarray, include_holes: bool = False) -> list:
+        """Extract a mask's contours as polylines.
+
+        Args:
+            mask: A 2D ``uint8`` mask whose non-zero pixels are foreground.
+            include_holes: When ``True`` interior rings are appended right
+                after their exterior contour, so a painter path filled with
+                the odd-even rule shows the holes.
+
+        Returns:
+            A list of polylines, each a list of ``(x, y)`` integer tuples.
+            Contours with fewer than three points are dropped.
+        """
+        if mask is None:
+            return []
+        components = Canvas._mask_components(mask)
+        polylines = []
+        for outer, holes in components:
+            pts = outer.reshape(-1, 2)
             polylines.append([(int(x), int(y)) for x, y in pts])
+            if include_holes:
+                for hole in holes:
+                    hole_pts = hole.reshape(-1, 2)
+                    polylines.append(
+                        [(int(x), int(y)) for x, y in hole_pts]
+                    )
         return polylines
 
     @staticmethod
@@ -1073,62 +1146,144 @@ class Canvas(
                 (int(round(point.x())), int(round(point.y())))
                 for point in shape.points
             ]
-            shape.mask = self._polygon_to_mask(points, (h, w))
+            holes = [
+                [
+                    (int(round(point.x())), int(round(point.y())))
+                    for point in ring
+                ]
+                for ring in shape.holes
+            ]
+            shape.mask = self._polygon_to_mask(points, (h, w), holes)
             shape._brush_mask_version = 0
         shape._brush_using_mask = True
 
-    def _update_shape_points_from_mask(
-        self, shape: Shape, simplify_epsilon_px: float | None = None
-    ) -> bool:
-        """Rewrite ``shape.points`` from its mask's largest component.
+    def _apply_component_to_shape(self, shape, component, epsilon) -> None:
+        """Write one mask component (outer + holes) into ``shape``.
 
-        The largest external contour is simplified and stored as the new
-        polygon. Donut holes are not supported and are discarded.
+        Args:
+            shape: Shape receiving the simplified geometry.
+            component: ``(outer_contour, [hole_contours])`` from
+                :meth:`_mask_components`.
+            epsilon: RDP simplification tolerance in image pixels.
+        """
+        outer_contour, hole_contours = component
+        outer = self._simplify_contour(outer_contour, epsilon)
+        if len(outer) < 3:
+            outer = [
+                (int(x), int(y))
+                for x, y in outer_contour.reshape(-1, 2)
+            ]
+        holes = []
+        for hole_contour in hole_contours:
+            ring = self._simplify_contour(hole_contour, epsilon)
+            if len(ring) < 3:
+                ring = [
+                    (int(x), int(y))
+                    for x, y in hole_contour.reshape(-1, 2)
+                ]
+            if len(ring) >= 3:
+                holes.append(
+                    [
+                        QtCore.QPointF(float(x), float(y))
+                        for x, y in ring
+                    ]
+                )
+        shape.shape_type = "polygon"
+        shape.points = [
+            QtCore.QPointF(float(x), float(y)) for x, y in outer
+        ]
+        shape.holes = holes
+        shape.close()
+
+    def _update_shape_points_from_mask(
+        self,
+        shape: Shape,
+        simplify_epsilon_px: float | None = None,
+        prune_mask: bool = True,
+    ) -> bool:
+        """Rewrite ``shape.points``/``shape.holes`` from its mask.
+
+        The largest exterior contour becomes the outer ring and its direct
+        child contours become interior rings.  When ``prune_mask`` is true
+        (the magic-wand path) the mask is rewritten to just that component so
+        the stored mask matches the simplified geometry.  The brush keeps the
+        whole mask so later strokes still see every disconnected part; the
+        split happens when brush mode is left.
 
         Args:
             shape: The brush-edited shape whose mask is converted back
                 into polygon vertices.
             simplify_epsilon_px: Optional contour simplification tolerance.
+            prune_mask: Whether to discard mask pixels outside the chosen
+                component.
 
         Returns:
             ``True`` when a valid polygon was produced.
         """
         if shape is None or getattr(shape, "mask", None) is None:
             return False
-        polylines = self._mask_to_polylines(shape.mask)
-        if not polylines:
+        components = self._mask_components(shape.mask)
+        if not components:
             shape.points = []
+            shape.holes = []
             return False
-        best = None
-        best_area = -1.0
-        for poly in polylines:
-            if len(poly) < 3:
-                continue
-            area = float(cv2.contourArea(np.array(poly, dtype=np.int32)))
-            if area > best_area:
-                best_area = area
-                best = poly
-        if best is None or len(best) < 3:
-            shape.points = []
-            return False
-        cnt = np.array(best, dtype=np.int32).reshape((-1, 1, 2))
         epsilon = (
             self.brush_simplify_epsilon_px
             if simplify_epsilon_px is None
             else max(0.0, float(simplify_epsilon_px))
         )
-        outer = self._simplify_contour(cnt, epsilon)
-        if len(outer) < 3:
-            outer = best
-        shape.mask.fill(0)
-        cv2.fillPoly(shape.mask, [cnt], 255)
+        self._apply_component_to_shape(shape, components[0], epsilon)
+        if prune_mask:
+            outer_contour, hole_contours = components[0]
+            shape.mask.fill(0)
+            cv2.fillPoly(shape.mask, [outer_contour], 255)
+            for hole_contour in hole_contours:
+                cv2.fillPoly(shape.mask, [hole_contour], 0)
         self._bump_brush_version(shape)
-        shape.shape_type = "polygon"
-        shape.points = [QtCore.QPointF(float(x), float(y)) for x, y in outer]
-        # Donut holes are not representable as a single polygon.
-        shape.other_data.pop("holes", None)
-        shape.close()
         return True
+
+    def _commit_brush_geometry(self, shape: Shape) -> tuple[bool, list]:
+        """Convert the brush mask into one or more shapes.
+
+        A stroke that severs the object into disconnected components splits
+        it into several shapes: the original keeps the largest component and
+        every other component becomes a copy with a fresh ``shape_id``.  All
+        parts share a group id so the UI (and COCO export) still treats them
+        as one physical object.
+
+        Returns:
+            ``(has_geometry, parts)`` where ``parts`` starts with ``shape``.
+        """
+        if shape is None or getattr(shape, "mask", None) is None:
+            return False, []
+        components = self._mask_components(shape.mask)
+        if not components:
+            shape.points = []
+            shape.holes = []
+            return False, []
+        epsilon = self.brush_simplify_epsilon_px
+        self._apply_component_to_shape(shape, components[0], epsilon)
+        extras = []
+        for component in components[1:]:
+            extra = shape.copy()
+            extra.other_data.pop("shape_id", None)
+            extra._relation_identity = uuid4().hex
+            extra.mask = None
+            extra._brush_using_mask = False
+            extra.selected = False
+            extra.locked = False
+            self._apply_component_to_shape(extra, component, epsilon)
+            extras.append(extra)
+        parts = [shape] + extras
+        if extras:
+            group_id = shape.group_id
+            if group_id is None:
+                group_id = self.gen_new_group_id()
+            for part in parts:
+                part.group_id = group_id
+            self.shapes.extend(extras)
+        self._bump_brush_version(shape)
+        return True, parts
 
     def _invalidate_brush_cache(self, shape: Shape) -> None:
         """Drop the cached overlay image for ``shape``.
@@ -1179,7 +1334,7 @@ class Canvas(
             mask = mask.squeeze()
 
         outline_path = self._polylines_to_painter_path(
-            self._mask_to_polylines(mask)
+            self._mask_to_polylines(mask, include_holes=True)
         )
 
         self._brush_overlay_cache[shape] = (version, outline_path)
@@ -1192,6 +1347,10 @@ class Canvas(
             return
         shape.shape_type = original.shape_type
         shape.points = [QtCore.QPointF(point) for point in original.points]
+        shape.holes = [
+            [QtCore.QPointF(point) for point in ring]
+            for ring in original.holes
+        ]
         shape.direction = original.direction
         shape.center = original.center
         shape.other_data = copy.deepcopy(original.other_data)
@@ -1200,8 +1359,12 @@ class Canvas(
         """Leave brush mode by committing or discarding mask changes."""
         target = self._brush_target_shape
         self.is_brush_mode = False
+        self._clear_brush_punch()
         self.override_cursor(CURSOR_DEFAULT)
         self._prev_brush_pos = None
+        self._brush_press_pos = None
+        self._brush_press_view = None
+        self._brush_dragging = False
         self._brush_target_shape = None
         self.eraser_mode = False
 
@@ -1211,13 +1374,18 @@ class Canvas(
             ):
                 self._brush_modified = False
             has_geometry = True
+            parts = [target]
             if cancel or not self._brush_modified:
                 self._restore_brush_original_geometry(target)
             else:
-                has_geometry = self._update_shape_points_from_mask(target)
+                has_geometry, parts = self._commit_brush_geometry(target)
             target._brush_using_mask = False
             target.mask = None
             self._invalidate_brush_cache(target)
+            for part in parts[1:]:
+                part.mask = None
+                part._brush_using_mask = False
+                self._invalidate_brush_cache(part)
             if self._brush_modified and not cancel:
                 if not has_geometry and target in self.shapes:
                     self.shapes.remove(target)
@@ -1229,6 +1397,13 @@ class Canvas(
                     target.selected = False
                 self.store_shapes()
                 if has_geometry:
+                    if len(parts) > 1:
+                        # The label list needs one new row per extra part.
+                        self.shapes_split.emit(parts)
+                        self.selected_shapes = list(parts)
+                        for part in parts:
+                            part.selected = True
+                        self.selection_changed.emit(list(parts))
                     self.shape_moved.emit()
                 else:
                     self.shapes_deleted.emit([target])
@@ -1273,6 +1448,10 @@ class Canvas(
             self.set_editing(True)
             self.is_brush_mode = True
             self._brush_modified = False
+            self._clear_brush_punch()
+            self._brush_press_pos = None
+            self._brush_press_view = None
+            self._brush_dragging = False
             self.override_cursor(QtCore.Qt.CursorShape.BlankCursor)
             self._brush_target_shape = (
                 self.selected_shapes[0]
@@ -1386,12 +1565,76 @@ class Canvas(
         self._restore_brush_mask(nxt)
         self.brush_history_changed.emit(self.brush_can_undo())
 
+    def _clear_brush_punch(self) -> None:
+        """Drop the pending click-to-punch preview."""
+        self._brush_punch_mask = None
+        self._brush_punch_path = None
+        self._brush_punch_active = False
+
+    def _start_brush_punch(self, pos: QtCore.QPointF) -> bool:
+        """Preview the region a click at ``pos`` would subtract.
+
+        The flood-selected color region is intersected with the current brush
+        mask, so a leak into the surrounding background can never erase
+        material outside the edited object.  Clicking an existing hole yields
+        an empty intersection and therefore no preview.
+        """
+        target = self._brush_target_shape
+        if (
+            target is None
+            or getattr(target, "mask", None) is None
+            or self.pixmap is None
+        ):
+            return False
+        height, width = target.mask.shape
+        x = int(round(pos.x()))
+        y = int(round(pos.y()))
+        if not (0 <= x < width and 0 <= y < height):
+            return False
+        try:
+            region = self._compute_magic_wand_mask(
+                self._magic_wand_image(),
+                (x, y),
+                self.magic_wand_default_threshold,
+                self.magic_wand_luminance_weight,
+            )
+        except Exception:  # noqa: BLE001 - colour conversion can fail on odd pixmaps
+            return False
+        punch = np.where(
+            (region > 0) & (target.mask > 0), 255, 0
+        ).astype(np.uint8)
+        if not punch.any():
+            return False
+        self._brush_punch_mask = punch
+        self._brush_punch_path = self._polylines_to_painter_path(
+            self._mask_to_polylines(punch, include_holes=True)
+        )
+        self._brush_punch_active = True
+        return True
+
+    def _commit_brush_punch(self) -> bool:
+        """Subtract the previewed region from the mask and the geometry."""
+        target = self._brush_target_shape
+        punch = self._brush_punch_mask
+        if target is None or punch is None or target.mask is None:
+            self._clear_brush_punch()
+            return False
+        target.mask[punch > 0] = 0
+        self._clear_brush_punch()
+        self._brush_modified = True
+        self._brush_stroke_dirty = True
+        self._update_shape_points_from_mask(target, prune_mask=False)
+        self._bump_brush_version(target)
+        self._push_brush_undo_state()
+        self.update()
+        return True
+
     def _brush_mouse_press(self, ev, pos: QtCore.QPointF) -> bool:
         """Handle a mouse press while brush mode is active.
 
-        A left press stamps the brush at ``pos`` (erasing while Ctrl is
-        held); a right press is consumed so its release can leave brush
-        mode without opening the context menu.
+        A left press starts either a click-to-punch preview (no modifier) or
+        a Ctrl+click dab (erase).  A right press is consumed so its release
+        can leave brush mode without opening the context menu.
 
         Args:
             ev: The Qt mouse event.
@@ -1408,20 +1651,30 @@ class Canvas(
             and self._brush_target_shape is not None
         ):
             self._ensure_brush_mask(self._brush_target_shape)
-            self.eraser_mode = bool(
+            ctrl = bool(
                 ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
             )
-            self._apply_brush_to_mask(
-                self._brush_target_shape.mask,
-                pos.x(),
-                pos.y(),
-                radius=max(1, int(round(self.brush_radius))),
-                add=not self.eraser_mode,
-            )
-            self._prev_brush_pos = QtCore.QPointF(pos)
-            self._brush_stroke_dirty = True
-            self._brush_modified = True
-            self._bump_brush_version(self._brush_target_shape)
+            self.eraser_mode = ctrl
+            self._brush_press_pos = QtCore.QPointF(pos)
+            self._brush_press_view = QtCore.QPointF(ev.position())
+            self._brush_dragging = False
+            self._clear_brush_punch()
+            if ctrl:
+                # Ctrl+click keeps the historic single-dab erase.
+                self._apply_brush_to_mask(
+                    self._brush_target_shape.mask,
+                    pos.x(),
+                    pos.y(),
+                    radius=max(1, int(round(self.brush_radius))),
+                    add=False,
+                )
+                self._prev_brush_pos = QtCore.QPointF(pos)
+                self._brush_dragging = True
+                self._brush_stroke_dirty = True
+                self._brush_modified = True
+                self._bump_brush_version(self._brush_target_shape)
+            else:
+                self._start_brush_punch(pos)
             self.update()
             return True
         return False
@@ -1431,7 +1684,8 @@ class Canvas(
 
         With the left button held, brush stamps are interpolated between
         the previous and current positions so fast drags leave no gaps.
-        Otherwise the canvas just repaints to refresh the preview circle.
+        A press that stays within a few view pixels remains a click and is
+        committed as a punch on release.
 
         Args:
             ev: The Qt mouse event.
@@ -1448,6 +1702,28 @@ class Canvas(
         if (
             QtCore.Qt.MouseButton.LeftButton & ev.buttons()
         ) and target is not None:
+            if not self._brush_dragging:
+                moved = (
+                    QtCore.QPointF(ev.position())
+                    - (self._brush_press_view or QtCore.QPointF(ev.position()))
+                ).manhattanLength()
+                if moved <= self._brush_punch_tolerance:
+                    self.update()
+                    return True
+                self._clear_brush_punch()
+                self._brush_dragging = True
+                self._prev_brush_pos = (
+                    QtCore.QPointF(self._brush_press_pos)
+                    if self._brush_press_pos is not None
+                    else QtCore.QPointF(pos)
+                )
+                self._apply_brush_to_mask(
+                    target.mask,
+                    self._prev_brush_pos.x(),
+                    self._prev_brush_pos.y(),
+                    radius=max(1, int(round(self.brush_radius))),
+                    add=not self.eraser_mode,
+                )
             self._ensure_brush_mask(target)
             add = not self.eraser_mode
             radius = max(1, int(round(self.brush_radius)))
@@ -1477,10 +1753,11 @@ class Canvas(
         return True
 
     def _brush_mouse_release(self, ev) -> bool:
-        """Finish a brush stroke or exit brush mode on mouse release.
+        """Finish a brush stroke, commit a punch, or exit the brush.
 
-        A right release leaves brush mode; a left release converts the
-        mask to polygon points and snapshots an undo step.
+        A right release leaves brush mode; a left release commits a pending
+        punch, or converts the mask to polygon points and snapshots an undo
+        step for a drag stroke.
 
         Args:
             ev: The Qt mouse event.
@@ -1491,18 +1768,30 @@ class Canvas(
         if ev.button() == QtCore.Qt.MouseButton.RightButton:
             self.set_brush_mode(False)
             return True
-        if (
-            ev.button() == QtCore.Qt.MouseButton.LeftButton
-            and self._brush_target_shape is not None
-            and getattr(self._brush_target_shape, "mask", None) is not None
-        ):
-            self._update_shape_points_from_mask(self._brush_target_shape)
-            if self._brush_stroke_dirty:
-                self._push_brush_undo_state()
-            self._brush_stroke_dirty = False
-            self._prev_brush_pos = None
-            self.update()
-            return True
+        if ev.button() == QtCore.Qt.MouseButton.LeftButton:
+            target = self._brush_target_shape
+            if target is None:
+                return False
+            if self._brush_punch_active:
+                self._commit_brush_punch()
+                self._brush_press_pos = None
+                self._brush_press_view = None
+                self._brush_dragging = False
+                self._prev_brush_pos = None
+                return True
+            if getattr(target, "mask", None) is not None:
+                self._update_shape_points_from_mask(
+                    target, prune_mask=False
+                )
+                if self._brush_stroke_dirty:
+                    self._push_brush_undo_state()
+                self._brush_stroke_dirty = False
+                self._prev_brush_pos = None
+                self._brush_press_pos = None
+                self._brush_press_view = None
+                self._brush_dragging = False
+                self.update()
+                return True
         return False
 
     def _brush_key_press(self, ev) -> bool:
@@ -1577,6 +1866,13 @@ class Canvas(
                 )
                 p.setBrush(fill_color)
                 p.drawPath(outline_path)
+        if self._brush_punch_active and self._brush_punch_path is not None:
+            pen = QtGui.QPen(QtGui.QColor(255, 84, 84, 230))
+            pen.setWidthF(float(self._brush_target_shape.line_width))
+            pen.setCosmetic(True)
+            p.setPen(pen)
+            p.setBrush(QtGui.QColor(255, 84, 84, 90))
+            p.drawPath(self._brush_punch_path)
 
     def _paint_brush_cursor(self, p: QtGui.QPainter) -> None:
         """Draw the circular brush-size preview at the cursor.
@@ -1659,6 +1955,8 @@ class Canvas(
                 return self.tr("Magic Wand")
             return self.tr("Drawing")
         elif self.mode == self.EDIT:
+            if self.is_brush_mode:
+                return self.tr("Edit Brush")
             return self.tr("Editing")
         else:
             return self.tr("Unknown")
@@ -3191,6 +3489,10 @@ class Canvas(
         else:
             for i, shape in enumerate(self.selected_shapes_copy):
                 self.selected_shapes[i].points = shape.points
+                self.selected_shapes[i].holes = [
+                    [QtCore.QPointF(point) for point in ring]
+                    for ring in shape.holes
+                ]
         self.selected_shapes_copy = []
         self.repaint()
         self.store_shapes()
@@ -4317,6 +4619,9 @@ class Canvas(
             # if self.out_off_pixmap(pos):
             #     return False  # No need to rotate
             shape.points[j] = pos
+        for ring in shape.holes:
+            for j, p in enumerate(ring):
+                ring[j] = self.rotate_point(p, center, theta)
         shape.direction = (shape.direction - theta) % (2 * math.pi)
         return True
 
@@ -4765,6 +5070,15 @@ class Canvas(
                     mask_path.addPolygon(QtGui.QPolygonF(shape.points))
                     if shape.is_closed() or len(shape.points) >= 3:
                         mask_path.closeSubpath()
+                    if shape.holes:
+                        mask_path.setFillRule(
+                            QtCore.Qt.FillRule.OddEvenFill
+                        )
+                        for ring in shape.holes:
+                            if len(ring) < 3:
+                                continue
+                            mask_path.addPolygon(QtGui.QPolygonF(ring))
+                            mask_path.closeSubpath()
                 elif shape.shape_type == "rectangle":
                     if len(shape.points) == 2:
                         rectangle = shape.get_rect_from_line(*shape.points)

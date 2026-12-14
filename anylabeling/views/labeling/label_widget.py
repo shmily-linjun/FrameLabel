@@ -971,6 +971,10 @@ class LabelingWidget(LabelDialog):
     def on_brush_mode_changed(self, enabled: bool) -> None:
         return DrawModeController(self).on_brush_mode_changed(enabled)
 
+    def on_shapes_split(self, parts) -> None:
+        """Add label rows for the extra parts of a split object."""
+        return AnnotationEditor(self).on_shapes_split(parts)
+
     def update_file_menu(self):
         current = self.filename
 

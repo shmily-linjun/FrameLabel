@@ -45,6 +45,7 @@ class Shape:
         "description",
         "attributes",
         "kie_linking",
+        "holes",
         "locked",
     ]
 
@@ -91,6 +92,9 @@ class Shape:
         self.difficult = difficult
         self.kie_linking = kie_linking
         self.points = []
+        # Interior rings of a polygon (``holes``).  Each ring is a list of
+        # QPointF and is only meaningful for ``shape_type == "polygon"``.
+        self.holes = []
         self.fill = False
         self.hovered = False
         self.selected = False
@@ -150,6 +154,11 @@ class Shape:
         }
         if self.shape_type == "rotation":
             dictData["direction"] = self.direction
+        if self.holes and self.shape_type == "polygon":
+            dictData["holes"] = [
+                [[point.x(), point.y()] for point in ring]
+                for ring in self.holes
+            ]
         dictData = {
             **self.other_data,
             **dictData,
@@ -157,14 +166,47 @@ class Shape:
         dictData.pop("locked", None)
         return dictData
 
+    @staticmethod
+    def holes_from_data(holes):
+        """Normalize an XLABEL ``holes`` payload into rings of QPointF.
+
+        Invalid rings (fewer than three points, non-numeric coordinates) are
+        dropped instead of failing the whole annotation; the database codec
+        performs the strict validation on the storage boundary.
+        """
+        if not holes or not isinstance(holes, (list, tuple)):
+            return []
+        rings = []
+        for ring in holes:
+            if not isinstance(ring, (list, tuple)) or len(ring) < 3:
+                continue
+            points = []
+            for point in ring:
+                if not isinstance(point, (list, tuple)) or len(point) < 2:
+                    points = []
+                    break
+                try:
+                    points.append(
+                        QtCore.QPointF(float(point[0]), float(point[1]))
+                    )
+                except (TypeError, ValueError):
+                    points = []
+                    break
+            if len(points) >= 3:
+                rings.append(points)
+        return rings
+
     def load_from_dict(self, data: dict, close=True):
         self.label = data["label"]
         self.score = data.get("score")
         self.points = [QtCore.QPointF(p[0], p[1]) for p in data["points"]]
+        self.holes = Shape.holes_from_data(data.get("holes"))
         self.group_id = data.get("group_id")
         self.description = data.get("description", "")
         self.difficult = data.get("difficult", False)
         self.shape_type = data.get("shape_type", "polygon")
+        if self.shape_type != "polygon":
+            self.holes = []
         self.flags = data.get("flags", {})
         self.attributes = data.get("attributes", {})
         kie_linking = data.get("kie_linking", [])
@@ -589,6 +631,17 @@ class Shape:
                         self.draw_vertex(vrtx_path, i)
                 if self.is_closed():
                     line_path.lineTo(self.points[0])
+                if self.shape_type == "polygon" and self.holes:
+                    # Odd-even fill makes the interior rings cut-outs; the
+                    # bridge-free subpaths also draw the hole outlines.
+                    line_path.setFillRule(
+                        QtCore.Qt.FillRule.OddEvenFill
+                    )
+                    for ring in self.holes:
+                        if len(ring) < 3:
+                            continue
+                        line_path.addPolygon(QtGui.QPolygonF(ring))
+                        line_path.closeSubpath()
 
             painter.drawPath(line_path)
             if self.fill:
@@ -794,6 +847,14 @@ class Shape:
         else:
             path = QtGui.QPainterPath()
             path.addPolygon(QtGui.QPolygonF(self.points))
+            if self.shape_type == "polygon" and self.holes:
+                path.setFillRule(QtCore.Qt.FillRule.OddEvenFill)
+                path.closeSubpath()
+                for ring in self.holes:
+                    if len(ring) < 3:
+                        continue
+                    path.addPolygon(QtGui.QPolygonF(ring))
+                    path.closeSubpath()
         return path
 
     def bounding_rect(self):
@@ -803,6 +864,9 @@ class Shape:
     def move_by(self, offset):
         """Move all points by an offset"""
         self.points = [p + offset for p in self.points]
+        self.holes = [
+            [point + offset for point in ring] for ring in self.holes
+        ]
 
     def move_vertex_by(self, i, offset):
         """Move a specific vertex by an offset"""
