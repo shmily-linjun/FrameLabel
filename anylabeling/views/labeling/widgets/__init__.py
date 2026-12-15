@@ -2,6 +2,7 @@
 
 from .about_dialog import AboutDialog
 from .auto_labeling import AutoLabelingWidget
+from .brush_toolbar import BrushToolbar
 from .canvas import Canvas
 from .canvas_adjustment import (
     BrightnessContrastProcessor,

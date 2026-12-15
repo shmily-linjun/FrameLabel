@@ -6,6 +6,31 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.97 — 2026-12-15
+
+按用户 2026-12-15 确认的需求继续完善编辑笔刷：孔洞内点击改为新建对象（弹窗选类别、原对象保留孔）；支持所有未锁定 polygon 及 rectangle/circle/rotation；支持点击另一个对象直接切换目标；保留材料内单击挖孔；顶部按“自动标注”同款位置显示笔刷大小工具条。同时修复 fork.95/96 的孔内单击颜色泄漏缺陷（孔内点击曾在环材料上误删 8040/23410 个像素）。
+
+### 改动
+
+1. **可编辑类型扩展**：`Canvas.BRUSH_SHAPE_TYPES = ("polygon", "rectangle", "circle", "rotation")`；`set_brush_mode`/`_brush_material_at`/`_brush_hole_at` 按该集合过滤未锁定、可见对象。`_shape_to_brush_mask()` 对 circle 用椭圆栅格化，其余按点集栅格化；矩形、圆、旋转框未修改退出时恢复原 `shape_type`，实际修改后在退出/切换时转为 `polygon`（测试覆盖）。
+2. **目标切换与提交**：抽出 `_finalize_brush_target()` / `_flush_brush_target()` / `_select_brush_target()`。已有目标时点击另一对象的材料只切换目标（该次点击不编辑）；切换或点击孔洞前先提交旧目标（必要时拆分/写盘），避免自动保存写入未提交掩膜。旧 `_brush_target_at` 被替换为基于当前掩膜/矢量层的 `_brush_material_at` / `_brush_hole_at`。
+3. **孔内点击新建对象**：`_start_brush_punch()` 增加“点击点必须在目标掩膜内”的守卫，修复孔内点击颜色连通区扩散到环材料的问题。单击当前目标（或待选状态下任意对象）的既有孔洞时，记录孔洞轮廓，松手后提交父对象、发 `brush_new_object_requested(points, parent_label)`；`AnnotationEditor.on_brush_new_object()` 弹出 `LabelDialog`（默认父对象类别，可改选），新建 polygon 对象（外环=孔洞轮廓、holes=[]），父对象保留原孔。新对象加入对象列表；当前笔刷目标仍为父对象，便于继续处理其它孔。
+4. **顶部笔刷大小工具条**：新增 `views/labeling/widgets/brush_toolbar.py`（`QWidget` 壳），放在与自动标注同一顶部 `central_layout` 槽位，笔刷激活时显示、退出时隐藏；含标签、`QSlider`、`QSpinBox`（1–200 图像像素），与 `Alt+滚轮` 通过 `Canvas.brush_radius_changed` 双向同步。大小持久化到用户配置 `canvas.brush.radius`，默认 12，滑块松手/数字编辑完成/应用关闭时保存；默认 YAML 增加该键。笔刷激活时若自动标注面板可见则隐藏（退出后不自动恢复，避免两条工具条叠放）。
+5. **默认与交互提示**：状态消息、tooltip、按钮提示、笔刷方向提示和新建对象状态文案同步更新；保存/撤销：新对象走 `host.add_label`、`store_shapes`、`set_dirty`，退出笔刷后可用全局撤销回退；笔刷内 `Ctrl+Z` 仍按目标笔画撤回。
+
+### 验证
+
+- 定向（2026-12-15）：`test_canvas/test_brush_edit.py` + `test_labeling/test_label_widget_brush_mode.py` + `test_labeling/test_brush_new_object.py` + `test_labeling/test_brush_toolbar.py` + `tests/test_i18n` → **66 passed / 14 subtests**（其中 i18n 18 passed）；新增矩形/圆/旋转支持、未修改保持类型、点击另一对象切换且不改、孔内点击新建信号/不挖孔/颜色泄漏回归、切换提交旧目标、拆分后重选、弹窗新建/取消/无效类别、滑块/数字联动与配置保存。
+- 真实 `MainWindow` 离屏冒烟：加载带孔 JSON → 点笔刷后工具条出现、`Alt+滚轮`/数值改变同步；Ctrl+单击选中父对象并产生小修改 → 单击孔洞创建 `hole_class` 新对象（4 点），父对象孔保留；再单击新对象材料切换目标；退出后工具条隐藏。自动标注面板隐藏逻辑有单测。
+- 全量回归（2026-12-15，完全权限）：`test_canvas + test_labeling + test_utils + test_dataset_db + test_i18n + test_settings + test_config + test_auto_training/test_db_dataset` **1080 passed / 15 failed / 255 subtests / 1 skipped**；15 条与 fork.96 记录的既有基线一致；`test_i18n` **18 passed**。workspace-write 下 `tmp_path` 因沙箱拒绝 `chmod` 报 `WinError 5`，上述全量在 `danger-full-access` 下执行。
+
+### 已知限制
+
+- 新对象创建不走笔刷撤销栈，笔刷内 `Ctrl+Z` 不撤销它；退出笔刷后可用全局撤销。
+- 笔刷内点击孔洞创建对象时，新对象不会自动成为新目标（保持父对象目标，便于连续处理多个孔）。
+- 自动标注面板在进入笔刷时被隐藏且退出后不自动恢复。
+- 未执行：真实桌面手工点击、打包。
+
 ## 4.3.2+fork.96 — 2026-12-15
 
 修正“编辑笔刷”入口与用户预期不一致的问题（用户 2026-12-15 确认：要“点笔刷后直接在已有对象上刷”，且“标注与图片只要求数据/显示分层，便于实现笔刷”；要求与现有“编辑对象”不重复冲突）。fork.95 的笔刷本质上仍是“先进入编辑对象、选中一个 polygon，才能刷”，本轮把它改成独立工具，数据契约不变。

@@ -975,6 +975,12 @@ class LabelingWidget(LabelDialog):
         """Add label rows for the extra parts of a split object."""
         return AnnotationEditor(self).on_shapes_split(parts)
 
+    def on_brush_new_object(self, points, parent_label) -> None:
+        """Create a new object from an annotation hole clicked in brush mode."""
+        return AnnotationEditor(self).on_brush_new_object(
+            points, parent_label
+        )
+
     def update_file_menu(self):
         current = self.filename
 

@@ -61,6 +61,30 @@ class TestLabelWidgetBrushMode(unittest.TestCase):
         brush_action.setChecked.assert_called_once_with(True)
         label_list.setEnabled.assert_called_once_with(False)
 
+    def test_active_brush_mode_shows_top_toolbar(self):
+        toolbar = Mock()
+        auto = Mock()
+        auto.isVisible.return_value = True
+        widget = SimpleNamespace(
+            actions=SimpleNamespace(
+                edit_brush_mode=Mock(), run_all_images=Mock()
+            ),
+            label_list=Mock(),
+            brush_toolbar=toolbar,
+            auto_labeling_widget=auto,
+        )
+
+        LabelingWidget.on_brush_mode_changed(widget, True)
+
+        toolbar.sync_from_canvas.assert_called_once()
+        toolbar.show.assert_called_once()
+        auto.hide.assert_called_once()
+        widget.actions.run_all_images.setEnabled.assert_called_once_with(False)
+
+        LabelingWidget.on_brush_mode_changed(widget, False)
+
+        toolbar.hide.assert_called_once()
+
     def test_active_brush_mode_rejects_selection_change(self):
         target = object()
         target_item = object()
@@ -246,7 +270,7 @@ class TestLabelWidgetBrushMode(unittest.TestCase):
         self.assertTrue(canvas.allow_pending)
         actions.edit_brush_mode.setChecked.assert_not_called()
         self.assertIn(
-            "click an unlocked polygon", widget.status.call_args.args[0]
+            "click an unlocked object", widget.status.call_args.args[0]
         )
 
     def test_toggle_brush_mode_refuses_unfinished_draft(self):

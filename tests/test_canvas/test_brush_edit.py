@@ -56,16 +56,53 @@ class TestCanvasBrushEdit(unittest.TestCase):
         self.assertEqual(shape.points, original_points)
         self.assertIsNone(shape.mask)
 
-    def test_brush_edit_rejects_non_polygon_shape(self):
+    def test_brush_edit_rejects_unsupported_shape_type(self):
         self.make_shape(
-            "rectangle",
-            [(10.0, 10.0), (50.0, 10.0), (50.0, 50.0), (10.0, 50.0)],
+            "line",
+            [(10.0, 10.0), (50.0, 50.0)],
         )
 
         self.canvas.set_brush_mode(True)
 
         self.assertFalse(self.canvas.is_brush_mode)
         self.assertIsNone(self.canvas._brush_target_shape)
+
+    def test_brush_edit_accepts_rectangle_circle_and_rotation(self):
+        cases = (
+            (
+                "rectangle",
+                [(10.0, 10.0), (50.0, 10.0), (50.0, 50.0), (10.0, 50.0)],
+            ),
+            ("circle", [(30.0, 30.0), (50.0, 30.0)]),
+            (
+                "rotation",
+                [(10.0, 10.0), (50.0, 10.0), (50.0, 50.0), (10.0, 50.0)],
+            ),
+        )
+        for shape_type, points in cases:
+            with self.subTest(shape_type=shape_type):
+                shape = self.make_shape(shape_type, points)
+                self.canvas.set_brush_mode(True)
+                self.assertTrue(self.canvas.is_brush_mode)
+                self.assertIsNotNone(shape.mask)
+                self.assertGreater(int(shape.mask.sum()), 0)
+                self.canvas.set_brush_mode(False)
+                self.assertEqual(shape.shape_type, shape_type)
+
+    def test_modified_rectangle_becomes_polygon_on_exit(self):
+        shape = self.make_shape(
+            "rectangle",
+            [(10.0, 10.0), (50.0, 10.0), (50.0, 50.0), (10.0, 50.0)],
+        )
+        self.canvas.set_brush_mode(True)
+        self.canvas._apply_brush_to_mask(
+            shape.mask, 30, 30, radius=3, add=False
+        )
+        self.canvas._brush_modified = True
+
+        self.canvas.set_brush_mode(False)
+
+        self.assertEqual(shape.shape_type, "polygon")
 
     def test_alt_wheel_resizes_brush_on_both_axes(self) -> None:
         """Check Alt-wheel resizing, including Windows horizontal deltas."""
@@ -533,3 +570,196 @@ class TestCanvasBrushEdit(unittest.TestCase):
         self.assertIsNone(self.canvas._brush_target_shape)
         self.assertTrue(self.canvas.is_brush_mode)
         self.canvas.cancel_brush_mode()
+
+    # -- switching targets / creating from a hole ----------------------
+
+    def _add_shape(self, label, points):
+        shape = Shape(label=label, shape_type="polygon")
+        shape.points = [QtCore.QPointF(x, y) for x, y in points]
+        shape.close()
+        self.canvas.shapes.append(shape)
+        self.canvas.store_shapes()
+        return shape
+
+    def test_clicking_another_object_switches_target_without_editing(self):
+        first = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (45.0, 10.0), (45.0, 90.0), (10.0, 90.0)],
+        )
+        second = self._add_shape(
+            "other", [(55.0, 10.0), (90.0, 10.0), (90.0, 90.0), (55.0, 90.0)]
+        )
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+
+        self._click(72, 50)
+
+        self.assertIs(self.canvas._brush_target_shape, second)
+        self.assertEqual(self.canvas.selected_shapes, [second])
+        self.assertIsNone(first.mask)
+        self.assertEqual(first.points[0], QtCore.QPointF(10, 10))
+        self.assertTrue(self.canvas.is_brush_mode)
+
+    def test_clicking_a_hole_requests_a_new_object(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        shape.holes = [[
+            QtCore.QPointF(30, 30),
+            QtCore.QPointF(70, 30),
+            QtCore.QPointF(70, 70),
+            QtCore.QPointF(30, 70),
+        ]]
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+        requested = []
+        self.canvas.brush_new_object_requested.connect(
+            lambda points, label: requested.append((points, label))
+        )
+
+        self._click(50, 50)
+
+        self.assertEqual(len(requested), 1)
+        points, label = requested[0]
+        self.assertEqual(label, "object")
+        self.assertEqual(len(points), 4)
+        self.assertEqual(len(shape.holes), 1)
+        self.assertIs(self.canvas._brush_target_shape, shape)
+        self.assertTrue(self.canvas.is_brush_mode)
+
+    def test_hole_click_does_not_punch_material(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        shape.holes = [[
+            QtCore.QPointF(30, 30),
+            QtCore.QPointF(70, 30),
+            QtCore.QPointF(70, 70),
+            QtCore.QPointF(30, 70),
+        ]]
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+        before = shape.mask.copy()
+        press = QtGui.QMouseEvent(
+            QtCore.QEvent.Type.MouseButtonPress,
+            QtCore.QPointF(50, 50),
+            QtCore.QPointF(50, 50),
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.KeyboardModifier.NoModifier,
+        )
+        self.canvas._brush_mouse_press(press, QtCore.QPointF(50, 50))
+
+        self.assertFalse(self.canvas._brush_punch_active)
+        self.assertIsNotNone(self.canvas._brush_hole_ring)
+        np.testing.assert_array_equal(shape.mask, before)
+        self.canvas.cancel_brush_mode()
+
+    def test_switching_target_commits_previous_edits(self):
+        first = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (45.0, 10.0), (45.0, 90.0), (10.0, 90.0)],
+        )
+        second = self._add_shape(
+            "other", [(55.0, 10.0), (90.0, 10.0), (90.0, 90.0), (55.0, 90.0)]
+        )
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+        self.canvas._apply_brush_to_mask(
+            first.mask, 27, 50, radius=5, add=False
+        )
+        self.canvas._brush_modified = True
+
+        self._click(72, 50)
+
+        self.assertIs(self.canvas._brush_target_shape, second)
+        self.assertIsNone(first.mask)
+        self.assertEqual(len(first.holes), 1)
+
+    def test_pending_brush_hole_click_requests_new_object(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        shape.holes = [[
+            QtCore.QPointF(30, 30),
+            QtCore.QPointF(70, 30),
+            QtCore.QPointF(70, 70),
+            QtCore.QPointF(30, 70),
+        ]]
+        self._clear_selection()
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True, allow_pending=True)
+        requested = []
+        self.canvas.brush_new_object_requested.connect(
+            lambda points, label: requested.append((points, label))
+        )
+
+        self._click(50, 50)
+
+        self.assertEqual(len(requested), 1)
+        self.assertEqual(requested[0][1], "object")
+        self.assertIsNone(self.canvas._brush_target_shape)
+        self.assertIsNone(shape.mask)
+
+    def test_clicking_rectangle_switches_target(self):
+        self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (45.0, 10.0), (45.0, 90.0), (10.0, 90.0)],
+        )
+        box = Shape(label="box", shape_type="rectangle")
+        box.points = [
+            QtCore.QPointF(55, 10),
+            QtCore.QPointF(90, 10),
+            QtCore.QPointF(90, 90),
+            QtCore.QPointF(55, 90),
+        ]
+        box.close()
+        self.canvas.shapes.append(box)
+        self.canvas.store_shapes()
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+
+        self._click(72, 50)
+
+        self.assertIs(self.canvas._brush_target_shape, box)
+        self.assertIsNotNone(box.mask)
+        self.canvas.set_brush_mode(False)
+        self.assertEqual(box.shape_type, "rectangle")
+
+    def test_hole_click_ignores_leaking_image_colors(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        shape.holes = [[
+            QtCore.QPointF(60, 60),
+            QtCore.QPointF(80, 60),
+            QtCore.QPointF(80, 80),
+            QtCore.QPointF(60, 80),
+        ]]
+        self.canvas.pixmap = QtGui.QPixmap(100, 100)
+        self.canvas.pixmap.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(self.canvas.pixmap)
+        painter.fillRect(
+            QtCore.QRectF(60, 0, 10, 100), QtGui.QColor("black")
+        )
+        painter.end()
+        self.canvas.set_brush_mode(True)
+        before = shape.mask.copy()
+        requested = []
+        self.canvas.brush_new_object_requested.connect(
+            lambda points, label: requested.append((points, label))
+        )
+
+        # Click inside the hole; the same image colour crosses ring material
+        # elsewhere in the column.  The old colour-based punch erased it.
+        self._click(65, 70)
+
+        self.assertEqual(len(requested), 1)
+        self.assertEqual(len(shape.holes), 1)
+        # The parent hole (and the ring outside it) is unchanged after the
+        # target is flushed and rebuilt.
+        self.assertTrue(np.array_equal(before, shape.mask))

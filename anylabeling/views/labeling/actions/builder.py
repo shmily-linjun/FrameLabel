@@ -479,9 +479,9 @@ def build_actions(host):  # noqa: C901
         shortcuts.get("edit_brush_mode", "Shift+B"),
         "brush",
         host.tr(
-            "Click the brush, then click a polygon to start; drag to add, "
-            "hold Ctrl to erase, click to punch a hole, and use Alt+Wheel "
-            "to resize the brush"
+            "Click the brush, then click an object to start; drag to add, "
+            "hold Ctrl to erase, click to punch a hole, click a hole to "
+            "create a new object, and use Alt+Wheel to resize the brush"
         ),
         enabled=False,
         checkable=True,

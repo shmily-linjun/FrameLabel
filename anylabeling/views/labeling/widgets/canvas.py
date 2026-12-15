@@ -94,8 +94,17 @@ class Canvas(
     shapes_split = QtCore.pyqtSignal(list)
     # Short status-bar hints while the brush is waiting for its target object.
     brush_status = QtCore.pyqtSignal(str)
+    # Brush radius changed (Alt+Wheel or the top brush bar).
+    brush_radius_changed = QtCore.pyqtSignal(int)
+    # A click inside an annotation hole asks the host to create a new object
+    # from that hole; the parent object keeps the hole.
+    brush_new_object_requested = QtCore.pyqtSignal(list, str)
 
     CREATE, EDIT = 0, 1
+    # Shape types that can be sampled into an editable brush mask.  Rectangles,
+    # circles and rotated boxes are converted to polygons only when the brush
+    # actually changes them; an untouched shape keeps its original type.
+    BRUSH_SHAPE_TYPES = ("polygon", "rectangle", "circle", "rotation")
 
     # polygon, rectangle, rotation, line, or point
     _create_mode = "polygon"
@@ -304,7 +313,9 @@ class Canvas(
 
         # Brush edit mode (refine a selected shape by painting/erasing).
         self.is_brush_mode = False
-        self.brush_radius = 12  # in image pixels
+        self.brush_radius = int(
+            max(1, min(200, int(self.brush_config.get("radius", 12))))
+        )
         self.eraser_mode = False  # True while Ctrl is held
         self._brush_target_shape = None
         self._brush_original_shape = None
@@ -330,6 +341,12 @@ class Canvas(
         self._brush_punch_active = False
         # A few view pixels of movement turn a click into a brush stroke.
         self._brush_punch_tolerance = 3.0
+        # Pending "click inside an annotation hole" state: release creates a
+        # new object from the hole unless the gesture became a drag.
+        self._brush_hole_ring = None
+        self._brush_hole_label = ""
+        self._brush_hole_point = None
+        self._brush_swallow_press = False
         self._brush_max_undo_steps = max(
             1, int(self.brush_config.get("max_undo_steps", 30))
         )
@@ -1144,20 +1161,42 @@ class Canvas(
             return
         if getattr(shape, "mask", None) is None:
             h, w = int(self.pixmap.height()), int(self.pixmap.width())
-            points = [
-                (int(round(point.x())), int(round(point.y())))
-                for point in shape.points
-            ]
-            holes = [
-                [
-                    (int(round(point.x())), int(round(point.y())))
-                    for point in ring
-                ]
-                for ring in shape.holes
-            ]
-            shape.mask = self._polygon_to_mask(points, (h, w), holes)
+            shape.mask = self._shape_to_brush_mask(shape, h, w)
             shape._brush_mask_version = 0
         shape._brush_using_mask = True
+
+    @staticmethod
+    def _shape_to_brush_mask(shape: Shape, height: int, width: int):
+        """Rasterize a supported shape's current geometry into a mask."""
+        if shape.shape_type == "circle" and len(shape.points) >= 2:
+            mask = np.zeros((height, width), np.uint8)
+            center = shape.points[0]
+            dx = shape.points[1].x() - center.x()
+            dy = shape.points[1].y() - center.y()
+            radius = max(1, int(round(math.hypot(dx, dy))))
+            cv2.ellipse(
+                mask,
+                (int(round(center.x())), int(round(center.y()))),
+                (radius, radius),
+                0,
+                0,
+                360,
+                255,
+                -1,
+            )
+            return mask
+        points = [
+            (int(round(point.x())), int(round(point.y())))
+            for point in shape.points
+        ]
+        holes = [
+            [
+                (int(round(point.x())), int(round(point.y())))
+                for point in ring
+            ]
+            for ring in shape.holes
+        ]
+        return Canvas._polygon_to_mask(points, (height, width), holes)
 
     def _apply_component_to_shape(self, shape, component, epsilon) -> None:
         """Write one mask component (outer + holes) into ``shape``.
@@ -1357,6 +1396,135 @@ class Canvas(
         shape.center = original.center
         shape.other_data = copy.deepcopy(original.other_data)
 
+    def _brush_shape_allowed(self, shape) -> bool:
+        """Whether ``shape`` can become an editable brush target."""
+        return (
+            shape is not None
+            and shape.shape_type in self.BRUSH_SHAPE_TYPES
+            and not shape.locked
+            and getattr(shape, "visible", True)
+            and self.is_visible(shape)
+        )
+
+    def _begin_brush_target(self, shape: Shape) -> None:
+        """Capture a shape as the brush target and initialize its mask."""
+        self._brush_target_shape = shape
+        self._brush_original_shape = shape.copy()
+        self._prev_brush_pos = None
+        self._brush_modified = False
+        self._brush_stroke_dirty = False
+        self._brush_press_pos = None
+        self._brush_press_view = None
+        self._brush_dragging = False
+        self._brush_swallow_press = False
+        self._brush_hole_ring = None
+        self._brush_hole_label = ""
+        self._brush_hole_point = None
+        self._clear_brush_punch()
+        self._ensure_brush_mask(shape)
+        self._invalidate_brush_cache(shape)
+        mask = getattr(shape, "mask", None)
+        if mask is not None:
+            self._brush_baseline_mask = mask.copy()
+            self._brush_undo_stack = [self._brush_baseline_mask.copy()]
+            self._brush_redo_stack = []
+        else:
+            self._brush_baseline_mask = None
+            self._brush_undo_stack = []
+            self._brush_redo_stack = []
+
+    def _select_brush_target(self, shape: Shape) -> None:
+        """Make ``shape`` the only selected object and brush target."""
+        for selected in self.selected_shapes:
+            selected.selected = False
+        shape.selected = True
+        self.selected_shapes = [shape]
+        self._begin_brush_target(shape)
+        self.selection_changed.emit([shape])
+
+    def _finalize_brush_target(self, target, cancel=False):
+        """Commit or discard one target's mask.
+
+        Returns ``(has_geometry, parts, modified)``.  ``parts[0]`` is the
+        original shape; extra parts are the newly split shapes.  The method
+        emits the same split/move/delete signals as the old exit path, but
+        does not change brush mode, so it can be used when switching targets
+        or creating a hole object without leaving the brush.
+        """
+        if target is None or getattr(target, "mask", None) is None:
+            return True, ([target] if target is not None else []), False
+        if self._brush_baseline_mask is not None and np.array_equal(
+            target.mask, self._brush_baseline_mask
+        ):
+            self._brush_modified = False
+        modified = self._brush_modified
+        has_geometry = True
+        parts = [target]
+        if cancel or not modified:
+            self._restore_brush_original_geometry(target)
+        else:
+            has_geometry, parts = self._commit_brush_geometry(target)
+        target._brush_using_mask = False
+        target.mask = None
+        self._invalidate_brush_cache(target)
+        for part in parts[1:]:
+            part.mask = None
+            part._brush_using_mask = False
+            self._invalidate_brush_cache(part)
+        if modified and not cancel:
+            if not has_geometry and target in self.shapes:
+                self.shapes.remove(target)
+                self.selected_shapes = [
+                    shape
+                    for shape in self.selected_shapes
+                    if shape is not target
+                ]
+                target.selected = False
+            self.store_shapes()
+            if has_geometry:
+                if len(parts) > 1:
+                    self.shapes_split.emit(parts)
+                self.shape_moved.emit()
+            else:
+                self.shapes_deleted.emit([target])
+        self._brush_modified = False
+        return has_geometry, parts, modified
+
+    def _flush_brush_target(self, keep_target=True) -> None:
+        """Commit the current target while staying in brush mode.
+
+        Used before switching to another object and before creating a new
+        object from a hole, so auto-save never captures an uncommitted mask.
+        """
+        target = self._brush_target_shape
+        if target is None:
+            return
+        has_geometry, _, _ = self._finalize_brush_target(target, cancel=False)
+        self._clear_brush_punch()
+        self._prev_brush_pos = None
+        self._brush_press_pos = None
+        self._brush_press_view = None
+        self._brush_dragging = False
+        self._brush_swallow_press = False
+        self._brush_hole_ring = None
+        self._brush_hole_label = ""
+        self._brush_hole_point = None
+        if (
+            keep_target
+            and has_geometry
+            and target in self.shapes
+            and self._brush_shape_allowed(target)
+        ):
+            self._select_brush_target(target)
+        else:
+            self._brush_target_shape = None
+            self._brush_original_shape = None
+            self._brush_baseline_mask = None
+            self._brush_undo_stack = []
+            self._brush_redo_stack = []
+        self.brush_history_changed.emit(False)
+        self.update()
+
     def _leave_brush_mode(self, cancel: bool) -> None:
         """Leave brush mode by committing or discarding mask changes."""
         target = self._brush_target_shape
@@ -1367,48 +1535,23 @@ class Canvas(
         self._brush_press_pos = None
         self._brush_press_view = None
         self._brush_dragging = False
+        self._brush_swallow_press = False
+        self._brush_hole_ring = None
+        self._brush_hole_label = ""
+        self._brush_hole_point = None
         self._brush_target_shape = None
         self.eraser_mode = False
 
-        if target is not None and getattr(target, "mask", None) is not None:
-            if self._brush_baseline_mask is not None and np.array_equal(
-                target.mask, self._brush_baseline_mask
-            ):
-                self._brush_modified = False
-            has_geometry = True
-            parts = [target]
-            if cancel or not self._brush_modified:
-                self._restore_brush_original_geometry(target)
-            else:
-                has_geometry, parts = self._commit_brush_geometry(target)
-            target._brush_using_mask = False
-            target.mask = None
-            self._invalidate_brush_cache(target)
-            for part in parts[1:]:
-                part.mask = None
-                part._brush_using_mask = False
-                self._invalidate_brush_cache(part)
-            if self._brush_modified and not cancel:
-                if not has_geometry and target in self.shapes:
-                    self.shapes.remove(target)
-                    self.selected_shapes = [
-                        shape
-                        for shape in self.selected_shapes
-                        if shape is not target
-                    ]
-                    target.selected = False
-                self.store_shapes()
-                if has_geometry:
-                    if len(parts) > 1:
-                        # The label list needs one new row per extra part.
-                        self.shapes_split.emit(parts)
-                        self.selected_shapes = list(parts)
-                        for part in parts:
-                            part.selected = True
-                        self.selection_changed.emit(list(parts))
-                    self.shape_moved.emit()
-                else:
-                    self.shapes_deleted.emit([target])
+        if target is not None:
+            has_geometry, parts, modified = self._finalize_brush_target(
+                target, cancel=cancel
+            )
+            if modified and not cancel and has_geometry and len(parts) > 1:
+                # The label list needs one new row per extra part.
+                self.selected_shapes = list(parts)
+                for part in parts:
+                    part.selected = True
+                self.selection_changed.emit(list(parts))
 
         self._brush_modified = False
         self._brush_undo_stack = []
@@ -1421,32 +1564,41 @@ class Canvas(
         self.update()
 
     def cancel_brush_mode(self) -> None:
-        """Discard brush changes and restore the original polygon."""
+        """Discard brush changes and restore the original geometry."""
         if self.is_brush_mode:
             self._leave_brush_mode(cancel=True)
         else:
             self.brush_mode_changed.emit(False)
 
+    def set_brush_radius(self, value: int) -> None:
+        """Set the brush radius in image pixels and notify the top bar."""
+        radius = int(max(1, min(200, int(value))))
+        if radius == self.brush_radius:
+            return
+        self.brush_radius = radius
+        self.brush_radius_changed.emit(radius)
+        self.update()
+
     def set_brush_mode(self, enabled: bool, allow_pending: bool = False) -> None:
         """Enter or leave brush-edit mode.
 
-        On enter the single selected polygon (if any) is converted to a mask,
-        a blank cursor is shown so the preview circle reads as the brush, and
-        an undo baseline is captured.  With ``allow_pending=True`` the brush
-        may be armed without a selection; the first press on an unlocked
-        polygon then picks it as the target.  On exit the mask is converted
-        back into simplified geometry, the shape is stored/saved when
-        modified, and brush state is cleared.
+        On enter the single selected supported shape (if any) is converted to
+        a mask, a blank cursor is shown so the preview circle reads as the
+        brush, and an undo baseline is captured.  With ``allow_pending=True``
+        the brush may be armed without a selection; the first press on an
+        unlocked supported shape then picks it as the target.  On exit the
+        mask is converted back into simplified geometry, the shape is
+        stored/saved when modified, and brush state is cleared.
 
         Args:
             enabled: ``True`` to enter brush mode, ``False`` to leave it.
-            allow_pending: Allow entering without a selected polygon.
+            allow_pending: Allow entering without a selected shape.
         """
         if enabled:
             selected = self.selected_shapes
             valid_target = (
                 len(selected) == 1
-                and selected[0].shape_type == "polygon"
+                and selected[0].shape_type in self.BRUSH_SHAPE_TYPES
                 and not selected[0].locked
             )
             if not valid_target and not allow_pending:
@@ -1459,6 +1611,10 @@ class Canvas(
             self._brush_press_pos = None
             self._brush_press_view = None
             self._brush_dragging = False
+            self._brush_swallow_press = False
+            self._brush_hole_ring = None
+            self._brush_hole_label = ""
+            self._brush_hole_point = None
             self.override_cursor(QtCore.Qt.CursorShape.BlankCursor)
             self._brush_target_shape = None
             self._brush_original_shape = None
@@ -1475,38 +1631,94 @@ class Canvas(
 
         self._leave_brush_mode(cancel=False)
 
-    def _begin_brush_target(self, shape: Shape) -> None:
-        """Capture a shape as the brush target and initialize its mask."""
-        self._brush_target_shape = shape
-        self._brush_original_shape = shape.copy()
-        self._prev_brush_pos = None
-        self._brush_modified = False
-        self._brush_stroke_dirty = False
-        self._clear_brush_punch()
-        self._ensure_brush_mask(shape)
-        self._invalidate_brush_cache(shape)
-        mask = getattr(shape, "mask", None)
-        if mask is not None:
-            self._brush_baseline_mask = mask.copy()
-            self._brush_undo_stack = [self._brush_baseline_mask.copy()]
-            self._brush_redo_stack = []
-        else:
-            self._brush_baseline_mask = None
-            self._brush_undo_stack = []
-            self._brush_redo_stack = []
+    @staticmethod
+    def _point_in_ring(point: QtCore.QPointF, ring) -> bool:
+        """Whether ``point`` is inside a closed ring of QPointF vertices."""
+        if len(ring) < 3:
+            return False
+        path = QtGui.QPainterPath()
+        path.addPolygon(QtGui.QPolygonF(ring))
+        path.closeSubpath()
+        return path.contains(point)
 
-    def _brush_target_at(self, pos: QtCore.QPointF):
-        """Return the topmost unlocked polygon containing ``pos``."""
+    def _mask_hole_ring(self, mask: np.ndarray, pos: QtCore.QPointF):
+        """Return the current mask hole ring containing ``pos`` (pixel coords)."""
+        if mask is None:
+            return None
+        x = int(round(pos.x()))
+        y = int(round(pos.y()))
+        height, width = mask.shape[:2]
+        if not (0 <= x < width and 0 <= y < height) or mask[y, x] != 0:
+            return None
+        for outer, holes in self._mask_components(mask):
+            outer_ring = [
+                QtCore.QPointF(float(px), float(py))
+                for px, py in outer.reshape(-1, 2)
+            ]
+            if not self._point_in_ring(pos, outer_ring):
+                continue
+            for hole in holes:
+                ring = [
+                    QtCore.QPointF(float(px), float(py))
+                    for px, py in hole.reshape(-1, 2)
+                ]
+                if self._point_in_ring(pos, ring):
+                    return ring
+        return None
+
+    def _brush_material_at(self, pos: QtCore.QPointF):
+        """Topmost editable shape whose current material contains ``pos``."""
+        target = self._brush_target_shape
         for shape in reversed(self.shapes):
-            if (
-                shape.shape_type != "polygon"
-                or shape.locked
-                or not getattr(shape, "visible", True)
-                or not self.is_visible(shape)
-            ):
+            if shape is target:
+                if getattr(target, "mask", None) is not None:
+                    x = int(round(pos.x()))
+                    y = int(round(pos.y()))
+                    height, width = target.mask.shape[:2]
+                    if (
+                        0 <= x < width
+                        and 0 <= y < height
+                        and target.mask[y, x] > 0
+                    ):
+                        return target
+                    continue
+                if self._brush_shape_allowed(shape) and shape.contains_point(
+                    pos
+                ):
+                    return target
+                continue
+            if not self._brush_shape_allowed(shape):
                 continue
             if shape.contains_point(pos):
                 return shape
+        return None
+
+    def _brush_hole_at(self, pos: QtCore.QPointF):
+        """Return ``(owner, ring)`` for an annotation hole containing ``pos``."""
+        target = self._brush_target_shape
+        for shape in reversed(self.shapes):
+            if shape is target:
+                if getattr(target, "mask", None) is not None:
+                    ring = self._mask_hole_ring(target.mask, pos)
+                    if ring is not None:
+                        return target, ring
+                continue
+            if not self._brush_shape_allowed(shape):
+                continue
+            if shape.shape_type != "polygon":
+                continue
+            for ring in shape.holes:
+                if self._point_in_ring(pos, ring):
+                    return shape, [QtCore.QPointF(point) for point in ring]
+        return None
+
+    def _find_hole_ring(self, shape, point: QtCore.QPointF):
+        """Find the shape hole containing ``point`` after a commit."""
+        if shape is None or shape.shape_type != "polygon":
+            return None
+        for ring in shape.holes:
+            if self._point_in_ring(point, ring):
+                return [QtCore.QPointF(p) for p in ring]
         return None
 
     def _push_brush_undo_state(self) -> None:
@@ -1597,9 +1809,10 @@ class Canvas(
         """Preview the region a click at ``pos`` would subtract.
 
         The flood-selected color region is intersected with the current brush
-        mask, so a leak into the surrounding background can never erase
-        material outside the edited object.  Clicking an existing hole yields
-        an empty intersection and therefore no preview.
+        mask.  The click itself must land on the target's material: a click
+        inside an existing hole is NOT a punch, because the hole's image color
+        may connect to material elsewhere in the picture and would otherwise
+        erase an unrelated part of the ring.
         """
         target = self._brush_target_shape
         if (
@@ -1612,6 +1825,8 @@ class Canvas(
         x = int(round(pos.x()))
         y = int(round(pos.y()))
         if not (0 <= x < width and 0 <= y < height):
+            return False
+        if target.mask[y, x] == 0:
             return False
         try:
             region = self._compute_magic_wand_mask(
@@ -1651,12 +1866,34 @@ class Canvas(
         self.update()
         return True
 
+    def _begin_hole_click(self, owner, ring, pos, ev) -> None:
+        """Remember a click inside an annotation hole for release handling."""
+        self._brush_hole_ring = [QtCore.QPointF(p) for p in ring]
+        self._brush_hole_label = owner.label or ""
+        self._brush_hole_point = QtCore.QPointF(pos)
+        self._brush_press_pos = QtCore.QPointF(pos)
+        self._brush_press_view = QtCore.QPointF(ev.position())
+        self._brush_dragging = False
+        self._brush_swallow_press = False
+        self.eraser_mode = False
+        self._clear_brush_punch()
+        self.update()
+
+    def _clear_brush_hole_click(self) -> None:
+        """Forget a pending hole-click creation."""
+        self._brush_hole_ring = None
+        self._brush_hole_label = ""
+        self._brush_hole_point = None
+
     def _brush_mouse_press(self, ev, pos: QtCore.QPointF) -> bool:
         """Handle a mouse press while brush mode is active.
 
-        A left press starts either a click-to-punch preview (no modifier) or
-        a Ctrl+click dab (erase).  A right press is consumed so its release
-        can leave brush mode without opening the context menu.
+        The press first resolves what is under the cursor on the annotation
+        layer: another object switches the target (the switching click itself
+        does not edit); a click in the target's hole arms "create a new object
+        from this hole"; a click on material starts a punch preview or a
+        Ctrl dab.  A click on empty space does nothing but still allows a
+        drag to add material to the current target.
 
         Args:
             ev: The Qt mouse event.
@@ -1667,61 +1904,90 @@ class Canvas(
         """
         if ev.button() == QtCore.Qt.MouseButton.RightButton:
             return True
-        if (
+        if not (
             ev.button() == QtCore.Qt.MouseButton.LeftButton
             and self.editing()
         ):
-            if self._brush_target_shape is None:
-                target = self._brush_target_at(pos)
+            return False
+        self._brush_swallow_press = False
+        ctrl = bool(
+            ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
+        )
+        target = self._brush_target_shape
+        material = self._brush_material_at(pos)
+        if material is not None and material is not target:
+            if target is not None:
+                self._flush_brush_target(keep_target=False)
+                self._select_brush_target(material)
+                self._brush_swallow_press = True
+                return True
+            self._select_brush_target(material)
+            target = material
+        elif material is None:
+            hole = self._brush_hole_at(pos)
+            if hole is not None:
+                owner, ring = hole
+                if target is not None and owner is not target:
+                    self._flush_brush_target(keep_target=False)
+                    self._select_brush_target(owner)
+                    self._brush_swallow_press = True
+                    return True
+                if not ctrl:
+                    self._begin_hole_click(owner, ring, pos, ev)
+                    return True
                 if target is None:
                     self.brush_status.emit(
                         self.tr(
-                            "Click an unlocked polygon to edit with the brush"
+                            "Ctrl+click or Ctrl+drag erases an object; "
+                            "click a hole to create a new object"
                         )
                     )
                     return True
-                for shape in self.selected_shapes:
-                    shape.selected = False
-                target.selected = True
-                self.selected_shapes = [target]
-                self._begin_brush_target(target)
-                self.selection_changed.emit([target])
-            self._ensure_brush_mask(self._brush_target_shape)
-            ctrl = bool(
-                ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
-            )
-            self.eraser_mode = ctrl
-            self._brush_press_pos = QtCore.QPointF(pos)
-            self._brush_press_view = QtCore.QPointF(ev.position())
-            self._brush_dragging = False
-            self._clear_brush_punch()
-            if ctrl:
-                # Ctrl+click keeps the historic single-dab erase.
-                self._apply_brush_to_mask(
-                    self._brush_target_shape.mask,
-                    pos.x(),
-                    pos.y(),
-                    radius=max(1, int(round(self.brush_radius))),
-                    add=False,
-                )
-                self._prev_brush_pos = QtCore.QPointF(pos)
-                self._brush_dragging = True
-                self._brush_stroke_dirty = True
-                self._brush_modified = True
-                self._bump_brush_version(self._brush_target_shape)
-            else:
-                self._start_brush_punch(pos)
-            self.update()
+            elif target is None:
+                if not ctrl:
+                    self.brush_status.emit(
+                        self.tr(
+                            "Click an unlocked object to edit with the brush"
+                        )
+                    )
+                return True
+        if target is None:
+            target = self._brush_target_shape
+        if target is None:
             return True
-        return False
+        self._ensure_brush_mask(target)
+        self.eraser_mode = ctrl
+        self._brush_press_pos = QtCore.QPointF(pos)
+        self._brush_press_view = QtCore.QPointF(ev.position())
+        self._brush_dragging = False
+        self._clear_brush_punch()
+        self._clear_brush_hole_click()
+        if ctrl:
+            # Ctrl+click keeps the historic single-dab erase.
+            self._apply_brush_to_mask(
+                target.mask,
+                pos.x(),
+                pos.y(),
+                radius=max(1, int(round(self.brush_radius))),
+                add=False,
+            )
+            self._prev_brush_pos = QtCore.QPointF(pos)
+            self._brush_dragging = True
+            self._brush_stroke_dirty = True
+            self._brush_modified = True
+            self._bump_brush_version(target)
+        elif material is target:
+            self._start_brush_punch(pos)
+        self.update()
+        return True
 
     def _brush_mouse_move(self, ev, pos: QtCore.QPointF) -> bool:
         """Handle mouse movement while brush mode is active.
 
         With the left button held, brush stamps are interpolated between
         the previous and current positions so fast drags leave no gaps.
-        A press that stays within a few view pixels remains a click and is
-        committed as a punch on release.
+        A press that stays within a few view pixels remains a click; moving
+        turns a hole click into a normal add/erase stroke.
 
         Args:
             ev: The Qt mouse event.
@@ -1735,9 +2001,12 @@ class Canvas(
             ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
         )
         target = self._brush_target_shape
+        if self._brush_swallow_press:
+            self.update()
+            return True
         if (
             QtCore.Qt.MouseButton.LeftButton & ev.buttons()
-        ) and target is not None:
+        ) and (target is not None or self._brush_hole_ring is not None):
             if not self._brush_dragging:
                 moved = (
                     QtCore.QPointF(ev.position())
@@ -1747,7 +2016,12 @@ class Canvas(
                     self.update()
                     return True
                 self._clear_brush_punch()
+                had_hole_click = self._brush_hole_ring is not None
+                self._clear_brush_hole_click()
                 self._brush_dragging = True
+                if target is None:
+                    self.update()
+                    return True
                 self._prev_brush_pos = (
                     QtCore.QPointF(self._brush_press_pos)
                     if self._brush_press_pos is not None
@@ -1760,6 +2034,11 @@ class Canvas(
                     radius=max(1, int(round(self.brush_radius))),
                     add=not self.eraser_mode,
                 )
+                if had_hole_click:
+                    self.eraser_mode = False
+            if target is None:
+                self.update()
+                return True
             self._ensure_brush_mask(target)
             add = not self.eraser_mode
             radius = max(1, int(round(self.brush_radius)))
@@ -1791,9 +2070,10 @@ class Canvas(
     def _brush_mouse_release(self, ev) -> bool:
         """Finish a brush stroke, commit a punch, or exit the brush.
 
-        A right release leaves brush mode; a left release commits a pending
-        punch, or converts the mask to polygon points and snapshots an undo
-        step for a drag stroke.
+        A right release leaves brush mode.  A left release creates a new
+        object from a clicked annotation hole, or commits a pending punch, or
+        converts the mask to polygon points and snapshots an undo step for a
+        drag stroke.
 
         Args:
             ev: The Qt mouse event.
@@ -1804,30 +2084,57 @@ class Canvas(
         if ev.button() == QtCore.Qt.MouseButton.RightButton:
             self.set_brush_mode(False)
             return True
-        if ev.button() == QtCore.Qt.MouseButton.LeftButton:
+        if ev.button() != QtCore.Qt.MouseButton.LeftButton:
+            return False
+        if self._brush_swallow_press:
+            self._brush_swallow_press = False
+            self._brush_press_pos = None
+            self._brush_press_view = None
+            self._brush_dragging = False
+            return True
+        if self._brush_hole_ring is not None:
+            ring = [QtCore.QPointF(p) for p in self._brush_hole_ring]
+            label = self._brush_hole_label
+            point = self._brush_hole_point
+            was_dragging = self._brush_dragging
             target = self._brush_target_shape
-            if target is None:
-                return True
-            if self._brush_punch_active:
-                self._commit_brush_punch()
-                self._brush_press_pos = None
-                self._brush_press_view = None
-                self._brush_dragging = False
-                self._prev_brush_pos = None
-                return True
-            if getattr(target, "mask", None) is not None:
-                self._update_shape_points_from_mask(
-                    target, prune_mask=False
-                )
-                if self._brush_stroke_dirty:
-                    self._push_brush_undo_state()
-                self._brush_stroke_dirty = False
-                self._prev_brush_pos = None
-                self._brush_press_pos = None
-                self._brush_press_view = None
-                self._brush_dragging = False
+            self._clear_brush_hole_click()
+            self._brush_press_pos = None
+            self._brush_press_view = None
+            self._brush_dragging = False
+            self._prev_brush_pos = None
+            if not was_dragging:
+                if target is not None:
+                    self._flush_brush_target(keep_target=True)
+                    target = self._brush_target_shape
+                    if target is not None and point is not None:
+                        committed = self._find_hole_ring(target, point)
+                        if committed is not None:
+                            ring = committed
+                self.brush_new_object_requested.emit(ring, label)
                 self.update()
                 return True
+        target = self._brush_target_shape
+        if target is None:
+            return True
+        if self._brush_punch_active:
+            self._commit_brush_punch()
+            self._brush_press_pos = None
+            self._brush_press_view = None
+            self._brush_dragging = False
+            self._prev_brush_pos = None
+            return True
+        if getattr(target, "mask", None) is not None:
+            self._update_shape_points_from_mask(target, prune_mask=False)
+            if self._brush_stroke_dirty:
+                self._push_brush_undo_state()
+            self._brush_stroke_dirty = False
+            self._prev_brush_pos = None
+            self._brush_press_pos = None
+            self._brush_press_view = None
+            self._brush_dragging = False
+            self.update()
+            return True
         return False
 
     def _brush_key_press(self, ev) -> bool:
@@ -5995,8 +6302,7 @@ class Canvas(
             brush_delta = delta.y() or delta.x()
             self.interaction_started.emit()
             step = 1 if brush_delta > 0 else -1
-            self.brush_radius = int(max(1, min(200, self.brush_radius + step)))
-            self.update()
+            self.set_brush_radius(self.brush_radius + step)
             ev.accept()
             return
 

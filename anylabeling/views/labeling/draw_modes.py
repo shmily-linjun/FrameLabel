@@ -181,7 +181,7 @@ class DrawModeController:
         """Enable or disable brush editing.
 
         Enabling switches the canvas to edit mode and arms the brush.  A
-        single selected unlocked polygon is taken as the target; otherwise the
+        single selected unlocked shape is taken as the target; otherwise the
         brush waits for the next click on an existing polygon (the user does
         not have to enter "Edit Object" first).
 
@@ -209,7 +209,7 @@ class DrawModeController:
                 return
             if self.host.canvas._brush_target_shape is None:
                 message = self.host.tr(
-                    "Edit Brush: click an unlocked polygon to start; "
+                    "Edit Brush: click an unlocked object to start; "
                     "Alt+Wheel to resize; right-click or Esc to exit"
                 )
             else:
@@ -226,6 +226,20 @@ class DrawModeController:
         self.host.update_labeling_instruction()
 
     def on_brush_mode_changed(self, enabled: bool) -> None:
-        """Synchronize brush action and lock the active shape selection."""
+        """Synchronize brush action, target list and top brush bar."""
         self.host.actions.edit_brush_mode.setChecked(enabled)
         self.host.label_list.setEnabled(not enabled)
+        toolbar = getattr(self.host, "brush_toolbar", None)
+        auto = getattr(self.host, "auto_labeling_widget", None)
+        if enabled:
+            if auto is not None and auto.isVisible():
+                # Brush mode clears auto-labeling; do not stack two bars.
+                auto.hide()
+                run_all = getattr(self.host.actions, "run_all_images", None)
+                if run_all is not None:
+                    run_all.setEnabled(False)
+            if toolbar is not None:
+                toolbar.sync_from_canvas()
+                toolbar.show()
+        elif toolbar is not None:
+            toolbar.hide()

@@ -36,6 +36,7 @@ from ..utils.theme import get_theme
 from ..widgets import (
     AttributionLabel,
     AutoLabelingWidget,
+    BrushToolbar,
     Canvas,
     CanvasAdjustmentWidget,
     CompareViewManager,
@@ -320,6 +321,11 @@ def build_instruction_bar(host):
     #     lambda: self.inform_next_files(self.filename)
     # )
     host.auto_labeling_widget.hide()  # Hide by default
+    host.brush_toolbar = BrushToolbar(host)
+    host.brush_toolbar.hide()
+    host.canvas.brush_new_object_requested.connect(
+        host.on_brush_new_object
+    )
     instruction_layout = QHBoxLayout()
     instruction_layout.setContentsMargins(0, 0, 0, 0)
     instruction_layout.setSpacing(2)
@@ -456,6 +462,7 @@ def build_workspace(host, scroll_area, instruction_layout):
     if window_host is None or not hasattr(window_host, "menuBar"):
         central_layout.addWidget(host.operator_bar)
     central_layout.addWidget(host.auto_labeling_widget)
+    central_layout.addWidget(host.brush_toolbar)
     canvas_panel = RoundedPanel()
     canvas_panel_layout = QVBoxLayout(canvas_panel)
     canvas_panel_layout.setContentsMargins(0, 0, 0, 0)

@@ -197,37 +197,44 @@ Review the prompt before generating.</source>
 </context><context>
     <name>AnnotationEditor</name>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="128" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="129" />
         <source>Object split into %d parts (group %s); training and statistics count each part</source>
         <translation>对象被擦成 %d 块（组 %s）；训练与统计按每一块计数</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="334" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="304" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>Error saving label data</source>
-        <translation>保存标签数据时出错</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="335" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>&lt;b&gt;%s&lt;/b&gt;</source>
-        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="305" />
-        <source>Current image is not registered in the dataset.</source>
-        <translation>当前图片未在数据集中登记。</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="415" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="478" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="167" />
         <source>Invalid label</source>
         <translation>无效标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="416" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="479" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="168" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>无效标签'{}'，验证类型'{}'</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="195" />
+        <source>Created a new object '%s' from the hole</source>
+        <translation>已从孔洞创建新对象“%s”</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="397" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="367" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>Error saving label data</source>
+        <translation>保存标签数据时出错</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="398" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>&lt;b&gt;%s&lt;/b&gt;</source>
+        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="368" />
+        <source>Current image is not registered in the dataset.</source>
+        <translation>当前图片未在数据集中登记。</translation>
     </message>
 </context><context>
     <name>ApiTokenDialog</name>
@@ -811,6 +818,18 @@ Example: person.car.bicycle</source>
         <translation>请输入替换后的标签。</translation>
     </message>
 </context><context>
+    <name>BrushToolbar</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="32" />
+        <source>Brush size (image px)</source>
+        <translation>笔刷大小（图像像素）</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="43" />
+        <source>Brush size in image pixels; Alt+Wheel also adjusts it</source>
+        <translation>笔刷大小按图像像素计；也可用 Alt+滚轮调整</translation>
+    </message>
+</context><context>
     <name>CameraConfigurationDialog</name>
     <message>
         <location filename="..\..\views\labeling\pointcloud\camera.py" line="276" />
@@ -986,109 +1005,114 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>Canvas</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="288" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="297" />
         <source>Loading...</source>
         <translation>加载中...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1678" />
-        <source>Click an unlocked polygon to edit with the brush</source>
-        <translation>单击一个未锁定的多边形开始编辑笔刷</translation>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1940" />
+        <source>Ctrl+click or Ctrl+drag erases an object; click a hole to create a new object</source>
+        <translation>Ctrl+单击或 Ctrl+拖动用于擦除对象；单击孔洞可创建新对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1988" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1949" />
+        <source>Click an unlocked object to edit with the brush</source>
+        <translation>单击一个未锁定的对象开始编辑笔刷</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2295" />
         <source>Auto Labeling</source>
         <translation>自动标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1991" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2298" />
         <source>Magic Wand</source>
         <translation>魔术棒</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1992" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2299" />
         <source>Drawing</source>
         <translation>绘制</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1995" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2302" />
         <source>Edit Brush</source>
         <translation>编辑笔刷</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1996" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2303" />
         <source>Editing</source>
         <translation>编辑</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1998" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2305" />
         <source>Unknown</source>
         <translation>未知</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2087" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2394" />
         <source>Click &amp; drag to erase points of shape '%s'</source>
         <translation>点击并拖动以擦除对象 '%s' 的顶点</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2292" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2599" />
         <source>Click or drag to rotate shape '%s'</source>
         <translation>单击或拖动以旋转对象“%s”</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2866" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3173" />
         <source>Click &amp; drag to adjust cuboid depth of shape '%s'</source>
         <translation>点击并拖动以调整对象：'%s' 的长方体深度</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2873" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3180" />
         <source>Click &amp; drag to adjust rear edge of cuboid shape '%s'</source>
         <translation>点击并拖动以调整长方体对象：'%s' 的后边缘</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2950" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2880" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3257" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3187" />
         <source>Click &amp; drag to move point of shape '%s'</source>
         <translation>点击并拖动以移动对象顶点：'%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3010" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2898" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3317" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3205" />
         <source>Click &amp; drag to move shape '%s'</source>
         <translation>点击并拖动以移动对象：'%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2918" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3225" />
         <source>Click &amp; drag to adjust cuboid %s face of shape '%s'</source>
         <translation>点击并拖动以调整长方体 %s 面（对象：'%s'）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2972" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3279" />
         <source>Click to create point of shape '%s'</source>
         <translation>点击以创建对象“%s”的顶点</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3002" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3309" />
         <source>Locked shape '%s'</source>
         <translation>对象“%s”已锁定</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3005" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3312" />
         <source>Click &amp; drag to move shape '%s %s'</source>
         <translation>点击并拖动以移动图形“%s %s”</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4064" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4371" />
         <source>Group %s · %d shapes</source>
         <translation>群组 %s · %d 个对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4066" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4373" />
         <source>Locked %s</source>
         <translation>已锁定：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4068" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4375" />
         <source>Click &amp; drag to move %s</source>
         <translation>单击并拖拽以移动 %s</translation>
     </message>
@@ -3623,8 +3647,8 @@ Example: person.car.bicycle</source>
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="211" />
-        <source>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</source>
-        <translation>编辑笔刷：单击一个未锁定的多边形开始，Alt+滚轮调整大小，右键或 Esc 退出</translation>
+        <source>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</source>
+        <translation>编辑笔刷：单击一个未锁定的对象开始，Alt+滚轮调整大小，右键或 Esc 退出</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="216" />
@@ -5547,62 +5571,62 @@ Continue?</source>
         <translation>当前没有训练窗口</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="994" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1000" />
         <source>Open Last Dir: %s</source>
         <translation>打开上一次文件夹：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1117" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1123" />
         <source>Copy Successful</source>
         <translation>复制成功</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1392" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1398" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | 总计: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1396" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1402" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1400" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1406" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | 周长: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1412" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1418" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1556" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1562" />
         <source>Login to edit annotations</source>
         <translation>登录后可编辑标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1889" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1895" />
         <source>Please open an image first</source>
         <translation>请先打开一张图像</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1894" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1900" />
         <source>Select Compare Image Directory</source>
         <translation>选择对比图像目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1903" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1909" />
         <source>Invalid compare directory</source>
         <translation>无效的对比目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1914" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1920" />
         <source>Close Compare View</source>
         <translation>关闭对比视图</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1915" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1921" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>确定要关闭对比视图吗？</translation>
     </message>
@@ -6265,8 +6289,8 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="481" />
-        <source>Click the brush, then click a polygon to start; drag to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</source>
-        <translation>先点击编辑笔刷，再单击一个多边形开始编辑；拖动扩边、按住 Ctrl 擦边、单击挖孔，Alt+滚轮调整笔刷大小</translation>
+        <source>Click the brush, then click an object to start; drag to add, hold Ctrl to erase, click to punch a hole, click a hole to create a new object, and use Alt+Wheel to resize the brush</source>
+        <translation>先点击编辑笔刷，再单击一个对象开始编辑；拖动扩边、按住 Ctrl 擦边、单击挖孔、单击孔洞创建新对象，Alt+滚轮调整笔刷大小</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="491" />
@@ -7299,34 +7323,39 @@ Results have been saved to:
         <translation>快捷键</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="128" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="129" />
         <source>Object split into %d parts (group %s); training and statistics count each part</source>
         <translation>对象被擦成 %d 块（组 %s）；训练与统计按每一块计数</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>&lt;b&gt;%s&lt;/b&gt;</source>
-        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>Error saving label data</source>
-        <translation>保存标签数据时出错</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="305" />
-        <source>Current image is not registered in the dataset.</source>
-        <translation>当前图片未在数据集中登记。</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="415" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="167" />
         <source>Invalid label</source>
         <translation>无效标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="416" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="168" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>无效标签'{}'，验证类型'{}'</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="195" />
+        <source>Created a new object '%s' from the hole</source>
+        <translation>已从孔洞创建新对象“%s”</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>&lt;b&gt;%s&lt;/b&gt;</source>
+        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>Error saving label data</source>
+        <translation>保存标签数据时出错</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="368" />
+        <source>Current image is not registered in the dataset.</source>
+        <translation>当前图片未在数据集中登记。</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\appearance.py" line="96" />
@@ -7395,8 +7424,8 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="211" />
-        <source>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</source>
-        <translation>编辑笔刷：单击一个未锁定的多边形开始，Alt+滚轮调整大小，右键或 Esc 退出</translation>
+        <source>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</source>
+        <translation>编辑笔刷：单击一个未锁定的对象开始，Alt+滚轮调整大小，右键或 Esc 退出</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="216" />
@@ -8943,57 +8972,57 @@ Reset the label as {}.</source>
         <translation>当前属性配置中未定义值“{}”。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="298" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="299" />
         <source>Please wait...</source>
         <translation>请稍候...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="348" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="354" />
         <source>Toggle right panel</source>
         <translation>显示/隐藏右侧面板</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="379" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="385" />
         <source>Update available</source>
         <translation>有可用更新</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="401" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="407" />
         <source>Color by label</source>
         <translation>按类别显示</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="402" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="408" />
         <source>Color by instance</source>
         <translation>按实例显示</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="403" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="409" />
         <source>Color by group</source>
         <translation>按群组显示</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="404" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="410" />
         <source>Binary mask</source>
         <translation>二值掩码</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="597" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="604" />
         <source>Classes</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="598" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="605" />
         <source>Image Attributes</source>
         <translation>图像属性</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="600" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="607" />
         <source>Statistics</source>
         <translation>统计</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="655" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="662" />
         <source>Import</source>
         <translation>导入</translation>
     </message>

@@ -197,37 +197,44 @@ Review the prompt before generating.</translation>
 </context><context>
     <name>AnnotationEditor</name>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="128" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="129" />
         <source>Object split into %d parts (group %s); training and statistics count each part</source>
         <translation>Object split into %d parts (group %s); training and statistics count each part</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="334" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="304" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>Error saving label data</source>
-        <translation>Error saving label data</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="335" />
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>&lt;b&gt;%s&lt;/b&gt;</source>
-        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="305" />
-        <source>Current image is not registered in the dataset.</source>
-        <translation>Current image is not registered in the dataset.</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="415" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="478" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="167" />
         <source>Invalid label</source>
         <translation>Invalid label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="416" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="479" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="168" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>Invalid label '{}' with validation type '{}'</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="195" />
+        <source>Created a new object '%s' from the hole</source>
+        <translation>Created a new object '%s' from the hole</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="397" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="367" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>Error saving label data</source>
+        <translation>Error saving label data</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="398" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>&lt;b&gt;%s&lt;/b&gt;</source>
+        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="368" />
+        <source>Current image is not registered in the dataset.</source>
+        <translation>Current image is not registered in the dataset.</translation>
     </message>
 </context><context>
     <name>ApiTokenDialog</name>
@@ -812,6 +819,18 @@ Example: person.car.bicycle</translation>
         <translation>Enter the replacement tag.</translation>
     </message>
 </context><context>
+    <name>BrushToolbar</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="32" />
+        <source>Brush size (image px)</source>
+        <translation>Brush size (image px)</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="43" />
+        <source>Brush size in image pixels; Alt+Wheel also adjusts it</source>
+        <translation>Brush size in image pixels; Alt+Wheel also adjusts it</translation>
+    </message>
+</context><context>
     <name>CameraConfigurationDialog</name>
     <message>
         <location filename="..\..\views\labeling\pointcloud\camera.py" line="276" />
@@ -987,109 +1006,114 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>Canvas</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="288" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="297" />
         <source>Loading...</source>
         <translation>Loading...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1678" />
-        <source>Click an unlocked polygon to edit with the brush</source>
-        <translation>Click an unlocked polygon to edit with the brush</translation>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1940" />
+        <source>Ctrl+click or Ctrl+drag erases an object; click a hole to create a new object</source>
+        <translation>Ctrl+click or Ctrl+drag erases an object; click a hole to create a new object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1988" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1949" />
+        <source>Click an unlocked object to edit with the brush</source>
+        <translation>Click an unlocked object to edit with the brush</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2295" />
         <source>Auto Labeling</source>
         <translation>Auto Labeling</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1991" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2298" />
         <source>Magic Wand</source>
         <translation>Magic Wand</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1992" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2299" />
         <source>Drawing</source>
         <translation>Drawing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1995" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2302" />
         <source>Edit Brush</source>
         <translation>Edit Brush</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1996" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2303" />
         <source>Editing</source>
         <translation>Editing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1998" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2305" />
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2087" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2394" />
         <source>Click &amp; drag to erase points of shape '%s'</source>
         <translation>Click &amp; drag to erase points of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2292" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2599" />
         <source>Click or drag to rotate shape '%s'</source>
         <translation>Click or drag to rotate shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2866" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3173" />
         <source>Click &amp; drag to adjust cuboid depth of shape '%s'</source>
         <translation>Click &amp; drag to adjust cuboid depth of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2873" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3180" />
         <source>Click &amp; drag to adjust rear edge of cuboid shape '%s'</source>
         <translation>Click &amp; drag to adjust rear edge of cuboid shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2950" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2880" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3257" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3187" />
         <source>Click &amp; drag to move point of shape '%s'</source>
         <translation>Click &amp; drag to move point of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3010" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2898" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3317" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3205" />
         <source>Click &amp; drag to move shape '%s'</source>
         <translation>Click &amp; drag to move shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2918" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3225" />
         <source>Click &amp; drag to adjust cuboid %s face of shape '%s'</source>
         <translation>Click &amp; drag to adjust cuboid %s face of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2972" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3279" />
         <source>Click to create point of shape '%s'</source>
         <translation>Click to create point of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3002" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3309" />
         <source>Locked shape '%s'</source>
         <translation>Locked shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3005" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3312" />
         <source>Click &amp; drag to move shape '%s %s'</source>
         <translation>Click &amp; drag to move shape '%s %s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4064" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4371" />
         <source>Group %s · %d shapes</source>
         <translation>Group %s · %d shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4066" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4373" />
         <source>Locked %s</source>
         <translation>Locked %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4068" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4375" />
         <source>Click &amp; drag to move %s</source>
         <translation>Click &amp; drag to move %s</translation>
     </message>
@@ -3625,8 +3649,8 @@ Example: person.car.bicycle</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="211" />
-        <source>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</source>
-        <translation>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</translation>
+        <source>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</source>
+        <translation>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="216" />
@@ -5549,62 +5573,62 @@ Continue?</translation>
         <translation>No training window is open</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="994" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1000" />
         <source>Open Last Dir: %s</source>
         <translation>Open Last Dir: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1117" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1123" />
         <source>Copy Successful</source>
         <translation>Copy Successful</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1392" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1398" />
         <source>L: %.2f px | Total: %.2f px</source>
         <translation>L: %.2f px | Total: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1396" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1402" />
         <source>L: %.2f px</source>
         <translation>L: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1400" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1406" />
         <source>R: %.2f px | C: %.2f px</source>
         <translation>R: %.2f px | C: %.2f px</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1412" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1418" />
         <source>H: %d, W: %d</source>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1556" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1562" />
         <source>Login to edit annotations</source>
         <translation>Login to edit annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1889" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1895" />
         <source>Please open an image first</source>
         <translation>Please open an image first</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1894" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1900" />
         <source>Select Compare Image Directory</source>
         <translation>Select Compare Image Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1903" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1909" />
         <source>Invalid compare directory</source>
         <translation>Invalid compare directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1914" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1920" />
         <source>Close Compare View</source>
         <translation>Close Compare View</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1915" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1921" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>Are you sure you want to close the compare view?</translation>
     </message>
@@ -6267,8 +6291,8 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="481" />
-        <source>Click the brush, then click a polygon to start; drag to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</source>
-        <translation>Click the brush, then click a polygon to start; drag to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</translation>
+        <source>Click the brush, then click an object to start; drag to add, hold Ctrl to erase, click to punch a hole, click a hole to create a new object, and use Alt+Wheel to resize the brush</source>
+        <translation>Click the brush, then click an object to start; drag to add, hold Ctrl to erase, click to punch a hole, click a hole to create a new object, and use Alt+Wheel to resize the brush</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="491" />
@@ -7301,34 +7325,39 @@ Results have been saved to:
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="128" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="129" />
         <source>Object split into %d parts (group %s); training and statistics count each part</source>
         <translation>Object split into %d parts (group %s); training and statistics count each part</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>&lt;b&gt;%s&lt;/b&gt;</source>
-        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="296" />
-        <source>Error saving label data</source>
-        <translation>Error saving label data</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="305" />
-        <source>Current image is not registered in the dataset.</source>
-        <translation>Current image is not registered in the dataset.</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="415" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="167" />
         <source>Invalid label</source>
         <translation>Invalid label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\annotation_editor.py" line="416" />
+        <location filename="..\..\views\labeling\annotation_editor.py" line="168" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>Invalid label '{}' with validation type '{}'</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="195" />
+        <source>Created a new object '%s' from the hole</source>
+        <translation>Created a new object '%s' from the hole</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>&lt;b&gt;%s&lt;/b&gt;</source>
+        <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="359" />
+        <source>Error saving label data</source>
+        <translation>Error saving label data</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="368" />
+        <source>Current image is not registered in the dataset.</source>
+        <translation>Current image is not registered in the dataset.</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\appearance.py" line="96" />
@@ -7397,8 +7426,8 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="211" />
-        <source>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</source>
-        <translation>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</translation>
+        <source>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</source>
+        <translation>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\draw_modes.py" line="216" />
@@ -8946,57 +8975,57 @@ Reset the label as {}.</translation>
         <translation>Value '{}' is not defined in the current attribute configuration.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="298" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="299" />
         <source>Please wait...</source>
         <translation>Please wait...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="348" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="354" />
         <source>Toggle right panel</source>
         <translation>Toggle right panel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="379" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="385" />
         <source>Update available</source>
         <translation>Update available</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="401" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="407" />
         <source>Color by label</source>
         <translation>Color by label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="402" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="408" />
         <source>Color by instance</source>
         <translation>Color by instance</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="403" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="409" />
         <source>Color by group</source>
         <translation>Color by group</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="404" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="410" />
         <source>Binary mask</source>
         <translation>Binary mask</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="597" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="604" />
         <source>Classes</source>
         <translation>Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="598" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="605" />
         <source>Image Attributes</source>
         <translation>Image Attributes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="600" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="607" />
         <source>Statistics</source>
         <translation>Statistics</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="655" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="662" />
         <source>Import</source>
         <translation>Import</translation>
     </message>

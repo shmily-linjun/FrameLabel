@@ -13,7 +13,7 @@ the file paths; this class is stateless and only reads/mutates the host.
 import os
 import os.path as osp
 
-from PyQt6 import QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from ...services.auto_labeling.types import AutoLabelingMode
@@ -23,6 +23,7 @@ from .constants import LABEL_COLORMAP, LABEL_OPACITY
 from .label_file import LabelFile, LabelFileError
 from .schema import CHECKED_FIELD, IMAGE_TAGS_FIELD
 from .settings.schema import load_template_config
+from .shape import Shape
 from .utils.label_text import format_label_list_text
 from .widgets.label_list_widget import (
     LabelListWidgetItem,
@@ -130,6 +131,68 @@ class AnnotationEditor:
                 "statistics count each part"
             )
             % (len(parts), original.group_id)
+        )
+
+    def on_brush_new_object(self, points, parent_label) -> None:
+        """Create a new object from an annotation hole ring.
+
+        The brush clicked inside a hole of the current target (or, while the
+        brush has no target yet, inside any unlocked polygon's hole).  The
+        parent object keeps its hole; the new object gets the filtered ring's
+        vertices as its outer polygon and a class chosen in the object dialog.
+        """
+        if not points:
+            return
+        host = self.host
+        dialog = host.label_dialog
+        previous_text = dialog.edit.text()
+        (
+            text,
+            flags,
+            group_id,
+            description,
+            difficult,
+            kie_linking,
+        ) = dialog.pop_up(
+            parent_label or "",
+            group_id=None,
+            move_mode=host._config.get("move_mode", "auto"),
+        )
+        review_status = dialog.get_review_status()
+        if not text:
+            dialog.edit.setText(previous_text)
+            return
+        if not host.validate_label(text):
+            host.error_message(
+                host.tr("Invalid label"),
+                host.tr(
+                    "Invalid label '{}' with validation type '{}'"
+                ).format(text, host._config["validate_label"]),
+            )
+            dialog.edit.setText(previous_text)
+            return
+        shape = Shape(
+            label=text,
+            shape_type="polygon",
+            flags=flags,
+            group_id=group_id,
+            description=description,
+            difficult=difficult,
+            kie_linking=kie_linking,
+        )
+        shape.points = [QtCore.QPointF(point) for point in points]
+        shape.close()
+        shape.other_data["review_status"] = review_status
+        if host.attributes:
+            text = host.reset_attribute(text, shape)
+            shape.label = text
+        host.canvas.shapes.append(shape)
+        host.canvas.store_shapes()
+        host.add_label(shape)
+        host.set_dirty()
+        host.canvas.update()
+        host.status(
+            host.tr("Created a new object '%s' from the hole") % shape.label
         )
 
     def load_labels(self, labels, clear_existing=True):
