@@ -78,7 +78,13 @@ class TestLabelWidgetAttributes(unittest.TestCase):
         widget = SimpleNamespace(
             image_path="/tmp/image.jpg",
             output_dir=None,
-            actions=SimpleNamespace(save=Mock()),
+            actions=SimpleNamespace(save=Mock(), undo=Mock()),
+            tr=lambda text: text,
+            canvas=SimpleNamespace(
+                store_shapes=Mock(), is_shape_restorable=False
+            ),
+            _prepare_attribution=Mock(return_value=("signature", True)),
+            operator_gate=SimpleNamespace(baseline=None),
             flag_widget=SimpleNamespace(count=Mock(return_value=0)),
             other_data={},
             _relation_data_for_shapes=Mock(return_value={}),
@@ -143,10 +149,12 @@ class TestLabelWidgetAttributes(unittest.TestCase):
             setBackground=Mock(),
         )
         widget = SimpleNamespace(
+            tr=lambda text: text,
             canvas=SimpleNamespace(
                 editing=Mock(return_value=True),
                 selected_shapes=[shape],
                 shapes=[shape],
+                store_shapes=Mock(),
             ),
             current_item=Mock(return_value=item),
             label_dialog=SimpleNamespace(
@@ -205,6 +213,8 @@ class TestLabelWidgetAttributes(unittest.TestCase):
             return text
 
         widget = SimpleNamespace(
+            tr=lambda text: text,
+            canvas=SimpleNamespace(store_shapes=Mock()),
             _batch_edit_warning_shown=True,
             label_dialog=SimpleNamespace(
                 pop_up=Mock(

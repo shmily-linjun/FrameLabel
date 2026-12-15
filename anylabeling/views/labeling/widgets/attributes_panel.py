@@ -551,6 +551,12 @@ class AttributesPanel:
             self.host.operator_gate.baseline = signature
             self.host.actions.save.setIcon(utils.new_icon("save-check"))
             self.host._update_file_row_after_save(len(shapes))
+            self.host.canvas.store_shapes(
+                label=self.host.tr("Edit object attributes")
+            )
+            self.host.actions.undo.setEnabled(
+                self.host.canvas.is_shape_restorable
+            )
             # disable allows next and previous image to proceed
             # self.filename = filename
             return True

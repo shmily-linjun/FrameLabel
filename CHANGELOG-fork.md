@@ -6,6 +6,41 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.98 — 2026-12-15
+
+按用户 2026-12-15 确认的执行方向：`Ctrl+Z` 覆盖当前图片内的对象级标注编辑，不跨图片；切换工具、切换图片、关闭窗口提交笔刷（关闭自动保存时提示保存），仅 `Esc` 放弃；图片删除采用现有回收站语义，类别删除保持“确认但不可撤销”。同时修复笔刷 `Ctrl+Z` 被顶部大小数字框抢焦点的问题。
+
+### 改动
+
+1. **当前图片标注撤销扩展**：
+   - `Canvas.store_shapes(label=...)` 在 `shapes_backups` 之外同步维护 `relations_backups` 与 `undo_labels`；`restore_shape()` 同时恢复形状与关系，并保留“撤销后下一条操作的名称”。新增 `peek_undo_label()`、`pop_undo_snapshot()`、`refresh_last_undo_relations()`。
+   - `ShapeCommands.undo_shape_edit()` 恢复关系后同步 `host.other_data["relations"]`，在状态栏显示“已撤销：<操作名>”；没有可撤销项时不再误调用 `restore_shape()`。
+   - 对象编辑对话框（类别/`flags`/`group_id`/描述/难度/KIE/审核状态）、批量编辑、属性面板修改、关系创建/删除/编辑、笔刷提交、孔洞新建对象以及常用几何操作都记录操作名并进入当前图片历史；批量编辑的旧提示“不能撤销”改为“可以撤销”。
+   - 对象编辑对话框的 `group_id` 字段、`attributes`、`flags` 与关系均纳入；切换图片/重置状态清空历史。
+2. **离开笔刷即提交**：
+   - `DrawModeController.toggle_draw_mode()` 从 `cancel_brush_mode()` 改为 `set_brush_mode(False)` 提交；`FileSession.may_continue()` 与 `load_file()` 在离开当前图片前也先提交笔刷，再走原有 `auto_save`/保存提示流程。只有 `Esc`（及显式的取消入口）仍恢复原始几何。
+   - 自动保存开启时提交会正常写盘；关闭时切换图片/关闭窗口由 `may_continue()` 提示保存、放弃或取消。
+3. **笔刷焦点与撤销入口**：
+   - 进入笔刷时将焦点交给画布；顶部大小条滑块设为 `NoFocus`，数字框结束编辑后归还画布焦点；笔刷模式禁用共享 `Ctrl+Z` 的 `undo_last_point`。
+   - 顶部大小条新增“撤销/重做”按钮，随 `brush_history_changed` 和笔刷栈状态更新；笔刷撤销/重做会在状态栏提示。`Ctrl+Z` 仍归画布/文本框焦点控件，不改 fork.94 的全局键位边界。
+4. **图片与类别边界**：
+   - 当前数据集模式的图片删除继续用 `<数据集根>/.trash/<图片ID>/` 的回收站恢复，不为文件表新增 `Ctrl+Z`，避免把跨文件/数据库事务混入标注撤销栈；JSON 目录保持“移出列表”语义。
+   - 类别批量删除保持确认后不可撤销（用户确认）。
+5. **文档/翻译/版本**：用户手册、设计书 §4.5、结构报告、`CHANGELOG-fork.md` 同步；新增文案进入四语言 `.ts` 并重编 `.qm`，zh_CN 全部补齐；版本升到 `4.3.2+fork.98`。
+
+### 验证
+
+- 定向（2026-12-15，完全权限）：`test_annotation_undo` **8 passed**；`test_brush_toolbar + test_brush_edit + test_label_widget_brush_mode + test_brush_new_object + test_shape_holes` **54 passed / 14 subtests**；`test_i18n` **18 passed**。8 条新撤销测试覆盖对象字段、属性、多步撤销、批量编辑、关系、工具切换提交、图片切换提交和 `may_continue` 提交；关系“删除形状后撤销恢复关系”回归与登录上下文一起跑 **8 passed**。
+- 全量回归（2026-12-15，完全权限）：`test_canvas + test_labeling + test_utils + test_dataset_db + test_i18n + test_settings + test_config + test_auto_training/test_db_dataset` **1091 passed / 14 failed / 255 subtests / 1 skipped**。14 条与既有基线一致（5 条 cuboid 测试桩、1 条标签字号、4 条文件表 JSON/import-time、1 条窗口标题桩、1 条上传信号、2 条上传属性）；原基线的 `test_label_widget_attributes::test_save_attributes_uses_standard_shape_serialization` 因本轮补齐测试桩已通过，因此失败数由 fork.97 的 15 条降为 14 条；`test_i18n` **18 passed**。
+- 已确认：`test_labeling/test_label_widget_attributes` 中因新增 `canvas.store_shapes` 调用需要的三个测试桩已补齐；关系“删除形状后撤销恢复关系”用例已通过（`auto_labeling_handoff` 在同一操作中刷新最新关系快照）。
+
+### 已知限制
+
+- 撤销域为**当前图片的对象级标注**；图片级标签/描述/已检查状态、对象组批量动作、标签管理器/形状管理器等重载文件的管理型操作、图片文件删除和类别删除不在同一撤销栈。
+- 切换图片后历史清空，不跨图片、不持久化；标注撤销没有新增 redo（笔刷内重做保留）。
+- 笔刷退出后，整个笔刷会话按一次历史步骤撤销；笔刷激活时才能按单笔撤销。
+- 未执行：真实桌面手工快捷键与焦点验证、打包。
+
 ## 4.3.2+fork.97 — 2026-12-15
 
 按用户 2026-12-15 确认的需求继续完善编辑笔刷：孔洞内点击改为新建对象（弹窗选类别、原对象保留孔）；支持所有未锁定 polygon 及 rectangle/circle/rotation；支持点击另一个对象直接切换目标；保留材料内单击挖孔；顶部按“自动标注”同款位置显示笔刷大小工具条。同时修复 fork.95/96 的孔内单击颜色泄漏缺陷（孔内点击曾在环材料上误删 8040/23410 个像素）。

@@ -165,6 +165,11 @@ class Canvas(
         self.preview_relation = None
         self._relation_press_active = False
         self.shapes_backups = []
+        # Snapshots kept in lockstep with ``shapes_backups`` so Undo can also
+        # restore relations and describe the edit that is being undone.
+        self.relations_backups = []
+        self.undo_labels = []
+        self._pending_undo_label = None
         self.current = None
         self.selected_shapes = []  # save the selected shapes here
         self.selected_shapes_copy = []
@@ -464,14 +469,52 @@ class Canvas(
         self.drawing_polygon.emit(False)
         self.update()
 
-    def store_shapes(self):
-        """Store shapes for restoring later (Undo feature)"""
+    def store_shapes(self, label=None):
+        """Store shapes and relations for restoring later (Undo feature).
+
+        Args:
+            label: Optional human-readable description of the edit that
+                produced this state (shown in the status bar when undone).
+        """
+        if label is None:
+            label = self._pending_undo_label
+        self._pending_undo_label = None
         shapes_backup = []
         for shape in self.shapes:
             shapes_backup.append(shape.copy())
+        relations_backup = copy.deepcopy(self.relations)
         if len(self.shapes_backups) > self.num_backups:
             self.shapes_backups = self.shapes_backups[-self.num_backups - 1 :]
+            self.relations_backups = self.relations_backups[
+                -self.num_backups - 1 :
+            ]
+            self.undo_labels = self.undo_labels[-self.num_backups - 1 :]
         self.shapes_backups.append(shapes_backup)
+        self.relations_backups.append(relations_backup)
+        self.undo_labels.append(label)
+
+    def pop_undo_snapshot(self) -> None:
+        """Drop the top undo snapshot across shapes, relations and labels."""
+        if self.shapes_backups:
+            self.shapes_backups.pop()
+        if self.relations_backups:
+            self.relations_backups.pop()
+        if self.undo_labels:
+            self.undo_labels.pop()
+
+    def peek_undo_label(self):
+        """Return the operation label of the state an Undo would remove."""
+        return self.undo_labels[-1] if self.undo_labels else None
+
+    def refresh_last_undo_relations(self) -> None:
+        """Refresh relations in the newest snapshot after an in-place change.
+
+        Used when one operation both loads shapes and then assigns relations
+        (auto-labeling): they must remain a single undo step while the
+        relations of that step are up to date.
+        """
+        if self.relations_backups:
+            self.relations_backups[-1] = copy.deepcopy(self.relations)
 
     def store_moving_shape(self):
         """Store a moving shape"""
@@ -490,7 +533,7 @@ class Canvas(
                         and self.shapes_backups[-1][index].points
                         != self.shapes[index].points
                     ):
-                        self.store_shapes()
+                        self.store_shapes(label=self.tr("Move object"))
                         self.shape_moved.emit()
                         break
 
@@ -664,12 +707,25 @@ class Canvas(
         # and app.py::load_shapes and our own Canvas::load_shapes function.
         if not self.is_shape_restorable:
             return
+        if self.undo_labels:
+            self.undo_labels.pop()  # label of the operation being undone
         self.shapes_backups.pop()  # latest
+        if self.relations_backups:
+            self.relations_backups.pop()
 
         # The application will eventually call Canvas.load_shapes which will
         # push this right back onto the stack.
         shapes_backup = self.shapes_backups.pop()
+        relations_backup = (
+            self.relations_backups.pop()
+            if self.relations_backups
+            else copy.deepcopy(self.relations)
+        )
+        restored_label = self.undo_labels.pop() if self.undo_labels else None
+        self._pending_undo_label = restored_label
         self.shapes = shapes_backup
+        self.relations = relations_backup
+        self.selected_relation = None
         self.selected_shapes = []
         self._selected_group_id = None
         self._hovered_group_id = None
@@ -1480,7 +1536,7 @@ class Canvas(
                     if shape is not target
                 ]
                 target.selected = False
-            self.store_shapes()
+            self.store_shapes(label=self.tr("Edit brush"))
             if has_geometry:
                 if len(parts) > 1:
                     self.shapes_split.emit(parts)
@@ -1786,6 +1842,7 @@ class Canvas(
         self._brush_redo_stack.append(current)
         self._restore_brush_mask(self._brush_undo_stack[-1])
         self.brush_history_changed.emit(self.brush_can_undo())
+        self.brush_status.emit(self.tr("Undid: brush stroke"))
 
     def brush_redo(self) -> None:
         """Re-apply the next stroke on the brush redo stack."""
@@ -1798,6 +1855,7 @@ class Canvas(
         self._brush_undo_stack.append(nxt.copy())
         self._restore_brush_mask(nxt)
         self.brush_history_changed.emit(self.brush_can_undo())
+        self.brush_status.emit(self.tr("Redid: brush stroke"))
 
     def _clear_brush_punch(self) -> None:
         """Drop the pending click-to-punch preview."""
@@ -2425,7 +2483,7 @@ class Canvas(
             self.h_shape = None
             self.h_edge = None
             self.moving_shape = False
-            self.store_shapes()
+            self.store_shapes(label=self.tr("Delete object"))
             self.shapes_deleted.emit([shape])
         else:
             self.moving_shape = True
@@ -2673,7 +2731,7 @@ class Canvas(
             and self.shapes_backups[-1][index].points
             != self.shapes[index].points
         ):
-            self.store_shapes()
+            self.store_shapes(label=self.tr("Rotate object"))
             self.shape_rotated.emit()
 
     def _finish_rotation_handle_drag(self):
@@ -3378,7 +3436,7 @@ class Canvas(
         shape.remove_point(index)
         shape.highlight_clear()
         if len(self.shapes_backups) >= 2 and shape in self.shapes:
-            self.shapes_backups.pop()
+            self.pop_undo_snapshot()
 
     def remove_selected_point(self):
         """Remove a point from current shape"""
@@ -3838,7 +3896,7 @@ class Canvas(
                 ]
         self.selected_shapes_copy = []
         self.repaint()
-        self.store_shapes()
+        self.store_shapes(label=self.tr("Move object"))
         return True
 
     def hide_background_shapes(self, value):
@@ -4987,7 +5045,7 @@ class Canvas(
                     self.shapes.remove(shape)
                     deleted_shapes.append(shape)
             if deleted_shapes:
-                self.store_shapes()
+                self.store_shapes(label=self.tr("Delete object"))
             self.selected_shapes = [
                 shape for shape in self.selected_shapes if shape.locked
             ]
@@ -5002,7 +5060,7 @@ class Canvas(
             self.selected_shapes.remove(shape)
         if shape in self.shapes:
             self.shapes.remove(shape)
-        self.store_shapes()
+        self.store_shapes(label=self.tr("Delete object"))
         self.update()
 
     def duplicate_selected_shapes(self):
@@ -6136,7 +6194,7 @@ class Canvas(
             self.current.sync_cuboid_depth_vector()
 
         self.shapes.append(self.current)
-        self.store_shapes()
+        self.store_shapes(label=self.tr("Add object"))
         self.current = None
         self.set_hiding(False)
         self.new_shape.emit()
@@ -6332,7 +6390,7 @@ class Canvas(
             else:
                 self._adjust_rectangle_edge(shape, pos, wheel_up)
 
-            self.store_shapes()
+            self.store_shapes(label=self.tr("Edit geometry"))
             self.shape_moved.emit()
             self.update()
             ev.accept()
@@ -6694,7 +6752,7 @@ class Canvas(
                     and self.shapes_backups[-1][index].points
                     != self.shapes[index].points
                 ):
-                    self.store_shapes()
+                    self.store_shapes(label=self.tr("Edit geometry"))
                     if self.moving_shape:
                         self.shape_moved.emit()
                     if self.rotating_shape:
@@ -6716,8 +6774,8 @@ class Canvas(
             self.shapes[-1].label = text
         self.shapes[-1].flags = flags
         self.shapes[-1].group_id = group_id
-        self.shapes_backups.pop()
-        self.store_shapes()
+        self.pop_undo_snapshot()
+        self.store_shapes(label=self.tr("Add object"))
         return self.shapes[-1]
 
     def undo_last_line(self):
@@ -6830,6 +6888,9 @@ class Canvas(
         self.preview_relation = None
         self._relation_press_active = False
         self.shapes_backups = []
+        self.relations_backups = []
+        self.undo_labels = []
+        self._pending_undo_label = None
         self.is_move_editing = False
         self.compare_pixmap = None
         self._selected_group_id = None

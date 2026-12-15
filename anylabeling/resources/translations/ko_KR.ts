@@ -214,6 +214,11 @@ Review the prompt before generating.</source>
         <translation>유효성 검사 유형이 '{}' 인 유효하지 않은 레이블 '{}'</translation>
     </message>
     <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="190" />
+        <source>New object from hole</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
         <location filename="..\..\views\labeling\annotation_editor.py" line="195" />
         <source>Created a new object '%s' from the hole</source>
         <translation type="unfinished" />
@@ -361,12 +366,17 @@ Reset the label as {}.</source>
         <translation>'{}' 값은 현재 속성 구성에 정의되어 있지 않습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="559" />
+        <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="555" />
+        <source>Edit object attributes</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="565" />
         <source>Error saving label data</source>
         <translation>라벨 데이터 저장 중 오류 발생</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="559" />
+        <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="565" />
         <source>&lt;b&gt;%s&lt;/b&gt;</source>
         <translation>&lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
@@ -385,17 +395,17 @@ Reset the label as {}.</source>
 </context><context>
     <name>AutoLabelingHandoff</name>
     <message>
-        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="148" />
+        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="149" />
         <source>Image Description</source>
         <translation>이미지 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="345" />
+        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="346" />
         <source>Invalid label</source>
         <translation>유효하지 않은 라벨</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="346" />
+        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="347" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>유효성 검사 유형이 '{}' 인 유효하지 않은 레이블 '{}'</translation>
     </message>
@@ -826,8 +836,28 @@ Example: person.car.bicycle</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="43" />
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="46" />
         <source>Brush size in image pixels; Alt+Wheel also adjusts it</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="50" />
+        <source>Undo</source>
+        <translation>실행 취소</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="55" />
+        <source>Undo the last brush stroke (Ctrl+Z when the canvas has focus)</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="62" />
+        <source>Redo</source>
+        <translation>다시 실행</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\brush_toolbar.py" line="66" />
+        <source>Redo the next brush stroke</source>
         <translation type="unfinished" />
     </message>
 </context><context>
@@ -1006,116 +1036,161 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>Canvas</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="297" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="302" />
         <source>Loading...</source>
         <translation>로딩 중...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1940" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3899" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="536" />
+        <source>Move object</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1539" />
+        <source>Edit brush</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1845" />
+        <source>Undid: brush stroke</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1858" />
+        <source>Redid: brush stroke</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1998" />
         <source>Ctrl+click or Ctrl+drag erases an object; click a hole to create a new object</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1949" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2007" />
         <source>Click an unlocked object to edit with the brush</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2295" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2353" />
         <source>Auto Labeling</source>
         <translation>자동 라벨링</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2298" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2356" />
         <source>Magic Wand</source>
         <translation>마술봉</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2299" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2357" />
         <source>Drawing</source>
         <translation>그리기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2302" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2360" />
         <source>Edit Brush</source>
         <translation>브러시 편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2303" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2361" />
         <source>Editing</source>
         <translation>편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2305" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2363" />
         <source>Unknown</source>
         <translation>알 수 없음</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2394" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2452" />
         <source>Click &amp; drag to erase points of shape '%s'</source>
         <translation>도형 '%s'의 점을 지우려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2599" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="5063" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="5048" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2486" />
+        <source>Delete object</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2657" />
         <source>Click or drag to rotate shape '%s'</source>
         <translation>클릭하거나 드래그하여 도형 '%s' 회전</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3173" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2734" />
+        <source>Rotate object</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3231" />
         <source>Click &amp; drag to adjust cuboid depth of shape '%s'</source>
         <translation>도형 '%s'의 직육면체 깊이를 조절하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3180" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3238" />
         <source>Click &amp; drag to adjust rear edge of cuboid shape '%s'</source>
         <translation>도형 '%s'의 직육면체 뒤쪽 모서리를 조절하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3257" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3187" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3315" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3245" />
         <source>Click &amp; drag to move point of shape '%s'</source>
         <translation>도형 '%s'의 점을 이동하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3317" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3205" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3375" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3263" />
         <source>Click &amp; drag to move shape '%s'</source>
         <translation>도형 '%s'를 이동하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3225" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3283" />
         <source>Click &amp; drag to adjust cuboid %s face of shape '%s'</source>
         <translation>도형 '%s'의 직육면체 %s 면을 조절하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3279" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3337" />
         <source>Click to create point of shape '%s'</source>
         <translation>도형 '%s'에 점을 만들려면 클릭하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3309" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3367" />
         <source>Locked shape '%s'</source>
         <translation>도형 '%s'이(가) 잠겨 있습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3312" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3370" />
         <source>Click &amp; drag to move shape '%s %s'</source>
         <translation>클릭 후 드래그하여 도형 '%s %s' 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4371" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4429" />
         <source>Group %s · %d shapes</source>
         <translation>그룹 %s · 도형 %d개</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4373" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4431" />
         <source>Locked %s</source>
         <translation>%s 잠김</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4375" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4433" />
         <source>Click &amp; drag to move %s</source>
         <translation>클릭하고 드래그하여 %s 이동</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6778" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6197" />
+        <source>Add object</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6755" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6393" />
+        <source>Edit geometry</source>
+        <translation type="unfinished" />
     </message>
 </context><context>
     <name>CanvasAdjustmentWidget</name>
@@ -3637,17 +3712,17 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DrawModeController</name>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="198" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="200" />
         <source>Finish or cancel the current shape before using the edit brush</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="211" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="213" />
         <source>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="216" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="218" />
         <source>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</source>
         <translation type="unfinished" />
     </message>
@@ -4646,9 +4721,9 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>데이터셋 데이터베이스: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="961" />
-        <location filename="..\..\views\labeling\file_session.py" line="856" />
-        <location filename="..\..\views\labeling\file_session.py" line="824" />
+        <location filename="..\..\views\labeling\file_session.py" line="967" />
+        <location filename="..\..\views\labeling\file_session.py" line="862" />
+        <location filename="..\..\views\labeling\file_session.py" line="830" />
         <location filename="..\..\views\labeling\file_session.py" line="750" />
         <location filename="..\..\views\labeling\file_session.py" line="741" />
         <location filename="..\..\views\labeling\file_session.py" line="733" />
@@ -4672,218 +4747,218 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>이미지 파일을 열지 못했습니다: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="825" />
+        <location filename="..\..\views\labeling\file_session.py" line="831" />
         <source>No such file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>파일을 찾을 수 없습니다: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="857" />
+        <location filename="..\..\views\labeling\file_session.py" line="863" />
         <source>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</source>
         <translation>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;&lt;i&gt;%s&lt;/i&gt;가 올바른 레이블 파일인지 확인하세요.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="967" />
-        <location filename="..\..\views\labeling\file_session.py" line="863" />
+        <location filename="..\..\views\labeling\file_session.py" line="973" />
+        <location filename="..\..\views\labeling\file_session.py" line="869" />
         <source>Error reading %s</source>
         <translation>%s 읽기 오류</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="889" />
+        <location filename="..\..\views\labeling\file_session.py" line="895" />
         <source>File Not Found</source>
         <translation>파일을 찾을 수 없음</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="892" />
+        <location filename="..\..\views\labeling\file_session.py" line="898" />
         <source>&lt;b&gt;%s&lt;/b&gt; is missing.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; 파일이 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="896" />
+        <location filename="..\..\views\labeling\file_session.py" line="902" />
         <source>Remove it from the file list, or skip it for now?</source>
         <translation>파일 목록에서 제거하거나 지금은 건너뛸까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="901" />
+        <location filename="..\..\views\labeling\file_session.py" line="907" />
         <source>Remove from List</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="905" />
+        <location filename="..\..\views\labeling\file_session.py" line="911" />
         <source>Skip</source>
         <translation>건너뛰기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="946" />
+        <location filename="..\..\views\labeling\file_session.py" line="952" />
         <source>Image Description</source>
         <translation>이미지 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="962" />
+        <location filename="..\..\views\labeling\file_session.py" line="968" />
         <source>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</source>
         <translation>&lt;p&gt;&lt;i&gt;{0}&lt;/i&gt;가 올바른 이미지 파일인지 확인하세요.&lt;br/&gt;지원되는 이미지 형식: {1}&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1200" />
+        <location filename="..\..\views\labeling\file_session.py" line="1206" />
         <source>Image &amp; Label files (%s)</source>
         <translation>이미지 및 레이블 파일 (%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1205" />
+        <location filename="..\..\views\labeling\file_session.py" line="1211" />
         <source>%s - Choose Image or Label file</source>
         <translation>%s - 이미지 또는 레이블 파일 선택</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1216" />
+        <location filename="..\..\views\labeling\file_session.py" line="1222" />
         <source>Changing the output directory is not available in dataset mode.</source>
         <translation>데이터셋 모드에서는 출력 디렉터리를 변경할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1229" />
+        <location filename="..\..\views\labeling\file_session.py" line="1235" />
         <source>%s - Save/Load Annotations in Directory</source>
         <translation>%s - 디렉토리에 주석 저장/로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1242" />
+        <location filename="..\..\views\labeling\file_session.py" line="1248" />
         <source>%s . Annotations will be saved/loaded in %s</source>
         <translation>%s. 주석은 %s에 저장되고 불러와집니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1272" />
+        <location filename="..\..\views\labeling\file_session.py" line="1278" />
         <source>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</source>
         <translation>데이터셋 모드에서는 다른 이름으로 저장을 아직 사용할 수 없습니다. 주석은 데이터셋 데이터베이스에 저장됩니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1283" />
+        <location filename="..\..\views\labeling\file_session.py" line="1289" />
         <source>Save As is not available in dataset mode yet.</source>
         <translation>데이터셋 모드에서는 다른 이름으로 저장을 아직 사용할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1288" />
+        <location filename="..\..\views\labeling\file_session.py" line="1294" />
         <source>Label files (*%s)</source>
         <translation>레이블 파일 (*%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1300" />
+        <location filename="..\..\views\labeling\file_session.py" line="1306" />
         <source>Choose File</source>
         <translation>파일을 선택하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1332" />
+        <location filename="..\..\views\labeling\file_session.py" line="1338" />
         <source>Dataset closed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1451" />
-        <location filename="..\..\views\labeling\file_session.py" line="1437" />
-        <location filename="..\..\views\labeling\file_session.py" line="1420" />
-        <location filename="..\..\views\labeling\file_session.py" line="1394" />
-        <location filename="..\..\views\labeling\file_session.py" line="1380" />
-        <location filename="..\..\views\labeling\file_session.py" line="1366" />
+        <location filename="..\..\views\labeling\file_session.py" line="1457" />
+        <location filename="..\..\views\labeling\file_session.py" line="1443" />
+        <location filename="..\..\views\labeling\file_session.py" line="1426" />
+        <location filename="..\..\views\labeling\file_session.py" line="1400" />
+        <location filename="..\..\views\labeling\file_session.py" line="1386" />
+        <location filename="..\..\views\labeling\file_session.py" line="1372" />
         <source>Attention</source>
         <translation>주의</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1421" />
-        <location filename="..\..\views\labeling\file_session.py" line="1367" />
+        <location filename="..\..\views\labeling\file_session.py" line="1427" />
+        <location filename="..\..\views\labeling\file_session.py" line="1373" />
         <source>Move this image and its annotation to the recycle bin?</source>
         <translation>이 이미지와 주석을 휴지통으로 이동할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1381" />
+        <location filename="..\..\views\labeling\file_session.py" line="1387" />
         <source>Please disable 'Keep Previous Annotation' before deleting the label file.</source>
         <translation>라벨 파일을 삭제하기 전에 '이전 주석 유지' 를 비활성화하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1388" />
+        <location filename="..\..\views\labeling\file_session.py" line="1394" />
         <source>You are about to permanently delete this label file, proceed anyway?</source>
         <translation>이 라벨 파일을 영구적으로 삭제하려고 합니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1438" />
+        <location filename="..\..\views\labeling\file_session.py" line="1444" />
         <source>Please disable 'Keep Previous Annotation' before deleting the image file.</source>
         <translation>이미지 파일을 삭제하기 전에 '이전 주석 유지' 를 비활성화하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1445" />
+        <location filename="..\..\views\labeling\file_session.py" line="1451" />
         <source>You are about to permanently delete this image file, proceed anyway?</source>
         <translation>이 이미지 파일을 영구적으로 삭제하려고 합니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1523" />
+        <location filename="..\..\views\labeling\file_session.py" line="1534" />
         <source>Save annotations?</source>
         <translation>주석을 저장하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1559" />
+        <location filename="..\..\views\labeling\file_session.py" line="1570" />
         <source>%s - Import Files</source>
         <translation>%s - 파일 가져오기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1561" />
+        <location filename="..\..\views\labeling\file_session.py" line="1572" />
         <source>Image files (%s)</source>
         <translation>이미지 파일(%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1582" />
+        <location filename="..\..\views\labeling\file_session.py" line="1593" />
         <source>%s - Open Directory</source>
         <translation>%s - 디렉토리 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1700" />
-        <location filename="..\..\views\labeling\file_session.py" line="1658" />
-        <location filename="..\..\views\labeling\file_session.py" line="1637" />
-        <location filename="..\..\views\labeling\file_session.py" line="1624" />
-        <location filename="..\..\views\labeling\file_session.py" line="1615" />
+        <location filename="..\..\views\labeling\file_session.py" line="1711" />
+        <location filename="..\..\views\labeling\file_session.py" line="1669" />
+        <location filename="..\..\views\labeling\file_session.py" line="1648" />
+        <location filename="..\..\views\labeling\file_session.py" line="1635" />
+        <location filename="..\..\views\labeling\file_session.py" line="1626" />
         <source>Open YOLO Dataset…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1617" />
+        <location filename="..\..\views\labeling\file_session.py" line="1628" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1635" />
+        <location filename="..\..\views\labeling\file_session.py" line="1646" />
         <source>Importing the YOLO dataset…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1659" />
+        <location filename="..\..\views\labeling\file_session.py" line="1670" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1668" />
+        <location filename="..\..\views\labeling\file_session.py" line="1679" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1681" />
+        <location filename="..\..\views\labeling\file_session.py" line="1692" />
         <source>%d files could not be imported; see the log.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1694" />
+        <location filename="..\..\views\labeling\file_session.py" line="1705" />
         <source>Detect</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1695" />
+        <location filename="..\..\views\labeling\file_session.py" line="1706" />
         <source>Segment</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1696" />
+        <location filename="..\..\views\labeling\file_session.py" line="1707" />
         <source>OBB</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1701" />
+        <location filename="..\..\views\labeling\file_session.py" line="1712" />
         <source>Task type:</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1746" />
+        <location filename="..\..\views\labeling\file_session.py" line="1757" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>데이터셋 모드에서는 파일 추가를 아직 사용할 수 없습니다. 데이터셋 가져오기/동기화 항목을 사용하세요.</translation>
     </message>
@@ -7316,6 +7391,11 @@ Results have been saved to:
         <translation>유효성 검사 유형이 '{}' 인 유효하지 않은 레이블 '{}'</translation>
     </message>
     <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="190" />
+        <source>New object from hole</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="..\..\views\labeling\annotation_editor.py" line="195" />
         <source>Created a new object '%s' from the hole</source>
         <translation type="unfinished"></translation>
@@ -7391,22 +7471,22 @@ Results have been saved to:
         <translation>팁: 그리는 동안 Alt를 누른 채 마우스 왼쪽 버튼으로 드래그하거나 가운데 버튼으로 드래그하여 캔버스를 이동할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="148" />
+        <location filename="..\..\views\labeling\auto_labeling_handoff.py" line="149" />
         <source>Image Description</source>
         <translation>이미지 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="198" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="200" />
         <source>Finish or cancel the current shape before using the edit brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="211" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="213" />
         <source>Edit Brush: click an unlocked object to start; Alt+Wheel to resize; right-click or Esc to exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="216" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="218" />
         <source>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7802,192 +7882,192 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>이미지 파일을 열지 못했습니다: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="825" />
+        <location filename="..\..\views\labeling\file_session.py" line="831" />
         <source>No such file: &lt;b&gt;%s&lt;/b&gt;</source>
         <translation>파일을 찾을 수 없습니다: &lt;b&gt;%s&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="857" />
+        <location filename="..\..\views\labeling\file_session.py" line="863" />
         <source>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;Make sure &lt;i&gt;%s&lt;/i&gt; is a valid label file.</source>
         <translation>&lt;p&gt;&lt;b&gt;%s&lt;/b&gt;&lt;/p&gt;&lt;p&gt;&lt;i&gt;%s&lt;/i&gt;가 올바른 레이블 파일인지 확인하세요.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="863" />
+        <location filename="..\..\views\labeling\file_session.py" line="869" />
         <source>Error reading %s</source>
         <translation>%s 읽기 오류</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="889" />
+        <location filename="..\..\views\labeling\file_session.py" line="895" />
         <source>File Not Found</source>
         <translation>파일을 찾을 수 없음</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="892" />
+        <location filename="..\..\views\labeling\file_session.py" line="898" />
         <source>&lt;b&gt;%s&lt;/b&gt; is missing.</source>
         <translation>&lt;b&gt;%s&lt;/b&gt; 파일이 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="896" />
+        <location filename="..\..\views\labeling\file_session.py" line="902" />
         <source>Remove it from the file list, or skip it for now?</source>
         <translation>파일 목록에서 제거하거나 지금은 건너뛸까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="905" />
+        <location filename="..\..\views\labeling\file_session.py" line="911" />
         <source>Skip</source>
         <translation>건너뛰기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="962" />
+        <location filename="..\..\views\labeling\file_session.py" line="968" />
         <source>&lt;p&gt;Make sure &lt;i&gt;{0}&lt;/i&gt; is a valid image file.&lt;br/&gt;Supported image formats: {1}&lt;/p&gt;</source>
         <translation>&lt;p&gt;&lt;i&gt;{0}&lt;/i&gt;가 올바른 이미지 파일인지 확인하세요.&lt;br/&gt;지원되는 이미지 형식: {1}&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1200" />
+        <location filename="..\..\views\labeling\file_session.py" line="1206" />
         <source>Image &amp; Label files (%s)</source>
         <translation>이미지 및 레이블 파일 (%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1205" />
+        <location filename="..\..\views\labeling\file_session.py" line="1211" />
         <source>%s - Choose Image or Label file</source>
         <translation>%s - 이미지 또는 레이블 파일 선택</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1216" />
+        <location filename="..\..\views\labeling\file_session.py" line="1222" />
         <source>Changing the output directory is not available in dataset mode.</source>
         <translation>데이터셋 모드에서는 출력 디렉터리를 변경할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1229" />
+        <location filename="..\..\views\labeling\file_session.py" line="1235" />
         <source>%s - Save/Load Annotations in Directory</source>
         <translation>%s - 디렉토리에 주석 저장/로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1242" />
+        <location filename="..\..\views\labeling\file_session.py" line="1248" />
         <source>%s . Annotations will be saved/loaded in %s</source>
         <translation>%s. 주석은 %s에 저장되고 불러와집니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1272" />
+        <location filename="..\..\views\labeling\file_session.py" line="1278" />
         <source>Save As is not available in dataset mode yet; the annotation is stored in the dataset database.</source>
         <translation>데이터셋 모드에서는 다른 이름으로 저장을 아직 사용할 수 없습니다. 주석은 데이터셋 데이터베이스에 저장됩니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1283" />
+        <location filename="..\..\views\labeling\file_session.py" line="1289" />
         <source>Save As is not available in dataset mode yet.</source>
         <translation>데이터셋 모드에서는 다른 이름으로 저장을 아직 사용할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1288" />
+        <location filename="..\..\views\labeling\file_session.py" line="1294" />
         <source>Label files (*%s)</source>
         <translation>레이블 파일 (*%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1300" />
+        <location filename="..\..\views\labeling\file_session.py" line="1306" />
         <source>Choose File</source>
         <translation>파일을 선택하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1332" />
+        <location filename="..\..\views\labeling\file_session.py" line="1338" />
         <source>Dataset closed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1366" />
+        <location filename="..\..\views\labeling\file_session.py" line="1372" />
         <source>Attention</source>
         <translation>주의</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1367" />
+        <location filename="..\..\views\labeling\file_session.py" line="1373" />
         <source>Move this image and its annotation to the recycle bin?</source>
         <translation>이 이미지와 주석을 휴지통으로 이동할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1381" />
+        <location filename="..\..\views\labeling\file_session.py" line="1387" />
         <source>Please disable 'Keep Previous Annotation' before deleting the label file.</source>
         <translation>라벨 파일을 삭제하기 전에 '이전 주석 유지' 를 비활성화하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1388" />
+        <location filename="..\..\views\labeling\file_session.py" line="1394" />
         <source>You are about to permanently delete this label file, proceed anyway?</source>
         <translation>이 라벨 파일을 영구적으로 삭제하려고 합니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1438" />
+        <location filename="..\..\views\labeling\file_session.py" line="1444" />
         <source>Please disable 'Keep Previous Annotation' before deleting the image file.</source>
         <translation>이미지 파일을 삭제하기 전에 '이전 주석 유지' 를 비활성화하십시오.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1445" />
+        <location filename="..\..\views\labeling\file_session.py" line="1451" />
         <source>You are about to permanently delete this image file, proceed anyway?</source>
         <translation>이 이미지 파일을 영구적으로 삭제하려고 합니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1523" />
+        <location filename="..\..\views\labeling\file_session.py" line="1534" />
         <source>Save annotations?</source>
         <translation>주석을 저장하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1559" />
+        <location filename="..\..\views\labeling\file_session.py" line="1570" />
         <source>%s - Import Files</source>
         <translation>%s - 파일 가져오기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1561" />
+        <location filename="..\..\views\labeling\file_session.py" line="1572" />
         <source>Image files (%s)</source>
         <translation>이미지 파일(%s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1582" />
+        <location filename="..\..\views\labeling\file_session.py" line="1593" />
         <source>%s - Open Directory</source>
         <translation>%s - 디렉토리 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1617" />
+        <location filename="..\..\views\labeling\file_session.py" line="1628" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1635" />
+        <location filename="..\..\views\labeling\file_session.py" line="1646" />
         <source>Importing the YOLO dataset…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1659" />
+        <location filename="..\..\views\labeling\file_session.py" line="1670" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1668" />
+        <location filename="..\..\views\labeling\file_session.py" line="1679" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1681" />
+        <location filename="..\..\views\labeling\file_session.py" line="1692" />
         <source>%d files could not be imported; see the log.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1694" />
+        <location filename="..\..\views\labeling\file_session.py" line="1705" />
         <source>Detect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1695" />
+        <location filename="..\..\views\labeling\file_session.py" line="1706" />
         <source>Segment</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1696" />
+        <location filename="..\..\views\labeling\file_session.py" line="1707" />
         <source>OBB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1701" />
+        <location filename="..\..\views\labeling\file_session.py" line="1712" />
         <source>Task type:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1746" />
+        <location filename="..\..\views\labeling\file_session.py" line="1757" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>데이터셋 모드에서는 파일 추가를 아직 사용할 수 없습니다. 데이터셋 가져오기/동기화 항목을 사용하세요.</translation>
     </message>
@@ -8053,12 +8133,20 @@ The image files and their annotation files will NOT be deleted.</source>
     </message>
     <message>
         <location filename="..\..\views\labeling\object_editor.py" line="330" />
-        <source>You are about to edit multiple shapes in batch mode. This operation cannot be undone.
+        <source>You are about to edit multiple shapes in batch mode. This operation can be undone.
 
 This warning will only be shown once. Do you want to continue?</source>
-        <translation>일괄 편집 모드에서 여러 도형을 편집하려고 합니다. 이 작업은 취소할 수 없습니다.
-
-이 경고는 한 번만 표시됩니다. 계속하시겠습니까?</translation>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\object_editor.py" line="415" />
+        <source>Batch edit objects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\object_editor.py" line="506" />
+        <source>Edit object</source>
+        <translation>객체 편집</translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\operator\gate.py" line="202" />
@@ -8066,12 +8154,17 @@ This warning will only be shown once. Do you want to continue?</source>
         <translation>찾아보기 모드 — 주석을 편집하려면 로그인해야 합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\relations.py" line="97" />
+        <location filename="..\..\views\labeling\relations.py" line="64" />
+        <source>Edit relation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\relations.py" line="100" />
         <source>At least two shapes are required.</source>
         <translation>객체가 두 개 이상 필요합니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\relations.py" line="117" />
+        <location filename="..\..\views\labeling\relations.py" line="120" />
         <source>Choose two different shapes and enter a relation label.</source>
         <translation>서로 다른 두 객체를 선택하고 관계 레이블을 입력하세요.</translation>
     </message>
@@ -8148,32 +8241,42 @@ You can download the models again in the new directory.</source>
         <translation>모델 저장 폴더</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="187" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="47" />
+        <source>Edit annotation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\shape_commands.py" line="58" />
+        <source>Undid: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\shape_commands.py" line="200" />
         <source>Error pasting shapes</source>
         <translation>도형 붙여넣기 오류</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="188" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="201" />
         <source>Error decoding shapes: %s</source>
         <translation>도형 디코딩 오류: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="279" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="292" />
         <source>Delete Group</source>
         <translation>그룹 삭제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="280" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="293" />
         <source>Deleting this group will remove %d shapes. This action cannot be undone. Do you want to continue?</source>
         <translation>이 그룹을 삭제하면 도형 %d개가 제거됩니다. 이 작업은 실행 취소할 수 없습니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="313" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="326" />
         <source>Object Description</source>
         <translation>개체 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="327" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="340" />
         <source>Description</source>
         <translation>설명</translation>
     </message>
@@ -8937,6 +9040,11 @@ Reset the label as {}.</source>
         <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="167" />
         <source>Value '{}' is not defined in the current attribute configuration.</source>
         <translation>'{}' 값은 현재 속성 구성에 정의되어 있지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\attributes_panel.py" line="555" />
+        <source>Edit object attributes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\workspace.py" line="299" />
@@ -9902,24 +10010,32 @@ Continue?</source>
     </message>
     <message>
         <location filename="..\..\views\labeling\object_editor.py" line="330" />
-        <source>You are about to edit multiple shapes in batch mode. This operation cannot be undone.
+        <source>You are about to edit multiple shapes in batch mode. This operation can be undone.
 
 This warning will only be shown once. Do you want to continue?</source>
-        <translation>일괄 편집 모드에서 여러 도형을 편집하려고 합니다. 이 작업은 취소할 수 없습니다.
-
-이 경고는 한 번만 표시됩니다. 계속하시겠습니까?</translation>
+        <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="462" />
+        <location filename="..\..\views\labeling\object_editor.py" line="463" />
         <location filename="..\..\views\labeling\object_editor.py" line="367" />
         <source>Invalid label</source>
         <translation>유효하지 않은 라벨</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\object_editor.py" line="463" />
+        <location filename="..\..\views\labeling\object_editor.py" line="464" />
         <location filename="..\..\views\labeling\object_editor.py" line="368" />
         <source>Invalid label '{}' with validation type '{}'</source>
         <translation>유효성 검사 유형이 '{}' 인 유효하지 않은 레이블 '{}'</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\object_editor.py" line="415" />
+        <source>Batch edit objects</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\object_editor.py" line="506" />
+        <source>Edit object</source>
+        <translation>객체 편집</translation>
     </message>
 </context><context>
     <name>OperatorBar</name>
@@ -12065,12 +12181,18 @@ The main application remains available.</source>
 </context><context>
     <name>RelationController</name>
     <message>
-        <location filename="..\..\views\labeling\relations.py" line="97" />
+        <location filename="..\..\views\labeling\relations.py" line="159" />
+        <location filename="..\..\views\labeling\relations.py" line="64" />
+        <source>Edit relation</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\relations.py" line="100" />
         <source>At least two shapes are required.</source>
         <translation>객체가 두 개 이상 필요합니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\relations.py" line="117" />
+        <location filename="..\..\views\labeling\relations.py" line="120" />
         <source>Choose two different shapes and enter a relation label.</source>
         <translation>서로 다른 두 객체를 선택하고 관계 레이블을 입력하세요.</translation>
     </message>
@@ -13600,37 +13722,47 @@ You can download the models again in the new directory.</source>
 </context><context>
     <name>ShapeCommands</name>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="187" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="47" />
+        <source>Edit annotation</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\shape_commands.py" line="58" />
+        <source>Undid: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\shape_commands.py" line="200" />
         <source>Error pasting shapes</source>
         <translation>도형 붙여넣기 오류</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="188" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="201" />
         <source>Error decoding shapes: %s</source>
         <translation>도형 디코딩 오류: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="279" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="292" />
         <source>Delete Group</source>
         <translation>그룹 삭제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="280" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="293" />
         <source>Deleting this group will remove %d shapes. This action cannot be undone. Do you want to continue?</source>
         <translation>이 그룹을 삭제하면 도형 %d개가 제거됩니다. 이 작업은 실행 취소할 수 없습니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="313" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="326" />
         <source>Object Description</source>
         <translation>개체 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="319" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="332" />
         <source>Image Description</source>
         <translation>이미지 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\shape_commands.py" line="327" />
+        <location filename="..\..\views\labeling\shape_commands.py" line="340" />
         <source>Description</source>
         <translation>설명</translation>
     </message>

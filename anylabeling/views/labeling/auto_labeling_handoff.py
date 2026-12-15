@@ -137,6 +137,7 @@ class AutoLabelingHandoff:
                 self.host.canvas.relations = relations
                 self.host.other_data["relations"] = relations
                 annotations_changed = True
+                self.host.canvas.refresh_last_undo_relations()
                 self.host.canvas.update()
 
         # Set image description

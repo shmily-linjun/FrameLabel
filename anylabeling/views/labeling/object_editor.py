@@ -329,7 +329,7 @@ class ObjectEditor:
                 self.host.tr("Batch Edit"),
                 self.host.tr(
                     "You are about to edit multiple shapes in batch mode. "
-                    "This operation cannot be undone.\n\n"
+                    "This operation can be undone.\n\n"
                     "This warning will only be shown once. Do you want to continue?"
                 ),
                 QtWidgets.QMessageBox.StandardButton.Yes
@@ -412,6 +412,7 @@ class ObjectEditor:
                 unique_label_item, text, rgb, LABEL_OPACITY
             )
 
+        self.host.canvas.store_shapes(label=self.host.tr("Batch edit objects"))
         self.host.set_dirty()
         self.host._refresh_shape_filters()
         self._invalidate_label_manager()
@@ -502,6 +503,7 @@ class ObjectEditor:
             item.setBackground(QtGui.QColor(*color, LABEL_OPACITY))
         else:
             item.setText(format_label_list_text(shape.label, shape.group_id))
+        self.host.canvas.store_shapes(label=self.host.tr("Edit object"))
         self.host.set_dirty()
         self.host._refresh_shape_filters()
         self._invalidate_label_manager()

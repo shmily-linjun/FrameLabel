@@ -21,10 +21,16 @@ except Exception:
 @unittest.skipUnless(PYQT_AVAILABLE, "PyQt6 is required")
 class FakeCanvas(QtCore.QObject):
     brush_radius_changed = QtCore.pyqtSignal(int)
+    brush_history_changed = QtCore.pyqtSignal(bool)
 
     def __init__(self):
         super().__init__()
         self.brush_radius = 12
+        self.can_undo = False
+        self.can_redo = False
+        self.undo_calls = 0
+        self.redo_calls = 0
+        self.focus_calls = 0
 
     def set_brush_radius(self, value):
         value = int(max(1, min(200, int(value))))
@@ -32,6 +38,27 @@ class FakeCanvas(QtCore.QObject):
             return
         self.brush_radius = value
         self.brush_radius_changed.emit(value)
+
+    def brush_can_undo(self):
+        return self.can_undo
+
+    def brush_can_redo(self):
+        return self.can_redo
+
+    def brush_undo(self):
+        self.undo_calls += 1
+        self.can_undo = False
+        self.can_redo = True
+        self.brush_history_changed.emit(False)
+
+    def brush_redo(self):
+        self.redo_calls += 1
+        self.can_undo = True
+        self.can_redo = False
+        self.brush_history_changed.emit(True)
+
+    def setFocus(self):
+        self.focus_calls += 1
 
 
 class TestBrushToolbar(unittest.TestCase):
@@ -79,3 +106,33 @@ class TestBrushToolbar(unittest.TestCase):
             module.save_config.assert_called_once_with(self.host._config)
         finally:
             module.save_config = original
+
+    def test_undo_redo_buttons_follow_brush_history_and_return_focus(self):
+        canvas = self.host.canvas
+        self.assertFalse(self.toolbar.undo_button.isEnabled())
+        self.assertFalse(self.toolbar.redo_button.isEnabled())
+
+        canvas.can_undo = True
+        canvas.brush_history_changed.emit(True)
+        self.assertTrue(self.toolbar.undo_button.isEnabled())
+        self.assertFalse(self.toolbar.redo_button.isEnabled())
+
+        self.toolbar._undo()
+        self.assertEqual(canvas.undo_calls, 1)
+        self.assertEqual(canvas.focus_calls, 1)
+        self.assertFalse(self.toolbar.undo_button.isEnabled())
+        self.assertTrue(self.toolbar.redo_button.isEnabled())
+
+        self.toolbar._redo()
+        self.assertEqual(canvas.redo_calls, 1)
+        self.assertTrue(self.toolbar.undo_button.isEnabled())
+        self.assertFalse(self.toolbar.redo_button.isEnabled())
+
+    def test_finishing_size_edit_returns_keyboard_focus_to_canvas(self):
+        original = module.save_config
+        module.save_config = Mock()
+        try:
+            self.toolbar._finish_size_edit()
+        finally:
+            module.save_config = original
+        self.assertEqual(self.host.canvas.focus_calls, 1)

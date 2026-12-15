@@ -786,6 +786,12 @@ class FileSession:
     def load_file(self, filename=None):  # noqa: C901
         """Load the specified file, or the last opened file if None."""
 
+        canvas = getattr(self.host, "canvas", None)
+        if canvas is not None and getattr(canvas, "is_brush_mode", False):
+            # Direct load_file callers (menus, programmatic switches) must
+            # also finish the brush edit before the current image is replaced.
+            canvas.set_brush_mode(False)
+
         self.host._cursor_position = None
 
         # NOTE(jack): Does we need to save the config here?
@@ -1512,6 +1518,11 @@ class FileSession:
 
     def may_continue(self):
         self.host.image_tags_widget.finish_for_image_change()
+        canvas = getattr(self.host, "canvas", None)
+        if canvas is not None and getattr(canvas, "is_brush_mode", False):
+            # Leaving the image (or closing the window) finishes the brush
+            # edit; Esc remains the explicit discard path.
+            canvas.set_brush_mode(False)
         if not self.host.dirty:
             return True
         mb = QtWidgets.QMessageBox

@@ -35,14 +35,27 @@ class ShapeCommands:
         # In brush-edit mode, undo reverts the last brush stroke instead of
         # the global shape history.
         if getattr(self.host.canvas, "is_brush_mode", False):
+            if not self.host.canvas.brush_can_undo():
+                return
             self.host.canvas.brush_undo()
-            self.host.actions.undo.setEnabled(self.host.canvas.brush_can_undo())
+            self.host.actions.undo.setEnabled(
+                self.host.canvas.brush_can_undo()
+            )
             return
+        if not self.host.canvas.is_shape_restorable:
+            return
+        label = self.host.canvas.peek_undo_label() or self.host.tr(
+            "Edit annotation"
+        )
         self.host.canvas.restore_shape()
         self.host.label_list.clear()
         self.host.load_shapes(self.host.canvas.shapes, update_last_label=False)
+        self.host.other_data["relations"] = [
+            dict(relation) for relation in self.host.canvas.relations
+        ]
         self.host.actions.undo.setEnabled(self.host.canvas.is_shape_restorable)
         self.host.set_dirty()
+        self.host.status(self.host.tr("Undid: %s") % label)
         # Undo may bring back a category that was deleted from the session.
         panel = getattr(self.host, "label_manager_widget", None)
         if panel is not None:

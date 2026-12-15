@@ -60,6 +60,9 @@ class RelationController:
                 self.host.other_data["relations"] = self.host.canvas.relations
                 self.host.other_data[CHECKED_FIELD] = False
                 self.host._sync_annotation_checked_state()
+                self.host.canvas.store_shapes(
+                    label=self.host.tr("Edit relation")
+                )
                 self.host.canvas.update()
                 self.host.set_dirty()
                 return
@@ -153,6 +156,7 @@ class RelationController:
         self.host.other_data["relations"] = self.host.canvas.relations
         self.host.other_data[CHECKED_FIELD] = False
         self.host._sync_annotation_checked_state()
+        self.host.canvas.store_shapes(label=self.host.tr("Edit relation"))
         self.host.canvas.update()
         self.host.set_dirty()
 

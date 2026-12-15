@@ -187,7 +187,7 @@ class AnnotationEditor:
             text = host.reset_attribute(text, shape)
             shape.label = text
         host.canvas.shapes.append(shape)
-        host.canvas.store_shapes()
+        host.canvas.store_shapes(label=host.tr("New object from hole"))
         host.add_label(shape)
         host.set_dirty()
         host.canvas.update()
@@ -511,8 +511,8 @@ class AnnotationEditor:
         else:
             if self.host.canvas.is_magic_wand_mode:
                 self.host.canvas.shapes.pop()
-                self.host.canvas.shapes_backups.pop()
+                self.host.canvas.pop_undo_snapshot()
                 self.host.canvas.update()
             else:
                 self.host.canvas.undo_last_line()
-                self.host.canvas.shapes_backups.pop()
+                self.host.canvas.pop_undo_snapshot()

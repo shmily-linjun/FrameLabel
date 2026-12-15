@@ -66,8 +66,10 @@ class DrawModeController:
             return
         if not preserve_brush_mode:
             if getattr(self.host.canvas, "is_brush_mode", False):
-                self.host.canvas.cancel_brush_mode()
-            elif self.host.actions.edit_brush_mode.isChecked():
+                # Switching tools finishes the brush edit; only Esc discards.
+                # Commit here so the autosave path sees the geometry.
+                self.host.canvas.set_brush_mode(False)
+            if self.host.actions.edit_brush_mode.isChecked():
                 self.host.actions.edit_brush_mode.setChecked(False)
         self.host.canvas.set_magic_wand_mode(False)
         # Disable auto labeling if needed
@@ -238,8 +240,23 @@ class DrawModeController:
                 run_all = getattr(self.host.actions, "run_all_images", None)
                 if run_all is not None:
                     run_all.setEnabled(False)
+            # Ctrl+Z is the brush undo while the brush is active; do not let
+            # the drawing-only action share the same shortcut in this mode.
+            undo_last_point = getattr(
+                self.host.actions, "undo_last_point", None
+            )
+            if undo_last_point is not None:
+                undo_last_point.setEnabled(False)
             if toolbar is not None:
                 toolbar.sync_from_canvas()
                 toolbar.show()
+                sync_history = getattr(toolbar, "_sync_history_buttons", None)
+                if sync_history is not None:
+                    sync_history()
+            # The canvas owns Ctrl+Z; keep keyboard focus there.
+            canvas = getattr(self.host, "canvas", None)
+            focus = getattr(canvas, "setFocus", None)
+            if callable(focus):
+                focus()
         elif toolbar is not None:
             toolbar.hide()
