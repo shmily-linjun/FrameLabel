@@ -552,12 +552,10 @@ class ObjectEditor:
         self.host.actions.copy.setEnabled(n_selected)
         self.host.actions.edit.setEnabled(n_selected >= 1 and same_type)
         self.host.actions.copy_coordinates.setEnabled(n_selected == 1)
-        can_brush_edit = (
-            n_selected == 1
-            and selected_shapes[0].shape_type == "polygon"
-            and not selected_shapes[0].locked
-        )
-        self.host.actions.edit_brush_mode.setEnabled(can_brush_edit)
+        # The brush is a standalone tool: it can be armed without a selection
+        # and picks the clicked polygon itself, so it must stay enabled even
+        # when nothing (or a non-polygon) is selected.
+        self.host.actions.edit_brush_mode.setEnabled(True)
         self.host.actions.union_selection.setEnabled(
             not has_locked
             and not all(value > 0 for value in allow_merge_shape_type.values())

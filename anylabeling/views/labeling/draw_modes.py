@@ -178,10 +178,12 @@ class DrawModeController:
         self.host.set_edit_mode()
 
     def toggle_brush_mode(self, checked: bool) -> None:
-        """Enable or disable brush editing for a polygon.
+        """Enable or disable brush editing.
 
-        Enabling requires exactly one selected polygon and switches the
-        canvas to edit mode before brush editing starts.
+        Enabling switches the canvas to edit mode and arms the brush.  A
+        single selected unlocked polygon is taken as the target; otherwise the
+        brush waits for the next click on an existing polygon (the user does
+        not have to enter "Edit Object" first).
 
         Args:
             checked: ``True`` when the toolbar toggle is switched on.
@@ -190,44 +192,32 @@ class DrawModeController:
             if not self.host._ensure_operator_for_edit():
                 self.host.actions.edit_brush_mode.setChecked(False)
                 return
-            selected_shapes = self.host.canvas.selected_shapes
-            can_brush_edit = (
-                len(selected_shapes) == 1
-                and selected_shapes[0].shape_type == "polygon"
-                and not selected_shapes[0].locked
-            )
-            if not can_brush_edit:
-                self.host.actions.edit_brush_mode.setChecked(False)
-                if not selected_shapes:
-                    self.host.status(
-                        self.host.tr(
-                            "Select one polygon before using the edit brush"
-                        )
-                    )
-                else:
-                    self.host.status(
-                        self.host.tr(
-                            "The edit brush only works on one unlocked polygon"
-                        )
-                    )
-                return
             if self.host.canvas.current is not None:
-                self.host.canvas.current = None
-                self.host.canvas.set_hiding(False)
-                self.host.canvas.drawing_polygon.emit(False)
-                self.host.canvas.update()
+                self.host.actions.edit_brush_mode.setChecked(False)
+                self.host.status(
+                    self.host.tr(
+                        "Finish or cancel the current shape before using "
+                        "the edit brush"
+                    )
+                )
+                return
             self.host.toggle_draw_mode(True, preserve_brush_mode=True)
             self.host.set_text_editing(True)
-            self.host.canvas.set_brush_mode(True)
+            self.host.canvas.set_brush_mode(True, allow_pending=True)
             if not self.host.canvas.is_brush_mode:
                 self.host.actions.edit_brush_mode.setChecked(False)
                 return
-            self.host.status(
-                self.host.tr(
+            if self.host.canvas._brush_target_shape is None:
+                message = self.host.tr(
+                    "Edit Brush: click an unlocked polygon to start; "
+                    "Alt+Wheel to resize; right-click or Esc to exit"
+                )
+            else:
+                message = self.host.tr(
                     "Edit Brush: drag to add, Ctrl+drag to erase, click to "
                     "punch a hole, Alt+Wheel to resize"
                 )
-            )
+            self.host.status(message)
             self.host.update_labeling_instruction()
             return
 

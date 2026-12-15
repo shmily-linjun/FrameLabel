@@ -7,6 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from anylabeling.services.auto_labeling.types import AutoLabelingMode
+    from anylabeling.views.labeling.draw_modes import DrawModeController
     from anylabeling.views.labeling.label_widget import LabelingWidget
 
     PYQT_AVAILABLE = True
@@ -84,14 +85,12 @@ class TestLabelWidgetBrushMode(unittest.TestCase):
         label_list.select_item.assert_called_once_with(target_item)
         label_list.scroll_to_item.assert_called_once_with(target_item)
 
-    def test_brush_action_is_disabled_without_selection(self):
+    def test_brush_action_stays_enabled_without_selection(self):
         widget = self.make_selection_widget()
 
         LabelingWidget.shape_selection_changed(widget, [])
 
-        widget.actions.edit_brush_mode.setEnabled.assert_called_once_with(
-            False
-        )
+        widget.actions.edit_brush_mode.setEnabled.assert_called_once_with(True)
 
     def test_brush_action_is_enabled_for_one_polygon(self):
         widget = self.make_selection_widget()
@@ -114,9 +113,7 @@ class TestLabelWidgetBrushMode(unittest.TestCase):
         LabelingWidget.shape_selection_changed(widget, [polygon])
 
         widget.actions.delete.setEnabled.assert_called_once_with(False)
-        widget.actions.edit_brush_mode.setEnabled.assert_called_once_with(
-            False
-        )
+        widget.actions.edit_brush_mode.setEnabled.assert_called_once_with(True)
         widget.actions.union_selection.setEnabled.assert_called_once_with(
             False
         )
@@ -213,3 +210,67 @@ class TestLabelWidgetBrushMode(unittest.TestCase):
         )
         actions.create_rectangle_mode.setEnabled.assert_called_with(False)
         actions.edit_mode.setEnabled.assert_called_once_with(True)
+
+    def test_toggle_brush_mode_arms_without_selection(self):
+        canvas = SimpleNamespace(
+            current=None,
+            is_brush_mode=False,
+            _brush_target_shape=None,
+            set_brush_mode=Mock(),
+        )
+
+        def set_brush_mode(enabled, allow_pending=False):
+            canvas.is_brush_mode = enabled
+            canvas.allow_pending = allow_pending
+
+        canvas.set_brush_mode.side_effect = set_brush_mode
+        actions = SimpleNamespace(edit_brush_mode=Mock())
+        widget = SimpleNamespace(
+            canvas=canvas,
+            actions=actions,
+            _ensure_operator_for_edit=Mock(return_value=True),
+            toggle_draw_mode=Mock(),
+            set_text_editing=Mock(),
+            status=Mock(),
+            update_labeling_instruction=Mock(),
+            tr=lambda text: text,
+        )
+
+        DrawModeController(widget).toggle_brush_mode(True)
+
+        canvas.set_brush_mode.assert_called_once_with(True, allow_pending=True)
+        widget.toggle_draw_mode.assert_called_once_with(
+            True, preserve_brush_mode=True
+        )
+        self.assertTrue(canvas.is_brush_mode)
+        self.assertTrue(canvas.allow_pending)
+        actions.edit_brush_mode.setChecked.assert_not_called()
+        self.assertIn(
+            "click an unlocked polygon", widget.status.call_args.args[0]
+        )
+
+    def test_toggle_brush_mode_refuses_unfinished_draft(self):
+        canvas = SimpleNamespace(
+            current=object(),
+            is_brush_mode=False,
+            _brush_target_shape=None,
+            set_brush_mode=Mock(),
+        )
+        actions = SimpleNamespace(edit_brush_mode=Mock())
+        widget = SimpleNamespace(
+            canvas=canvas,
+            actions=actions,
+            _ensure_operator_for_edit=Mock(return_value=True),
+            toggle_draw_mode=Mock(),
+            set_text_editing=Mock(),
+            status=Mock(),
+            update_labeling_instruction=Mock(),
+            tr=lambda text: text,
+        )
+
+        DrawModeController(widget).toggle_brush_mode(True)
+
+        actions.edit_brush_mode.setChecked.assert_called_once_with(False)
+        canvas.set_brush_mode.assert_not_called()
+        widget.toggle_draw_mode.assert_not_called()
+        self.assertIn("current shape", widget.status.call_args.args[0])

@@ -419,6 +419,32 @@ class TestCanvasBrushEdit(unittest.TestCase):
         self.assertEqual(len(parts), 2)
         self.assertEqual({part.group_id for part in parts}, {1})
 
+    def test_brush_reentry_after_split_picks_one_part(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True)
+        self._click(50, 50)
+        for y in range(9, 92, 4):
+            self.canvas._apply_brush_to_mask(
+                shape.mask, 20, y, radius=6, add=False
+            )
+        self.canvas._brush_modified = True
+        self.canvas.set_brush_mode(False)
+
+        self.assertEqual(len(self.canvas.selected_shapes), 2)
+        self.canvas.set_brush_mode(True, allow_pending=True)
+        self.assertTrue(self.canvas.is_brush_mode)
+        self.assertIsNone(self.canvas._brush_target_shape)
+
+        self._click(12, 50, ctrl=True)
+
+        self.assertIsNotNone(self.canvas._brush_target_shape)
+        self.assertEqual(len(self.canvas.selected_shapes), 1)
+        self.canvas.set_brush_mode(False)
+
     def test_brush_exit_keeps_existing_holes_when_unchanged(self):
         shape = self.make_shape(
             "polygon",
@@ -437,3 +463,73 @@ class TestCanvasBrushEdit(unittest.TestCase):
         self.canvas.set_brush_mode(False)
 
         self.assertEqual(len(shape.holes), 1)
+
+    # -- standalone entry: pick the clicked polygon ---------------------
+
+    def _clear_selection(self):
+        for shape in self.canvas.selected_shapes:
+            shape.selected = False
+        self.canvas.selected_shapes = []
+
+    def test_pending_brush_picks_clicked_polygon(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        self._clear_selection()
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True, allow_pending=True)
+
+        self.assertTrue(self.canvas.is_brush_mode)
+        self.assertIsNone(self.canvas._brush_target_shape)
+
+        self._click(50, 50)
+
+        self.assertIs(self.canvas._brush_target_shape, shape)
+        self.assertEqual(self.canvas.selected_shapes, [shape])
+        self.assertTrue(shape.holes)
+        self.canvas.set_brush_mode(False)
+
+    def test_pending_brush_miss_keeps_brush_armed(self):
+        self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        self._clear_selection()
+        self._paint_hole_pixmap()
+        statuses = []
+        self.canvas.brush_status.connect(statuses.append)
+        self.canvas.set_brush_mode(True, allow_pending=True)
+
+        press = QtGui.QMouseEvent(
+            QtCore.QEvent.Type.MouseButtonPress,
+            QtCore.QPointF(95, 95),
+            QtCore.QPointF(95, 95),
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.KeyboardModifier.NoModifier,
+        )
+        consumed = self.canvas._brush_mouse_press(
+            press, QtCore.QPointF(95, 95)
+        )
+
+        self.assertTrue(consumed)
+        self.assertTrue(self.canvas.is_brush_mode)
+        self.assertIsNone(self.canvas._brush_target_shape)
+        self.assertEqual(len(statuses), 1)
+
+    def test_pending_brush_skips_locked_polygon(self):
+        shape = self.make_shape(
+            "polygon",
+            [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)],
+        )
+        shape.locked = True
+        self._clear_selection()
+        self._paint_hole_pixmap()
+        self.canvas.set_brush_mode(True, allow_pending=True)
+
+        self._click(50, 50)
+
+        self.assertIsNone(self.canvas._brush_target_shape)
+        self.assertTrue(self.canvas.is_brush_mode)
+        self.canvas.cancel_brush_mode()

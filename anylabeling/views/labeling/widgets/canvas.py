@@ -92,6 +92,8 @@ class Canvas(
     # parts.  The list always starts with the original shape and continues
     # with the newly created parts.
     shapes_split = QtCore.pyqtSignal(list)
+    # Short status-bar hints while the brush is waiting for its target object.
+    brush_status = QtCore.pyqtSignal(str)
 
     CREATE, EDIT = 0, 1
 
@@ -1425,24 +1427,29 @@ class Canvas(
         else:
             self.brush_mode_changed.emit(False)
 
-    def set_brush_mode(self, enabled: bool) -> None:
-        """Enter or leave brush-edit mode for the selected shape.
+    def set_brush_mode(self, enabled: bool, allow_pending: bool = False) -> None:
+        """Enter or leave brush-edit mode.
 
-        On enter the single selected shape (brush editing requires exactly
-        one) is converted to a mask, a blank cursor is shown so the preview
-        circle reads as the brush, and an undo baseline is captured. On
-        exit the mask is converted back into a simplified polygon, the
-        shape is stored/saved when modified, and brush state is cleared.
+        On enter the single selected polygon (if any) is converted to a mask,
+        a blank cursor is shown so the preview circle reads as the brush, and
+        an undo baseline is captured.  With ``allow_pending=True`` the brush
+        may be armed without a selection; the first press on an unlocked
+        polygon then picks it as the target.  On exit the mask is converted
+        back into simplified geometry, the shape is stored/saved when
+        modified, and brush state is cleared.
 
         Args:
             enabled: ``True`` to enter brush mode, ``False`` to leave it.
+            allow_pending: Allow entering without a selected polygon.
         """
         if enabled:
-            if (
-                len(self.selected_shapes) != 1
-                or self.selected_shapes[0].shape_type != "polygon"
-                or self.selected_shapes[0].locked
-            ):
+            selected = self.selected_shapes
+            valid_target = (
+                len(selected) == 1
+                and selected[0].shape_type == "polygon"
+                and not selected[0].locked
+            )
+            if not valid_target and not allow_pending:
                 self.brush_mode_changed.emit(False)
                 return
             self.set_editing(True)
@@ -1453,39 +1460,54 @@ class Canvas(
             self._brush_press_view = None
             self._brush_dragging = False
             self.override_cursor(QtCore.Qt.CursorShape.BlankCursor)
-            self._brush_target_shape = (
-                self.selected_shapes[0]
-                if len(self.selected_shapes) == 1
-                else None
-            )
-            self._brush_original_shape = (
-                self._brush_target_shape.copy()
-                if self._brush_target_shape is not None
-                else None
-            )
+            self._brush_target_shape = None
+            self._brush_original_shape = None
             self._prev_brush_pos = None
-            if self._brush_target_shape is not None:
-                self._ensure_brush_mask(self._brush_target_shape)
-                self._invalidate_brush_cache(self._brush_target_shape)
-                mask = getattr(self._brush_target_shape, "mask", None)
-                if mask is not None:
-                    self._brush_baseline_mask = mask.copy()
-                    self._brush_undo_stack = [self._brush_baseline_mask.copy()]
-                    self._brush_redo_stack = []
-                else:
-                    self._brush_baseline_mask = None
-                    self._brush_undo_stack = []
-                    self._brush_redo_stack = []
-            else:
-                self._brush_baseline_mask = None
-                self._brush_undo_stack = []
-                self._brush_redo_stack = []
+            self._brush_baseline_mask = None
+            self._brush_undo_stack = []
+            self._brush_redo_stack = []
+            if valid_target:
+                self._begin_brush_target(selected[0])
             self.brush_mode_changed.emit(True)
             self.brush_history_changed.emit(False)
             self.update()
             return
 
         self._leave_brush_mode(cancel=False)
+
+    def _begin_brush_target(self, shape: Shape) -> None:
+        """Capture a shape as the brush target and initialize its mask."""
+        self._brush_target_shape = shape
+        self._brush_original_shape = shape.copy()
+        self._prev_brush_pos = None
+        self._brush_modified = False
+        self._brush_stroke_dirty = False
+        self._clear_brush_punch()
+        self._ensure_brush_mask(shape)
+        self._invalidate_brush_cache(shape)
+        mask = getattr(shape, "mask", None)
+        if mask is not None:
+            self._brush_baseline_mask = mask.copy()
+            self._brush_undo_stack = [self._brush_baseline_mask.copy()]
+            self._brush_redo_stack = []
+        else:
+            self._brush_baseline_mask = None
+            self._brush_undo_stack = []
+            self._brush_redo_stack = []
+
+    def _brush_target_at(self, pos: QtCore.QPointF):
+        """Return the topmost unlocked polygon containing ``pos``."""
+        for shape in reversed(self.shapes):
+            if (
+                shape.shape_type != "polygon"
+                or shape.locked
+                or not getattr(shape, "visible", True)
+                or not self.is_visible(shape)
+            ):
+                continue
+            if shape.contains_point(pos):
+                return shape
+        return None
 
     def _push_brush_undo_state(self) -> None:
         """Snapshot the current mask onto the brush undo stack.
@@ -1648,8 +1670,22 @@ class Canvas(
         if (
             ev.button() == QtCore.Qt.MouseButton.LeftButton
             and self.editing()
-            and self._brush_target_shape is not None
         ):
+            if self._brush_target_shape is None:
+                target = self._brush_target_at(pos)
+                if target is None:
+                    self.brush_status.emit(
+                        self.tr(
+                            "Click an unlocked polygon to edit with the brush"
+                        )
+                    )
+                    return True
+                for shape in self.selected_shapes:
+                    shape.selected = False
+                target.selected = True
+                self.selected_shapes = [target]
+                self._begin_brush_target(target)
+                self.selection_changed.emit([target])
             self._ensure_brush_mask(self._brush_target_shape)
             ctrl = bool(
                 ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
@@ -1771,7 +1807,7 @@ class Canvas(
         if ev.button() == QtCore.Qt.MouseButton.LeftButton:
             target = self._brush_target_shape
             if target is None:
-                return False
+                return True
             if self._brush_punch_active:
                 self._commit_brush_punch()
                 self._brush_press_pos = None

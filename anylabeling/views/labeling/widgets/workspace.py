@@ -194,6 +194,7 @@ def build_canvas_view(host):
     host.canvas.shape_moved.connect(host.set_dirty)
     host.canvas.shape_rotated.connect(host.set_dirty)
     host.canvas.shapes_split.connect(host.on_shapes_split)
+    host.canvas.brush_status.connect(host.status)
     host.canvas.shapes_deleted.connect(host.on_canvas_shapes_deleted)
     host.canvas.selection_changed.connect(host.shape_selection_changed)
     host.canvas.drawing_polygon.connect(host.toggle_drawing_sensitive)

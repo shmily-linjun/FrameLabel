@@ -987,104 +987,109 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>Canvas</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="286" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="288" />
         <source>Loading...</source>
         <translation>로딩 중...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1952" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1678" />
+        <source>Click an unlocked polygon to edit with the brush</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1988" />
         <source>Auto Labeling</source>
         <translation>자동 라벨링</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1955" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1991" />
         <source>Magic Wand</source>
         <translation>마술봉</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1956" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1992" />
         <source>Drawing</source>
         <translation>그리기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1959" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1995" />
         <source>Edit Brush</source>
         <translation>브러시 편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1960" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1996" />
         <source>Editing</source>
         <translation>편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1962" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1998" />
         <source>Unknown</source>
         <translation>알 수 없음</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2051" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2087" />
         <source>Click &amp; drag to erase points of shape '%s'</source>
         <translation>도형 '%s'의 점을 지우려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2256" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2292" />
         <source>Click or drag to rotate shape '%s'</source>
         <translation>클릭하거나 드래그하여 도형 '%s' 회전</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2830" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2866" />
         <source>Click &amp; drag to adjust cuboid depth of shape '%s'</source>
         <translation>도형 '%s'의 직육면체 깊이를 조절하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2837" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2873" />
         <source>Click &amp; drag to adjust rear edge of cuboid shape '%s'</source>
         <translation>도형 '%s'의 직육면체 뒤쪽 모서리를 조절하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2914" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2844" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2950" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2880" />
         <source>Click &amp; drag to move point of shape '%s'</source>
         <translation>도형 '%s'의 점을 이동하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2974" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2862" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3010" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2898" />
         <source>Click &amp; drag to move shape '%s'</source>
         <translation>도형 '%s'를 이동하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2882" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2918" />
         <source>Click &amp; drag to adjust cuboid %s face of shape '%s'</source>
         <translation>도형 '%s'의 직육면체 %s 면을 조절하려면 클릭한 채 드래그하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2936" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2972" />
         <source>Click to create point of shape '%s'</source>
         <translation>도형 '%s'에 점을 만들려면 클릭하세요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2966" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3002" />
         <source>Locked shape '%s'</source>
         <translation>도형 '%s'이(가) 잠겨 있습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2969" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3005" />
         <source>Click &amp; drag to move shape '%s %s'</source>
         <translation>클릭 후 드래그하여 도형 '%s %s' 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4028" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4064" />
         <source>Group %s · %d shapes</source>
         <translation>그룹 %s · 도형 %d개</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4030" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4066" />
         <source>Locked %s</source>
         <translation>%s 잠김</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4032" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4068" />
         <source>Click &amp; drag to move %s</source>
         <translation>클릭하고 드래그하여 %s 이동</translation>
     </message>
@@ -3608,17 +3613,17 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DrawModeController</name>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="203" />
-        <source>Select one polygon before using the edit brush</source>
+        <location filename="..\..\views\labeling\draw_modes.py" line="198" />
+        <source>Finish or cancel the current shape before using the edit brush</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="209" />
-        <source>The edit brush only works on one unlocked polygon</source>
+        <location filename="..\..\views\labeling\draw_modes.py" line="211" />
+        <source>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="226" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="216" />
         <source>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</source>
         <translation type="unfinished" />
     </message>
@@ -6238,976 +6243,976 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="481" />
-        <source>Select one polygon, then paint to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</source>
+        <source>Click the brush, then click a polygon to start; drag to add, hold Ctrl to erase, click to punch a hole, and use Alt+Wheel to resize the brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="490" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="491" />
         <source>Group Selected Shapes</source>
         <translation>선택한 도형 그룹화</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="494" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="495" />
         <source>Group shapes by assigning a same group_id</source>
         <translation>동일한 group_id를 할당해 도형을 그룹화</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="498" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="499" />
         <source>Ungroup Selected Shapes</source>
         <translation>선택한 도형 그룹 해제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="502" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="503" />
         <source>Ungroup shapes</source>
         <translation>도형 그룹 해제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="510" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="511" />
         <source>Select exactly two shapes to create a directed relation</source>
         <translation>두 객체를 선택하여 방향 관계 생성</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="519" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="520" />
         <source>Review and edit directed relations</source>
         <translation>방향 관계 확인 및 편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="527" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="528" />
         <source>Delete the selected polygons</source>
         <translation>선택한 다각형 삭제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="531" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="532" />
         <source>Duplicate Polygons</source>
         <translation>다각형 복제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="535" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="536" />
         <source>Create a duplicate of the selected polygons</source>
         <translation>선택한 다각형의 복제본 만들기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="539" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="540" />
         <source>Copy Object</source>
         <translation>개체 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="543" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="544" />
         <source>Copy selected polygons to clipboard</source>
         <translation>선택한 다각형을 클립보드에 복사합니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="547" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="548" />
         <source>Paste Object</source>
         <translation>개체 붙여넣기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="551" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="552" />
         <source>Paste copied polygons</source>
         <translation>복사한 다각형 붙여넣기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="555" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="556" />
         <source>Undo last point</source>
         <translation>마지막 점 실행 취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="559" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="560" />
         <source>Undo last drawn point</source>
         <translation>마지막 그리기 지점 실행 취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="563" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="564" />
         <source>Remove Selected Point</source>
         <translation>선택한 포인트 제거</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="567" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="568" />
         <source>Remove selected point from polygon</source>
         <translation>다각형에서 선택한 점 제거</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="572" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="573" />
         <source>Undo</source>
         <translation>실행 취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="576" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="577" />
         <source>Undo last add and edit of shape</source>
         <translation>도형의 마지막 추가 및 편집 실행 취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="580" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="581" />
         <source>Hide Selected Polygons</source>
         <translation>선택한 다각형 숨기기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="584" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="585" />
         <source>Hide selected polygons</source>
         <translation>선택한 다각형 숨기기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="588" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="589" />
         <source>Show Hidden Polygons</source>
         <translation>숨겨진 다각형 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="592" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="593" />
         <source>Show hidden polygons</source>
         <translation>숨겨진 다각형 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="597" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="598" />
         <source>Overview</source>
         <translation>개요</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="601" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="602" />
         <source>Show annotations statistics</source>
         <translation>주석 통계 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="604" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="605" />
         <source>Save Cropped Image</source>
         <translation>잘린 이미지 저장</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="607" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="608" />
         <source>Save cropped image. (Support rectangle/rotation/polygon shape_type)</source>
         <translation>잘라낸 이미지를 저장합니다. (직사각형/회전/다각형 도형 지원)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="612" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="613" />
         <source>Save Visualization Image</source>
         <translation>시각화 이미지 저장</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="615" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="616" />
         <source>Save visualization image</source>
         <translation>시각화 이미지를 저장합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="618" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="619" />
         <source>Save Visualization Video</source>
         <translation>시각화 동영상 저장</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="621" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="622" />
         <source>Save visualization video</source>
         <translation>시각화 동영상을 저장합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="624" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="625" />
         <source>Digit Shortcut Manager</source>
         <translation>숫자 바로 가기 관리자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="628" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="629" />
         <source>Manage Digit Shortcuts: Assign Drawing Modes and Labels to Number Keys</source>
         <translation>숫자 단축키 관리: 숫자 키에 그리기 모드 및 레이블 할당</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="633" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="634" />
         <source>Label Manager</source>
         <translation>라벨 관리자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="637" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="638" />
         <source>Manage Labels: Rename, Delete, Hide/Show, Adjust Color</source>
         <translation>라벨 관리: 이름 바꾸기, 삭제, 숨기기/표시, 색상 조정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="642" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="643" />
         <source>Group ID Manager</source>
         <translation>그룹 ID 관리자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="646" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="647" />
         <source>Manage Group ID</source>
         <translation>그룹 ID 관리</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="649" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="650" />
         <source>Shape Manager</source>
         <translation>도형 관리자</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="653" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="654" />
         <source>Manage Shapes: Add, Delete, Remove</source>
         <translation>도형 관리: 추가, 삭제, 제거</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="657" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="658" />
         <source>Copy Coordinates</source>
         <translation>좌표 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="660" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="661" />
         <source>Copy shape coordinates to clipboard</source>
         <translation>도형 좌표를 클립보드에 복사</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="664" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="665" />
         <source>Union Selection</source>
         <translation>선택 항목 합치기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="668" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="669" />
         <source>Union multiple selected rectangle shapes</source>
         <translation>선택한 여러 직사각형 도형을 합칩니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="672" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="673" />
         <source>Lock Shape</source>
         <translation>도형 잠금</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="674" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="675" />
         <source>Prevent changes to the selected shapes' coordinates</source>
         <translation>선택한 도형의 좌표 변경 방지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="679" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="680" />
         <source>Shape Converter</source>
         <translation>도형 변환기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="682" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="683" />
         <source>Open shape converter</source>
         <translation>도형 변환기 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="685" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="686" />
         <source>ChatBot</source>
         <translation>대화형 질의응답</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="689" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="690" />
         <source>Open chatbot dialog</source>
         <translation>대화형 질의응답 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="692" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="693" />
         <source>VQA</source>
         <translation>VQA</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="696" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="697" />
         <source>Open VQA dialog</source>
         <translation>VQA 대화상자 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="699" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="700" />
         <source>Point Cloud</source>
         <translation>포인트 클라우드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="703" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="704" />
         <source>Open point cloud workspace</source>
         <translation>포인트 클라우드 작업 공간 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="706" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="707" />
         <source>Image Classifier</source>
         <translation>이미지 분류기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="712" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="713" />
         <source>Open image classifier dialog</source>
         <translation>이미지 분류기 대화상자 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="715" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="716" />
         <source>Video Classifier</source>
         <translation>동영상 분류기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="719" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="720" />
         <source>Open video classifier dialog</source>
         <translation>동영상 분류기 대화상자 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="722" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="723" />
         <source>Document Parser</source>
         <translation>문서 분석기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="726" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="727" />
         <source>Open document parser dialog</source>
         <translation>문서 분석기 대화상자 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="729" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="730" />
         <source>Documentation</source>
         <translation>문서</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="732" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="733" />
         <source>Show documentation</source>
         <translation>문서 보기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="735" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="736" />
         <source>Sponsor</source>
         <translation>후원</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="738" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="739" />
         <source>Open sponsor page</source>
         <translation>후원 페이지 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="741" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="742" />
         <source>About</source>
         <translation>정보</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="744" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="745" />
         <source>Open about dialog</source>
         <translation>정보 대화상자 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="748" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="749" />
         <source>Loop Through Labels</source>
         <translation>레이블 순환</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="752" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="753" />
         <source>Loop through labels</source>
         <translation>레이블을 순차적으로 전환</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="756" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="757" />
         <source>Loop Select Labels</source>
         <translation>레이블 순환 선택</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="760" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="761" />
         <source>Loop select labels</source>
         <translation>레이블을 순차적으로 선택</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="764" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="765" />
         <source>Toggle Shapes Visibility</source>
         <translation>도형 표시/숨기기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="767" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="768" />
         <source>Hide all shapes</source>
         <translation>모든 도형 숨기기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="780" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="781" />
         <source>%s is planned but not implemented yet.</source>
         <translation>%s 기능은 계획 중이며 아직 구현되지 않았습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="784" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="785" />
         <source>Show Training Window</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="786" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="787" />
         <source>Restore a background training window</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="789" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="790" />
         <source>Training Result Analysis</source>
         <translation>학습 결과 분석</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="792" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="793" />
         <source>Planned: analyze training runs and metrics</source>
         <translation>계획: 학습 실행 및 지표 분석</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="798" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="799" />
         <source>Planned: SAM prompt segmentation tool</source>
         <translation>계획: SAM 프롬프트 분할 도구</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="804" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="805" />
         <source>Train RF-DETR detection and segmentation models</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="810" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="811" />
         <source>Planned: Efficient model family support</source>
         <translation>계획: Efficient 모델 제품군 지원</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="817" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="818" />
         <source>Zoom in or out of the image. Also accessible with {} and {} from the canvas.</source>
         <translation>이미지를 확대하거나 축소합니다. 캔버스에서도 {} 및 {}로 사용할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="825" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="826" />
         <source>Wheel</source>
         <translation>휠</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="831" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="832" />
         <source>Zoom In</source>
         <translation>확대</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="835" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="836" />
         <source>Increase zoom level</source>
         <translation>확대/축소 수준 높이기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="839" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="840" />
         <source>Zoom Out</source>
         <translation>축소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="843" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="844" />
         <source>Decrease zoom level</source>
         <translation>확대/축소 수준 낮추기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="847" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="848" />
         <source>Original Size</source>
         <translation>원래 크기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="851" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="852" />
         <source>Zoom to original size</source>
         <translation>원래 크기로 보기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="855" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="856" />
         <source>Keep Previous Scale</source>
         <translation>이전 척도 유지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="857" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="858" />
         <source>Keep previous zoom scale</source>
         <translation>이전 확대/축소 배율 유지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="863" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="864" />
         <source>Keep Previous Brightness</source>
         <translation>이전 밝기 유지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="865" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="866" />
         <source>Keep previous brightness</source>
         <translation>이전 밝기 유지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="871" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="872" />
         <source>Keep Previous Contrast</source>
         <translation>이전 대비 유지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="873" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="874" />
         <source>Keep previous contrast</source>
         <translation>이전 대비 유지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="887" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="888" />
         <source>Fit Window</source>
         <translation>창에 맞춤</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="891" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="892" />
         <source>Zoom follows window size</source>
         <translation>창 크기를 따라 확대/축소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="897" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="898" />
         <source>Fit Width</source>
         <translation>너비 맞추기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="901" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="902" />
         <source>Zoom follows window width</source>
         <translation>창 너비를 따라 확대/축소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="906" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="907" />
         <source>Show Groups</source>
         <translation>모든 그룹 보기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="908" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="909" />
         <source>Show shape groups</source>
         <translation>도형 그룹 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="916" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="917" />
         <source>Show Masks</source>
         <translation>마스크 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="919" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="920" />
         <source>Show semi-transparent masks for shapes</source>
         <translation>도형에 반투명 마스크 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="927" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="928" />
         <source>Show Texts</source>
         <translation>텍스트 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="930" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="931" />
         <source>Show text above shapes</source>
         <translation>도형 위에 텍스트 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="938" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="939" />
         <source>Show Labels</source>
         <translation>레이블만 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="941" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="942" />
         <source>Show label inside shapes</source>
         <translation>도형 내부에 레이블 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="949" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="950" />
         <source>Show Scores</source>
         <translation>점수 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="951" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="952" />
         <source>Show score inside shapes</source>
         <translation>도형 내부에 점수 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="959" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="960" />
         <source>Show Attributes</source>
         <translation>속성 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="962" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="963" />
         <source>Show attribute inside shapes</source>
         <translation>도형 내부에 속성 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="970" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="971" />
         <source>Show Degress</source>
         <translation>각도 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="972" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="973" />
         <source>Show degrees above rotated shapes</source>
         <translation>회전된 도형 위에 각도 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="980" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="981" />
         <source>Show KIE Linking</source>
         <translation>KIE 링크 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="983" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="984" />
         <source>Show KIE linking between key and value</source>
         <translation>키와 값 사이의 KIE 연결 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1029" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1030" />
         <source>System</source>
         <translation>시스템</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1030" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1031" />
         <source>Light</source>
         <translation>라이트</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1031" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1032" />
         <source>Dark</source>
         <translation>다크</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1047" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1048" />
         <source>Image Flags</source>
         <translation>이미지 플래그</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1051" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1052" />
         <source>Upload Custom Image Flags File</source>
         <translation>사용자 정의 이미지 플래그 파일 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1054" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1055" />
         <source>Label Flags</source>
         <translation>라벨 플래그</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1058" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1059" />
         <source>Upload Custom Label Flags File</source>
         <translation>사용자 지정 레이블 플래그 파일 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1061" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1062" />
         <source>Attributes</source>
         <translation>속성</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1065" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1066" />
         <source>Upload Custom Attributes File</source>
         <translation>사용자 정의 속성 파일 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1068" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1069" />
         <source>Label Classes</source>
         <translation>라벨 클래스</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1072" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1073" />
         <source>Upload Custom Label Classes File</source>
         <translation>사용자 지정 레이블 클래스 파일 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1075" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1076" />
         <source>YOLO HBB</source>
         <translation>YOLO HBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1079" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1080" />
         <source>Upload Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>사용자 정의 YOLO 수평 경계 상자 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1084" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1085" />
         <source>YOLO OBB</source>
         <translation>YOLO OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1088" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1089" />
         <source>Upload Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>사용자 정의 YOLO 지향 경계 상자 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1093" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1094" />
         <source>YOLO Seg</source>
         <translation>YOLO Seg</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1097" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1098" />
         <source>Upload Custom YOLO Segmentation Annotations</source>
         <translation>사용자 정의 YOLO 세그먼트 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1100" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1101" />
         <source>YOLO Pose</source>
         <translation>YOLO Pose</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1104" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1105" />
         <source>Upload Custom YOLO Pose Annotations</source>
         <translation>사용자 정의 YOLO Pose 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1107" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1108" />
         <source>VOC Detection</source>
         <translation>VOC 감지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1111" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1112" />
         <source>Upload Custom Pascal VOC Detection Annotations</source>
         <translation>사용자 지정 Pascal VOC 감지 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1114" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1115" />
         <source>VOC Segmentation</source>
         <translation>VOC 세분화</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1118" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1119" />
         <source>Upload Custom Pascal VOC Segmentation Annotations</source>
         <translation>사용자 지정 Pascal VOC 세분화 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1121" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1122" />
         <source>COCO Detection</source>
         <translation>COCO 감지</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1125" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1126" />
         <source>Upload Custom COCO Detection Annotations</source>
         <translation>사용자 정의 COCO 감지 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1128" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1129" />
         <source>COCO Segmentation</source>
         <translation>COCO 세분화</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1132" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1133" />
         <source>Upload Custom COCO Instance Segmentation Annotations</source>
         <translation>사용자 정의 COCO 인스턴스 분할 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1137" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1138" />
         <source>COCO Keypoints</source>
         <translation>COCO 키포인트</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1141" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1142" />
         <source>Upload Custom COCO Keypoint Annotations</source>
         <translation>사용자 정의 COCO 키포인트 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1144" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1145" />
         <source>DOTA</source>
         <translation>DOTA</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1148" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1149" />
         <source>Upload Custom DOTA Annotations</source>
         <translation>사용자 정의 DOTA 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1151" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1152" />
         <source>MASK</source>
         <translation>MASK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1155" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1156" />
         <source>Upload Custom MASK Annotations</source>
         <translation>사용자 정의 MASK 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1158" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1159" />
         <source>MOT</source>
         <translation>MOT</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1162" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1163" />
         <source>Upload Custom Multi-Object-Tracking Annotations</source>
         <translation>사용자 지정 다중 개체 추적 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1165" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1166" />
         <source>ODVG</source>
         <translation>ODVG</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1169" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1170" />
         <source>Upload Custom Object Detection Visual Grounding Annotations</source>
         <translation>사용자 정의 객체 감지 비주얼 그라운딩 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1174" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1175" />
         <source>MM-Grounding-DINO</source>
         <translation>MM-Grounding-DINO</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1178" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1179" />
         <source>Upload Custom MM-Grounding-DINO Annotations</source>
         <translation>사용자 지정 MM-Grounding-DINO 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1181" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1182" />
         <source>PPOCR Rec</source>
         <translation>PPOCR Rec</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1185" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1186" />
         <source>Upload Custom PPOCR Recognition Annotations</source>
         <translation>사용자 정의 PPOCR 인식 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1188" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1189" />
         <source>PPOCR KIE</source>
         <translation>PPOCR KIE</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1192" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1193" />
         <source>Upload Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>사용자 정의 PPOCR 키 정보 추출 (KIE - 의미 엔터티 인식 및 관계 추출) 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1197" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1198" />
         <source>VLM-R1 OVD</source>
         <translation>VLM-R1 OVD</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1201" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1202" />
         <source>Upload Custom VLM-R1 OVD Annotations</source>
         <translation>사용자 지정 VLM-R1 OVD 주석 업로드</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1204" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1205" />
         <source>tlabel HBB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1208" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1209" />
         <source>Import external tlabel horizontal bounding boxes into the dataset database</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1213" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1214" />
         <source>tlabel OBB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1217" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1218" />
         <source>Import external tlabel oriented bounding boxes into the dataset database</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1222" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1223" />
         <source>tlabel SEG</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1226" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1227" />
         <source>Import external tlabel segmentation polygons into the dataset database</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1237" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1238" />
         <source>Export Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>사용자 정의 YOLO 수평 경계 상자 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1246" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1247" />
         <source>Export Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>사용자 정의 YOLO 지향 경계 상자 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1255" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1256" />
         <source>Export Custom YOLO Segmentation Annotations</source>
         <translation>사용자 정의 YOLO 세그먼트 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1262" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1263" />
         <source>Export Custom YOLO Pose Annotations</source>
         <translation>사용자 정의 YOLO Pose 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1269" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1270" />
         <source>Export Custom PASCAL VOC Detection Annotations</source>
         <translation>사용자 지정 PASCAL VOC 감지 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1276" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1277" />
         <source>Export Custom PASCAL VOC Segmentation Annotations</source>
         <translation>사용자 지정 PASCAL VOC 세분화 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1283" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1284" />
         <source>Export Custom COCO Rectangle Annotations</source>
         <translation>사용자 정의 COCO 사각형 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1290" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1291" />
         <source>Export Custom COCO Instance Segmentation Annotations</source>
         <translation>사용자 정의 COCO 인스턴스 분할 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1299" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1300" />
         <source>Export Custom COCO Keypoint Annotations</source>
         <translation>사용자 정의 COCO 키포인트 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1306" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1307" />
         <source>Export Custom DOTA Annotations</source>
         <translation>사용자 지정 DOTA 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1313" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1314" />
         <source>Export Custom MASK Annotations - RGB/Gray</source>
         <translation>사용자 지정 MASK 주석 내보내기 - RGB/회색조</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1320" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1321" />
         <source>Export Custom Multi-Object-Tracking Annotations</source>
         <translation>사용자 지정 다중 개체 추적 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1323" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1324" />
         <source>MOTS</source>
         <translation>MOTS</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1327" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1328" />
         <source>Export Custom Multi-Object-Tracking-Segmentation Annotations</source>
         <translation>사용자 지정 다중 개체 추적-분할 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1336" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1337" />
         <source>Export Custom Object Detection Visual Grounding Annotations</source>
         <translation>사용자 정의 개체 감지 시각적 접지 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1345" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1346" />
         <source>Export Custom PPOCR Recognition Annotations</source>
         <translation>사용자 정의 PPOCR 인식 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1352" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1353" />
         <source>Export Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>사용자 정의 PPOCR 키 정보 추출 내보내기 (KIE - 의미 엔터티 인식 및 관계 추출) 주석</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1361" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1362" />
         <source>Export Custom VLM-R1 OVD Annotations</source>
         <translation>사용자 지정 VLM-R1 OVD 주석 내보내기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1368" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1369" />
         <source>Export tlabel horizontal bounding box annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1375" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1376" />
         <source>Export tlabel oriented bounding box annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1382" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1383" />
         <source>Export tlabel segmentation annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1404" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1405" />
         <source>Edit Label</source>
         <translation>라벨 편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1408" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1409" />
         <source>Modify the label of the selected polygon</source>
         <translation>선택한 다각형의 레이블 수정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1413" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1414" />
         <source>Fill Drawing Polygon</source>
         <translation>그리기 다각형 채우기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1417" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1418" />
         <source>Fill polygon while drawing</source>
         <translation>그리면서 다각형 채우기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1424" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1425" />
         <source>Navigator</source>
         <translation>내비게이터</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1428" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1429" />
         <source>Show/hide the navigator window</source>
         <translation>탐색기 창 표시/숨기기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1434" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1435" />
         <source>Image Tags</source>
         <translation>이미지 태그</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1437" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1438" />
         <source>Edit image tags</source>
         <translation>이미지 태그 편집</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1451" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1452" />
         <source>Auto Labeling</source>
         <translation>자동 라벨링</translation>
     </message>
@@ -7362,17 +7367,17 @@ Results have been saved to:
         <translation>이미지 설명</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="203" />
-        <source>Select one polygon before using the edit brush</source>
+        <location filename="..\..\views\labeling\draw_modes.py" line="198" />
+        <source>Finish or cancel the current shape before using the edit brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="209" />
-        <source>The edit brush only works on one unlocked polygon</source>
+        <location filename="..\..\views\labeling\draw_modes.py" line="211" />
+        <source>Edit Brush: click an unlocked polygon to start; Alt+Wheel to resize; right-click or Esc to exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\draw_modes.py" line="226" />
+        <location filename="..\..\views\labeling\draw_modes.py" line="216" />
         <source>Edit Brush: drag to add, Ctrl+drag to erase, click to punch a hole, Alt+Wheel to resize</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8905,57 +8910,57 @@ Reset the label as {}.</source>
         <translation>'{}' 값은 현재 속성 구성에 정의되어 있지 않습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="297" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="298" />
         <source>Please wait...</source>
         <translation>기다려 주세요...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="347" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="348" />
         <source>Toggle right panel</source>
         <translation>오른쪽 패널 표시 전환</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="378" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="379" />
         <source>Update available</source>
         <translation>업데이트 사용 가능</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="400" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="401" />
         <source>Color by label</source>
         <translation>라벨별 색상 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="401" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="402" />
         <source>Color by instance</source>
         <translation>인스턴스별 색상 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="402" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="403" />
         <source>Color by group</source>
         <translation>그룹별 색상 표시</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="403" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="404" />
         <source>Binary mask</source>
         <translation>이진 마스크</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="596" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="597" />
         <source>Classes</source>
         <translation>클래스</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="597" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="598" />
         <source>Image Attributes</source>
         <translation>이미지 속성</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="599" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="600" />
         <source>Statistics</source>
         <translation>통계</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\workspace.py" line="654" />
+        <location filename="..\..\views\labeling\widgets\workspace.py" line="655" />
         <source>Import</source>
         <translation>가져오기</translation>
     </message>
