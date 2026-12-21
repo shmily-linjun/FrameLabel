@@ -6,6 +6,60 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.105 — 2026-12-22
+
+按 P0 边界实现自动标注与模型评估的**共享模型库同步刷新 + 双向显式跳转**：
+只做入口互跳和显式选择，不复制模型配置，不自动运行推理，不做自动晋级/审批。
+
+### 改动
+
+- **共享模型库刷新**：`EvaluationPanel` 订阅 `ModelManager.model_configs_changed`，
+  模型导入/删除后自动刷新评估下拉；评估运行中收到变更时先记下，结束后补刷。
+  `AutoLabelingWidget` 也订阅同一信号刷新模型下拉，并用
+  `_refreshing_model_library` 防止自身刷新递归。评估页仍只显示
+  `TYPE_TASKS` 兼容子集，自动标注仍显示完整模型库。
+- **自动标注 → 评估**：[searchable_model_dropdown.py](anylabeling/views/labeling/widgets/searchable_model_dropdown.py)
+  的 `ModelItem` 新增 `evaluate_supported` 与“在评估中查看”悬浮图标
+  （`scan-search`，tooltip：View in Evaluation），通过
+  `modelEvaluateRequested` 通知 `AutoLabelingWidget`；后者调用
+  `EvaluationPanel.focus_model()` 切到评估页并选中同一模型，不加载、不改变
+  自动标注当前模型。无数据集时切到评估页并显示既有提示。
+- **评估 → 自动标注**：评估面板新增“用于自动标注”按钮（英文短文案
+  “Use for Auto”，完整说明在 tooltip；消息框标题沿用完整表述
+  “Use for Auto Labeling”）。点击后由 `AutoLabelingWidget.select_model_by_name()`
+  同步模型下拉选中态、必要时显示自动标注面板，并经既有 `on_model_selected()`
+  选中/加载同一模型；**不复制 YAML、不新增模型、不自动运行推理、不自动切换
+  “保留已有标注”开关**。模型类别与当前数据集类别完全无交集时，先弹框确认。
+- **模型库删除兼容**：`on_custom_model_remove_requested()` 在模型库变更信号
+  重建下拉后改为重新读取当前 `models_data`，避免删除自定义模型时丢失
+  下拉/保存状态。
+- 解析与翻译同步；不加数据库表/字段；版本升到 `4.3.2+fork.105`。
+
+### 验证
+
+- `tests/test_evaluation` **18 passed**：新增
+  `test_model_library_changes_refresh_both_views_and_open_evaluation` 与
+  `test_use_for_auto_labeling_selects_without_running_inference`，覆盖模型库
+  增删同步、兼容项过滤、自动标注→评估、评估→自动标注、不自动运行、模型选中
+  状态同步。
+- `tests/test_i18n` **18 passed**（补充 6 条中文文案并重新编译 `.qm`）。
+- 最终分组回归：`tests/test_evaluation + test_i18n + test_app_info.py`
+  **38 passed**；`test_batch_range + test_layout + test_model_manager_loading +
+  test_model_cache_deletion::test_delete_click_does_not_select_model`
+  **37 passed / 6 subtests passed**；sidebar 最小宽度/拖动/页签可见性用例
+  **3 passed**。
+- 一次将 evaluation/i18n/layout/cache-deletion/sidebar 全部合并的运行在
+  sidebar setup 复现既有 `pointcloud/icons.py::_svg_renderer` 的
+  `QSvgRenderer has been deleted` 跨测试缓存问题；发生位置不在本批改动路径，
+  拆分集合分别通过。
+- **未执行**：真实桌面“在评估中查看/用于自动标注”点击、真实模型加载/推理、
+  打包；只运行 `generate_languages.py --no-resources`，`resources.py` 未重新嵌入。
+
+### 文档补充
+
+- 主设计书 v1.89 在 §6.8 增补模型库共享与显式互跳边界；结构报告记录信号、
+  入口与测试结果；zh_cn 用户手册补充操作说明。
+
 ## 4.3.2+fork.104 — 2026-12-21
 
 按 `docs/dev/自动标注与模型评估-讨论稿.md` 的确认项，实现 ONNX 直载、自动标注

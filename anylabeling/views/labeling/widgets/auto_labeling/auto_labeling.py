@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
 
 from anylabeling.services.auto_labeling.model_manager import ModelManager
 from anylabeling.services.auto_labeling.onnx_import import (
+    TYPE_TASKS,
     build_model_config,
     inspect_onnx,
     write_generated_config,
@@ -139,6 +140,7 @@ class AutoLabelingWidget(QWidget):
 
         self.skip_auto_prediction = False
         self.model_manager = ModelManager()
+        self._refreshing_model_library = False
         self.model_manager.new_model_status.connect(self.on_new_model_status)
         self.new_model_selected.connect(self.model_manager.load_model)
         self.new_custom_model_selected.connect(
@@ -240,6 +242,12 @@ class AutoLabelingWidget(QWidget):
         )
         self.model_dropdown.modelDownloadDeleteRequested.connect(
             self.on_downloaded_model_delete_requested
+        )
+        self.model_dropdown.modelEvaluateRequested.connect(
+            self.on_evaluate_model_requested
+        )
+        self.model_manager.model_configs_changed.connect(
+            self._on_model_configs_changed
         )
         self.model_selection_button.setAutoDefault(False)
         self.model_selection_button.setDefault(False)
@@ -613,6 +621,15 @@ class AutoLabelingWidget(QWidget):
                 ),
             }
 
+        evaluable_names = {
+            model_config.get("name")
+            for model_config in model_list
+            if model_config.get("type") in TYPE_TASKS
+        }
+        for models in model_data.values():
+            for model_name, details in models.items():
+                details["evaluate_supported"] = model_name in evaluable_names
+
         # Sort the collected model_data
         sorted_model_data = self._sort_model_data(model_data)
 
@@ -718,9 +735,62 @@ class AutoLabelingWidget(QWidget):
     def refresh_model_library(self):
         """Reload custom models and rebuild the dropdown data."""
 
-        self.model_manager.load_model_configs()
+        self._refreshing_model_library = True
+        try:
+            self.model_manager.load_model_configs()
+        finally:
+            self._refreshing_model_library = False
         models_data = self.init_model_data()
         self.model_dropdown.update_models_data(models_data)
+
+    def _on_model_configs_changed(self, _configs=None):
+        if self._refreshing_model_library:
+            return
+        models_data = self.init_model_data()
+        self.model_dropdown.update_models_data(models_data)
+
+    def on_evaluate_model_requested(self, model_name):
+        panel = getattr(self.parent, "evaluation_panel", None)
+        if panel is None or not hasattr(panel, "focus_model"):
+            logger.warning(
+                "Evaluation panel is not available for model: %s",
+                model_name,
+            )
+            return
+        panel.focus_model(model_name)
+
+    def select_model_by_name(self, model_name):
+        """Select and load a library model as the auto-labeling model."""
+
+        config = next(
+            (
+                item
+                for item in self.model_manager.get_model_configs()
+                if item.get("name") == model_name
+            ),
+            None,
+        )
+        if config is None:
+            return False
+        if model_name not in self.model_info:
+            self._on_model_configs_changed()
+        if model_name not in self.model_info:
+            return False
+        provider = (
+            "Custom"
+            if config.get("is_custom_model", False)
+            else config.get("provider", "Others")
+        )
+        if not self.model_dropdown.sync_selected_model(model_name):
+            self._on_model_configs_changed()
+            if not self.model_dropdown.sync_selected_model(model_name):
+                return False
+        if not self.isVisible() and hasattr(
+            self.parent, "toggle_auto_labeling_widget"
+        ):
+            self.parent.toggle_auto_labeling_widget()
+        self.on_model_selected(provider, model_name)
+        return True
 
     def import_custom_model_file(self, path=None, load=True):
         """Register a YAML or ONNX model; optionally load it immediately.
@@ -835,7 +905,11 @@ class AutoLabelingWidget(QWidget):
         if not self.model_manager.remove_custom_model(model_name):
             return
 
-        del custom_models[model_name]
+        # ``remove_custom_model`` emits model_configs_changed; the model
+        # library handler may have replaced the dropdown data already.
+        models_data = self.model_dropdown.models_data
+        custom_models = models_data.get("Custom", {})
+        custom_models.pop(model_name, None)
         self.model_info.pop(model_name, None)
         self.model_dropdown.save_models_data()
         self.model_dropdown.remove_model_item(model_name)

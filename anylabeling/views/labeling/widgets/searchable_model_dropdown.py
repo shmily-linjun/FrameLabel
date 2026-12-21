@@ -125,6 +125,7 @@ class ModelItem(QFrame):
     favoriteToggled = pyqtSignal(str, bool)
     removeRequested = pyqtSignal(str)
     downloadDeleteRequested = pyqtSignal(str)
+    evaluateRequested = pyqtSignal(str)
 
     def __init__(
         self,
@@ -134,6 +135,7 @@ class ModelItem(QFrame):
         parent=None,
         removable=False,
         downloaded=False,
+        evaluate_supported=False,
     ):
         super().__init__(parent)
         self.model_name = model_name
@@ -142,6 +144,7 @@ class ModelItem(QFrame):
         self.is_favorite = model_data.get("favorite", False)
         self.display_name = model_data.get("display_name", model_name)
         self.in_favorites_section = in_favorites_section
+        self.evaluate_supported = evaluate_supported
 
         self.setFixedHeight(DEFAULT_FIXED_HEIGHT)
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -188,6 +191,27 @@ class ModelItem(QFrame):
         self.star_icon.clicked.connect(self.toggle_favorite)
         layout.addWidget(self.star_icon, 0, Qt.AlignmentFlag.AlignVCenter)
 
+        self.evaluate_button = None
+        if self.evaluate_supported:
+            self.evaluate_button = QPushButton()
+            self.evaluate_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.evaluate_button.setFixedSize(*ICON_SIZE_SMALL)
+            self.evaluate_button.setIcon(QIcon(new_icon("scan-search", "svg")))
+            self.evaluate_button.setToolTip(self.tr("View in Evaluation"))
+            self.evaluate_button.setAccessibleName(
+                self.evaluate_button.toolTip()
+            )
+            self.evaluate_button.setVisible(False)
+            self.evaluate_button.setStyleSheet(
+                "QPushButton { border: none; background: transparent; }"
+            )
+            self.evaluate_button.clicked.connect(
+                lambda: self.evaluateRequested.emit(self.model_name)
+            )
+            layout.addWidget(
+                self.evaluate_button, 0, Qt.AlignmentFlag.AlignVCenter
+            )
+
         self.trash_button = None
         if removable or downloaded:
             self.trash_button = QPushButton()
@@ -232,6 +256,8 @@ class ModelItem(QFrame):
 
     def enterEvent(self, event):
         self.star_icon.setVisible(True)
+        if self.evaluate_button is not None:
+            self.evaluate_button.setVisible(True)
         if self.trash_button is not None:
             self.trash_button.setVisible(True)
         super().enterEvent(event)
@@ -239,6 +265,8 @@ class ModelItem(QFrame):
     def leaveEvent(self, event):
         if self.in_favorites_section or not self.is_favorite:
             self.star_icon.setVisible(False)
+        if self.evaluate_button is not None:
+            self.evaluate_button.setVisible(False)
         if self.trash_button is not None:
             self.trash_button.setVisible(False)
         super().leaveEvent(event)
@@ -285,6 +313,7 @@ class SearchableModelDropdownPopup(QWidget):
     modelSelected = pyqtSignal(str, str)
     modelRemoveRequested = pyqtSignal(str)
     modelDownloadDeleteRequested = pyqtSignal(str)
+    modelEvaluateRequested = pyqtSignal(str)
 
     def __init__(self, models_data: dict = {}, parent=None):
         super().__init__(parent)
@@ -403,8 +432,14 @@ class SearchableModelDropdownPopup(QWidget):
                         provider == "Custom"
                         and model_name != "load_custom_model"
                     ),
+                    evaluate_supported=model_data.get(
+                        "evaluate_supported", False
+                    ),
                 )
                 model_item.clicked.connect(self.select_model)
+                model_item.evaluateRequested.connect(
+                    self.request_evaluation
+                )
                 model_item.removeRequested.connect(self.modelRemoveRequested)
                 model_item.downloadDeleteRequested.connect(
                     self.modelDownloadDeleteRequested
@@ -435,8 +470,14 @@ class SearchableModelDropdownPopup(QWidget):
                         provider == "Custom"
                         and model_name != "load_custom_model"
                     ),
+                    evaluate_supported=model_data.get(
+                        "evaluate_supported", False
+                    ),
                 )
                 model_item.clicked.connect(self.select_model)
+                model_item.evaluateRequested.connect(
+                    self.request_evaluation
+                )
                 model_item.removeRequested.connect(self.modelRemoveRequested)
                 model_item.downloadDeleteRequested.connect(
                     self.modelDownloadDeleteRequested
@@ -458,28 +499,45 @@ class SearchableModelDropdownPopup(QWidget):
         self.container_layout.parentWidget().adjustSize()
         self.adjustSize()
 
-    def select_model(self, model_name):
+    def _apply_model_selection(self, model_name):
         # Unselect all models
         for provider, models in self.models_data.items():
             for name, data in models.items():
                 data["selected"] = False
                 if name in self.model_items:
                     self.model_items[name].update_selection(False)
-                    self.models_data[provider][name]["selected"] = False
 
         # Select the clicked model
         for provider, models in self.models_data.items():
             if model_name in models:
                 models[model_name]["selected"] = True
-                self.model_items[model_name].update_selection(True)
-                self.models_data[provider][model_name]["selected"] = True
-                self.save_models_data()
-                self.modelSelected.emit(provider, model_name)
-                break
+                if model_name in self.model_items:
+                    self.model_items[model_name].update_selection(True)
+                return provider
+        return None
+
+    def select_model(self, model_name):
+        provider = self._apply_model_selection(model_name)
+        if provider is not None:
+            self.save_models_data()
+            self.modelSelected.emit(provider, model_name)
 
         self.close()
         self.container_layout.parentWidget().adjustSize()
         self.adjustSize()
+
+    def sync_selected_model(self, model_name):
+        """Reflect an external model selection without emitting modelSelected."""
+
+        provider = self._apply_model_selection(model_name)
+        if provider is None:
+            return False
+        self.save_models_data()
+        return True
+
+    def request_evaluation(self, model_name):
+        self.modelEvaluateRequested.emit(model_name)
+        self.close()
 
     def remove_model_item(self, model_name):
         """Remove both copies of a model without rebuilding other rows."""

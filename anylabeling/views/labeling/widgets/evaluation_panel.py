@@ -60,7 +60,10 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._path_to_id_cache = {}
         self._id_to_path = {}
         self._window = None
+        self._model_manager = None
+        self._model_refresh_pending = False
         self._build_ui()
+        self._connect_model_library()
         signal = getattr(host, "dataset_changed", None)
         if signal is not None:
             signal.connect(self.on_dataset_changed)
@@ -127,6 +130,16 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.compare_button = QtWidgets.QPushButton(self.tr("Compare…"))
         self.compare_button.clicked.connect(self.open_comparison_window)
         layout.addWidget(self.compare_button)
+        self.use_button = QtWidgets.QPushButton(self.tr("Use for Auto"))
+        self.use_button.setEnabled(False)
+        self.use_button.setToolTip(
+            self.tr(
+                "Select this model for auto labeling "
+                "(does not run inference)."
+            )
+        )
+        self.use_button.clicked.connect(self.use_for_auto_labeling)
+        layout.addWidget(self.use_button)
 
         self.progress = QtWidgets.QProgressBar()
         self.progress.setVisible(False)
@@ -171,7 +184,34 @@ class EvaluationPanel(QtWidgets.QWidget):
     def on_dataset_ready(self):
         self._refresh_dataset()
 
+    def _connect_model_library(self):
+        provider = getattr(self.host, "auto_labeling_widget", None)
+        manager = getattr(provider, "model_manager", None)
+        if manager is self._model_manager:
+            return
+        if self._model_manager is not None:
+            try:
+                self._model_manager.model_configs_changed.disconnect(
+                    self._on_model_library_changed
+                )
+            except (TypeError, RuntimeError):
+                pass
+        self._model_manager = manager
+        if manager is not None:
+            manager.model_configs_changed.connect(
+                self._on_model_library_changed
+            )
+
+    def _on_model_library_changed(self, _configs=None):
+        if self.store is None:
+            return
+        if self._worker is not None:
+            self._model_refresh_pending = True
+            return
+        self._refresh_models()
+
     def _refresh_dataset(self):
+        self._connect_model_library()
         repository = getattr(self.host, "dataset_repository", None)
         database = getattr(self.host, "dataset_database", None)
         self.store = (
@@ -192,9 +232,11 @@ class EvaluationPanel(QtWidgets.QWidget):
             )
             self.run_button.setEnabled(False)
             self.compare_button.setEnabled(False)
+            self.use_button.setEnabled(False)
             return
         self.run_button.setEnabled(True)
         self.compare_button.setEnabled(True)
+        self.use_button.setEnabled(True)
         self._path_to_id_cache = self._path_to_id()
         self._id_to_path = {
             image_id: path for path, image_id in self._path_to_id_cache.items()
@@ -417,6 +459,88 @@ class EvaluationPanel(QtWidgets.QWidget):
                 break
         self.status_label.setText(self.tr("Model imported."))
 
+    def focus_model(self, model_name):
+        """Select a library model and reveal the evaluation tab."""
+
+        show_tab = getattr(self.host, "show_right_tab", None)
+        if show_tab is not None:
+            show_tab("evaluation")
+        if self.store is None:
+            self.status_label.setText(
+                self.tr("Open a dataset database to run evaluation.")
+            )
+            return False
+        if model_name not in self._model_configs:
+            self._refresh_models()
+        if model_name not in self._model_configs:
+            return False
+        index = self.model_combo.findData(model_name)
+        if index < 0:
+            return False
+        if self.model_combo.currentIndex() == index:
+            self._load_latest_run()
+        else:
+            self.model_combo.setCurrentIndex(index)
+        return True
+
+    @staticmethod
+    def _model_class_names(config):
+        classes = config.get("classes")
+        if isinstance(classes, dict):
+            if classes and all(isinstance(key, int) for key in classes):
+                return [str(value) for value in classes.values()]
+            return [str(key) for key in classes]
+        if isinstance(classes, (list, tuple)):
+            return [str(item) for item in classes]
+        return []
+
+    def _confirm_auto_labeling_compatibility(self, config):
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            return True
+        try:
+            dataset_names = {
+                str(row.get("name"))
+                for row in repository.list_categories()
+                if row.get("name")
+            }
+        except Exception:  # noqa: BLE001 - compatibility is advisory
+            return True
+        model_names = set(self._model_class_names(config))
+        if not dataset_names or not model_names:
+            return True
+        if not dataset_names.isdisjoint(model_names):
+            return True
+        answer = QtWidgets.QMessageBox.question(
+            self,
+            self.tr("Use for Auto Labeling"),
+            self.tr(
+                "The selected model's classes do not match this dataset's "
+                "categories. Auto-labeling may create new categories. Continue?"
+            ),
+            QtWidgets.QMessageBox.StandardButton.Yes
+            | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        return answer == QtWidgets.QMessageBox.StandardButton.Yes
+
+    def use_for_auto_labeling(self):
+        model_key = self.model_combo.currentData()
+        config = self._model_configs.get(model_key or "")
+        if config is None:
+            self.status_label.setText(self.tr("Choose a model first."))
+            return
+        if not self._confirm_auto_labeling_compatibility(config):
+            return
+        provider = getattr(self.host, "auto_labeling_widget", None)
+        selector = getattr(provider, "select_model_by_name", None)
+        if selector is None or not selector(model_key):
+            self.status_label.setText(
+                self.tr("Could not select this model for auto labeling.")
+            )
+            return
+        self.status_label.setText(self.tr("Selected in auto labeling."))
+
     def run_evaluation(self):
         if self.store is None:
             return
@@ -504,6 +628,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.run_button.setEnabled(False)
         self.cancel_button.setEnabled(True)
         self.model_combo.setEnabled(False)
+        self.use_button.setEnabled(False)
         self.status_label.setText(self.tr("Evaluating…"))
         worker = EvaluationWorker(
             config,
@@ -604,6 +729,11 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.run_button.setEnabled(self.store is not None)
         self.cancel_button.setEnabled(False)
         self.model_combo.setEnabled(True)
+        self.use_button.setEnabled(self.store is not None)
+        if self._model_refresh_pending:
+            self._model_refresh_pending = False
+            if self.store is not None:
+                self._refresh_models()
         if self._worker is not None:
             self._worker.deleteLater()
             self._worker = None

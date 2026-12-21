@@ -76,6 +76,48 @@ class _DummyModel:
         pass
 
 
+def _open_handoff_dataset(view, root):
+    root.mkdir()
+    Image.new("RGB", (64, 64), (128, 128, 128)).save(root / "img.png")
+    database = DatasetDatabase.create(root / "xanylabeling.db", name="demo")
+    repository = DatasetRepository(database)
+    image_id = repository.add_image("img.png", width=64, height=64)
+    repository.save_annotation(
+        image_id,
+        ImageAnnotation(shapes=[_rect_shape(score=None).to_dict()], flags={}),
+        editor="tester",
+        modified_at="2026-12-21T00:00:00Z",
+    )
+    database.close()
+    view.import_image_folder(str(root))
+
+
+def _install_handoff_models(manager):
+    manager.model_configs.extend(
+        [
+            {
+                "name": "fake_eval",
+                "type": "yolo11",
+                "provider": "Others",
+                "display_name": "Fake Eval",
+                "model_path": "fake.onnx",
+                "classes": ["bolt"],
+                "config_file": "fake.yaml",
+            },
+            {
+                "name": "fake_sam",
+                "type": "segment_anything",
+                "provider": "Others",
+                "display_name": "Fake SAM",
+                "model_path": "fake_sam.onnx",
+                "classes": ["bolt"],
+                "config_file": "fake_sam.yaml",
+            },
+        ]
+    )
+    manager.model_configs_changed.emit(manager.model_configs)
+
+
 def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, monkeypatch):
     app = QtWidgets.QApplication.instance()
     view = window.labeling_widget.view
@@ -148,3 +190,74 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
     assert panel._window is not None
     assert panel._window.runs_table.rowCount() == 1
     assert repository is not None
+
+
+def test_model_library_changes_refresh_both_views_and_open_evaluation(
+    window, tmp_path
+):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    _open_handoff_dataset(view, tmp_path / "handoff_sync")
+    app.processEvents()
+    manager = view.auto_labeling_widget.model_manager
+    _install_handoff_models(manager)
+    app.processEvents()
+
+    panel = view.evaluation_panel
+    assert "fake_eval" in panel._model_configs
+    assert "fake_sam" not in panel._model_configs
+    assert "fake_eval" in view.auto_labeling_widget.model_info
+    assert "fake_sam" in view.auto_labeling_widget.model_info
+    item = view.auto_labeling_widget.model_dropdown.model_items["fake_eval"]
+    unsupported = view.auto_labeling_widget.model_dropdown.model_items["fake_sam"]
+    assert item.evaluate_button is not None
+    assert unsupported.evaluate_button is None
+
+    item.evaluate_button.click()
+    app.processEvents()
+    assert view.right_tabs.currentWidget() is panel
+    assert panel.model_combo.currentData() == "fake_eval"
+
+    manager.model_configs[:] = [
+        config
+        for config in manager.model_configs
+        if config.get("name") not in {"fake_eval", "fake_sam"}
+    ]
+    manager.model_configs_changed.emit(manager.model_configs)
+    app.processEvents()
+    assert "fake_eval" not in panel._model_configs
+    assert "fake_eval" not in view.auto_labeling_widget.model_info
+
+
+def test_use_for_auto_labeling_selects_without_running_inference(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    _open_handoff_dataset(view, tmp_path / "handoff_use")
+    app.processEvents()
+    manager = view.auto_labeling_widget.model_manager
+    _install_handoff_models(manager)
+    app.processEvents()
+
+    selected = []
+    monkeypatch.setattr(
+        view.auto_labeling_widget,
+        "on_model_selected",
+        lambda provider, name: selected.append((provider, name)),
+    )
+    panel = view.evaluation_panel
+    panel.model_combo.setCurrentIndex(panel.model_combo.findData("fake_eval"))
+    panel.use_for_auto_labeling()
+    app.processEvents()
+
+    assert selected == [("Others", "fake_eval")]
+    assert (
+        view.auto_labeling_widget.model_dropdown.models_data["Others"][
+            "fake_eval"
+        ]["selected"]
+        is True
+    )
+    assert view.auto_labeling_widget.isVisible()
+    assert panel._worker is None
+    assert panel.store.latest_completed_run("fake_eval") is None
