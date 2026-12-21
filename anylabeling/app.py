@@ -70,7 +70,7 @@ def build_startup_banner(colorize):
         f"{colorize('██▀', teal)}  {colorize('▀██', purple)}",
     )
     details = (
-        "Anylabeling",
+        __appname__,
         f"Version  {__version__}",
         f"Docs     {__url__}",
         "Github   https://github.com/CVHub520/X-AnyLabeling",

@@ -2,6 +2,7 @@ import os
 import os.path as osp
 import shutil
 import copy
+import tempfile
 import yaml
 import importlib.resources as pkg_resources
 
@@ -57,6 +58,12 @@ def get_work_directory() -> str:
 
 
 def update_dict(target_dict, new_dict, validate_item=None):
+    if not isinstance(new_dict, dict):
+        logger.warning(
+            f"Skipping non-mapping config value of type "
+            f"{type(new_dict).__name__}"
+        )
+        return
     for key, value in new_dict.items():
         if validate_item:
             validate_item(key, value)
@@ -154,12 +161,32 @@ def normalize_user_config(config):
 
 def save_config(config):
     user_config_file = osp.join(get_work_directory(), ".xanylabelingrc")
+    temporary_file = None
     try:
-        os.makedirs(osp.dirname(user_config_file), exist_ok=True)
-        with open(user_config_file, "w", encoding="utf-8") as f:
+        directory = osp.dirname(user_config_file) or "."
+        os.makedirs(directory, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=directory,
+            prefix=".xanylabelingrc.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            temporary_file = f.name
             yaml.safe_dump(config, f, allow_unicode=True)
-    except Exception:  # noqa
-        logger.warning(f"Failed to save config: {user_config_file}")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary_file, user_config_file)
+        temporary_file = None
+    except Exception as error:  # noqa: BLE001 - never fail the caller
+        logger.warning(f"Failed to save config: {user_config_file}: {error}")
+    finally:
+        if temporary_file is not None:
+            try:
+                os.remove(temporary_file)
+            except OSError:
+                pass
 
 
 def get_default_config():
@@ -229,10 +256,31 @@ def get_config(
     if not config_file_or_yaml:
         config_file_or_yaml = current_config_file
 
-    config_from_yaml = yaml.safe_load(config_file_or_yaml)
+    try:
+        config_from_yaml = yaml.safe_load(config_file_or_yaml)
+    except (TypeError, yaml.YAMLError):
+        config_from_yaml = None
     if not isinstance(config_from_yaml, dict):
-        with open(config_file_or_yaml, encoding="utf-8") as f:
-            config_from_yaml = yaml.safe_load(f)
+        try:
+            with open(config_file_or_yaml, encoding="utf-8") as f:
+                config_from_yaml = yaml.safe_load(f)
+        except (OSError, TypeError, yaml.YAMLError) as error:
+            logger.warning(
+                f"Failed to read config file {config_file_or_yaml} "
+                f"({error}); using defaults"
+            )
+            config_from_yaml = {}
+    if config_from_yaml is None:
+        logger.warning(
+            f"Config file {config_file_or_yaml} is empty; using defaults"
+        )
+        config_from_yaml = {}
+    elif not isinstance(config_from_yaml, dict):
+        logger.warning(
+            f"Config file {config_file_or_yaml} must contain a mapping; "
+            "using defaults"
+        )
+        config_from_yaml = {}
     config_from_yaml = normalize_user_config(config_from_yaml)
     update_dict(config, config_from_yaml, validate_item=validate_config_item)
     if show_msg:

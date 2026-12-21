@@ -118,7 +118,7 @@ class AboutDialog(QDialog):
         layout.setSpacing(16)
 
         # App name and version
-        title_label = QLabel(f"<b>X-AnyLabeling</b> v{__version__}")
+        title_label = QLabel(f"<b>{__appname__}</b> v{__version__}")
         title_label.setStyleSheet("font-size: 16px;")
         title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title_label)

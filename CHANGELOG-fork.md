@@ -6,6 +6,27 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.99 — 2026-12-21
+
+修复启动时用户配置文件为空、仅含注释、内容为 `null` 或根节点不是映射时，在
+`get_config()` → `update_dict()` 抛出
+`AttributeError: 'NoneType' object has no attribute 'items'` 并导致无法启动的问题；
+同时把应用显示名改为 **X-AnySuite**，原有手册、网站、仓库等超链接保持不变。
+
+### 改动
+
+1. **配置加载容错**：`get_config()` 读取空文件、不可读文件、非法 YAML 或非映射根节点时记录警告并回退默认配置，不再让异常冒泡；`update_dict()` 增加非映射输入保护。有效的用户配置仍按原规则合并，空配置不等于重置已有有效文件。
+2. **配置保存原子化**：`save_config()` 改为在同目录写临时文件、`flush`/`fsync` 后 `os.replace()`，失败时清理临时文件并保留旧 `.xanylabelingrc`，避免写入中断或并发读写留下空文件。
+3. **应用显示名**：`app_info.__appname__` 改为 `X-AnySuite`，启动横幅和“关于”对话框统一引用该常量；窗口标题、状态栏和文件对话框随之使用新显示名。`__url__`、Docs/GitHub/Website/Changelog 链接、用户手册、CLI 命令名、`.xanylabelingrc`、`xanylabeling.db`、`X-AnyLabeling` 应用数据目录、可执行文件名和更新协议标识均保持不变。
+4. **测试/版本**：新增 `tests/test_config/test_config_loading.py` 覆盖空/注释/`null`/非映射/非法 YAML 配置回退与保存失败保留旧文件；新增应用显示名断言；版本升到 `4.3.2+fork.99`，结构报告同步。
+
+### 验证
+
+- 定向（2026-12-21，完全权限）：`test_config + test_app_info + test_updates/test_controller + test_i18n` **51 passed**（含启动横幅显示名与原有链接断言）。
+- `python -m anylabeling.app version` 输出 `4.3.2+fork.99`；启动横幅显示 `X-AnySuite`，Docs/GitHub 链接保持原值。
+- 已知基线：`test_label_widget_metrics` 的窗口标题桩在 fork.99 前已失败（桩缺少 `_document_status_text`），本轮未改该测试语义。
+- 未执行：真实桌面启动、打包与安装包构建。
+
 ## 4.3.2+fork.98 — 2026-12-15
 
 按用户 2026-12-15 确认的执行方向：`Ctrl+Z` 覆盖当前图片内的对象级标注编辑，不跨图片；切换工具、切换图片、关闭窗口提交笔刷（关闭自动保存时提示保存），仅 `Esc` 放弃；图片删除采用现有回收站语义，类别删除保持“确认但不可撤销”。同时修复笔刷 `Ctrl+Z` 被顶部大小数字框抢焦点的问题。
