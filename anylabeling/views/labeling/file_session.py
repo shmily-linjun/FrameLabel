@@ -1670,7 +1670,9 @@ class FileSession:
             )
         )
         if target_dir_path:
-            self._import_images_into_dataset([target_dir_path])
+            self._import_images_into_dataset(
+                [target_dir_path], offer_batch_tags=True
+            )
 
     def new_empty_dataset_dialog(self):
         """Create an empty dataset in an empty folder and open it."""
@@ -1754,7 +1756,9 @@ class FileSession:
         )
         return False
 
-    def _import_images_into_dataset(self, source_paths):
+    def _import_images_into_dataset(
+        self, source_paths, offer_batch_tags=False
+    ):
         from ...services.dataset.image_import import (
             ImageImportCancelled,
             ImageImportError,
@@ -1897,6 +1901,27 @@ class FileSession:
         )
         if report.cancelled:
             self.host.status(self.host.tr("Import cancelled."))
+        elif offer_batch_tags and report.imported_images:
+            self._offer_batch_tags_after_import(report)
+
+    def _offer_batch_tags_after_import(self, report):
+        """Open the batch tag dialog for the images just imported."""
+
+        controller = getattr(self.host, "files", None)
+        setter = getattr(controller, "set_tags_paths", None)
+        dataset_root = getattr(self.host, "dataset_root", None)
+        if setter is None or not dataset_root:
+            return
+        paths = [
+            str(Path(dataset_root) / rel_path)
+            for rel_path in report.imported_rel_paths
+        ]
+        if not paths:
+            return
+        heading = self.host.tr(
+            "Apply tags to the newly imported images (%d):"
+        ) % len(paths)
+        setter(paths, heading=heading)
 
     def _image_import_error_text(self, error):
         if getattr(error, "code", "") == "source_overlap":

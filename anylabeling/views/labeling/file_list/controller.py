@@ -899,7 +899,6 @@ class FileListController:
         needs a logged-in operator; the dialog lets the user add tags to the
         existing list or replace it.  Unchanged images are skipped.
         """
-        host = self.host
         targets = [
             row
             for row in dict.fromkeys(rows)
@@ -909,6 +908,27 @@ class FileListController:
         paths = [path for path in paths if path]
         if not paths:
             return
+        self._set_tags_for_paths(paths)
+
+    def set_tags_paths(self, paths, heading=""):
+        """Apply one image-tag list to arbitrary image paths.
+
+        Used after a folder import so the batch covers exactly the newly
+        imported rows, even when the current search hides some of them.
+        """
+
+        unique = []
+        for path in paths or ():
+            if not path:
+                continue
+            value = str(path)
+            if value not in unique:
+                unique.append(value)
+        if unique:
+            self._set_tags_for_paths(unique, heading=heading)
+
+    def _set_tags_for_paths(self, paths, heading=""):
+        host = self.host
         ensure_operator = getattr(host, "_ensure_operator", None)
         if ensure_operator is not None and not ensure_operator():
             return
@@ -921,7 +941,12 @@ class FileListController:
                 getattr(host, "_tag_library_entries", None) or []
             )
         ]
-        dialog = BatchTagsDialog(len(paths), library_tags, host)
+        if heading:
+            dialog = BatchTagsDialog(
+                len(paths), library_tags, host, heading=heading
+            )
+        else:
+            dialog = BatchTagsDialog(len(paths), library_tags, host)
         if (
             dialog.exec()
             != QtWidgets.QDialog.DialogCode.Accepted

@@ -1632,6 +1632,90 @@ def test_open_folder_without_images_creates_empty_dataset(window, tmp_path):
     assert (no_images / "note.txt").read_text(encoding="utf-8") == "keep"
 
 
+def test_folder_import_offers_batch_tags_for_only_new_images(
+    window, tmp_path, monkeypatch
+):
+    from anylabeling.views.labeling import file_session as file_session_module
+    from anylabeling.views.labeling.file_session import FileSession
+    import anylabeling.views.labeling.file_list.controller as controller_module
+
+    widget = window.labeling_widget.view
+    target = tmp_path / "target"
+    _write_image(target / "base.png")
+    widget.import_image_folder(str(target))
+    base = widget.filename
+    repository = widget.dataset_repository
+
+    incoming = tmp_path / "incoming-folder"
+    _write_image(incoming / "new_a.png", size=10)
+    _write_image(incoming / "new_b.png", size=11)
+
+    calls = []
+
+    class FakeDialog:
+        def __init__(self, count, library=None, parent=None, heading=None):
+            calls.append((count, heading))
+
+        def exec(self):
+            return QtWidgets.QDialog.DialogCode.Accepted
+
+        def mode(self):
+            return "add"
+
+        def tags(self):
+            return ["batch-tag"]
+
+        def old_tags(self):
+            return []
+
+    monkeypatch.setattr(controller_module, "BatchTagsDialog", FakeDialog)
+    monkeypatch.setattr(widget, "_ensure_operator", lambda: True)
+    monkeypatch.setattr(
+        widget,
+        "operator_service",
+        SimpleNamespace(
+            session=SimpleNamespace(
+                operator_name="tester", is_logged_in=True
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        file_session_module,
+        "choose_directory",
+        lambda *args, **kwargs: str(incoming),
+    )
+    monkeypatch.setattr(
+        FileSession,
+        "_confirm_image_import",
+        lambda self, plan: True,
+    )
+
+    FileSession(widget).import_folder_to_dataset_dialog()
+    app = QtWidgets.QApplication.instance()
+    if app is not None:
+        app.processEvents()
+
+    assert calls == [
+        (2, "Apply tags to the newly imported images (2):")
+    ]
+    assert widget.filename == base
+    assert widget.file_list_widget.count() == 3
+    assert repository.load_annotation(
+        repository.find_image("base.png")["id"]
+    ).tags == []
+    for row in range(widget.file_list_widget.rowCount()):
+        path = Path(widget._file_path_at(row))
+        if path.name == "base.png":
+            continue
+        image = repository.find_image(
+            str(path.relative_to(target)).replace("\\", "/")
+        )
+        assert image is not None
+        assert repository.load_annotation(image["id"]).tags == [
+            "batch-tag"
+        ]
+
+
 def test_new_empty_dataset_dialog_creates_and_opens(window, tmp_path, monkeypatch):
     from anylabeling.views.labeling import file_session as file_session_module
     from anylabeling.views.labeling.file_session import FileSession

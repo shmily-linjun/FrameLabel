@@ -1,8 +1,10 @@
 """Dialog for batch image-tag operations (fork.32/fork.37).
 
-The file-list context menu opens it; ``FileListController.set_tags_rows()``
-owns the actual write.  Keeping the dialog separate makes the batch rules
-testable without a window.
+The file-list context menu and the folder-import follow-up open it;
+``FileListController.set_tags_rows()`` / ``set_tags_paths()`` own the actual
+write.  Keeping the dialog separate makes the batch rules testable without a
+window.  ``heading`` lets the caller say "newly imported images" instead of
+"selected images" (fork.103).
 
 Three operations are supported:
 
@@ -35,6 +37,7 @@ class BatchTagsDialog(QtWidgets.QDialog):
         image_count,
         library_tags=(),
         parent=None,
+        heading=None,
     ):
         super().__init__(parent)
         self._image_count = image_count
@@ -51,7 +54,9 @@ class BatchTagsDialog(QtWidgets.QDialog):
 
         layout.addWidget(
             QtWidgets.QLabel(
-                self.tr("Apply tags to the selected images (%d):")
+                heading
+                if heading
+                else self.tr("Apply tags to the selected images (%d):")
                 % image_count
             )
         )

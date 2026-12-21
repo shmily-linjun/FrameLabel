@@ -748,83 +748,83 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>BatchTagsDialog</name>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="42" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="43" />
         <source>Batch Set Image Tags</source>
         <translation>이미지 태그 일괄 설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="54" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="57" />
         <source>Apply tags to the selected images (%d):</source>
         <translation>선택한 이미지(%d개)에 태그 적용:</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="62" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="65" />
         <source>Add to existing tags</source>
         <translation>기존 태그에 추가</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="65" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="68" />
         <source>Replace a specific tag</source>
         <translation>특정 태그 바꾸기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="68" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="71" />
         <source>Delete all image tags</source>
         <translation>모든 이미지 태그 삭제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="98" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="101" />
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="101" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="104" />
         <source>OK</source>
         <translation>확인</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="118" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="121" />
         <source>Tags to add (comma separated)</source>
         <translation>추가할 태그(쉼표로 구분)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="146" />
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="121" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="149" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="124" />
         <source>tag1, tag2</source>
         <translation>예: 결함, 흐림</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="131" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="134" />
         <source>Tag to replace</source>
         <translation>바꿀 태그</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="139" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="142" />
         <source>Select or type the tag to replace</source>
         <translation>바꿀 태그를 선택하거나 입력</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="143" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="146" />
         <source>Replace with (comma separated)</source>
         <translation>바꿀 내용(쉼표로 구분)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="157" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="160" />
         <source>This removes every image tag from %d images.</source>
         <translation>%d개 이미지에서 모든 이미지 태그를 제거합니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="224" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="227" />
         <source>Enter at least one tag.</source>
         <translation>태그를 하나 이상 입력하세요.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="230" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="233" />
         <source>Select the tag to replace.</source>
         <translation>바꿀 태그를 선택하세요.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="235" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="238" />
         <source>Enter the replacement tag.</source>
         <translation>바꿀 태그를 입력하세요.</translation>
     </message>
@@ -4504,7 +4504,7 @@ Merge with existing files? Files with the same names will be overwritten.</sourc
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1030" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1055" />
         <location filename="..\..\views\labeling\file_list\controller.py" line="761" />
         <source>Move to Recycle Bin</source>
         <translation type="unfinished" />
@@ -4526,113 +4526,113 @@ Merge with existing files? Files with the same names will be overwritten.</sourc
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="877" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="876" />
         <source>Failed to update split for %s</source>
         <translation>Failed to update split for %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="883" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="882" />
         <source>Split of %s set to %s</source>
         <translation>Split of %s set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="891" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="890" />
         <source>Split of %d files set to %s</source>
         <translation>%d개 파일의 분할을 %s(으)로 설정했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="936" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="961" />
         <source>Batch Set Image Tags</source>
         <translation>이미지 태그 일괄 설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="962" />
         <source>Delete all image tags from %d files?</source>
         <translation>%d개 이미지에서 모든 이미지 태그를 삭제할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="968" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="993" />
         <source>Failed to update tags for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트하지 못했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="973" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
         <source>Tags updated for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="978" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1003" />
         <source>Tags unchanged for %d files</source>
         <translation>%d개 이미지의 태그가 변경되지 않았습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1017" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1042" />
         <source>Move "%s" to the Recycle Bin?
 The image and its annotation are moved to the dataset recycle bin and can be restored.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1023" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
         <source>Move %d files to the Recycle Bin?
 The images and their annotations are moved to the dataset recycle bin and can be restored.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1044" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1069" />
         <source>Recycle Bin</source>
         <translation>휴지통</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1073" />
         <source>No images were moved to the recycle bin.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1090" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1071" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1096" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>파일 목록에서 %d개 파일을 제거하시겠습니까?
 이미지 파일과 주석 파일은 삭제되지 않습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1078" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1103" />
         <source>Remove File</source>
         <translation>Remove File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1145" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1170" />
         <source>Move to Folder</source>
         <translation>폴더로 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1173" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1198" />
         <source>Move out of Dataset</source>
         <translation>데이터세트에서 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1174" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1199" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d개 파일이 데이터세트에서 제거되고 현재 목록에서 삭제됩니다. 계속할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1210" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1235" />
         <source>Failed to move: %s</source>
         <translation>이동 실패: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1213" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1238" />
         <source>Moved %d files</source>
         <translation>%d개 파일을 이동했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1215" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1240" />
         <source>(%d moved out of the dataset)</source>
         <translation>(%d개가 데이터세트에서 이동됨)</translation>
     </message>
@@ -4726,7 +4726,7 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>기존 바꾸기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1912" />
+        <location filename="..\..\views\labeling\file_session.py" line="1937" />
         <location filename="..\..\views\labeling\file_session.py" line="355" />
         <source>Cancel</source>
         <translation>취소</translation>
@@ -4877,7 +4877,7 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>Remove from List</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2012" />
+        <location filename="..\..\views\labeling\file_session.py" line="2037" />
         <location filename="..\..\views\labeling\file_session.py" line="957" />
         <source>Skip</source>
         <translation>건너뛰기</translation>
@@ -5005,109 +5005,114 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1711" />
-        <location filename="..\..\views\labeling\file_session.py" line="1690" />
+        <location filename="..\..\views\labeling\file_session.py" line="1713" />
+        <location filename="..\..\views\labeling\file_session.py" line="1692" />
         <source>New Empty Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2327" />
-        <location filename="..\..\views\labeling\file_session.py" line="1724" />
+        <location filename="..\..\views\labeling\file_session.py" line="2352" />
+        <location filename="..\..\views\labeling\file_session.py" line="1726" />
         <source>Empty dataset created: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1730" />
+        <location filename="..\..\views\labeling\file_session.py" line="1732" />
         <source>This folder is already a dataset. Use "Open New Folder (Switch Dataset)" or the dataset center.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1735" />
+        <location filename="..\..\views\labeling\file_session.py" line="1737" />
         <source>Choose an empty folder for the new dataset.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1739" />
+        <location filename="..\..\views\labeling\file_session.py" line="1741" />
         <source>The selected folder cannot be read: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1741" />
+        <location filename="..\..\views\labeling\file_session.py" line="1743" />
         <source>The selected path is not a folder.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1743" />
+        <location filename="..\..\views\labeling\file_session.py" line="1745" />
         <source>The selected folder does not exist.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1744" />
+        <location filename="..\..\views\labeling\file_session.py" line="1746" />
         <source>Could not create the dataset: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1770" />
-        <location filename="..\..\views\labeling\file_session.py" line="1753" />
+        <location filename="..\..\views\labeling\file_session.py" line="1774" />
+        <location filename="..\..\views\labeling\file_session.py" line="1755" />
         <source>Open a dataset before importing images.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1779" />
+        <location filename="..\..\views\labeling\file_session.py" line="1783" />
         <source>Scanning source images…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1869" />
-        <location filename="..\..\views\labeling\file_session.py" line="1851" />
-        <location filename="..\..\views\labeling\file_session.py" line="1809" />
-        <location filename="..\..\views\labeling\file_session.py" line="1801" />
-        <location filename="..\..\views\labeling\file_session.py" line="1780" />
+        <location filename="..\..\views\labeling\file_session.py" line="1873" />
+        <location filename="..\..\views\labeling\file_session.py" line="1855" />
+        <location filename="..\..\views\labeling\file_session.py" line="1813" />
+        <location filename="..\..\views\labeling\file_session.py" line="1805" />
+        <location filename="..\..\views\labeling\file_session.py" line="1784" />
         <source>Import Images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2047" />
-        <location filename="..\..\views\labeling\file_session.py" line="2034" />
-        <location filename="..\..\views\labeling\file_session.py" line="1899" />
-        <location filename="..\..\views\labeling\file_session.py" line="1843" />
-        <location filename="..\..\views\labeling\file_session.py" line="1796" />
+        <location filename="..\..\views\labeling\file_session.py" line="2072" />
+        <location filename="..\..\views\labeling\file_session.py" line="2059" />
+        <location filename="..\..\views\labeling\file_session.py" line="1903" />
+        <location filename="..\..\views\labeling\file_session.py" line="1847" />
+        <location filename="..\..\views\labeling\file_session.py" line="1800" />
         <source>Import cancelled.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1825" />
+        <location filename="..\..\views\labeling\file_session.py" line="1829" />
         <source>No images to import.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1850" />
+        <location filename="..\..\views\labeling\file_session.py" line="1854" />
         <source>Importing images…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1883" />
+        <location filename="..\..\views\labeling\file_session.py" line="1887" />
         <source>Imported %(imported)d images into the current dataset (copied: %(copied)d, registered in place: %(registered)d, duplicates skipped: %(duplicates)d, existing skipped: %(existing)d, failed: %(failed)d).</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1903" />
+        <location filename="..\..\views\labeling\file_session.py" line="1921" />
+        <source>Apply tags to the newly imported images (%d):</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1928" />
         <source>The source folder is the current dataset or contains the current dataset. Choose another folder or a subfolder.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1907" />
+        <location filename="..\..\views\labeling\file_session.py" line="1932" />
         <source>Import failed: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1995" />
-        <location filename="..\..\views\labeling\file_session.py" line="1933" />
+        <location filename="..\..\views\labeling\file_session.py" line="2020" />
+        <location filename="..\..\views\labeling\file_session.py" line="1958" />
         <source>Import Images into Current Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1942" />
+        <location filename="..\..\views\labeling\file_session.py" line="1967" />
         <source>Destination dataset root:
 %(root)s
 
@@ -5117,17 +5122,17 @@ Total size: %(mb).1f MB</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1956" />
+        <location filename="..\..\views\labeling\file_session.py" line="1981" />
         <source>Only image files are imported. Source annotation files are not imported, and existing files are never overwritten.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1961" />
+        <location filename="..\..\views\labeling\file_session.py" line="1986" />
         <source>The source folder is another dataset. Only its active images are imported; annotations, categories, splits and tags are not imported. Use Dataset Center → Merge for a full dataset migration.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2000" />
+        <location filename="..\..\views\labeling\file_session.py" line="2025" />
         <source>Destination already exists:
 %(dest)s
 
@@ -5138,81 +5143,81 @@ Keeping both renames the new file to:
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2016" />
+        <location filename="..\..\views\labeling\file_session.py" line="2041" />
         <source>Keep Both (Rename)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2020" />
+        <location filename="..\..\views\labeling\file_session.py" line="2045" />
         <source>Skip All Remaining</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2024" />
+        <location filename="..\..\views\labeling\file_session.py" line="2049" />
         <source>Keep Both for All Remaining</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2093" />
+        <location filename="..\..\views\labeling\file_session.py" line="2118" />
         <source>%s - Open Directory</source>
         <translation>%s - 디렉토리 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2211" />
-        <location filename="..\..\views\labeling\file_session.py" line="2169" />
-        <location filename="..\..\views\labeling\file_session.py" line="2148" />
-        <location filename="..\..\views\labeling\file_session.py" line="2135" />
-        <location filename="..\..\views\labeling\file_session.py" line="2126" />
+        <location filename="..\..\views\labeling\file_session.py" line="2236" />
+        <location filename="..\..\views\labeling\file_session.py" line="2194" />
+        <location filename="..\..\views\labeling\file_session.py" line="2173" />
+        <location filename="..\..\views\labeling\file_session.py" line="2160" />
+        <location filename="..\..\views\labeling\file_session.py" line="2151" />
         <source>Open YOLO Dataset…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2128" />
+        <location filename="..\..\views\labeling\file_session.py" line="2153" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2146" />
+        <location filename="..\..\views\labeling\file_session.py" line="2171" />
         <source>Importing the YOLO dataset…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2170" />
+        <location filename="..\..\views\labeling\file_session.py" line="2195" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2179" />
+        <location filename="..\..\views\labeling\file_session.py" line="2204" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2192" />
+        <location filename="..\..\views\labeling\file_session.py" line="2217" />
         <source>%d files could not be imported; see the log.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2205" />
+        <location filename="..\..\views\labeling\file_session.py" line="2230" />
         <source>Detect</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2206" />
+        <location filename="..\..\views\labeling\file_session.py" line="2231" />
         <source>Segment</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2207" />
+        <location filename="..\..\views\labeling\file_session.py" line="2232" />
         <source>OBB</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2212" />
+        <location filename="..\..\views\labeling\file_session.py" line="2237" />
         <source>Task type:</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2257" />
+        <location filename="..\..\views\labeling\file_session.py" line="2282" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>데이터셋 모드에서는 파일 추가를 아직 사용할 수 없습니다. 데이터셋 가져오기/동기화 항목을 사용하세요.</translation>
     </message>
@@ -7880,113 +7885,113 @@ Results have been saved to:
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="877" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="876" />
         <source>Failed to update split for %s</source>
         <translation>Failed to update split for %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="883" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="882" />
         <source>Split of %s set to %s</source>
         <translation>Split of %s set to %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="891" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="890" />
         <source>Split of %d files set to %s</source>
         <translation>%d개 파일의 분할을 %s(으)로 설정했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="936" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="961" />
         <source>Batch Set Image Tags</source>
         <translation>이미지 태그 일괄 설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="962" />
         <source>Delete all image tags from %d files?</source>
         <translation>%d개 이미지에서 모든 이미지 태그를 삭제할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="968" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="993" />
         <source>Failed to update tags for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트하지 못했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="973" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
         <source>Tags updated for %d files</source>
         <translation>%d개 이미지의 태그를 업데이트했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="978" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1003" />
         <source>Tags unchanged for %d files</source>
         <translation>%d개 이미지의 태그가 변경되지 않았습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1017" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1042" />
         <source>Move "%s" to the Recycle Bin?
 The image and its annotation are moved to the dataset recycle bin and can be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1023" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
         <source>Move %d files to the Recycle Bin?
 The images and their annotations are moved to the dataset recycle bin and can be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1044" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1069" />
         <source>Recycle Bin</source>
         <translation>휴지통</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1073" />
         <source>No images were moved to the recycle bin.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1090" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1071" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1096" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>파일 목록에서 %d개 파일을 제거하시겠습니까?
 이미지 파일과 주석 파일은 삭제되지 않습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1078" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1103" />
         <source>Remove File</source>
         <translation>Remove File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1145" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1170" />
         <source>Move to Folder</source>
         <translation>폴더로 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1173" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1198" />
         <source>Move out of Dataset</source>
         <translation>데이터세트에서 이동</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1174" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1199" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d개 파일이 데이터세트에서 제거되고 현재 목록에서 삭제됩니다. 계속할까요?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1210" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1235" />
         <source>Failed to move: %s</source>
         <translation>이동 실패: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1213" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1238" />
         <source>Moved %d files</source>
         <translation>%d개 파일을 이동했습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1215" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1240" />
         <source>(%d moved out of the dataset)</source>
         <translation>(%d개가 데이터세트에서 이동됨)</translation>
     </message>
@@ -8311,87 +8316,92 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1724" />
+        <location filename="..\..\views\labeling\file_session.py" line="1726" />
         <source>Empty dataset created: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1730" />
+        <location filename="..\..\views\labeling\file_session.py" line="1732" />
         <source>This folder is already a dataset. Use "Open New Folder (Switch Dataset)" or the dataset center.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1735" />
+        <location filename="..\..\views\labeling\file_session.py" line="1737" />
         <source>Choose an empty folder for the new dataset.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1739" />
+        <location filename="..\..\views\labeling\file_session.py" line="1741" />
         <source>The selected folder cannot be read: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1741" />
+        <location filename="..\..\views\labeling\file_session.py" line="1743" />
         <source>The selected path is not a folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1743" />
+        <location filename="..\..\views\labeling\file_session.py" line="1745" />
         <source>The selected folder does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1744" />
+        <location filename="..\..\views\labeling\file_session.py" line="1746" />
         <source>Could not create the dataset: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1753" />
+        <location filename="..\..\views\labeling\file_session.py" line="1755" />
         <source>Open a dataset before importing images.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1779" />
+        <location filename="..\..\views\labeling\file_session.py" line="1783" />
         <source>Scanning source images…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1780" />
+        <location filename="..\..\views\labeling\file_session.py" line="1784" />
         <source>Import Images</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1796" />
+        <location filename="..\..\views\labeling\file_session.py" line="1800" />
         <source>Import cancelled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1825" />
+        <location filename="..\..\views\labeling\file_session.py" line="1829" />
         <source>No images to import.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1850" />
+        <location filename="..\..\views\labeling\file_session.py" line="1854" />
         <source>Importing images…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1883" />
+        <location filename="..\..\views\labeling\file_session.py" line="1887" />
         <source>Imported %(imported)d images into the current dataset (copied: %(copied)d, registered in place: %(registered)d, duplicates skipped: %(duplicates)d, existing skipped: %(existing)d, failed: %(failed)d).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1903" />
+        <location filename="..\..\views\labeling\file_session.py" line="1921" />
+        <source>Apply tags to the newly imported images (%d):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1928" />
         <source>The source folder is the current dataset or contains the current dataset. Choose another folder or a subfolder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1907" />
+        <location filename="..\..\views\labeling\file_session.py" line="1932" />
         <source>Import failed: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1942" />
+        <location filename="..\..\views\labeling\file_session.py" line="1967" />
         <source>Destination dataset root:
 %(root)s
 
@@ -8401,17 +8411,17 @@ Total size: %(mb).1f MB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1956" />
+        <location filename="..\..\views\labeling\file_session.py" line="1981" />
         <source>Only image files are imported. Source annotation files are not imported, and existing files are never overwritten.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1961" />
+        <location filename="..\..\views\labeling\file_session.py" line="1986" />
         <source>The source folder is another dataset. Only its active images are imported; annotations, categories, splits and tags are not imported. Use Dataset Center → Merge for a full dataset migration.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2000" />
+        <location filename="..\..\views\labeling\file_session.py" line="2025" />
         <source>Destination already exists:
 %(dest)s
 
@@ -8422,72 +8432,72 @@ Keeping both renames the new file to:
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2016" />
+        <location filename="..\..\views\labeling\file_session.py" line="2041" />
         <source>Keep Both (Rename)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2020" />
+        <location filename="..\..\views\labeling\file_session.py" line="2045" />
         <source>Skip All Remaining</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2024" />
+        <location filename="..\..\views\labeling\file_session.py" line="2049" />
         <source>Keep Both for All Remaining</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2093" />
+        <location filename="..\..\views\labeling\file_session.py" line="2118" />
         <source>%s - Open Directory</source>
         <translation>%s - 디렉토리 열기</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2128" />
+        <location filename="..\..\views\labeling\file_session.py" line="2153" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2146" />
+        <location filename="..\..\views\labeling\file_session.py" line="2171" />
         <source>Importing the YOLO dataset…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2170" />
+        <location filename="..\..\views\labeling\file_session.py" line="2195" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2179" />
+        <location filename="..\..\views\labeling\file_session.py" line="2204" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2192" />
+        <location filename="..\..\views\labeling\file_session.py" line="2217" />
         <source>%d files could not be imported; see the log.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2205" />
+        <location filename="..\..\views\labeling\file_session.py" line="2230" />
         <source>Detect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2206" />
+        <location filename="..\..\views\labeling\file_session.py" line="2231" />
         <source>Segment</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2207" />
+        <location filename="..\..\views\labeling\file_session.py" line="2232" />
         <source>OBB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2212" />
+        <location filename="..\..\views\labeling\file_session.py" line="2237" />
         <source>Task type:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2257" />
+        <location filename="..\..\views\labeling\file_session.py" line="2282" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>데이터셋 모드에서는 파일 추가를 아직 사용할 수 없습니다. 데이터셋 가져오기/동기화 항목을 사용하세요.</translation>
     </message>

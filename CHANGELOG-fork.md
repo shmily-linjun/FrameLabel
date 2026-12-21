@@ -6,6 +6,38 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.103 — 2026-12-21
+
+按用户要求：在文件列表执行“导入文件夹到当前数据集”成功后，自动为**本批新导入
+图片**打开批量标签对话框，便于立即给新图片打标签。
+
+### 改动
+
+- `FileSession._import_images_into_dataset()` 新增 `offer_batch_tags` 参数；
+  “导入文件夹到当前数据集”传 `True`，“导入图片到当前数据集”保持原行为。
+  导入成功且未取消、至少新增 1 张图片时，调用
+  `_offer_batch_tags_after_import(report)`，用 `report.imported_rel_paths`
+  精确定位本批新增图片（不含跳过/重复/既有图片）。
+- 批量标签目标改为按**图片路径**传入（`FileListController.set_tags_paths()`），
+  不再依赖当前搜索过滤后可见的行，因此即使新图片被搜索条件隐藏也会进入本批
+  批量标签；`set_tags_rows()` 行为不变。
+- `BatchTagsDialog` 新增可选 `heading`；文件夹导入场景显示“为刚导入的图片设置
+  标签（N 张）：”，普通右键“设置标签…”仍显示“Apply tags to the selected
+  images (N):”。仍沿用既有登录要求；取消标签对话框不会回滚已导入图片；导入
+  被取消或没有新增图片时不弹标签框。
+- 文档/翻译/版本同步；版本升到 `4.3.2+fork.103`。
+
+### 验证
+
+- 新增 `test_folder_import_offers_batch_tags_for_only_new_images`：模拟文件夹导入
+  2 张新图，确认批量标签只作用于新图、数量与标题正确、当前图片不切换、既有图
+  不被打标签；连同既有图片导入/批量标签用例 **5 passed**。
+- 其余回归：`test_dataset_db + test_i18n + dataset_chip + dataset_center +
+  mainwindow_state + test_logger.py` **142 passed**（上一批 fork.102 基线）；
+  完整 `test_file_table.py` **48 passed / 4 failed**（4 条既有 JSON/import-time
+  测试债，与前两批基线一致）。
+- 未执行：真实桌面文件夹导入点击、打包；`resources.py` 未重新嵌入。
+
 ## 4.3.2+fork.102 — 2026-12-21
 
 修复打开数据集中心时因不可达 UNC 远程数据集导致的主线程卡死（AppHangB1，

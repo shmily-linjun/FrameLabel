@@ -747,83 +747,83 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>BatchTagsDialog</name>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="42" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="43" />
         <source>Batch Set Image Tags</source>
         <translation>批量设置图片标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="54" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="57" />
         <source>Apply tags to the selected images (%d):</source>
         <translation>将标签应用到选中的图片（%d 张）：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="62" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="65" />
         <source>Add to existing tags</source>
         <translation>添加到现有标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="65" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="68" />
         <source>Replace a specific tag</source>
         <translation>替换指定标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="68" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="71" />
         <source>Delete all image tags</source>
         <translation>删除所有图片标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="98" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="101" />
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="101" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="104" />
         <source>OK</source>
         <translation>确认</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="118" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="121" />
         <source>Tags to add (comma separated)</source>
         <translation>要添加的标签（以逗号分隔）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="146" />
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="121" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="149" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="124" />
         <source>tag1, tag2</source>
         <translation>例如：缺陷, 模糊</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="131" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="134" />
         <source>Tag to replace</source>
         <translation>要替换的标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="139" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="142" />
         <source>Select or type the tag to replace</source>
         <translation>选择或输入要替换的标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="143" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="146" />
         <source>Replace with (comma separated)</source>
         <translation>替换为（以逗号分隔）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="157" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="160" />
         <source>This removes every image tag from %d images.</source>
         <translation>将从 %d 张图片中移除全部图片标签。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="224" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="227" />
         <source>Enter at least one tag.</source>
         <translation>请至少输入一个标签。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="230" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="233" />
         <source>Select the tag to replace.</source>
         <translation>请选择要替换的标签。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="235" />
+        <location filename="..\..\views\labeling\file_list\tags_dialog.py" line="238" />
         <source>Enter the replacement tag.</source>
         <translation>请输入替换后的标签。</translation>
     </message>
@@ -4512,7 +4512,7 @@ Merge with existing files? Files with the same names will be overwritten.</sourc
         <translation>将 %d 个文件移到回收站</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1030" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1055" />
         <location filename="..\..\views\labeling\file_list\controller.py" line="761" />
         <source>Move to Recycle Bin</source>
         <translation>移到回收站</translation>
@@ -4534,115 +4534,115 @@ Merge with existing files? Files with the same names will be overwritten.</sourc
         <translation>打开回收站</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="877" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="876" />
         <source>Failed to update split for %s</source>
         <translation>无法更新 %s 的划分</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="883" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="882" />
         <source>Split of %s set to %s</source>
         <translation>%s 的划分已设为 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="891" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="890" />
         <source>Split of %d files set to %s</source>
         <translation>已将 %d 个文件的划分设为 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="936" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="961" />
         <source>Batch Set Image Tags</source>
         <translation>批量设置图片标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="962" />
         <source>Delete all image tags from %d files?</source>
         <translation>从 %d 张图片中删除全部图片标签？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="968" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="993" />
         <source>Failed to update tags for %d files</source>
         <translation>%d 张图片的标签更新失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="973" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
         <source>Tags updated for %d files</source>
         <translation>已更新 %d 张图片的标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="978" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1003" />
         <source>Tags unchanged for %d files</source>
         <translation>%d 张图片的标签未变化</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1017" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1042" />
         <source>Move "%s" to the Recycle Bin?
 The image and its annotation are moved to the dataset recycle bin and can be restored.</source>
         <translation>将“%s”移到回收站？
 图片及其标注会移动到数据集回收站，可随时恢复。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1023" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
         <source>Move %d files to the Recycle Bin?
 The images and their annotations are moved to the dataset recycle bin and can be restored.</source>
         <translation>将 %d 个文件移到回收站？
 图片及其标注会移动到数据集回收站，可随时恢复。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1044" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1069" />
         <source>Recycle Bin</source>
         <translation>回收站</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1073" />
         <source>No images were moved to the recycle bin.</source>
         <translation>没有图片被移到回收站。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1090" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>从文件列表中移除“%s”？
 图片文件及其标注文件不会被删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1071" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1096" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>从文件列表移除 %d 个文件？
 图片文件及其标注文件不会被删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1078" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1103" />
         <source>Remove File</source>
         <translation>移除文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1145" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1170" />
         <source>Move to Folder</source>
         <translation>移动到文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1173" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1198" />
         <source>Move out of Dataset</source>
         <translation>移出数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1174" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1199" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d 个文件将移出数据集并从当前列表移除，是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1210" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1235" />
         <source>Failed to move: %s</source>
         <translation>移动失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1213" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1238" />
         <source>Moved %d files</source>
         <translation>已移动 %d 个文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1215" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1240" />
         <source>(%d moved out of the dataset)</source>
         <translation>（其中 %d 个已移出数据集）</translation>
     </message>
@@ -4736,7 +4736,7 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>替换已存在</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1912" />
+        <location filename="..\..\views\labeling\file_session.py" line="1937" />
         <location filename="..\..\views\labeling\file_session.py" line="355" />
         <source>Cancel</source>
         <translation>取消</translation>
@@ -4887,7 +4887,7 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>从列表移除</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2012" />
+        <location filename="..\..\views\labeling\file_session.py" line="2037" />
         <location filename="..\..\views\labeling\file_session.py" line="957" />
         <source>Skip</source>
         <translation>跳过</translation>
@@ -5015,109 +5015,114 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>%s - 导入文件夹到当前数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1711" />
-        <location filename="..\..\views\labeling\file_session.py" line="1690" />
+        <location filename="..\..\views\labeling\file_session.py" line="1713" />
+        <location filename="..\..\views\labeling\file_session.py" line="1692" />
         <source>New Empty Dataset</source>
         <translation>新建空数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2327" />
-        <location filename="..\..\views\labeling\file_session.py" line="1724" />
+        <location filename="..\..\views\labeling\file_session.py" line="2352" />
+        <location filename="..\..\views\labeling\file_session.py" line="1726" />
         <source>Empty dataset created: %s</source>
         <translation>已创建空数据集：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1730" />
+        <location filename="..\..\views\labeling\file_session.py" line="1732" />
         <source>This folder is already a dataset. Use "Open New Folder (Switch Dataset)" or the dataset center.</source>
         <translation>该文件夹已是数据集。请使用“打开新文件夹（切换数据集）”或数据集中心。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1735" />
+        <location filename="..\..\views\labeling\file_session.py" line="1737" />
         <source>Choose an empty folder for the new dataset.</source>
         <translation>请为新数据集选择一个空文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1739" />
+        <location filename="..\..\views\labeling\file_session.py" line="1741" />
         <source>The selected folder cannot be read: %s</source>
         <translation>无法读取所选文件夹：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1741" />
+        <location filename="..\..\views\labeling\file_session.py" line="1743" />
         <source>The selected path is not a folder.</source>
         <translation>所选路径不是文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1743" />
+        <location filename="..\..\views\labeling\file_session.py" line="1745" />
         <source>The selected folder does not exist.</source>
         <translation>所选文件夹不存在。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1744" />
+        <location filename="..\..\views\labeling\file_session.py" line="1746" />
         <source>Could not create the dataset: %s</source>
         <translation>无法创建数据集：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1770" />
-        <location filename="..\..\views\labeling\file_session.py" line="1753" />
+        <location filename="..\..\views\labeling\file_session.py" line="1774" />
+        <location filename="..\..\views\labeling\file_session.py" line="1755" />
         <source>Open a dataset before importing images.</source>
         <translation>请先打开数据集，再导入图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1779" />
+        <location filename="..\..\views\labeling\file_session.py" line="1783" />
         <source>Scanning source images…</source>
         <translation>正在扫描源图片…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1869" />
-        <location filename="..\..\views\labeling\file_session.py" line="1851" />
-        <location filename="..\..\views\labeling\file_session.py" line="1809" />
-        <location filename="..\..\views\labeling\file_session.py" line="1801" />
-        <location filename="..\..\views\labeling\file_session.py" line="1780" />
+        <location filename="..\..\views\labeling\file_session.py" line="1873" />
+        <location filename="..\..\views\labeling\file_session.py" line="1855" />
+        <location filename="..\..\views\labeling\file_session.py" line="1813" />
+        <location filename="..\..\views\labeling\file_session.py" line="1805" />
+        <location filename="..\..\views\labeling\file_session.py" line="1784" />
         <source>Import Images</source>
         <translation>导入图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2047" />
-        <location filename="..\..\views\labeling\file_session.py" line="2034" />
-        <location filename="..\..\views\labeling\file_session.py" line="1899" />
-        <location filename="..\..\views\labeling\file_session.py" line="1843" />
-        <location filename="..\..\views\labeling\file_session.py" line="1796" />
+        <location filename="..\..\views\labeling\file_session.py" line="2072" />
+        <location filename="..\..\views\labeling\file_session.py" line="2059" />
+        <location filename="..\..\views\labeling\file_session.py" line="1903" />
+        <location filename="..\..\views\labeling\file_session.py" line="1847" />
+        <location filename="..\..\views\labeling\file_session.py" line="1800" />
         <source>Import cancelled.</source>
         <translation>已取消导入。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1825" />
+        <location filename="..\..\views\labeling\file_session.py" line="1829" />
         <source>No images to import.</source>
         <translation>没有可导入的图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1850" />
+        <location filename="..\..\views\labeling\file_session.py" line="1854" />
         <source>Importing images…</source>
         <translation>正在导入图片…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1883" />
+        <location filename="..\..\views\labeling\file_session.py" line="1887" />
         <source>Imported %(imported)d images into the current dataset (copied: %(copied)d, registered in place: %(registered)d, duplicates skipped: %(duplicates)d, existing skipped: %(existing)d, failed: %(failed)d).</source>
         <translation>已将 %(imported)d 张图片导入当前数据集（复制：%(copied)d，原地登记：%(registered)d，跳过重复：%(duplicates)d，跳过已存在：%(existing)d，失败：%(failed)d）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1903" />
+        <location filename="..\..\views\labeling\file_session.py" line="1921" />
+        <source>Apply tags to the newly imported images (%d):</source>
+        <translation>为刚导入的图片设置标签（%d 张）：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1928" />
         <source>The source folder is the current dataset or contains the current dataset. Choose another folder or a subfolder.</source>
         <translation>源文件夹是当前数据集或其上级目录，请选择其他文件夹或当前数据集内的子文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1907" />
+        <location filename="..\..\views\labeling\file_session.py" line="1932" />
         <source>Import failed: %s</source>
         <translation>导入失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1995" />
-        <location filename="..\..\views\labeling\file_session.py" line="1933" />
+        <location filename="..\..\views\labeling\file_session.py" line="2020" />
+        <location filename="..\..\views\labeling\file_session.py" line="1958" />
         <source>Import Images into Current Dataset</source>
         <translation>导入图片到当前数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1942" />
+        <location filename="..\..\views\labeling\file_session.py" line="1967" />
         <source>Destination dataset root:
 %(root)s
 
@@ -5132,17 +5137,17 @@ Total size: %(mb).1f MB</source>
 总大小：%(mb).1f MB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1956" />
+        <location filename="..\..\views\labeling\file_session.py" line="1981" />
         <source>Only image files are imported. Source annotation files are not imported, and existing files are never overwritten.</source>
         <translation>仅导入图片文件。源文件夹中的标注文件不会导入，已有文件不会被覆盖。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1961" />
+        <location filename="..\..\views\labeling\file_session.py" line="1986" />
         <source>The source folder is another dataset. Only its active images are imported; annotations, categories, splits and tags are not imported. Use Dataset Center → Merge for a full dataset migration.</source>
         <translation>源文件夹是另一个数据集。本次只导入其中处于活动状态的图片，不导入标注、类别、划分和标签；如需完整迁移，请使用数据集中心 → 合并。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2000" />
+        <location filename="..\..\views\labeling\file_session.py" line="2025" />
         <source>Destination already exists:
 %(dest)s
 
@@ -5159,81 +5164,81 @@ Keeping both renames the new file to:
 %(renamed)s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2016" />
+        <location filename="..\..\views\labeling\file_session.py" line="2041" />
         <source>Keep Both (Rename)</source>
         <translation>保留两者（改名）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2020" />
+        <location filename="..\..\views\labeling\file_session.py" line="2045" />
         <source>Skip All Remaining</source>
         <translation>后续全部跳过</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2024" />
+        <location filename="..\..\views\labeling\file_session.py" line="2049" />
         <source>Keep Both for All Remaining</source>
         <translation>后续全部保留并改名</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2093" />
+        <location filename="..\..\views\labeling\file_session.py" line="2118" />
         <source>%s - Open Directory</source>
         <translation>%s - 打开目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2211" />
-        <location filename="..\..\views\labeling\file_session.py" line="2169" />
-        <location filename="..\..\views\labeling\file_session.py" line="2148" />
-        <location filename="..\..\views\labeling\file_session.py" line="2135" />
-        <location filename="..\..\views\labeling\file_session.py" line="2126" />
+        <location filename="..\..\views\labeling\file_session.py" line="2236" />
+        <location filename="..\..\views\labeling\file_session.py" line="2194" />
+        <location filename="..\..\views\labeling\file_session.py" line="2173" />
+        <location filename="..\..\views\labeling\file_session.py" line="2160" />
+        <location filename="..\..\views\labeling\file_session.py" line="2151" />
         <source>Open YOLO Dataset…</source>
         <translation>打开 YOLO 数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2128" />
+        <location filename="..\..\views\labeling\file_session.py" line="2153" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML 文件 (*.yaml *.yml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2146" />
+        <location filename="..\..\views\labeling\file_session.py" line="2171" />
         <source>Importing the YOLO dataset…</source>
         <translation>正在导入 YOLO 数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2170" />
+        <location filename="..\..\views\labeling\file_session.py" line="2195" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation>导入 YOLO 数据集失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2179" />
+        <location filename="..\..\views\labeling\file_session.py" line="2204" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation>已导入 YOLO 数据集：%d 张图片，%d 个对象，%d 个类别（跳过 %d 张已在数据集中的图片）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2192" />
+        <location filename="..\..\views\labeling\file_session.py" line="2217" />
         <source>%d files could not be imported; see the log.</source>
         <translation>%d 个文件未能导入，详见日志。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2205" />
+        <location filename="..\..\views\labeling\file_session.py" line="2230" />
         <source>Detect</source>
         <translation>检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2206" />
+        <location filename="..\..\views\labeling\file_session.py" line="2231" />
         <source>Segment</source>
         <translation>分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2207" />
+        <location filename="..\..\views\labeling\file_session.py" line="2232" />
         <source>OBB</source>
         <translation>旋转框</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2212" />
+        <location filename="..\..\views\labeling\file_session.py" line="2237" />
         <source>Task type:</source>
         <translation>任务类型：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2257" />
+        <location filename="..\..\views\labeling\file_session.py" line="2282" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>数据集模式下暂不支持添加文件；请使用数据集导入/同步入口。</translation>
     </message>
@@ -7913,115 +7918,115 @@ Results have been saved to:
         <translation>打开回收站</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="877" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="876" />
         <source>Failed to update split for %s</source>
         <translation>无法更新 %s 的划分</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="883" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="882" />
         <source>Split of %s set to %s</source>
         <translation>%s 的划分已设为 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="891" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="890" />
         <source>Split of %d files set to %s</source>
         <translation>已将 %d 个文件的划分设为 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="936" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="961" />
         <source>Batch Set Image Tags</source>
         <translation>批量设置图片标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="937" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="962" />
         <source>Delete all image tags from %d files?</source>
         <translation>从 %d 张图片中删除全部图片标签？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="968" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="993" />
         <source>Failed to update tags for %d files</source>
         <translation>%d 张图片的标签更新失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="973" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="998" />
         <source>Tags updated for %d files</source>
         <translation>已更新 %d 张图片的标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="978" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1003" />
         <source>Tags unchanged for %d files</source>
         <translation>%d 张图片的标签未变化</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1017" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1042" />
         <source>Move "%s" to the Recycle Bin?
 The image and its annotation are moved to the dataset recycle bin and can be restored.</source>
         <translation>将“%s”移到回收站？
 图片及其标注会移动到数据集回收站，可随时恢复。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1023" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
         <source>Move %d files to the Recycle Bin?
 The images and their annotations are moved to the dataset recycle bin and can be restored.</source>
         <translation>将 %d 个文件移到回收站？
 图片及其标注会移动到数据集回收站，可随时恢复。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1044" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1069" />
         <source>Recycle Bin</source>
         <translation>回收站</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1048" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1073" />
         <source>No images were moved to the recycle bin.</source>
         <translation>没有图片被移到回收站。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1065" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1090" />
         <source>Remove "%s" from the file list?
 The image file and its annotation file will NOT be deleted.</source>
         <translation>从文件列表中移除“%s”？
 图片文件及其标注文件不会被删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1071" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1096" />
         <source>Remove %d files from the file list?
 The image files and their annotation files will NOT be deleted.</source>
         <translation>从文件列表移除 %d 个文件？
 图片文件及其标注文件不会被删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1078" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1103" />
         <source>Remove File</source>
         <translation>移除文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1145" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1170" />
         <source>Move to Folder</source>
         <translation>移动到文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1173" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1198" />
         <source>Move out of Dataset</source>
         <translation>移出数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1174" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1199" />
         <source>%d file(s) will leave the dataset and be removed from the current list. Continue?</source>
         <translation>%d 个文件将移出数据集并从当前列表移除，是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1210" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1235" />
         <source>Failed to move: %s</source>
         <translation>移动失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1213" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1238" />
         <source>Moved %d files</source>
         <translation>已移动 %d 个文件</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_list\controller.py" line="1215" />
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1240" />
         <source>(%d moved out of the dataset)</source>
         <translation>（其中 %d 个已移出数据集）</translation>
     </message>
@@ -8346,87 +8351,92 @@ The image files and their annotation files will NOT be deleted.</source>
         <translation>%s - 导入文件夹到当前数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1724" />
+        <location filename="..\..\views\labeling\file_session.py" line="1726" />
         <source>Empty dataset created: %s</source>
         <translation>已创建空数据集：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1730" />
+        <location filename="..\..\views\labeling\file_session.py" line="1732" />
         <source>This folder is already a dataset. Use "Open New Folder (Switch Dataset)" or the dataset center.</source>
         <translation>该文件夹已是数据集。请使用“打开新文件夹（切换数据集）”或数据集中心。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1735" />
+        <location filename="..\..\views\labeling\file_session.py" line="1737" />
         <source>Choose an empty folder for the new dataset.</source>
         <translation>请为新数据集选择一个空文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1739" />
+        <location filename="..\..\views\labeling\file_session.py" line="1741" />
         <source>The selected folder cannot be read: %s</source>
         <translation>无法读取所选文件夹：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1741" />
+        <location filename="..\..\views\labeling\file_session.py" line="1743" />
         <source>The selected path is not a folder.</source>
         <translation>所选路径不是文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1743" />
+        <location filename="..\..\views\labeling\file_session.py" line="1745" />
         <source>The selected folder does not exist.</source>
         <translation>所选文件夹不存在。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1744" />
+        <location filename="..\..\views\labeling\file_session.py" line="1746" />
         <source>Could not create the dataset: %s</source>
         <translation>无法创建数据集：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1753" />
+        <location filename="..\..\views\labeling\file_session.py" line="1755" />
         <source>Open a dataset before importing images.</source>
         <translation>请先打开数据集，再导入图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1779" />
+        <location filename="..\..\views\labeling\file_session.py" line="1783" />
         <source>Scanning source images…</source>
         <translation>正在扫描源图片…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1780" />
+        <location filename="..\..\views\labeling\file_session.py" line="1784" />
         <source>Import Images</source>
         <translation>导入图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1796" />
+        <location filename="..\..\views\labeling\file_session.py" line="1800" />
         <source>Import cancelled.</source>
         <translation>已取消导入。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1825" />
+        <location filename="..\..\views\labeling\file_session.py" line="1829" />
         <source>No images to import.</source>
         <translation>没有可导入的图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1850" />
+        <location filename="..\..\views\labeling\file_session.py" line="1854" />
         <source>Importing images…</source>
         <translation>正在导入图片…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1883" />
+        <location filename="..\..\views\labeling\file_session.py" line="1887" />
         <source>Imported %(imported)d images into the current dataset (copied: %(copied)d, registered in place: %(registered)d, duplicates skipped: %(duplicates)d, existing skipped: %(existing)d, failed: %(failed)d).</source>
         <translation>已将 %(imported)d 张图片导入当前数据集（复制：%(copied)d，原地登记：%(registered)d，跳过重复：%(duplicates)d，跳过已存在：%(existing)d，失败：%(failed)d）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1903" />
+        <location filename="..\..\views\labeling\file_session.py" line="1921" />
+        <source>Apply tags to the newly imported images (%d):</source>
+        <translation>为刚导入的图片设置标签（%d 张）：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1928" />
         <source>The source folder is the current dataset or contains the current dataset. Choose another folder or a subfolder.</source>
         <translation>源文件夹是当前数据集或其上级目录，请选择其他文件夹或当前数据集内的子文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1907" />
+        <location filename="..\..\views\labeling\file_session.py" line="1932" />
         <source>Import failed: %s</source>
         <translation>导入失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1942" />
+        <location filename="..\..\views\labeling\file_session.py" line="1967" />
         <source>Destination dataset root:
 %(root)s
 
@@ -8441,17 +8451,17 @@ Total size: %(mb).1f MB</source>
 总大小：%(mb).1f MB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1956" />
+        <location filename="..\..\views\labeling\file_session.py" line="1981" />
         <source>Only image files are imported. Source annotation files are not imported, and existing files are never overwritten.</source>
         <translation>仅导入图片文件。源文件夹中的标注文件不会导入，已有文件不会被覆盖。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="1961" />
+        <location filename="..\..\views\labeling\file_session.py" line="1986" />
         <source>The source folder is another dataset. Only its active images are imported; annotations, categories, splits and tags are not imported. Use Dataset Center → Merge for a full dataset migration.</source>
         <translation>源文件夹是另一个数据集。本次只导入其中处于活动状态的图片，不导入标注、类别、划分和标签；如需完整迁移，请使用数据集中心 → 合并。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2000" />
+        <location filename="..\..\views\labeling\file_session.py" line="2025" />
         <source>Destination already exists:
 %(dest)s
 
@@ -8468,72 +8478,72 @@ Keeping both renames the new file to:
 %(renamed)s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2016" />
+        <location filename="..\..\views\labeling\file_session.py" line="2041" />
         <source>Keep Both (Rename)</source>
         <translation>保留两者（改名）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2020" />
+        <location filename="..\..\views\labeling\file_session.py" line="2045" />
         <source>Skip All Remaining</source>
         <translation>后续全部跳过</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2024" />
+        <location filename="..\..\views\labeling\file_session.py" line="2049" />
         <source>Keep Both for All Remaining</source>
         <translation>后续全部保留并改名</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2093" />
+        <location filename="..\..\views\labeling\file_session.py" line="2118" />
         <source>%s - Open Directory</source>
         <translation>%s - 打开目录</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2128" />
+        <location filename="..\..\views\labeling\file_session.py" line="2153" />
         <source>YAML Files (*.yaml *.yml);;All Files (*)</source>
         <translation>YAML 文件 (*.yaml *.yml);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2146" />
+        <location filename="..\..\views\labeling\file_session.py" line="2171" />
         <source>Importing the YOLO dataset…</source>
         <translation>正在导入 YOLO 数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2170" />
+        <location filename="..\..\views\labeling\file_session.py" line="2195" />
         <source>Failed to import the YOLO dataset: %s</source>
         <translation>导入 YOLO 数据集失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2179" />
+        <location filename="..\..\views\labeling\file_session.py" line="2204" />
         <source>YOLO dataset imported: %d images, %d objects, %d classes (skipped %d already in the dataset).</source>
         <translation>已导入 YOLO 数据集：%d 张图片，%d 个对象，%d 个类别（跳过 %d 张已在数据集中的图片）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2192" />
+        <location filename="..\..\views\labeling\file_session.py" line="2217" />
         <source>%d files could not be imported; see the log.</source>
         <translation>%d 个文件未能导入，详见日志。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2205" />
+        <location filename="..\..\views\labeling\file_session.py" line="2230" />
         <source>Detect</source>
         <translation>检测</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2206" />
+        <location filename="..\..\views\labeling\file_session.py" line="2231" />
         <source>Segment</source>
         <translation>分割</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2207" />
+        <location filename="..\..\views\labeling\file_session.py" line="2232" />
         <source>OBB</source>
         <translation>旋转框</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2212" />
+        <location filename="..\..\views\labeling\file_session.py" line="2237" />
         <source>Task type:</source>
         <translation>任务类型：</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\file_session.py" line="2257" />
+        <location filename="..\..\views\labeling\file_session.py" line="2282" />
         <source>Adding files is not available in dataset mode yet; use the dataset import/sync entry.</source>
         <translation>数据集模式下暂不支持添加文件；请使用数据集导入/同步入口。</translation>
     </message>
