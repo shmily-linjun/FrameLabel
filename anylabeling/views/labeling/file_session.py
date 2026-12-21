@@ -130,13 +130,29 @@ class FileSession:
 
         The source JSON files are imported read-only, so opening a legacy
         project once migrates it into the database and later opens use the DB.
-        Returns ``True`` when a database is available, ``False`` on a hard
-        failure, and ``None`` when the folder has no images.
+        A folder with no images becomes an empty dataset (fork.101).  Returns
+        ``True`` when a database is available and ``False`` on a hard failure.
         """
 
         database_path = Path(directory) / "xanylabeling.db"
         if database_path.is_file():
             return True
+        if not osp.isdir(directory):
+            self.host.error_message(
+                self.host.tr("Error creating dataset"),
+                self.host.tr("<b>%s</b> is not a folder.") % directory,
+            )
+            return False
+        try:
+            with os.scandir(directory) as entries:
+                for _entry in entries:
+                    pass
+        except OSError as exc:
+            self.host.error_message(
+                self.host.tr("Error creating dataset"),
+                self.host.tr("<b>%s</b><br/>%s") % (directory, exc),
+            )
+            return False
         images = [
             path
             for path in utils.scan_all_images(directory)
@@ -144,7 +160,37 @@ class FileSession:
             and "_delete_" not in Path(path).parts
         ]
         if not images:
-            return None
+            scan_errors = []
+            for _root, _directories, _files in os.walk(
+                directory, onerror=scan_errors.append
+            ):
+                pass
+            if scan_errors:
+                self.host.error_message(
+                    self.host.tr("Error creating dataset"),
+                    self.host.tr("<b>%s</b><br/>%s")
+                    % (directory, scan_errors[0]),
+                )
+                return False
+            from ...services.dataset.creation import (
+                DatasetCreationError,
+                create_empty_dataset,
+            )
+
+            try:
+                create_empty_dataset(
+                    directory,
+                    app_version=__version__,
+                    require_empty=False,
+                )
+            except DatasetCreationError as exc:
+                self.host.error_message(
+                    self.host.tr("Error creating dataset"),
+                    self._dataset_creation_error_text(exc),
+                )
+                return False
+            self._created_empty_dataset = True
+            return True
         from ...services.dataset.duplicates import actions_from_choices
         from ...services.dataset.importer import (
             import_xlabel_folder,
@@ -1626,6 +1672,77 @@ class FileSession:
         if target_dir_path:
             self._import_images_into_dataset([target_dir_path])
 
+    def new_empty_dataset_dialog(self):
+        """Create an empty dataset in an empty folder and open it."""
+
+        if not self.host.may_continue():
+            return
+        default_dir = self.host.last_open_dir
+        if not default_dir:
+            default_dir = (
+                osp.dirname(str(self.host.filename))
+                if self.host.filename
+                else "."
+            )
+        folder = str(
+            choose_directory(
+                self.host,
+                self.host.tr("New Empty Dataset"),
+                default_dir,
+                QtWidgets.QFileDialog.Option.ShowDirsOnly
+                | QtWidgets.QFileDialog.Option.DontResolveSymlinks,
+            )
+        )
+        if not folder:
+            return
+        from ...services.dataset.creation import (
+            DatasetCreationError,
+            create_empty_dataset,
+        )
+
+        try:
+            created = create_empty_dataset(
+                folder,
+                app_version=__version__,
+                require_empty=True,
+            )
+        except DatasetCreationError as error:
+            self.host.error_message(
+                self.host.tr("New Empty Dataset"),
+                self._dataset_creation_error_text(error),
+            )
+            return
+        if self.host.compare_view_manager.is_active():
+            self.host.close_compare_view(confirm=False)
+        repository = self._open_dataset_for_folder(created)
+        if repository is False or repository is None:
+            return
+        self._load_database_folder(
+            Path(created), repository, load=False, select_first=False
+        )
+        self.host.status(
+            self.host.tr("Empty dataset created: %s") % created
+        )
+
+    def _dataset_creation_error_text(self, error):
+        code = getattr(error, "code", "")
+        if code == "dataset_exists":
+            return self.host.tr(
+                "This folder is already a dataset. Use "
+                "\"Open New Folder (Switch Dataset)\" or the dataset center."
+            )
+        if code == "not_empty":
+            return self.host.tr(
+                "Choose an empty folder for the new dataset."
+            )
+        if code == "unreadable":
+            return self.host.tr("The selected folder cannot be read: %s") % error
+        if code == "not_folder":
+            return self.host.tr("The selected path is not a folder.")
+        if code == "missing":
+            return self.host.tr("The selected folder does not exist.")
+        return self.host.tr("Could not create the dataset: %s") % error
+
     def _require_import_dataset(self):
         if (
             getattr(self.host, "dataset_repository", None) is not None
@@ -2186,6 +2303,7 @@ class FileSession:
         if self.host.compare_view_manager.is_active():
             self.host.close_compare_view(confirm=False)
 
+        self._created_empty_dataset = False
         if auto_db:
             ensured = self._ensure_dataset_for_folder(dirpath)
             if ensured is False:
@@ -2204,6 +2322,10 @@ class FileSession:
                 pattern=pattern,
                 select_first=select_first,
             )
+            if getattr(self, "_created_empty_dataset", False):
+                self.host.status(
+                    self.host.tr("Empty dataset created: %s") % dirpath
+                )
             return
         self._close_dataset()
         if self.host.output_dir is None:

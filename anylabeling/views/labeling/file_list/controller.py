@@ -17,7 +17,7 @@ The host object passed to the constructor must provide this small surface
 * ``actions`` -- action struct (unused here, kept for future row actions);
 * ``load_file()`` / ``status()`` / ``copy_file_path()``;
 * ``import_images_dialog()`` / ``import_folder_to_dataset_dialog()`` /
-  ``open_folder_dialog()``;
+  ``new_empty_dataset_dialog()`` / ``open_folder_dialog()``;
 * ``_annotation_checked_text()`` -- localized review status;
 * ``_refresh_statistics_if_visible()`` / ``update_browse_actions()``;
 * ``_ensure_operator()`` / ``operator_service`` -- batch image-tag writes need
@@ -677,24 +677,24 @@ class FileListController:
         repository = getattr(host, "dataset_repository", None)
         item = self.table.itemAt(point)
         menu = QtWidgets.QMenu(self.table)
+        new_dataset_action = menu.addAction(
+            utils.new_icon("folder-open", "svg"),
+            host.tr("New Empty Dataset"),
+        )
         import_images_action = menu.addAction(
             utils.new_icon("import-export", "svg"),
-            host.tr("Import Images into Current Dataset…"),
+            host.tr("Import Images into Current Dataset"),
         )
         import_folder_action = menu.addAction(
             utils.new_icon("folder-open", "svg"),
-            host.tr("Import Folder into Current Dataset…"),
+            host.tr("Import Folder into Current Dataset"),
         )
         open_folder_action = menu.addAction(
             utils.new_icon("folder-open", "svg"),
-            host.tr("Open Folder (Switch Dataset)…"),
+            host.tr("Open New Folder (Switch Dataset)"),
         )
         import_images_action.setEnabled(repository is not None)
         import_folder_action.setEnabled(repository is not None)
-        trash_action = None
-        if getattr(host, "dataset_repository", None) is not None:
-            menu.addSeparator()
-            trash_action = menu.addAction(host.tr("Recycle Bin…"))
 
         targets = self.context_target_rows(item)
         paths = [self.path_at(row) for row in targets]
@@ -707,6 +707,7 @@ class FileListController:
         move_action = None
         thumbnail_action = None
         remove_action = None
+        trash_action = None
         if targets:
             menu.addSeparator()
             copy_name_action = menu.addAction(
@@ -720,6 +721,11 @@ class FileListController:
                 host.tr("Copy File Paths")
                 if multi
                 else host.tr("Copy File Path"),
+            )
+            thumbnail_action = menu.addAction(
+                host.tr("Hide Thumbnails")
+                if self._show_thumbnails
+                else host.tr("Show Thumbnails")
             )
             menu.addSeparator()
             split_menu = menu.addMenu(host.tr("Split"))
@@ -743,15 +749,10 @@ class FileListController:
             tags_action = menu.addAction(
                 utils.new_icon("tag", "svg"), host.tr("Set Tags…")
             )
+            menu.addSeparator()
             move_action = menu.addAction(
                 utils.new_icon("folder-tree", "svg"),
                 host.tr("Move to Folder…"),
-            )
-            menu.addSeparator()
-            thumbnail_action = menu.addAction(
-                host.tr("Hide Thumbnails")
-                if self._show_thumbnails
-                else host.tr("Show Thumbnails")
             )
             remove_action = menu.addAction(
                 (
@@ -766,9 +767,17 @@ class FileListController:
                     else host.tr("Remove from List")
                 )
             )
+            if repository is not None:
+                trash_action = menu.addAction(host.tr("Open Recycle Bin"))
+        elif repository is not None:
+            menu.addSeparator()
+            trash_action = menu.addAction(host.tr("Open Recycle Bin"))
 
         chosen = menu.exec(self.table.viewport().mapToGlobal(point))
         if chosen is None:
+            return
+        if chosen is new_dataset_action:
+            host.new_empty_dataset_dialog()
             return
         if chosen is import_images_action:
             host.import_images_dialog()

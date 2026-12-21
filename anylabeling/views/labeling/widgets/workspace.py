@@ -669,16 +669,20 @@ def build_workspace(host, scroll_area, instruction_layout):
         QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup
     )
     host.import_menu = QtWidgets.QMenu(host.import_button)
+    host.new_dataset_action = host.import_menu.addAction(
+        host.tr("New Empty Dataset"),
+        host.new_empty_dataset_dialog,
+    )
     host.import_images_action = host.import_menu.addAction(
-        host.tr("Import Images into Current Dataset…"),
+        host.tr("Import Images into Current Dataset"),
         host.import_images_dialog,
     )
     host.import_folder_action = host.import_menu.addAction(
-        host.tr("Import Folder into Current Dataset…"),
+        host.tr("Import Folder into Current Dataset"),
         host.import_folder_to_dataset_dialog,
     )
     host.import_open_folder_action = host.import_menu.addAction(
-        host.tr("Open Folder (Switch Dataset)…"),
+        host.tr("Open New Folder (Switch Dataset)"),
         host.open_folder_dialog,
     )
 

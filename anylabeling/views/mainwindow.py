@@ -345,6 +345,9 @@ class MainWindow(FramelessWindow):
         self.dataset_chip.open_center_requested.connect(
             view.open_dataset_center
         )
+        self.dataset_chip.new_dataset_requested.connect(
+            view.new_empty_dataset_dialog
+        )
         self.dataset_chip.open_dataset_requested.connect(
             view.import_image_folder
         )

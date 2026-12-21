@@ -1557,16 +1557,20 @@ def test_image_import_menu_and_copy_flow(window, tmp_path, monkeypatch):
     labels = [action.text() for action in widget.import_menu.actions()]
     expected = [
         QtCore.QCoreApplication.translate(
-            "LabelingWidget", "Import Images into Current Dataset…"
+            "LabelingWidget", "New Empty Dataset"
         ),
         QtCore.QCoreApplication.translate(
-            "LabelingWidget", "Import Folder into Current Dataset…"
+            "LabelingWidget", "Import Images into Current Dataset"
         ),
         QtCore.QCoreApplication.translate(
-            "LabelingWidget", "Open Folder (Switch Dataset)…"
+            "LabelingWidget", "Import Folder into Current Dataset"
+        ),
+        QtCore.QCoreApplication.translate(
+            "LabelingWidget", "Open New Folder (Switch Dataset)"
         ),
     ]
     assert labels == expected
+    assert widget.new_dataset_action.isEnabled()
     assert not widget.import_images_action.isEnabled()
     assert not widget.import_folder_action.isEnabled()
     assert widget.import_open_folder_action.isEnabled()
@@ -1608,3 +1612,40 @@ def test_image_import_menu_and_copy_flow(window, tmp_path, monkeypatch):
         + "/new.png"
     ) is not None
     assert source.is_file()
+
+
+def test_open_folder_without_images_creates_empty_dataset(window, tmp_path):
+    widget = window.labeling_widget.view
+    empty = tmp_path / "empty-dataset"
+    empty.mkdir()
+    widget.import_image_folder(str(empty))
+    assert (empty / "xanylabeling.db").is_file()
+    assert widget.dataset_repository is not None
+    assert widget.file_list_widget.count() == 0
+
+    no_images = tmp_path / "no-images-dataset"
+    no_images.mkdir()
+    (no_images / "note.txt").write_text("keep", encoding="utf-8")
+    widget.import_image_folder(str(no_images))
+    assert (no_images / "xanylabeling.db").is_file()
+    assert widget.dataset_repository is not None
+    assert (no_images / "note.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_new_empty_dataset_dialog_creates_and_opens(window, tmp_path, monkeypatch):
+    from anylabeling.views.labeling import file_session as file_session_module
+    from anylabeling.views.labeling.file_session import FileSession
+
+    widget = window.labeling_widget.view
+    folder = tmp_path / "created-empty"
+    folder.mkdir()
+    monkeypatch.setattr(
+        file_session_module,
+        "choose_directory",
+        lambda *args, **kwargs: str(folder),
+    )
+    FileSession(widget).new_empty_dataset_dialog()
+    assert (folder / "xanylabeling.db").is_file()
+    assert widget.dataset_repository is not None
+    assert widget.dataset_root == str(folder.resolve())
+    assert widget.file_list_widget.count() == 0

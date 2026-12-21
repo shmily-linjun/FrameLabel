@@ -72,6 +72,7 @@ class DatasetChip(QtWidgets.QToolButton):
     """Small pill showing the open dataset; its menu is built lazily."""
 
     open_center_requested = QtCore.pyqtSignal()
+    new_dataset_requested = QtCore.pyqtSignal()
     open_dataset_requested = QtCore.pyqtSignal(str)
     close_dataset_requested = QtCore.pyqtSignal()
 
@@ -229,6 +230,10 @@ class DatasetChip(QtWidgets.QToolButton):
             )
             info.setEnabled(False)
             menu.addSeparator()
+        new_action = menu.addAction(self.tr("New Empty Dataset"))
+        new_action.triggered.connect(
+            lambda: self.new_dataset_requested.emit()
+        )
         center_action = menu.addAction(self.tr("Dataset Center…"))
         center_action.triggered.connect(
             lambda: self.open_center_requested.emit()

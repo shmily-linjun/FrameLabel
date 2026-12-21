@@ -54,6 +54,13 @@ def build_actions(host):  # noqa: C901
         "open",
         host.tr("Open Dir"),
     )
+    new_empty_dataset = action(
+        host.tr("New Empty Dataset"),
+        host.new_empty_dataset_dialog,
+        None,
+        "folder-open",
+        host.tr("Create an empty dataset in an empty folder"),
+    )
     open_yolo_dataset = action(
         host.tr("Open YOLO Dataset…"),
         host.open_yolo_dataset,
@@ -1470,6 +1477,7 @@ def build_actions(host):  # noqa: C901
         open=open_,
         open_video=openvideo,
         open_dir=opendir,
+        new_empty_dataset=new_empty_dataset,
         open_yolo_dataset=open_yolo_dataset,
         import_project=import_project,
         dataset_center=dataset_center,

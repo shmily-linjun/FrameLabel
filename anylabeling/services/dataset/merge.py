@@ -184,7 +184,8 @@ def _read_source(db_path: str) -> _SourceData:
             for row in database.query(
                 "SELECT id, rel_path, file_name, ext, width, height, "
                 "size_bytes, mtime_ns, split, description, flags_json, "
-                "extra_json, source_label_path, source_label_format "
+                "extra_json, editor, modified_at, source_label_path, "
+                "source_label_format "
                 "FROM image_file "
                 "WHERE dataset_id = ? AND is_deleted = 0 ORDER BY id",
                 (repository.dataset_id,),
@@ -848,8 +849,8 @@ def _insert_image(
             image["description"],
             image["flags_json"],
             image["extra_json"],
-            "",
-            "",
+            image["editor"],
+            image["modified_at"],
             session_id,
             image["source_label_path"],
             image["source_label_format"],

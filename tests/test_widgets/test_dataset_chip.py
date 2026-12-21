@@ -111,6 +111,23 @@ def test_chip_close_signal(app):
         chip.deleteLater()
 
 
+def test_chip_offers_new_empty_dataset(app):
+    chip = DatasetChip(registry_provider=lambda: _registry([]))
+    requested = []
+    chip.new_dataset_requested.connect(lambda: requested.append(True))
+    try:
+        chip._rebuild_menu()
+        action = next(
+            action
+            for action in _actions(chip.menu())
+            if action.text() == "New Empty Dataset"
+        )
+        action.trigger()
+        assert requested == [True]
+    finally:
+        chip.deleteLater()
+
+
 def test_switch_menu_lists_the_most_recently_opened_datasets_first(app):
     """fork.93: the menu used to follow the registry order (alphabetical)."""
 

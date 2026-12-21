@@ -272,3 +272,25 @@ def test_merge_target_combo_shows_the_path(app, tmp_path):
     finally:
         dialog.deleteLater()
         app.processEvents()
+
+
+def test_center_can_create_and_open_an_empty_dataset(
+    window, tmp_path, monkeypatch
+):
+    center, registry, _dataset_root, _service = window
+    folder = tmp_path / "new-empty"
+    folder.mkdir()
+    monkeypatch.setattr(
+        "anylabeling.views.dataset_center.choose_directory",
+        lambda *args, **kwargs: str(folder),
+    )
+    opened = []
+    center.open_requested.connect(opened.append)
+    center._new_empty_dataset()
+    assert (folder / "xanylabeling.db").is_file()
+    assert opened == [str(folder.resolve())]
+    db_path = str((folder / "xanylabeling.db").resolve())
+    assert any(
+        os.path.normcase(entry.db_path) == os.path.normcase(db_path)
+        for entry in registry.list()
+    )

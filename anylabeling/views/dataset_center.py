@@ -150,6 +150,10 @@ class DatasetCenterWindow(QtWidgets.QDialog):
 
         toolbar = QtWidgets.QHBoxLayout()
         toolbar.setSpacing(6)
+        self.new_button = QtWidgets.QPushButton(
+            self.tr("New Empty Dataset"), self
+        )
+        self.new_button.clicked.connect(self._new_empty_dataset)
         self.add_button = QtWidgets.QPushButton(self.tr("Add Folder…"), self)
         self.add_button.clicked.connect(self._add_folder)
         self.refresh_button = QtWidgets.QPushButton(self.tr("Refresh"), self)
@@ -179,6 +183,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         )
         self.remove_button.clicked.connect(self._remove_selected)
         for button in (
+            self.new_button,
             self.add_button,
             self.refresh_button,
             self.open_button,
@@ -842,6 +847,69 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         return False
 
     # -- actions -----------------------------------------------------------
+    def _new_empty_dataset(self) -> None:
+        folder = choose_directory(
+            self,
+            self.tr("New Empty Dataset"),
+            self._current_dataset_root() or "",
+        )
+        if not folder:
+            return
+        from ..app_info import __version__
+        from ..services.dataset.creation import (
+            DatasetCreationError,
+            create_empty_dataset,
+        )
+
+        try:
+            created = create_empty_dataset(
+                folder,
+                app_version=__version__,
+                require_empty=True,
+            )
+        except DatasetCreationError as error:
+            QtWidgets.QMessageBox.warning(
+                self,
+                self.tr("Cannot create dataset"),
+                self._creation_error_text(error),
+            )
+            return
+        except Exception as error:  # noqa: BLE001 - shown to the operator
+            QtWidgets.QMessageBox.warning(
+                self,
+                self.tr("Cannot create dataset"),
+                str(error),
+            )
+            return
+        try:
+            self.registry.add_from_folder(
+                created, operator_id=self._operator_id()
+            )
+        except Exception as error:  # noqa: BLE001 - still openable
+            logger.exception("failed to register new empty dataset")
+            QtWidgets.QMessageBox.warning(
+                self,
+                self.tr("Cannot register dataset"),
+                str(error),
+            )
+            return
+        self.open_requested.emit(created)
+        self.accept()
+
+    def _creation_error_text(self, error):
+        code = getattr(error, "code", "")
+        if code == "dataset_exists":
+            return self.tr("This folder is already a dataset.")
+        if code == "not_empty":
+            return self.tr("Choose an empty folder for the new dataset.")
+        if code == "unreadable":
+            return self.tr("The selected folder cannot be read: %s") % error
+        if code == "not_folder":
+            return self.tr("The selected path is not a folder.")
+        if code == "missing":
+            return self.tr("The selected folder does not exist.")
+        return self.tr("Could not create the dataset: %s") % error
+
     def _add_folder(self) -> None:
         folder = choose_directory(
             self, self.tr("Add Dataset Folder"), ""

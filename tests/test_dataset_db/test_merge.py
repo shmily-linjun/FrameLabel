@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 
 from anylabeling.services.dataset.codec import ImageAnnotation
@@ -299,5 +300,37 @@ def test_merge_keeps_the_source_category_status(tmp_path):
             for row in DatasetRepository(database).list_categories()
         }
         assert statuses == {"cat": "enabled", "reserved_class": "reserved"}
+    finally:
+        database.close()
+
+
+def test_merge_preserves_source_image_attribution(dataset_tmp):
+    source_root = dataset_tmp / "source"
+    source_root.mkdir()
+    db_path = str(source_root / "xanylabeling.db")
+    database = DatasetDatabase.create(db_path, name="SourceAttribution")
+    repository = DatasetRepository(database)
+    image_path = _write_image(source_root, "images/a.jpg")
+    repository.add_image(
+        "images/a.jpg",
+        editor="source-operator",
+        modified_at="2026-01-01T08:00:00+08:00",
+        content_sha256=hashlib.sha256(
+            image_path.read_bytes()
+        ).hexdigest(),
+    )
+    database.close()
+
+    target_root = dataset_tmp / "target"
+    target_db, _target_path = _make_target(target_root, "Target")
+    report = merge_datasets([db_path], target_db)
+    assert report.errors == []
+    database = DatasetDatabase.open(target_db)
+    try:
+        rows = DatasetRepository(database).list_images()
+        assert len(rows) == 1
+        assert rows[0]["rel_path"].startswith("imported/")
+        assert rows[0]["editor"] == "source-operator"
+        assert rows[0]["modified_at"] == "2026-01-01T08:00:00+08:00"
     finally:
         database.close()
