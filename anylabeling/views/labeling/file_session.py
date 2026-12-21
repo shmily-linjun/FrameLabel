@@ -1575,6 +1575,389 @@ class FileSession:
         if files:
             self.host.import_dropped_image_files(files)
 
+    def import_images_dialog(self):
+        """Import selected image files into the currently open dataset."""
+
+        if not self._require_import_dataset():
+            return
+        default_dir = self.host.last_open_dir
+        if not default_dir:
+            default_dir = (
+                osp.dirname(str(self.host.filename))
+                if self.host.filename
+                else "."
+            )
+        formats = [
+            f"*{ext}" for ext in utils.get_supported_image_extensions()
+        ]
+        files = choose_open_files(
+            self.host,
+            self.host.tr("%s - Import Images into Current Dataset")
+            % __appname__,
+            default_dir,
+            self.host.tr("Image files (%s)") % " ".join(formats),
+        )
+        files = [str(file) for file in files if file]
+        if files:
+            self._import_images_into_dataset(files)
+
+    def import_folder_to_dataset_dialog(self):
+        """Import all images of a folder into the currently open dataset."""
+
+        if not self._require_import_dataset():
+            return
+        default_dir = self.host.last_open_dir
+        if not default_dir:
+            default_dir = (
+                osp.dirname(str(self.host.filename))
+                if self.host.filename
+                else "."
+            )
+        target_dir_path = str(
+            choose_directory(
+                self.host,
+                self.host.tr("%s - Import Folder into Current Dataset")
+                % __appname__,
+                default_dir,
+                QtWidgets.QFileDialog.Option.ShowDirsOnly
+                | QtWidgets.QFileDialog.Option.DontResolveSymlinks,
+            )
+        )
+        if target_dir_path:
+            self._import_images_into_dataset([target_dir_path])
+
+    def _require_import_dataset(self):
+        if (
+            getattr(self.host, "dataset_repository", None) is not None
+            and getattr(self.host, "dataset_root", None)
+        ):
+            return True
+        self.host.status(
+            self.host.tr("Open a dataset before importing images.")
+        )
+        return False
+
+    def _import_images_into_dataset(self, source_paths):
+        from ...services.dataset.image_import import (
+            ImageImportCancelled,
+            ImageImportError,
+            ImageImportOptions,
+            import_image_plan,
+            plan_image_import,
+        )
+
+        repository = getattr(self.host, "dataset_repository", None)
+        dataset_root = getattr(self.host, "dataset_root", None)
+        if repository is None or not dataset_root:
+            self.host.status(
+                self.host.tr("Open a dataset before importing images.")
+            )
+            return
+
+        options = ImageImportOptions(
+            app_version=__version__,
+            extensions=set(utils.get_supported_image_extensions()),
+        )
+        progress = self._image_import_progress(
+            self.host.tr("Scanning source images…"),
+            self.host.tr("Import Images"),
+        )
+
+        def plan_progress(done, total):
+            self._set_import_progress(progress, done, total)
+
+        try:
+            plan = plan_image_import(
+                str(repository.db.path),
+                source_paths,
+                options=options,
+                progress=plan_progress,
+                cancel_check=progress.wasCanceled,
+            )
+        except ImageImportCancelled:
+            progress.close()
+            self.host.status(self.host.tr("Import cancelled."))
+            return
+        except ImageImportError as error:
+            progress.close()
+            self.host.error_message(
+                self.host.tr("Import Images"),
+                self._image_import_error_text(error),
+            )
+            return
+        except Exception as error:  # noqa: BLE001 - surfaced to the operator
+            progress.close()
+            logger.exception("Image import scan failed")
+            self.host.error_message(
+                self.host.tr("Import Images"), str(error)
+            )
+            return
+        progress.close()
+
+        for warning in plan.warnings:
+            logger.warning("Image import: %s", warning)
+        for issue in plan.issues:
+            logger.warning(
+                "Image import: %s: %s (%s)",
+                issue.source,
+                issue.path,
+                issue.reason,
+            )
+        if plan.image_count == 0:
+            self.host.status(
+                self.host.tr("No images to import.")
+            )
+            return
+
+        if not self._confirm_image_import(plan):
+            return
+        if plan.conflicts:
+            plan = self._resolve_image_import_conflicts(plan)
+            if plan is None:
+                return
+        if plan.duplicate_groups:
+            from ...services.dataset.duplicates import (
+                actions_from_choices,
+            )
+            from ..duplicate_review import DuplicateReviewDialog
+
+            review = DuplicateReviewDialog(plan.duplicate_groups, self.host)
+            if not review.exec():
+                self.host.status(self.host.tr("Import cancelled."))
+                return
+            options.duplicate_actions = actions_from_choices(
+                plan.duplicate_groups, review.choices()
+            )
+
+        progress = self._image_import_progress(
+            self.host.tr("Importing images…"),
+            self.host.tr("Import Images"),
+            maximum=plan.image_count,
+        )
+
+        def execute_progress(done, total):
+            self._set_import_progress(progress, done, total)
+
+        try:
+            report = import_image_plan(
+                plan,
+                options=options,
+                progress=execute_progress,
+                cancel_check=progress.wasCanceled,
+            )
+        except Exception as error:  # noqa: BLE001 - surfaced to the operator
+            progress.close()
+            logger.exception("Image import failed")
+            self.host.error_message(
+                self.host.tr("Import Images"),
+                self._image_import_error_text(error),
+            )
+            return
+        progress.close()
+
+        for error in report.errors:
+            logger.warning("Image import failed: %s", error)
+        if report.backup_path:
+            logger.info("Image import backup: %s", report.backup_path)
+
+        if report.imported_images:
+            self._refresh_after_image_import()
+        self.host.status(
+            self.host.tr(
+                "Imported %(imported)d images into the current dataset "
+                "(copied: %(copied)d, registered in place: %(registered)d, "
+                "duplicates skipped: %(duplicates)d, existing skipped: "
+                "%(existing)d, failed: %(failed)d)."
+            )
+            % {
+                "imported": report.imported_images,
+                "copied": report.copied,
+                "registered": report.registered,
+                "duplicates": report.skipped_duplicates,
+                "existing": report.skipped_existing,
+                "failed": len(report.errors),
+            }
+        )
+        if report.cancelled:
+            self.host.status(self.host.tr("Import cancelled."))
+
+    def _image_import_error_text(self, error):
+        if getattr(error, "code", "") == "source_overlap":
+            return self.host.tr(
+                "The source folder is the current dataset or contains the "
+                "current dataset. Choose another folder or a subfolder."
+            )
+        return self.host.tr("Import failed: %s") % error
+
+    def _image_import_progress(self, label, title, maximum=0):
+        progress = QtWidgets.QProgressDialog(
+            label,
+            self.host.tr("Cancel"),
+            0,
+            maximum,
+            self.host,
+        )
+        progress.setWindowTitle(title)
+        progress.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.show()
+        return progress
+
+    def _set_import_progress(self, progress, done, total):
+        if total > 0:
+            progress.setMaximum(total)
+            progress.setValue(done)
+        QtWidgets.QApplication.processEvents()
+
+    def _confirm_image_import(self, plan):
+        box = QtWidgets.QMessageBox(self.host)
+        box.setWindowTitle(
+            self.host.tr("Import Images into Current Dataset")
+        )
+        box.setIcon(
+            QtWidgets.QMessageBox.Icon.Warning
+            if plan.source_is_dataset
+            else QtWidgets.QMessageBox.Icon.Question
+        )
+        box.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        box.setText(
+            self.host.tr(
+                "Destination dataset root:\n%(root)s\n\n"
+                "Images to copy: %(copy)d\n"
+                "Images to register in place: %(register)d\n"
+                "Total size: %(mb).1f MB"
+            )
+            % {
+                "root": plan.target_root,
+                "copy": plan.copy_count,
+                "register": plan.register_count,
+                "mb": plan.total_bytes / (1024 * 1024),
+            }
+        )
+        box.setInformativeText(
+            self.host.tr(
+                "Only image files are imported. Source annotation files are "
+                "not imported, and existing files are never overwritten."
+            )
+            if not plan.source_is_dataset
+            else self.host.tr(
+                "The source folder is another dataset. Only its active "
+                "images are imported; annotations, categories, splits and "
+                "tags are not imported. Use Dataset Center → Merge for a "
+                "full dataset migration."
+            )
+        )
+        box.setStandardButtons(
+            QtWidgets.QMessageBox.StandardButton.Ok
+            | QtWidgets.QMessageBox.StandardButton.Cancel
+        )
+        box.setDefaultButton(QtWidgets.QMessageBox.StandardButton.Cancel)
+        return (
+            box.exec()
+            == QtWidgets.QMessageBox.StandardButton.Ok
+        )
+
+    def _resolve_image_import_conflicts(self, plan):
+        from ...services.dataset.image_import import (
+            apply_image_import_conflicts,
+        )
+
+        actions = {}
+        skip_all = False
+        rename_all = False
+        for conflict in plan.conflicts:
+            if skip_all:
+                actions[conflict.key] = "skip"
+                continue
+            if rename_all:
+                actions[conflict.key] = "rename"
+                continue
+            box = QtWidgets.QMessageBox(self.host)
+            box.setWindowTitle(
+                self.host.tr("Import Images into Current Dataset")
+            )
+            box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+            box.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+            box.setText(
+                self.host.tr(
+                    "Destination already exists:\n%(dest)s\n\n"
+                    "Source: %(source)s\n\n"
+                    "Keeping both renames the new file to:\n%(renamed)s"
+                )
+                % {
+                    "dest": conflict.dest_rel_path,
+                    "source": conflict.rel_path,
+                    "renamed": conflict.renamed_dest_rel_path,
+                }
+            )
+            skip_button = box.addButton(
+                self.host.tr("Skip"),
+                QtWidgets.QMessageBox.ButtonRole.ActionRole,
+            )
+            keep_button = box.addButton(
+                self.host.tr("Keep Both (Rename)"),
+                QtWidgets.QMessageBox.ButtonRole.AcceptRole,
+            )
+            skip_all_button = box.addButton(
+                self.host.tr("Skip All Remaining"),
+                QtWidgets.QMessageBox.ButtonRole.ActionRole,
+            )
+            keep_all_button = box.addButton(
+                self.host.tr("Keep Both for All Remaining"),
+                QtWidgets.QMessageBox.ButtonRole.ActionRole,
+            )
+            cancel_button = box.addButton(
+                QtWidgets.QMessageBox.StandardButton.Cancel
+            )
+            box.setDefaultButton(cancel_button)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked is None or clicked is cancel_button:
+                self.host.status(self.host.tr("Import cancelled."))
+                return None
+            if clicked is skip_button:
+                actions[conflict.key] = "skip"
+            elif clicked is keep_button:
+                actions[conflict.key] = "rename"
+            elif clicked is skip_all_button:
+                skip_all = True
+                actions[conflict.key] = "skip"
+            elif clicked is keep_all_button:
+                rename_all = True
+                actions[conflict.key] = "rename"
+            else:
+                self.host.status(self.host.tr("Import cancelled."))
+                return None
+        return apply_image_import_conflicts(plan, actions)
+
+    def _refresh_after_image_import(self):
+        repository = getattr(self.host, "dataset_repository", None)
+        dataset_root = getattr(self.host, "dataset_root", None)
+        if repository is None or not dataset_root:
+            return
+        current = self.host.filename
+        search_widget = getattr(self.host, "file_search", None)
+        search_text = search_widget.text() if search_widget is not None else ""
+        self._load_database_folder(
+            Path(dataset_root),
+            repository,
+            load=False,
+            pattern=search_text or None,
+            select_first=False,
+        )
+        if current and str(current) in self.host.fn_to_index:
+            self.host._no_selection_slot = True
+            try:
+                self.host.file_list_widget.setCurrentRow(
+                    self.host.fn_to_index[str(current)]
+                )
+            finally:
+                self.host._no_selection_slot = False
+            self.host.filename = current
+            self.host.toggle_actions(True)
+            self.host.update_browse_actions()
+
     def open_folder_dialog(self, _value=False, dirpath=None):
         if not self.host.may_continue():
             return

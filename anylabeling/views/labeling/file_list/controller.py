@@ -16,7 +16,8 @@ The host object passed to the constructor must provide this small surface
 * ``filename`` -- currently opened image path (read and written);
 * ``actions`` -- action struct (unused here, kept for future row actions);
 * ``load_file()`` / ``status()`` / ``copy_file_path()``;
-* ``import_files_dialog()`` / ``open_folder_dialog()``;
+* ``import_images_dialog()`` / ``import_folder_to_dataset_dialog()`` /
+  ``open_folder_dialog()``;
 * ``_annotation_checked_text()`` -- localized review status;
 * ``_refresh_statistics_if_visible()`` / ``update_browse_actions()``;
 * ``_ensure_operator()`` / ``operator_service`` -- batch image-tag writes need
@@ -676,14 +677,20 @@ class FileListController:
         repository = getattr(host, "dataset_repository", None)
         item = self.table.itemAt(point)
         menu = QtWidgets.QMenu(self.table)
-        import_files_action = menu.addAction(
+        import_images_action = menu.addAction(
             utils.new_icon("import-export", "svg"),
-            host.tr("Import Files"),
+            host.tr("Import Images into Current Dataset…"),
         )
         import_folder_action = menu.addAction(
             utils.new_icon("folder-open", "svg"),
-            host.tr("Import Folder"),
+            host.tr("Import Folder into Current Dataset…"),
         )
+        open_folder_action = menu.addAction(
+            utils.new_icon("folder-open", "svg"),
+            host.tr("Open Folder (Switch Dataset)…"),
+        )
+        import_images_action.setEnabled(repository is not None)
+        import_folder_action.setEnabled(repository is not None)
         trash_action = None
         if getattr(host, "dataset_repository", None) is not None:
             menu.addSeparator()
@@ -763,10 +770,13 @@ class FileListController:
         chosen = menu.exec(self.table.viewport().mapToGlobal(point))
         if chosen is None:
             return
-        if chosen is import_files_action:
-            host.import_files_dialog()
+        if chosen is import_images_action:
+            host.import_images_dialog()
             return
         if chosen is import_folder_action:
+            host.import_folder_to_dataset_dialog()
+            return
+        if chosen is open_folder_action:
             host.open_folder_dialog()
             return
         if trash_action is not None and chosen is trash_action:

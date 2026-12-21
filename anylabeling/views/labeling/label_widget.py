@@ -1985,6 +1985,12 @@ class LabelingWidget(LabelDialog):
     def import_files_dialog(self):
         return FileSession(self).import_files_dialog()
 
+    def import_images_dialog(self):
+        return FileSession(self).import_images_dialog()
+
+    def import_folder_to_dataset_dialog(self):
+        return FileSession(self).import_folder_to_dataset_dialog()
+
     def open_folder_dialog(self, _value=False, dirpath=None):
         return FileSession(self).open_folder_dialog(_value, dirpath)
 

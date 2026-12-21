@@ -669,12 +669,26 @@ def build_workspace(host, scroll_area, instruction_layout):
         QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup
     )
     host.import_menu = QtWidgets.QMenu(host.import_button)
-    host.import_menu.addAction(
-        host.tr("Import Files"), host.import_files_dialog
+    host.import_images_action = host.import_menu.addAction(
+        host.tr("Import Images into Current Dataset…"),
+        host.import_images_dialog,
     )
-    host.import_menu.addAction(
-        host.tr("Import Folder"), host.open_folder_dialog
+    host.import_folder_action = host.import_menu.addAction(
+        host.tr("Import Folder into Current Dataset…"),
+        host.import_folder_to_dataset_dialog,
     )
+    host.import_open_folder_action = host.import_menu.addAction(
+        host.tr("Open Folder (Switch Dataset)…"),
+        host.open_folder_dialog,
+    )
+
+    def _sync_import_menu_actions():
+        enabled = getattr(host, "dataset_repository", None) is not None
+        host.import_images_action.setEnabled(enabled)
+        host.import_folder_action.setEnabled(enabled)
+
+    host.import_menu.aboutToShow.connect(_sync_import_menu_actions)
+    _sync_import_menu_actions()
     host.import_button.setMenu(host.import_menu)
     search_row = QtWidgets.QHBoxLayout()
     search_row.setContentsMargins(0, 0, 2, 0)

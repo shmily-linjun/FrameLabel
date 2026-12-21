@@ -1547,3 +1547,64 @@ def test_batch_tags_dialog_parses_tags_and_mode(window):
     assert dialog.mode() == "delete_all"
     assert dialog.tags() == []
     dialog.close()
+
+
+def test_image_import_menu_and_copy_flow(window, tmp_path, monkeypatch):
+    from anylabeling.views.labeling import file_session as file_session_module
+    from anylabeling.views.labeling.file_session import FileSession
+
+    widget = window.labeling_widget.view
+    labels = [action.text() for action in widget.import_menu.actions()]
+    expected = [
+        QtCore.QCoreApplication.translate(
+            "LabelingWidget", "Import Images into Current Dataset…"
+        ),
+        QtCore.QCoreApplication.translate(
+            "LabelingWidget", "Import Folder into Current Dataset…"
+        ),
+        QtCore.QCoreApplication.translate(
+            "LabelingWidget", "Open Folder (Switch Dataset)…"
+        ),
+    ]
+    assert labels == expected
+    assert not widget.import_images_action.isEnabled()
+    assert not widget.import_folder_action.isEnabled()
+    assert widget.import_open_folder_action.isEnabled()
+
+    target_dir = tmp_path / "target"
+    _write_image(target_dir / "base.png")
+    widget.import_image_folder(str(target_dir))
+    widget.import_menu.aboutToShow.emit()
+    assert widget.import_images_action.isEnabled()
+    assert widget.import_folder_action.isEnabled()
+
+    source = tmp_path / "incoming" / "new.png"
+    _write_image(source, size=10)
+    monkeypatch.setattr(
+        file_session_module,
+        "choose_open_files",
+        lambda *args, **kwargs: [str(source)],
+    )
+    monkeypatch.setattr(
+        FileSession,
+        "_confirm_image_import",
+        lambda self, plan: True,
+    )
+    current = widget.filename
+
+    FileSession(widget).import_images_dialog()
+    app = QtWidgets.QApplication.instance()
+    if app is not None:
+        app.processEvents()
+
+    assert widget.filename == current
+    assert widget.file_list_widget.count() == 2
+    assert widget.dataset_repository.find_image(
+        "imported/"
+        + next(
+            path.name
+            for path in (target_dir / "imported").iterdir()
+        )
+        + "/new.png"
+    ) is not None
+    assert source.is_file()
