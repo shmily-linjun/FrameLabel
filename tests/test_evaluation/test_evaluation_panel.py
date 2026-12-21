@@ -1,0 +1,150 @@
+import copy
+import os
+import time
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PIL import Image
+from PyQt6 import QtCore, QtGui, QtWidgets
+
+from anylabeling import config as app_config
+from anylabeling.resources import resources  # noqa: F401
+from anylabeling.services.auto_labeling.types import AutoLabelingResult
+from anylabeling.services.dataset.codec import ImageAnnotation
+from anylabeling.services.dataset.connection import DatasetDatabase
+from anylabeling.services.dataset.repository import DatasetRepository
+from anylabeling.services.evaluation import runner as evaluation_runner
+from anylabeling.views.labeling.shape import Shape
+from anylabeling.views.labeling.settings.schema import load_template_config
+from anylabeling.views.mainwindow import MainWindow
+from anylabeling.views.labeling.file_list.constants import FILE_COL_INFERENCE
+
+
+@pytest.fixture
+def window(tmp_path, monkeypatch):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    monkeypatch.setattr(app_config, "_work_directory", str(tmp_path))
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(app_config, "current_config_file", str(config_file))
+    settings_class = QtCore.QSettings
+    monkeypatch.setattr(
+        QtCore,
+        "QSettings",
+        lambda *args: settings_class(
+            str(tmp_path / "settings.ini"), settings_class.Format.IniFormat
+        ),
+    )
+    main_window = MainWindow(app, config=copy.deepcopy(load_template_config()))
+    main_window.resize(1400, 900)
+    main_window.show()
+    app.processEvents()
+    yield main_window
+    view = main_window.labeling_widget.view
+    if getattr(view, "evaluation_panel", None) is not None:
+        view.evaluation_panel.shutdown()
+    view.dirty = False
+    main_window.close()
+    app.removeEventFilter(view)
+    main_window.deleteLater()
+    app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
+
+def _rect_shape(label="bolt", score=0.9):
+    shape = Shape(label=label, shape_type="rectangle", score=score)
+    shape.points = [
+        QtCore.QPointF(4, 4),
+        QtCore.QPointF(24, 4),
+        QtCore.QPointF(24, 24),
+        QtCore.QPointF(4, 24),
+    ]
+    shape.close()
+    return shape
+
+
+class _DummyModel:
+    def __init__(self, config, on_message=None):
+        self.config = config
+
+    def predict_shapes(self, image, image_path=None):
+        if image is None:
+            return []
+        return AutoLabelingResult([_rect_shape()], replace=False)
+
+    def unload(self):
+        pass
+
+
+def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, monkeypatch):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    root = tmp_path / "dataset"
+    root.mkdir()
+    Image.new("RGB", (64, 64), (128, 128, 128)).save(root / "img.png")
+    database = DatasetDatabase.create(root / "xanylabeling.db", name="demo")
+    repository = DatasetRepository(database)
+    image_id = repository.add_image("img.png", width=64, height=64)
+    gt = _rect_shape(score=None).to_dict()
+    repository.save_annotation(
+        image_id,
+        ImageAnnotation(shapes=[gt], flags={}),
+        editor="tester",
+        modified_at="2026-12-21T00:00:00Z",
+    )
+    database.close()
+
+    view.import_image_folder(str(root))
+    app.processEvents()
+    manager = view.auto_labeling_widget.model_manager
+    manager.model_configs.append(
+        {
+            "name": "fake_eval",
+            "type": "yolo11",
+            "display_name": "Fake Eval",
+            "model_path": "fake.onnx",
+            "classes": ["bolt"],
+            "config_file": "fake.yaml",
+        }
+    )
+    monkeypatch.setattr(
+        evaluation_runner, "_get_model_class", lambda model_type: _DummyModel
+    )
+    panel = view.evaluation_panel
+    panel._refresh_models()
+    panel.model_combo.setCurrentIndex(panel.model_combo.findData("fake_eval"))
+    panel.scope_combo.setCurrentIndex(panel.scope_combo.findData("current"))
+    panel.run_evaluation()
+    deadline = time.time() + 10
+    while (
+        (panel._pending_run_id is not None or panel._worker is not None)
+        and time.time() < deadline
+    ):
+        app.processEvents()
+        time.sleep(0.02)
+    app.processEvents()
+    assert panel._pending_run_id is None
+    assert panel._worker is None
+    run = panel.store.latest_completed_run("fake_eval")
+    assert run is not None
+    assert run["status"] == "completed"
+    assert run["metrics"]["overall"]["tp"] == 1
+    assert run["metrics"]["overall"]["fp"] == 0
+    row = view.fn_to_index[str(view.filename)]
+    assert view.files.table.item(row, FILE_COL_INFERENCE).text() == "1"
+    assert len(view.canvas.evaluation_shapes) == 1
+    # The evaluation is read-only: annotation objects stay identical.
+    annotation = view.dataset_repository.load_annotation(image_id)
+    assert len(annotation.shapes) == 1
+    assert annotation.shapes[0]["label"] == "bolt"
+    # Reopening the dataset restores the latest model result and its counts.
+    view.import_image_folder(str(root))
+    app.processEvents()
+    row = view.fn_to_index[str(view.filename)]
+    assert view.files.table.item(row, FILE_COL_INFERENCE).text() == "1"
+    assert len(view.canvas.evaluation_shapes) == 1
+    panel.open_comparison_window()
+    app.processEvents()
+    assert panel._window is not None
+    assert panel._window.runs_table.rowCount() == 1
+    assert repository is not None

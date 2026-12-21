@@ -76,9 +76,9 @@ def test_package_schema_has_expected_shape():
             len(connection.execute(f"PRAGMA table_info({table})").fetchall())
             for table in tables
         )
-        assert len(tables) == 8
+        assert len(tables) == 11
         assert len(views) == 3
-        assert columns == 88
+        assert columns == 121
         image_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(image_file)")
         }
@@ -151,6 +151,6 @@ def test_v2_database_is_migrated_to_the_category_status(dataset_tmp):
             for row in database.query("SELECT name, status FROM category")
         }
         assert rows == {"keep": "enabled", "hidden": "disabled"}
-        assert database.schema_version == 3
+        assert database.schema_version == 4
     finally:
         database.close()

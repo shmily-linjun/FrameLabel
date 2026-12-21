@@ -336,6 +336,34 @@ class FileListController:
         shapes_item.setText(str(shape_count))
         shapes_item.setData(FILE_SORT_ROLE, shape_count)
 
+    def apply_inference_counts(self, counts_by_path):
+        """Show evaluation prediction counts in the Inference column.
+
+        ``counts_by_path`` maps absolute image paths to integer counts; rows
+        absent from the mapping show the placeholder ``—``.  This only changes
+        presentation; annotation counts and stored annotations are untouched.
+        """
+
+        counts = {
+            osp.normcase(osp.abspath(str(path))): value
+            for path, value in (counts_by_path or {}).items()
+        }
+        for row in range(self.table.rowCount()):
+            path = self.path_at(row)
+            item = self.table.item(row, FILE_COL_INFERENCE)
+            if item is None:
+                continue
+            value = counts.get(osp.normcase(osp.abspath(path))) if path else None
+            if value is None:
+                item.setText("—")
+                item.setData(FILE_SORT_ROLE, "")
+            else:
+                item.setText(str(int(value)))
+                item.setData(FILE_SORT_ROLE, int(value))
+
+    def clear_inference_counts(self):
+        self.apply_inference_counts({})
+
     def refresh_row(self, row, checked=None, shape_count=None):
         path = self.path_at(row)
         if not path:

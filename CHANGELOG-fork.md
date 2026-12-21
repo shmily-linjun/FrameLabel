@@ -6,6 +6,65 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.104 — 2026-12-21
+
+按 `docs/dev/自动标注与模型评估-讨论稿.md` 的确认项，实现 ONNX 直载、自动标注
+安全默认与来源标记、独立模型评估，以及跨重启保存评估结果。
+
+### 改动
+
+- **ONNX 直载：** 新增 `services/auto_labeling/onnx_import.py` 与
+  `widgets/onnx_import_dialog.py`。加载自定义模型时可直接选择 `.onnx`，读取
+  元数据/输入输出形状/类别，推断 Ultralytics YOLO、RF-DETR 的检测/分割/分类/
+  姿态类型并弹出确认框；缺 `names` 时允许占位类别名，生成的 YAML 写入
+  `<work>/xanylabeling_data/generated_models/`；YAML 仍作为高级/兜底入口；
+  Efficient 当前无适配器，未新增。
+- **自动标注安全：** 默认保留已有标注并追加；替换必须显式切换并二次确认。
+  单图由 `AutoLabelingWidget._confirm_replace_if_needed()` /
+  `LabelingWidget.confirm_replace_existing_annotations()` 确认，批量在
+  `run_all_images()` 启动前按受影响图片数确认。即使旧适配器硬编码
+  `replace=True`，保留模式下也强制追加；模型结果写入 `source=auto` 与
+  `source_model`，模型来源形状画虚线，`difficult` 改用点线/点划线避免语义冲突。
+- **模型评估：** 新增 `services/evaluation/`（`metrics.py`、`runner.py`、
+  `store.py`）与右侧“评估”页签/非模态“评估对比”窗口。支持逐模型导入、选择
+  模型运行、结果分别保留并切换；评估只读叠加到画布和文件表“推理”列，不写
+  标注表、不改变对象数/导出/训练。指标含 P/R/F1、mAP@0.5、mAP@0.5:0.95、
+  TP/FP/FN、图像级 TN 与加载/总/平均/中位/最大耗时；检测按 bbox IoU、分割按
+  mask IoU、姿态首期按 bbox IoU（已知限制）、分类按 flags。
+- **数据库：** schema 升 v4（11 表 / 121 列 / 3 视图），新增
+  `evaluation_run`、`evaluation_image`、`evaluation_prediction`，评估结果跨重启
+  保存；首期仅数据库模式启用评估，JSON 遗留路径显示不可用。评估表删除运行时
+  级联删除图片结果与预测，不触碰标注数据。
+- **“推理”列与模型库：** 文件表“推理”列显示选中模型最新完成评估的对象数，
+  切换模型/无结果时清空；自定义模型上限由 5 提到 50，便于评估保存多个模型。
+- 同步 `docs/dev/工业机器视觉数据平台-设计书.md`（v1.88，§6.8 与 §7 措辞）、
+  `docs/dev/CODE_STRUCTURE_REPORT.md`、数据库设计讨论稿、翻译与版本号。
+
+### 验证
+
+- `tests/test_evaluation` **16 passed**：覆盖指标（含 TN/mAP/四类任务）、评估
+  存储与标注隔离、ONNX 探测与占位类别、自动标注安全默认/二次确认/来源标记，
+  以及真实 `MainWindow` 离屏评估（运行→只读叠加→“推理”列→对比窗口→重开
+  数据集恢复）。
+- `tests/test_i18n` **18 passed**；`tests/test_labeling/test_file_table.py` 的
+  右侧栏宽度与 6 页签相关用例通过；schema/迁移断言更新后通过。
+- 最终合并定向回归（evaluation / i18n / schema / duplicates / batch_range /
+  layout / classification_flags / auto_labeling_finish / sidebar / app_info）
+  **69 passed / 10 subtests passed**。
+- 一次较大的合并运行在 **185 passed** 后因 8 条失败停止（Windows symlink 权限、
+  既有临时文件/file-table JSON/import-time 测试债，与本批新增代码无关）；未继续
+  跑完全量 pytest。
+- **未执行：** 真实 ONNX 模型推理（测试使用探测用 ONNX 和 dummy 模型）、真实
+  桌面交互、打包；只运行了 `generate_languages.py --no-resources`，`resources.py`
+  未重新嵌入。
+
+### 文档补充
+
+- 主设计书新增 §6.8 模型评估与自动标注安全；§7 自监督评估改为“离线批处理、
+  独立数据质量视图、可跳转复核”，并明确不约束模型评估。
+- 讨论稿升 v0.6 标注已按确认项实现；数据库设计讨论稿升 v0.17，记录 schema v4
+  评估三表与桌面评估的只读例外。
+
 ## 4.3.2+fork.103 — 2026-12-21
 
 按用户要求：在文件列表执行“导入文件夹到当前数据集”成功后，自动为**本批新导入

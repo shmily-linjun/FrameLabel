@@ -11,15 +11,16 @@ the project does not configure package data for non-Python files.
 """
 
 APPLICATION_ID = 1480674370  # 0x58414C42 ("XALB")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA_SQL = """
 -- ============================================================================
 -- X-AnyLabeling 数据集数据库 schema v1（讨论稿 v0.13 资产）
 -- 文件：<数据集根目录>/xanylabeling.db
--- 版本：PRAGMA user_version = 3（v2 增加 image_file.content_sha256；
---       v3 用 category.status/updated_by 取代 in_class_list，见 fork.85）
--- 规模：8 表 / 88 列 / 3 视图
+-- 版本：PRAGMA user_version = 4（v2 增加 image_file.content_sha256；
+--       v3 用 category.status/updated_by 取代 in_class_list，见 fork.85；
+--       v4 增加 evaluation_run/evaluation_image/evaluation_prediction）
+-- 规模：11 表 / 121 列 / 3 视图
 -- 本轮变更（见 ../数据库设计-讨论稿.md §2.6）：
 --   * D1  dataset.task（主任务提示，不限制数据用途）
 --   * D6  image_file.editor / modified_at（归属过渡列；JSON author → DB editor）
@@ -29,6 +30,7 @@ SCHEMA_SQL = """
 --   * D19 image_file.deleted_at（回收站；图片移入数据集内 .trash/）
 --   * v3  category.status（enabled/reserved/disabled）+ updated_by，替代
 --         in_class_list；状态只约束标注入口，不改变导出类别顺序
+--   * v4  模型评估运行、逐图结果、逐对象预测；评估数据与标注对象分表
 -- 维护：本文件是讨论稿的 DDL 源，与 ../数据库设计-讨论稿.md §5 字段表及
 --       本目录 demo.db / queries.sql / report.txt 同步维护。
 -- 说明：
@@ -40,7 +42,7 @@ SCHEMA_SQL = """
 --   * 几何格式版本随 schema 版本走（PRAGMA user_version），不另设几何版本列。
 -- ============================================================================
 
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 -- 文件类型标识（'XALB' = 0x58414C42），防止把非本程序数据库当数据集打开
 PRAGMA application_id = 1480674370;
 
@@ -211,7 +213,59 @@ CREATE UNIQUE INDEX ux_relation
     ON object_relation(image_id, subject_object_id, object_object_id, label);
 
 -- ----------------------------------------------------------------------------
--- 8. 视图（口径封装，不是性能手段）
+-- 8. 模型评估（只读结果，与标注对象分表）
+-- ----------------------------------------------------------------------------
+CREATE TABLE evaluation_run (
+    id                 INTEGER PRIMARY KEY,
+    uuid               TEXT    NOT NULL UNIQUE,
+    model_key          TEXT    NOT NULL,
+    model_name         TEXT    NOT NULL DEFAULT '',
+    model_type         TEXT    NOT NULL DEFAULT '',
+    model_path         TEXT    NOT NULL DEFAULT '',
+    classes_json       TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(classes_json)),
+    params_json        TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(params_json)),
+    match_params_json  TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(match_params_json)),
+    snapshot_hash      TEXT    NOT NULL DEFAULT '',
+    image_count        INTEGER NOT NULL DEFAULT 0,
+    status             TEXT    NOT NULL DEFAULT 'running'
+                               CHECK (status IN ('running', 'completed', 'failed', 'cancelled')),
+    error              TEXT    NOT NULL DEFAULT '',
+    metrics_json       TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(metrics_json)),
+    app_version        TEXT    NOT NULL DEFAULT '',
+    started_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    finished_at        TEXT,
+    duration_ms        REAL    NOT NULL DEFAULT 0,
+    model_load_ms      REAL    NOT NULL DEFAULT 0
+);
+CREATE INDEX ix_evaluation_run_model ON evaluation_run(model_key, id);
+CREATE INDEX ix_evaluation_run_status ON evaluation_run(status);
+
+CREATE TABLE evaluation_image (
+    run_id       INTEGER NOT NULL REFERENCES evaluation_run(id) ON DELETE CASCADE,
+    image_id     INTEGER NOT NULL REFERENCES image_file(id) ON DELETE CASCADE,
+    status       TEXT    NOT NULL DEFAULT 'completed'
+                         CHECK (status IN ('completed', 'failed')),
+    error        TEXT    NOT NULL DEFAULT '',
+    object_count INTEGER NOT NULL DEFAULT 0,
+    duration_ms  REAL    NOT NULL DEFAULT 0,
+    result_json  TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(result_json)),
+    PRIMARY KEY (run_id, image_id)
+) WITHOUT ROWID;
+
+CREATE TABLE evaluation_prediction (
+    run_id       INTEGER NOT NULL REFERENCES evaluation_run(id) ON DELETE CASCADE,
+    image_id     INTEGER NOT NULL REFERENCES image_file(id) ON DELETE CASCADE,
+    sort_index   INTEGER NOT NULL,
+    label        TEXT    NOT NULL DEFAULT '',
+    score        REAL,
+    shape_type   TEXT    NOT NULL DEFAULT '',
+    payload_json TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(payload_json)),
+    PRIMARY KEY (run_id, image_id, sort_index)
+) WITHOUT ROWID;
+CREATE INDEX ix_evaluation_prediction_image ON evaluation_prediction(image_id);
+
+-- ----------------------------------------------------------------------------
+-- 9. 视图（口径封装，不是性能手段）
 -- ----------------------------------------------------------------------------
 CREATE VIEW v_image_summary AS
 SELECT

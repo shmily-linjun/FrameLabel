@@ -17,6 +17,11 @@ from PyQt6.QtWidgets import (
 )
 
 from anylabeling.services.auto_labeling.model_manager import ModelManager
+from anylabeling.services.auto_labeling.onnx_import import (
+    build_model_config,
+    inspect_onnx,
+    write_generated_config,
+)
 from anylabeling.services.auto_labeling.types import AutoLabelingMode
 from anylabeling.services.auto_labeling import (
     _AUTO_LABELING_IOU_MODELS,
@@ -45,6 +50,9 @@ from anylabeling.views.labeling.widgets.classes_filter_dialog import (
 from anylabeling.views.labeling.widgets.api_token_dialog import ApiTokenDialog
 from anylabeling.views.labeling.widgets.remote_server_dialog import (
     RemoteServerDialog,
+)
+from anylabeling.views.labeling.widgets.onnx_import_dialog import (
+    OnnxImportDialog,
 )
 from anylabeling.views.labeling.widgets.popup import Popup
 from anylabeling.views.labeling.utils.qt import new_icon, new_icon_path
@@ -214,7 +222,7 @@ class AutoLabelingWidget(QWidget):
         # Init value
         self.initial_conf_value = 0
         self.initial_iou_value = 0
-        self.initial_preserve_annotations_state = False
+        self.initial_preserve_annotations_state = True
         self.skip_detection = False
         self._amg_warning_confirmed = False
 
@@ -369,22 +377,24 @@ class AutoLabelingWidget(QWidget):
         )
 
         # --- Configuration for: toggle_preserve_existing_annotations ---
-        self.toggle_preserve_existing_annotations.setChecked(False)
+        self.toggle_preserve_existing_annotations.setChecked(True)
         self.toggle_preserve_existing_annotations.setCheckable(True)
         self.toggle_preserve_existing_annotations.setStyleSheet(
             get_normal_button_style()
         )
         self.toggle_preserve_existing_annotations_tooltip_on = self.tr(
-            "Existing shapes will be preserved during updates. Click to switch to overwriting."
+            "Existing annotations are kept and new model results are appended. "
+            "Click to switch to replacing."
         )
         self.toggle_preserve_existing_annotations_tooltip_off = self.tr(
-            "Existing shapes will be overwritten by new shapes during updates. Click to switch to preserving."
+            "Existing annotations will be replaced by new model results "
+            "(a confirmation is required). Click to switch to keeping."
         )
         self.toggle_preserve_existing_annotations.setToolTip(
-            self.toggle_preserve_existing_annotations_tooltip_off
+            self.toggle_preserve_existing_annotations_tooltip_on
         )
         self.toggle_preserve_existing_annotations.setText(
-            self.tr("Replace (On)")
+            self.tr("Keep existing annotations")
         )
         self.toggle_preserve_existing_annotations.toggled.connect(
             self._on_toggle_preserve_existing_annotations_toggled
@@ -705,6 +715,77 @@ class AutoLabelingWidget(QWidget):
             self.model_selection_button.setEnabled(True)
         self.refresh_downloaded_models()
 
+    def refresh_model_library(self):
+        """Reload custom models and rebuild the dropdown data."""
+
+        self.model_manager.load_model_configs()
+        models_data = self.init_model_data()
+        self.model_dropdown.update_models_data(models_data)
+
+    def import_custom_model_file(self, path=None, load=True):
+        """Register a YAML or ONNX model; optionally load it immediately.
+
+        Returns the registered model config (dict) on success, or ``None``.
+        """
+
+        if not path:
+            path = choose_open_file(
+                self,
+                self.tr("Select a model file"),
+                "",
+                self.tr(
+                    "Model files (*.onnx *.yaml *.yml);;"
+                    "ONNX model (*.onnx);;YAML config (*.yaml *.yml)"
+                ),
+            )
+        if not path:
+            return None
+        path = os.path.abspath(path)
+        config_path = path
+        if path.lower().endswith(".onnx"):
+            try:
+                inspection = inspect_onnx(path)
+            except Exception as exc:  # noqa: BLE001
+                QMessageBox.warning(
+                    self,
+                    self.tr("Import ONNX Model"),
+                    self.tr("Could not inspect the ONNX model: %s") % exc,
+                )
+                return None
+            dialog = OnnxImportDialog(inspection, self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return None
+            values = dialog.values()
+            try:
+                config = build_model_config(
+                    path,
+                    model_type=values["type"],
+                    class_names=values["class_names"],
+                    display_name=values["display_name"],
+                    inspection=inspection,
+                )
+                config_path = write_generated_config(config)
+            except Exception as exc:  # noqa: BLE001
+                QMessageBox.warning(
+                    self,
+                    self.tr("Import ONNX Model"),
+                    self.tr("Could not build the model configuration: %s")
+                    % exc,
+                )
+                return None
+        if load:
+            if not self.load_custom_model_config(config_path):
+                return None
+            return {
+                "config_file": config_path,
+                "loaded": True,
+            }
+        model_config = self.model_manager.register_custom_model(config_path)
+        if model_config is None:
+            return None
+        self.refresh_model_library()
+        return model_config
+
     def load_custom_model_config(self, config_file):
         self.reset_auto_labeling_interaction()
         # Unload current model first
@@ -815,16 +896,7 @@ class AutoLabelingWidget(QWidget):
                     return
 
         if model_name == "load_custom_model":
-            # Open file dialog to select "config.yaml" file for model
-            config_file = choose_open_file(
-                self,
-                self.tr("Select model configuration"),
-                "",
-                "Config file (*.yaml)",
-            )
-            if config_file:
-                self.load_custom_model_config(config_file)
-
+            self.import_custom_model_file()
             return
 
         # Validate model status
@@ -985,6 +1057,8 @@ class AutoLabelingWidget(QWidget):
     def run_prediction(self):
         """Run prediction"""
         if self.parent.filename is not None:
+            if not self._confirm_replace_if_needed():
+                return
             if (
                 self.button_skip_detection.isChecked()
                 and self.parent.canvas.shapes
@@ -1004,6 +1078,27 @@ class AutoLabelingWidget(QWidget):
             self.model_manager.predict_shapes_threading(
                 self.parent.image, self.parent.filename
             )
+
+    def _confirm_replace_if_needed(self):
+        """Return False when the user declined replacing existing shapes."""
+
+        config = getattr(
+            self.model_manager, "loaded_model_config", None
+        )
+        if not config:
+            return True
+        model = config.get("model")
+        if not getattr(model, "replace", False):
+            return True
+        shapes = getattr(getattr(self.parent, "canvas", None), "shapes", [])
+        if not any(not getattr(shape, "locked", False) for shape in shapes):
+            return True
+        confirm = getattr(
+            self.parent, "confirm_replace_existing_annotations", None
+        )
+        if confirm is None:
+            return True
+        return bool(confirm(1))
 
     def on_segment_everything_clicked(self):
         """Trigger prompt-free full-image segmentation."""
@@ -1349,14 +1444,14 @@ class AutoLabelingWidget(QWidget):
         """Handle toggle button state change - update UI and notify backend"""
         if checked:
             self.toggle_preserve_existing_annotations.setText(
-                self.tr("Replace (Off)")
+                self.tr("Keep existing annotations")
             )
             self.toggle_preserve_existing_annotations.setToolTip(
                 self.toggle_preserve_existing_annotations_tooltip_on
             )
         else:
             self.toggle_preserve_existing_annotations.setText(
-                self.tr("Replace (On)")
+                self.tr("Replace existing annotations")
             )
             self.toggle_preserve_existing_annotations.setToolTip(
                 self.toggle_preserve_existing_annotations_tooltip_off
@@ -1493,21 +1588,21 @@ class AutoLabelingWidget(QWidget):
         # Define which modes should preserve existing annotations by default
         preserve_annotations_modes = {
             # Modes that should preserve existing annotations (replace=False)
-            "region_to_cat": "Replace (Off)",
-            "region_to_desc": "Replace (Off)",
-            "region_to_seg": "Replace (Off)",
-            "refer_exp_seg": "Replace (Off)",
+            "region_to_cat": "Keep existing annotations",
+            "region_to_desc": "Keep existing annotations",
+            "region_to_seg": "Keep existing annotations",
+            "refer_exp_seg": "Keep existing annotations",
             # Modes that should replace existing annotations (replace=True)
-            "caption": "Replace (On)",
-            "detailed_cap": "Replace (On)",
-            "more_detailed_cap": "Replace (On)",
-            "od": "Replace (On)",
-            "region_proposal": "Replace (On)",
-            "dense_region_cap": "Replace (On)",
-            "ovd": "Replace (On)",
-            "cap_to_pg": "Replace (On)",
-            "ocr": "Replace (On)",
-            "ocr_with_region": "Replace (On)",
+            "caption": "Replace existing annotations",
+            "detailed_cap": "Replace existing annotations",
+            "more_detailed_cap": "Replace existing annotations",
+            "od": "Replace existing annotations",
+            "region_proposal": "Replace existing annotations",
+            "dense_region_cap": "Replace existing annotations",
+            "ovd": "Replace existing annotations",
+            "cap_to_pg": "Replace existing annotations",
+            "ocr": "Replace existing annotations",
+            "ocr_with_region": "Replace existing annotations",
         }
 
         # Hide all widgets first
@@ -1539,10 +1634,23 @@ class AutoLabelingWidget(QWidget):
                 self.toggle_preserve_existing_annotations.toggled.disconnect()
                 # Set the state
                 preserve_text = preserve_annotations_modes[mode]
-                self.toggle_preserve_existing_annotations.setText(
-                    preserve_text
+                preserve_state = (
+                    preserve_text == "Keep existing annotations"
                 )
-                preserve_state = preserve_text == "Replace (Off)"
+                if preserve_state:
+                    self.toggle_preserve_existing_annotations.setText(
+                        self.tr("Keep existing annotations")
+                    )
+                    self.toggle_preserve_existing_annotations.setToolTip(
+                        self.toggle_preserve_existing_annotations_tooltip_on
+                    )
+                else:
+                    self.toggle_preserve_existing_annotations.setText(
+                        self.tr("Replace existing annotations")
+                    )
+                    self.toggle_preserve_existing_annotations.setToolTip(
+                        self.toggle_preserve_existing_annotations_tooltip_off
+                    )
                 self.toggle_preserve_existing_annotations.setChecked(
                     preserve_state
                 )

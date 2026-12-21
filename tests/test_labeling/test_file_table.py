@@ -197,7 +197,7 @@ def test_right_side_has_tabs_and_no_dock_widgets(window):
     assert not hasattr(widget, "shape_dock")
     assert not hasattr(widget, "description_dock")
     assert not hasattr(widget, "files_checkbox")
-    assert widget.right_tabs.count() == 5
+    assert widget.right_tabs.count() == 6
     assert isinstance(widget.right_splitter, QtWidgets.QSplitter)
     assert widget.right_splitter.orientation() == QtCore.Qt.Orientation.Vertical
     assert widget.right_splitter.count() == 2
@@ -316,7 +316,7 @@ def test_thumbnail_toggle_updates_row_height(window, tmp_path):
 def test_right_tabs_visibility_and_guard(window):
     widget = window.labeling_widget.view
     tabs = widget.right_tabs
-    assert tabs.count() == 5
+    assert tabs.count() == 6
     assert [
         tabs.tabText(i) for i in range(tabs.count())
     ] == [
@@ -325,29 +325,30 @@ def test_right_tabs_visibility_and_guard(window):
         "Image Attributes",
         "Description",
         "Statistics",
+        "Evaluation",
     ]
 
     widget.set_right_tab_visible("labels", False)
-    assert tabs.count() == 4
+    assert tabs.count() == 5
     assert "labels" in widget._config["right_tabs"]["hidden"]
     widget.set_right_tab_visible("labels", True)
-    assert tabs.count() == 5
+    assert tabs.count() == 6
 
     # The attributes tab is the only UI for image tags and image flags, so it
     # cannot be hidden (neither through the menu nor through a stale config).
     widget.set_right_tab_visible("flags", False)
-    assert tabs.count() == 5
+    assert tabs.count() == 6
     assert "flags" not in widget._config["right_tabs"]["hidden"]
     assert "flags" not in widget._hidden_tabs
 
     widget.set_right_tab_visible("objects", False)
     widget.set_right_tab_visible("description", False)
     widget.set_right_tab_visible("statistics", False)
-    assert tabs.count() == 2
+    assert tabs.count() == 3
     widget.set_right_tab_visible("labels", False)
-    assert tabs.count() == 1
+    assert tabs.count() == 2
     widget.set_right_tab_visible("flags", False)
-    assert tabs.count() == 1
+    assert tabs.count() == 2
     assert tabs.tabText(0) == "Image Attributes"
 
 
@@ -365,6 +366,7 @@ def test_stale_config_cannot_hide_the_attributes_tab(window):
         "Image Attributes",
         "Description",
         "Statistics",
+        "Evaluation",
     ]
 
 

@@ -1621,6 +1621,41 @@ class LabelingWidget(LabelDialog):
         if next_files:
             self.next_files_changed.emit(next_files)
 
+    def confirm_replace_existing_annotations(self, image_count=1):
+        """Ask before a model run replaces existing (unlocked) annotations."""
+
+        try:
+            count = max(1, int(image_count))
+        except (TypeError, ValueError):
+            count = 1
+        box = QtWidgets.QMessageBox(self)
+        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        box.setWindowTitle(self.tr("Replace existing annotations"))
+        if count <= 1:
+            box.setText(
+                self.tr(
+                    "This will replace existing manual annotations in the "
+                    "current image with model results."
+                )
+            )
+        else:
+            box.setText(
+                self.tr(
+                    "This will replace existing manual annotations in %d "
+                    "images with model results."
+                )
+                % count
+            )
+        box.setInformativeText(
+            self.tr("Locked objects are kept. Continue?")
+        )
+        box.setStandardButtons(
+            QtWidgets.QMessageBox.StandardButton.Yes
+            | QtWidgets.QMessageBox.StandardButton.No
+        )
+        box.setDefaultButton(QtWidgets.QMessageBox.StandardButton.No)
+        return box.exec() == QtWidgets.QMessageBox.StandardButton.Yes
+
     def load_file(self, filename=None):
         return FileSession(self).load_file(filename)
 

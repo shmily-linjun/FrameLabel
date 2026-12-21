@@ -48,6 +48,7 @@ from ..widgets import (
 )
 from ..widgets.panel import HoverScrollBars, RoundedPanel
 from ..widgets.statistics_table import StatisticsTable
+from .evaluation_panel import EvaluationPanel
 from ..widgets.splitters import RightSplitter, SidebarSplitter
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
@@ -590,6 +591,7 @@ def build_workspace(host, scroll_area, instruction_layout):
     host.statistics_table.filter_requested.connect(
         host._on_statistics_filter_requested
     )
+    host.evaluation_panel = EvaluationPanel(host)
 
     host.right_tabs = QTabWidget()
     host.right_tabs.setObjectName("RightTabs")
@@ -605,6 +607,7 @@ def build_workspace(host, scroll_area, instruction_layout):
         ("flags", host.tr("Image Attributes"), attributes_panel),
         ("description", host.tr("Description"), description_panel),
         ("statistics", host.tr("Statistics"), host.statistics_table),
+        ("evaluation", host.tr("Evaluation"), host.evaluation_panel),
     )
     host._rebuild_right_tabs()
     host.right_tabs.currentChanged.connect(host._on_right_tab_changed)
@@ -747,8 +750,11 @@ def build_workspace(host, scroll_area, instruction_layout):
     )
     # The minimum width only needs to keep the sidebar usable; the file
     # table gets a horizontal scrollbar when the user narrows it further.
+    # Keep the sidebar draggable to a compact width even when its tab bar
+    # grows with additional pages (the file table gets horizontal scrolling).
     sidebar_min_width = max(
-        220, round(host.right_sidebar.sizeHint().width() * 0.8)
+        224,
+        min(260, round(host.right_sidebar.sizeHint().width() * 0.8)),
     )
     host.right_sidebar.setMinimumWidth(sidebar_min_width)
     host.right_sidebar.setMaximumWidth(sidebar_width * 2)

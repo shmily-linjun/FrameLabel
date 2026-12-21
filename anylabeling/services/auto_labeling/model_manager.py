@@ -431,7 +431,9 @@ def _get_model_class(model_type):  # noqa: C901
 class ModelManager(QObject):
     """Model manager"""
 
-    MAX_NUM_CUSTOM_MODELS = 5
+    # Evaluation shares the custom model library and can hold several
+    # imported models; keep a generous but finite cap.
+    MAX_NUM_CUSTOM_MODELS = 50
     CUSTOM_MODEL_NAME_PATTERN = re.compile(r"[A-Za-z0-9._-]+")
     model_configs_changed = pyqtSignal(list)
     new_model_status = pyqtSignal(str)
@@ -598,19 +600,16 @@ class ModelManager(QObject):
         else:
             self.model_loaded.emit({})
 
-    def load_custom_model(self, config_file):
-        """Run custom model loading in a thread"""
-        config_file = os.path.normpath(os.path.abspath(config_file))
-        if (
-            self.model_download_thread is not None
-            and self.is_model_download_running()
-        ):
-            logger.info(
-                "Another model is being loaded. Please wait for it to finish."
-            )
-            return False
+    def register_custom_model(self, config_file):
+        """Validate a custom model config and add it to the model library.
 
-        # Check config file path
+        Returns the normalised model config on success and ``None`` on
+        failure.  Unlike :meth:`load_custom_model` this does not load or
+        select the model, so callers such as the evaluation panel can import
+        a model without disturbing the auto-labeling panel.
+        """
+
+        config_file = os.path.normpath(os.path.abspath(config_file))
         if not config_file or not os.path.isfile(config_file):
             logger.error(
                 "An error occurred while loading the custom model: "
@@ -619,9 +618,8 @@ class ModelManager(QObject):
             self.new_model_status.emit(
                 self.tr("Error in loading custom model: Invalid path.")
             )
-            return False
+            return None
 
-        # Check config file content
         model_config = {}
         try:
             with open(config_file, "r", encoding="utf-8") as f:
@@ -635,7 +633,7 @@ class ModelManager(QObject):
             self.new_model_status.emit(
                 self.tr("Error in loading custom model: Invalid config file.")
             )
-            return False
+            return None
 
         if (
             "type" not in model_config
@@ -669,7 +667,7 @@ class ModelManager(QObject):
                 )
             )
             self.model_loaded.emit({})
-            return False
+            return None
 
         if not self.is_valid_custom_model_name(model_config["name"]):
             logger.error(
@@ -681,7 +679,7 @@ class ModelManager(QObject):
                 self.tr("Error in loading custom model: Invalid model name.")
             )
             self.model_loaded.emit({})
-            return False
+            return None
 
         # Add or replace custom model
         custom_models = get_config().get("custom_models", [])
@@ -711,9 +709,22 @@ class ModelManager(QObject):
         # Reload model configs
         self.load_model_configs()
 
-        # Load model
-        self.load_model(model_config["config_file"])
+        return model_config
 
+    def load_custom_model(self, config_file):
+        """Run custom model loading in a thread"""
+        if (
+            self.model_download_thread is not None
+            and self.is_model_download_running()
+        ):
+            logger.info(
+                "Another model is being loaded. Please wait for it to finish."
+            )
+            return False
+        model_config = self.register_custom_model(config_file)
+        if model_config is None:
+            return False
+        self.load_model(model_config["config_file"])
         return True
 
     @staticmethod
@@ -1054,14 +1065,22 @@ class ModelManager(QObject):
         self.loaded_model_config["model"].set_auto_labeling_iou(value)
 
     def set_auto_labeling_preserve_existing_annotations_state(self, state):
+        if self.loaded_model_config is None:
+            return
+        model = self.loaded_model_config.get("model")
+        if model is None:
+            return
         if (
-            self.loaded_model_config is not None
-            and self.loaded_model_config["type"]
+            self.loaded_model_config["type"]
             in _AUTO_LABELING_PRESERVE_EXISTING_ANNOTATIONS_STATE_MODELS
+        ) and hasattr(
+            model, "set_auto_labeling_preserve_existing_annotations_state"
         ):
-            self.loaded_model_config[
-                "model"
-            ].set_auto_labeling_preserve_existing_annotations_state(state)
+            model.set_auto_labeling_preserve_existing_annotations_state(state)
+        elif hasattr(model, "replace"):
+            # Adapters outside the static allow-list still expose the
+            # replace flag; keep the UI preference meaningful for them.
+            model.replace = not state
 
     def set_auto_labeling_prompt(self):
         if (

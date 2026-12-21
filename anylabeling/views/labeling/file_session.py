@@ -727,6 +727,9 @@ class FileSession:
             )
             self.host.files.append_db_row(file_path, meta)
         self.host.file_list_widget.fill_name_column()
+        evaluation = getattr(self.host, "evaluation_panel", None)
+        if evaluation is not None:
+            evaluation.on_dataset_ready()
         request_thumbnails = getattr(
             self.host.files, "request_visible_thumbnails", None
         )
@@ -1151,6 +1154,9 @@ class FileSession:
         )
 
         self.host.paint_canvas()
+        evaluation = getattr(self.host, "evaluation_panel", None)
+        if evaluation is not None:
+            evaluation.on_image_loaded()
         self.host.add_recent_file(self.host.filename)
         self.host.toggle_actions(True)
         self._focus_canvas_after_load()

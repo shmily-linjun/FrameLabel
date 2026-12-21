@@ -18,10 +18,11 @@ from .errors import DatasetError, DatasetNotFoundError
 from .schema import APPLICATION_ID, SCHEMA_SQL, SCHEMA_VERSION
 
 DATABASE_FILENAME = "xanylabeling.db"
-SCHEMA_DESCRIPTION = "初始 schema：8 表 3 视图（讨论稿 v0.13）"
+SCHEMA_DESCRIPTION = "schema v4：增加模型评估运行/逐图/逐对象结果表"
 MIGRATION_DESCRIPTIONS = {
     2: "image_file.content_sha256：文件内容 SHA-256，用于精确去重",
     3: "category.status/updated_by：类别启用状态（替代 in_class_list）",
+    4: "evaluation_run/evaluation_image/evaluation_prediction：模型评估结果（与标注对象分表）",
 }
 MIGRATIONS = {
     2: (
@@ -36,6 +37,40 @@ MIGRATIONS = {
         "ALTER TABLE category ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''",
         "UPDATE category SET status = 'disabled' WHERE in_class_list = 0",
         "ALTER TABLE category DROP COLUMN in_class_list",
+    ),
+    4: (
+        "CREATE TABLE evaluation_run ("
+        "id INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE, "
+        "model_key TEXT NOT NULL, model_name TEXT NOT NULL DEFAULT '', "
+        "model_type TEXT NOT NULL DEFAULT '', model_path TEXT NOT NULL DEFAULT '', "
+        "classes_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(classes_json)), "
+        "params_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(params_json)), "
+        "match_params_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(match_params_json)), "
+        "snapshot_hash TEXT NOT NULL DEFAULT '', image_count INTEGER NOT NULL DEFAULT 0, "
+        "status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'completed', 'failed', 'cancelled')), "
+        "error TEXT NOT NULL DEFAULT '', metrics_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(metrics_json)), "
+        "app_version TEXT NOT NULL DEFAULT '', "
+        "started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), "
+        "finished_at TEXT, duration_ms REAL NOT NULL DEFAULT 0, "
+        "model_load_ms REAL NOT NULL DEFAULT 0)",
+        "CREATE INDEX ix_evaluation_run_model ON evaluation_run(model_key, id)",
+        "CREATE INDEX ix_evaluation_run_status ON evaluation_run(status)",
+        "CREATE TABLE evaluation_image ("
+        "run_id INTEGER NOT NULL REFERENCES evaluation_run(id) ON DELETE CASCADE, "
+        "image_id INTEGER NOT NULL REFERENCES image_file(id) ON DELETE CASCADE, "
+        "status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'failed')), "
+        "error TEXT NOT NULL DEFAULT '', object_count INTEGER NOT NULL DEFAULT 0, "
+        "duration_ms REAL NOT NULL DEFAULT 0, "
+        "result_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(result_json)), "
+        "PRIMARY KEY (run_id, image_id)) WITHOUT ROWID",
+        "CREATE TABLE evaluation_prediction ("
+        "run_id INTEGER NOT NULL REFERENCES evaluation_run(id) ON DELETE CASCADE, "
+        "image_id INTEGER NOT NULL REFERENCES image_file(id) ON DELETE CASCADE, "
+        "sort_index INTEGER NOT NULL, label TEXT NOT NULL DEFAULT '', score REAL, "
+        "shape_type TEXT NOT NULL DEFAULT '', "
+        "payload_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(payload_json)), "
+        "PRIMARY KEY (run_id, image_id, sort_index)) WITHOUT ROWID",
+        "CREATE INDEX ix_evaluation_prediction_image ON evaluation_prediction(image_id)",
     ),
 }
 
@@ -249,6 +284,9 @@ class DatasetDatabase:
             "object_relation",
             "import_session",
             "schema_migration",
+            "evaluation_run",
+            "evaluation_image",
+            "evaluation_prediction",
         )
         return {
             table: self.connection.execute(

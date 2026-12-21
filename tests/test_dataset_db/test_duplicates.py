@@ -206,7 +206,7 @@ def test_v1_database_is_migrated_on_open(tmp_path):
     connection.close()
     database = DatasetDatabase.open(db_path)
     try:
-        assert database.schema_version == 3
+        assert database.schema_version == 4
         assert database.has_column("image_file", "content_sha256")
         assert database.has_column("category", "status")
         assert not database.has_column("category", "in_class_list")

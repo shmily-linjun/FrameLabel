@@ -1,6 +1,7 @@
 import base64
 import json
 import os.path as osp
+from pathlib import Path
 from PIL import Image
 
 from PyQt6 import QtWidgets
@@ -34,11 +35,13 @@ from anylabeling.services.auto_labeling import (
     _BATCH_PROCESSING_VIDEO_MODELS,
     _SKIP_DET_MODELS,
 )
+from anylabeling.services.auto_labeling.provenance import tag_auto_shapes
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.schema import IMAGE_TAGS_FIELD
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.utils._io import io_open
 from anylabeling.views.labeling.utils.image_tags import normalize_image_tags
+from anylabeling.views.labeling.utils.file_meta import read_file_meta
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import get_dialog_style
 from anylabeling.views.labeling.widgets.popup import Popup
@@ -51,6 +54,53 @@ from anylabeling.views.labeling.widgets.popup import Popup
 TR_CONTEXT = "LabelingWidget"
 
 __all__ = ["run_all_images"]
+
+
+def _count_images_with_existing_annotations(app, image_paths):
+    """Count images whose saved annotations would be affected by replace."""
+
+    repository = getattr(app, "dataset_repository", None)
+    if repository is not None:
+        root = getattr(app, "dataset_root", None)
+        if not root:
+            return len(image_paths)
+        try:
+            root_path = Path(root).resolve()
+            rows = {
+                row["rel_path"]: int(row["object_count"])
+                for row in repository.image_summaries()
+            }
+        except Exception:  # noqa: BLE001 - conservative fallback
+            return len(image_paths)
+        affected = 0
+        for image_path in image_paths:
+            try:
+                rel = (
+                    Path(image_path)
+                    .resolve()
+                    .relative_to(root_path)
+                    .as_posix()
+                )
+            except ValueError:
+                continue
+            if rows.get(rel, 0) > 0:
+                affected += 1
+        return affected
+
+    affected = 0
+    for image_path in image_paths:
+        label_file = getattr(app, "files", None)
+        label_path = (
+            label_file.label_file_for(image_path)
+            if label_file is not None
+            else osp.splitext(image_path)[0] + ".json"
+        )
+        try:
+            if read_file_meta(image_path, label_path).shape_count > 0:
+                affected += 1
+        except Exception:  # noqa: BLE001 - unreadable annotation is not a target
+            continue
+    return affected
 
 
 class BatchRangeDialog(QDialog):
@@ -431,6 +481,12 @@ def save_auto_labeling_result(self, image_file, auto_labeling_result):
             new_flags = None
             replace = True
         else:
+            auto_labeling = getattr(self, "auto_labeling_widget", None)
+            model_manager = getattr(auto_labeling, "model_manager", None)
+            model_config = getattr(
+                model_manager, "loaded_model_config", None
+            )
+            tag_auto_shapes(auto_labeling_result.shapes, model_config)
             new_shapes = [
                 shape.to_dict() for shape in auto_labeling_result.shapes
             ]
@@ -438,6 +494,11 @@ def save_auto_labeling_result(self, image_file, auto_labeling_result):
             new_tags = getattr(auto_labeling_result, "tags", None)
             new_flags = getattr(auto_labeling_result, "flags", None)
             replace = auto_labeling_result.replace
+        auto_panel = getattr(self, "auto_labeling_widget", None)
+        if getattr(auto_panel, "initial_preserve_annotations_state", False):
+            # The panel's safe default is authoritative even when an adapter
+            # hard-codes replace=True in its result.
+            replace = False
 
         if osp.exists(label_file):
             with io_open(label_file, "r") as f:
@@ -986,6 +1047,23 @@ def run_all_images(self):
     self.image_index = self._batch_start_index
     self.text_prompt = ""
     self.run_tracker = False
+
+    auto_panel = self.auto_labeling_widget
+    if not getattr(auto_panel, "initial_preserve_annotations_state", True):
+        selected_images = (
+            self._batch_image_list
+            if task_images is not None
+            else self.image_list[self._batch_start_index : self._batch_end_index]
+        )
+        affected = _count_images_with_existing_annotations(
+            self, selected_images
+        )
+        if affected:
+            confirm = getattr(
+                self, "confirm_replace_existing_annotations", None
+            )
+            if confirm is not None and not confirm(affected):
+                return
 
     model_type = self.auto_labeling_widget.model_manager.loaded_model_config[
         "type"

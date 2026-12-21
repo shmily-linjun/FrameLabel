@@ -160,6 +160,10 @@ class Canvas(
         self.is_move_editing = False
         self.auto_labeling_mode: AutoLabelingMode = None
         self.shapes = []
+        # Read-only model predictions shown as a dashed overlay.  These are
+        # deliberately kept outside ``shapes`` so they never enter the object
+        # list, undo history, saves, stats or exports.
+        self.evaluation_shapes = []
         self.relations = []
         self.selected_relation = None
         self.preview_relation = None
@@ -5105,6 +5109,44 @@ class Canvas(
                 shape.group_id = group_id
         return pasted_shapes
 
+    def _paint_evaluation_shapes(self, painter):
+        """Paint read-only model predictions as a dashed overlay."""
+
+        if not self.evaluation_shapes:
+            return
+        color = QtGui.QColor(0, 170, 255)
+        visible_shapes = []
+        for shape in self.evaluation_shapes:
+            if not getattr(shape, "visible", True):
+                continue
+            shape.line_color = QtGui.QColor(color)
+            shape.select_line_color = QtGui.QColor(color)
+            shape.selected = False
+            shape.hovered = False
+            shape.fill = False
+            shape.paint(painter, self.shape_opacity)
+            visible_shapes.append(shape)
+        if not visible_shapes:
+            return
+        painter.save()
+        font = QtGui.QFont(painter.font())
+        font.setPixelSize(max(1, round(11 / max(self.scale, 1e-6))))
+        painter.setFont(font)
+        painter.setPen(color)
+        for shape in visible_shapes:
+            text = str(shape.label or "")
+            if shape.score is not None:
+                text = f"{text} {float(shape.score):.2f}".strip()
+            if not text:
+                continue
+            try:
+                rect = shape.bounding_rect()
+            except Exception:  # noqa: BLE001 - malformed prediction
+                continue
+            offset = QtCore.QPointF(0, -3 / max(self.scale, 1e-6))
+            painter.drawText(rect.topLeft() + offset, text)
+        painter.restore()
+
     def _paint_groups(self, painter):
         if not self.show_groups:
             return
@@ -5535,7 +5577,17 @@ class Canvas(
                 pen = QtGui.QPen(outline_color)
                 pen.setWidthF(float(shape.line_width))
                 pen.setCosmetic(True)
+                model_source = shape.other_data.get("source") in (
+                    "auto",
+                    "evaluation",
+                )
                 if shape.difficult:
+                    pen.setStyle(
+                        Qt.PenStyle.DashDotLine
+                        if model_source
+                        else Qt.PenStyle.DotLine
+                    )
+                elif model_source:
                     pen.setStyle(Qt.PenStyle.DashLine)
                 p.setPen(pen)
                 p.setBrush(Qt.BrushStyle.NoBrush)
@@ -5645,6 +5697,8 @@ class Canvas(
         self._paint_rotation_handles(p)
 
         self._paint_groups(p)
+
+        self._paint_evaluation_shapes(p)
 
         # Draw live brush-edit overlays on top of the regular shapes.
         self._paint_brush_overlays(p)
@@ -6818,6 +6872,7 @@ class Canvas(
         self.pixmap = pixmap
         if clear_shapes:
             self.shapes = []
+            self.evaluation_shapes = []
             self.visible.clear()
         self.update()
 
@@ -6844,6 +6899,19 @@ class Canvas(
         """Set visibility for a shape"""
         self.visible[shape] = value
         self.update()
+
+    def set_evaluation_shapes(self, shapes):
+        """Show read-only model predictions on the canvas."""
+
+        self.evaluation_shapes = list(shapes or [])
+        self.update()
+
+    def clear_evaluation_shapes(self):
+        """Remove the evaluation overlay."""
+
+        if self.evaluation_shapes:
+            self.evaluation_shapes = []
+            self.update()
 
     def current_cursor(self):
         """Current cursor"""
@@ -6893,6 +6961,7 @@ class Canvas(
         self._pending_undo_label = None
         self.is_move_editing = False
         self.compare_pixmap = None
+        self.evaluation_shapes = []
         self._selected_group_id = None
         self._hovered_group_id = None
         self.update()

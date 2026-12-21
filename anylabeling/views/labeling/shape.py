@@ -486,7 +486,17 @@ class Shape:
             pen = QtGui.QPen(color)
             pen.setWidthF(float(self.line_width))
             pen.setCosmetic(True)
+            model_source = self.other_data.get("source") in (
+                "auto",
+                "evaluation",
+            )
             if self.difficult and self.shape_type != "point":
+                pen.setStyle(
+                    QtCore.Qt.PenStyle.DashDotLine
+                    if model_source
+                    else QtCore.Qt.PenStyle.DotLine
+                )
+            elif model_source and self.shape_type != "point":
                 pen.setStyle(QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)
 

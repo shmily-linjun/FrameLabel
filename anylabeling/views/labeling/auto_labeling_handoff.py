@@ -18,6 +18,7 @@ from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
 
 from ...services.auto_labeling.types import AutoLabelingMode
+from ...services.auto_labeling.provenance import tag_auto_shapes
 from . import utils
 from .constants import LABEL_OPACITY
 from .logger import logger
@@ -52,6 +53,41 @@ class AutoLabelingHandoff:
         """Apply auto labeling results to the current image."""
         if not self.host.image or not self.host.image_path:
             return
+
+        model_config = None
+        auto_labeling = getattr(self.host, "auto_labeling_widget", None)
+        model_manager = getattr(auto_labeling, "model_manager", None)
+        if model_manager is not None:
+            model_config = getattr(
+                model_manager, "loaded_model_config", None
+            )
+        tag_auto_shapes(auto_labeling_result.shapes, model_config)
+
+        # The panel's "keep existing annotations" choice is authoritative for
+        # every adapter, including older adapters that hard-code
+        # ``replace=True`` in their result.
+        preserve = getattr(
+            auto_labeling, "initial_preserve_annotations_state", False
+        )
+        if preserve:
+            auto_labeling_result.replace = False
+        elif auto_labeling_result.replace:
+            model = (
+                model_config.get("model")
+                if isinstance(model_config, dict)
+                else None
+            )
+            if model is not None and not hasattr(model, "replace"):
+                existing = getattr(self.host.canvas, "shapes", [])
+                if any(not getattr(shape, "locked", False) for shape in existing):
+                    confirm = getattr(
+                        self.host,
+                        "confirm_replace_existing_annotations",
+                        None,
+                    )
+                    if confirm is not None and not confirm(1):
+                        # Declining replacement falls back to a safe append.
+                        auto_labeling_result.replace = False
 
         result_image_path = getattr(auto_labeling_result, "image_path", None)
         if result_image_path and self.host.filename:
@@ -432,4 +468,3 @@ class AutoLabelingHandoff:
             shape, update_last_label=False, refresh_filters=False
         )
         return self.host.label_list.find_item_by_shape(shape)
-

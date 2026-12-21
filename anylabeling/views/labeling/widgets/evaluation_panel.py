@@ -1,0 +1,629 @@
+"""Right-sidebar panel and controller for model evaluation.
+
+The panel is the short-lived entry point: choose a model and image scope, run
+inference, inspect the selected model's latest result, and open the full
+comparison window.  Evaluation results live in the dataset database and are
+never written into annotation tables.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os.path as osp
+from pathlib import Path
+
+from PyQt6 import QtWidgets
+
+from anylabeling.services.auto_labeling.onnx_import import (
+    TYPE_TASKS,
+    task_for_type,
+)
+from anylabeling.services.evaluation.runner import EvaluationWorker
+from anylabeling.services.evaluation.store import EvaluationStore
+from anylabeling.views.labeling.shape import Shape
+
+from .evaluation_window import EvaluationWindow
+
+
+def _snapshot_hash(rows, annotations):
+    digest = hashlib.sha256()
+    for row in sorted(rows, key=lambda item: int(item["id"])):
+        digest.update(str(row["id"]).encode("utf-8"))
+        digest.update(str(row.get("updated_at") or "").encode("utf-8"))
+        digest.update(str(row.get("object_count") or 0).encode("utf-8"))
+        annotation = annotations.get(int(row["id"]), {})
+        digest.update(
+            json.dumps(
+                {
+                    "shapes": annotation.get("shapes", []),
+                    "flags": annotation.get("flags", {}),
+                },
+                sort_keys=True,
+                ensure_ascii=False,
+            ).encode("utf-8")
+        )
+    return digest.hexdigest()
+
+
+class EvaluationPanel(QtWidgets.QWidget):
+    """Compact evaluation controls for the right sidebar."""
+
+    def __init__(self, host, parent=None):
+        super().__init__(parent)
+        self.host = host
+        self.store = None
+        self._model_configs = {}
+        self._active_run = None
+        self._worker = None
+        self._pending_run_id = None
+        self._path_to_id_cache = {}
+        self._id_to_path = {}
+        self._window = None
+        self._build_ui()
+        signal = getattr(host, "dataset_changed", None)
+        if signal is not None:
+            signal.connect(self.on_dataset_changed)
+
+    # -- UI ---------------------------------------------------------------
+    def _build_ui(self):
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(4)
+
+        self.title_label = QtWidgets.QLabel(self.tr("Model Evaluation"))
+        self.title_label.setWordWrap(True)
+        self.title_label.setStyleSheet("font-weight: 600;")
+        layout.addWidget(self.title_label)
+
+        model_row = QtWidgets.QHBoxLayout()
+        model_row.addWidget(QtWidgets.QLabel(self.tr("Model")))
+        self.model_combo = QtWidgets.QComboBox()
+        self.model_combo.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.model_combo.setMinimumContentsLength(4)
+        self.model_combo.currentIndexChanged.connect(self._on_model_changed)
+        model_row.addWidget(self.model_combo, 1)
+        self.import_button = QtWidgets.QToolButton()
+        self.import_button.setText("…")
+        self.import_button.setToolTip(self.tr("Import model file"))
+        self.import_button.clicked.connect(self._import_model)
+        model_row.addWidget(self.import_button)
+        layout.addLayout(model_row)
+
+        scope_row = QtWidgets.QHBoxLayout()
+        scope_row.addWidget(QtWidgets.QLabel(self.tr("Images")))
+        self.scope_combo = QtWidgets.QComboBox()
+        self.scope_combo.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.scope_combo.setMinimumContentsLength(4)
+        self.scope_combo.addItem(self.tr("Current image"), "current")
+        self.scope_combo.addItem(self.tr("Selected images"), "selected")
+        self.scope_combo.addItem(self.tr("All listed images"), "all")
+        scope_row.addWidget(self.scope_combo, 1)
+        layout.addLayout(scope_row)
+
+        conf_row = QtWidgets.QVBoxLayout()
+        conf_row.addWidget(QtWidgets.QLabel(self.tr("Confidence")))
+        self.conf_spin = QtWidgets.QDoubleSpinBox()
+        self.conf_spin.setRange(0.01, 1.0)
+        self.conf_spin.setDecimals(2)
+        self.conf_spin.setSingleStep(0.05)
+        self.conf_spin.setValue(0.25)
+        conf_row.addWidget(self.conf_spin)
+        layout.addLayout(conf_row)
+
+        actions = QtWidgets.QHBoxLayout()
+        self.run_button = QtWidgets.QPushButton(self.tr("Run"))
+        self.run_button.clicked.connect(self.run_evaluation)
+        self.cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self.cancel_evaluation)
+        actions.addWidget(self.run_button)
+        actions.addWidget(self.cancel_button)
+        layout.addLayout(actions)
+        self.compare_button = QtWidgets.QPushButton(self.tr("Compare…"))
+        self.compare_button.clicked.connect(self.open_comparison_window)
+        layout.addWidget(self.compare_button)
+
+        self.progress = QtWidgets.QProgressBar()
+        self.progress.setVisible(False)
+        layout.addWidget(self.progress)
+
+        self.status_label = QtWidgets.QLabel("")
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
+
+        form = QtWidgets.QFormLayout()
+        form.setContentsMargins(0, 4, 0, 0)
+        self.metrics_labels = {}
+        for key, label in (
+            ("images", self.tr("Images")),
+            ("map50", self.tr("mAP@0.5")),
+            ("map5095", self.tr("mAP@0.5:0.95")),
+            ("prf", self.tr("P / R / F1")),
+            ("counts", self.tr("TP / FP / FN")),
+            ("tn", self.tr("TN")),
+            ("time", self.tr("Time")),
+            ("classes", self.tr("Classes")),
+        ):
+            value = QtWidgets.QLabel("—")
+            value.setWordWrap(True)
+            self.metrics_labels[key] = value
+            form.addRow(label, value)
+        layout.addLayout(form)
+        layout.addStretch(1)
+
+    def sizeHint(self):
+        # Keep the right sidebar draggable to its previous minimum width: the
+        # panel is a compact entry point, not a wide report dashboard.
+        hint = super().sizeHint()
+        if hint.width() > 300:
+            hint.setWidth(300)
+        return hint
+
+    # -- dataset/model state ----------------------------------------------
+    def on_dataset_changed(self):
+        self._refresh_dataset()
+
+    def on_dataset_ready(self):
+        self._refresh_dataset()
+
+    def _refresh_dataset(self):
+        repository = getattr(self.host, "dataset_repository", None)
+        database = getattr(self.host, "dataset_database", None)
+        self.store = (
+            EvaluationStore(database)
+            if repository is not None and database is not None
+            else None
+        )
+        if self.store is None:
+            self._active_run = None
+            self._path_to_id_cache = {}
+            self._id_to_path = {}
+            self.model_combo.clear()
+            self._model_configs = {}
+            self._update_overlay()
+            self._update_counts()
+            self.status_label.setText(
+                self.tr("Open a dataset database to run evaluation.")
+            )
+            self.run_button.setEnabled(False)
+            self.compare_button.setEnabled(False)
+            return
+        self.run_button.setEnabled(True)
+        self.compare_button.setEnabled(True)
+        self._path_to_id_cache = self._path_to_id()
+        self._id_to_path = {
+            image_id: path for path, image_id in self._path_to_id_cache.items()
+        }
+        self._refresh_models()
+        self._load_latest_run()
+
+    def _refresh_models(self):
+        provider = getattr(self.host, "auto_labeling_widget", None)
+        manager = getattr(provider, "model_manager", None)
+        configs = manager.get_model_configs() if manager is not None else []
+        current = self.model_combo.currentData()
+        self._model_configs = {
+            config["name"]: config
+            for config in configs
+            if config.get("type") in TYPE_TASKS
+        }
+        self.model_combo.blockSignals(True)
+        self.model_combo.clear()
+        for name, config in sorted(
+            self._model_configs.items(),
+            key=lambda item: str(item[1].get("display_name") or item[0]).lower(),
+        ):
+            self.model_combo.addItem(
+                str(config.get("display_name") or name), name
+            )
+        if current not in self._model_configs and self.store is not None:
+            latest = self.store.latest_completed_run_any()
+            if latest and latest.get("model_key") in self._model_configs:
+                current = latest.get("model_key")
+        if current in self._model_configs:
+            self.model_combo.setCurrentIndex(
+                self.model_combo.findData(current)
+            )
+        self.model_combo.blockSignals(False)
+        self._on_model_changed(self.model_combo.currentIndex())
+
+    def _on_model_changed(self, index):
+        self._current_model_key = self.model_combo.itemData(index)
+        config = self._model_configs.get(self._current_model_key or "", {})
+        conf = config.get("conf_threshold") or config.get("box_threshold")
+        if conf is None:
+            conf = config.get("confidence_threshold")
+        if conf is not None:
+            self.conf_spin.setValue(float(conf))
+        self._load_latest_run()
+
+    def _load_latest_run(self):
+        model_key = self.model_combo.currentData()
+        if self.store is None or not model_key:
+            self._active_run = None
+        else:
+            self._active_run = self.store.latest_completed_run(model_key)
+        self._update_summary()
+        self._update_overlay()
+        self._update_counts()
+
+    def _update_summary(self):
+        run = self._active_run
+        if not run:
+            for label in self.metrics_labels.values():
+                label.setText("—")
+            return
+        metrics = run.get("metrics") or {}
+        overall = metrics.get("overall") or {}
+        timing = metrics.get("timing") or {}
+        self.metrics_labels["images"].setText(str(run.get("image_count", 0)))
+        self.metrics_labels["map50"].setText(
+            self._fmt(overall.get("mAP50"))
+        )
+        self.metrics_labels["map5095"].setText(
+            self._fmt(overall.get("mAP50_95"))
+        )
+        self.metrics_labels["prf"].setText(
+            "%s / %s / %s"
+            % (
+                self._fmt(overall.get("precision")),
+                self._fmt(overall.get("recall")),
+                self._fmt(overall.get("f1")),
+            )
+        )
+        self.metrics_labels["counts"].setText(
+            "%s / %s / %s"
+            % (
+                overall.get("tp", "—"),
+                overall.get("fp", "—"),
+                overall.get("fn", "—"),
+            )
+        )
+        tn = overall.get("image_tn")
+        if tn is None:
+            tn = overall.get("tn")
+        self.metrics_labels["tn"].setText(
+            "—" if tn is None else str(tn)
+        )
+        self.metrics_labels["time"].setText(
+            self.tr("%.1f s total (load %.1f s)")
+            % (
+                float(timing.get("total_ms") or 0.0) / 1000.0,
+                float(timing.get("model_load_ms") or 0.0) / 1000.0,
+            )
+        )
+        per_class = metrics.get("per_class") or {}
+        self.metrics_labels["classes"].setText(str(len(per_class)))
+
+    @staticmethod
+    def _fmt(value):
+        if value is None:
+            return "—"
+        try:
+            return f"{float(value):.3f}"
+        except (TypeError, ValueError):
+            return "—"
+
+    # -- path/image helpers ----------------------------------------------
+    def _path_to_id(self):
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            return {}
+        root_path = Path(root).resolve()
+        result = {}
+        for row in repository.image_summaries():
+            result[osp.normcase(osp.abspath(str(root_path / row["rel_path"])))] = int(
+                row["id"]
+            )
+        return result
+
+    def _selected_paths(self):
+        table = getattr(self.host, "file_list_widget", None)
+        files = getattr(self.host, "files", None)
+        if table is None or files is None:
+            return []
+        rows = sorted(
+            {index.row() for index in table.selectionModel().selectedRows()}
+        )
+        return [files.path_at(row) for row in rows if files.path_at(row)]
+
+    def _listed_paths(self):
+        files = getattr(self.host, "files", None)
+        if files is None:
+            return []
+        return [
+            files.path_at(row)
+            for row in range(files.table.rowCount())
+            if files.path_at(row)
+        ]
+
+    def _scope_paths(self):
+        scope = self.scope_combo.currentData()
+        if scope == "current":
+            filename = getattr(self.host, "filename", None)
+            return [str(filename)] if filename else []
+        if scope == "selected":
+            return self._selected_paths()
+        return self._listed_paths()
+
+    # -- overlay / counts --------------------------------------------------
+    def on_image_loaded(self):
+        self._update_overlay()
+
+    def _update_overlay(self):
+        canvas = getattr(self.host, "canvas", None)
+        if canvas is None:
+            return
+        run = self._active_run
+        image_id = getattr(self.host, "dataset_image_id", None)
+        if self.store is None or not run or image_id is None:
+            canvas.clear_evaluation_shapes()
+            return
+        payloads = self.store.predictions_for_image(
+            int(run["id"]), int(image_id)
+        )
+        shapes = []
+        for payload in payloads:
+            try:
+                shape = Shape().load_from_dict(payload)
+            except Exception:  # noqa: BLE001 - skip malformed stored payload
+                continue
+            shape.visible = True
+            shape.selected = False
+            shapes.append(shape)
+        canvas.set_evaluation_shapes(shapes)
+
+    def _update_counts(self):
+        files = getattr(self.host, "files", None)
+        if files is None:
+            return
+        run = self._active_run
+        if self.store is None or not run:
+            files.clear_inference_counts()
+            return
+        id_to_path = self._id_to_path
+        counts = self.store.counts_for_run(int(run["id"]))
+        files.apply_inference_counts(
+            {
+                id_to_path[image_id]: count
+                for image_id, count in counts.items()
+                if image_id in id_to_path
+            }
+        )
+
+    # -- actions -----------------------------------------------------------
+    def _import_model(self):
+        provider = getattr(self.host, "auto_labeling_widget", None)
+        if provider is None or not hasattr(
+            provider, "import_custom_model_file"
+        ):
+            return
+        result = provider.import_custom_model_file(load=False)
+        if not result:
+            return
+        self._refresh_models()
+        config_file = result.get("config_file")
+        for name, config in self._model_configs.items():
+            if config.get("config_file") == config_file:
+                index = self.model_combo.findData(name)
+                if index >= 0:
+                    self.model_combo.setCurrentIndex(index)
+                break
+        self.status_label.setText(self.tr("Model imported."))
+
+    def run_evaluation(self):
+        if self.store is None:
+            return
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            return
+        model_key = self.model_combo.currentData()
+        config = self._model_configs.get(model_key or "")
+        if config is None:
+            self.status_label.setText(self.tr("Choose a model first."))
+            return
+        paths = self._scope_paths()
+        if not paths:
+            self.status_label.setText(
+                self.tr("No images selected for evaluation.")
+            )
+            return
+        path_to_id = self._path_to_id()
+        self._path_to_id_cache = path_to_id
+        self._id_to_path = {
+            image_id: path for path, image_id in path_to_id.items()
+        }
+        tasks = []
+        annotations = {}
+        rows = []
+        for path in paths:
+            image_id = path_to_id.get(osp.normcase(osp.abspath(str(path))))
+            if image_id is None:
+                continue
+            try:
+                annotation = repository.load_annotation(image_id)
+            except Exception as exc:  # noqa: BLE001
+                self.status_label.setText(
+                    self.tr("Could not load annotation: %s") % exc
+                )
+                continue
+            annotations[image_id] = {
+                "shapes": annotation.shapes,
+                "flags": annotation.flags,
+            }
+            tasks.append(
+                {
+                    "image_id": image_id,
+                    "path": str(path),
+                    "ground_truth": annotation.shapes,
+                    "ground_truth_flags": annotation.flags,
+                }
+            )
+            rows.append({"id": image_id, "updated_at": "", "object_count": len(annotation.shapes)})
+        if not tasks:
+            self.status_label.setText(
+                self.tr("No matching dataset images were found.")
+            )
+            return
+        conf = float(self.conf_spin.value())
+        params = {
+            "conf": conf,
+            "iou": config.get("iou_threshold")
+            or config.get("nms_threshold")
+            or config.get("iou"),
+        }
+        task_name = task_for_type(config.get("type", ""))
+        try:
+            run = self.store.create_run(
+                model_key=model_key,
+                model_name=str(config.get("display_name") or model_key),
+                model_type=str(config.get("type") or ""),
+                model_path=str(config.get("model_path") or ""),
+                classes=config.get("classes"),
+                params=params,
+                match_params={"match_iou": 0.5, "tn_scope": "image"},
+                snapshot_hash=_snapshot_hash(rows, annotations),
+                image_count=len(tasks),
+                app_version=self._app_version(),
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.status_label.setText(
+                self.tr("Could not start evaluation: %s") % exc
+            )
+            return
+        self._pending_run_id = int(run["id"])
+        self.progress.setRange(0, len(tasks))
+        self.progress.setValue(0)
+        self.progress.setVisible(True)
+        self.run_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
+        self.model_combo.setEnabled(False)
+        self.status_label.setText(self.tr("Evaluating…"))
+        worker = EvaluationWorker(
+            config,
+            tasks,
+            params,
+            match_iou=0.5,
+            parent=self,
+        )
+        self._worker = worker
+        worker.status_message.connect(self.status_label.setText)
+        worker.progress.connect(self._on_progress)
+        worker.image_result.connect(self._on_image_result)
+        worker.run_completed.connect(self._on_run_completed)
+        worker.run_failed.connect(self._on_run_failed)
+        worker.finished.connect(self._on_worker_finished)
+        worker.start()
+
+    @staticmethod
+    def _app_version():
+        try:
+            from anylabeling.app_info import __version__
+
+            return str(__version__)
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _on_progress(self, done, total):
+        self.progress.setMaximum(max(1, int(total)))
+        self.progress.setValue(int(done))
+        self.status_label.setText(
+            self.tr("Evaluating… %d/%d") % (int(done), int(total))
+        )
+
+    def _on_image_result(self, result):
+        run_id = self._pending_run_id
+        if self.store is None or run_id is None:
+            return
+        try:
+            self.store.add_image_result(
+                run_id,
+                image_id=int(result["image_id"]),
+                status=result.get("status", "completed"),
+                error=result.get("error", ""),
+                object_count=int(result.get("object_count", 0)),
+                duration_ms=float(result.get("duration_ms", 0.0)),
+                result=result.get("result") or {},
+                predictions=result.get("predictions") or [],
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.status_label.setText(
+                self.tr("Could not save evaluation result: %s") % exc
+            )
+        counts = self.store.counts_for_run(run_id)
+        id_to_path = self._id_to_path
+        files = getattr(self.host, "files", None)
+        if files is not None:
+            files.apply_inference_counts(
+                {
+                    id_to_path[image_id]: count
+                    for image_id, count in counts.items()
+                    if image_id in id_to_path
+                }
+            )
+
+    def _on_run_completed(self, payload):
+        run_id = self._pending_run_id
+        if self.store is None or run_id is None:
+            return
+        status = payload.get("status", "completed")
+        self.store.finish_run(
+            run_id,
+            status=status,
+            metrics=payload.get("metrics") or {},
+            duration_ms=float(payload.get("duration_ms", 0.0)),
+            model_load_ms=float(payload.get("model_load_ms", 0.0)),
+        )
+        self._pending_run_id = None
+        if status == "completed":
+            self.status_label.setText(self.tr("Evaluation completed."))
+        else:
+            self.status_label.setText(self.tr("Evaluation cancelled."))
+        self._load_latest_run()
+
+    def _on_run_failed(self, message):
+        run_id = self._pending_run_id
+        if self.store is not None and run_id is not None:
+            self.store.finish_run(
+                run_id, status="failed", error=str(message)
+            )
+        self._pending_run_id = None
+        self.status_label.setText(
+            self.tr("Evaluation failed: %s") % message
+        )
+        self._load_latest_run()
+
+    def _on_worker_finished(self):
+        self.progress.setVisible(False)
+        self.run_button.setEnabled(self.store is not None)
+        self.cancel_button.setEnabled(False)
+        self.model_combo.setEnabled(True)
+        if self._worker is not None:
+            self._worker.deleteLater()
+            self._worker = None
+
+    def cancel_evaluation(self):
+        if self._worker is not None:
+            self._worker.requestInterruption()
+            self.status_label.setText(self.tr("Cancelling…"))
+
+    def open_comparison_window(self):
+        if self._window is None:
+            self._window = EvaluationWindow(self.host, self)
+        self._window.refresh()
+        self._window.show()
+        self._window.raise_()
+        self._window.activateWindow()
+
+    def shutdown(self):
+        if self._worker is not None:
+            self._worker.requestInterruption()
+            self._worker.wait(3000)
+        if self._window is not None:
+            self._window.close()
