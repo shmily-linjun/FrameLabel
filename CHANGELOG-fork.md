@@ -6,6 +6,47 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.102 — 2026-12-21
+
+修复打开数据集中心时因不可达 UNC 远程数据集导致的主线程卡死（AppHangB1，
+Windows 事件日志 16:43:24 结束 `python.exe`；终端最后日志为
+`dataset registry entry … timed out; skipping this refresh`）。
+
+### 根因
+
+- fork.89 只给注册表校验 `_check_registry_entry()` 加了 2 秒线程超时，但
+  `_fill_table()` 自动选中排序后的第一行，随后 `_on_selection_changed()` 调用
+  `_load_overview()` 仍从主线程同步打开该 UNC 的 SQLite；本例远程条目
+  `0608train(Remote)` 按名称排在第一位，校验超时后立刻被选中并阻塞。
+- `_open_selected()` 也直接调用 `registry.check_dataset()`；合并入口未拦截
+  已超时的远程条目。
+- 另修复终端把延迟日志参数打印成字面 `%s`（如 `Image import backup: %s`）：
+  自定义 `ColoredFormatter` 使用了未格式化的 `record.msg`，现改用
+  `record.getMessage()`。
+
+### 修复
+
+- 数据集中心概览读取区分本地/远程：远程读取放到 daemon 线程并受
+  `REMOTE_TIMEOUT`（2 秒）约束；超时条目记入本次刷新的 `_timed_out_uuids`，
+  不缓存、不阻塞 UI。
+- 刷新后优先选中未超时的条目；选中已超时条目时立即显示
+  “该数据集访问超时，请刷新后重试：…”且不访问共享。
+- 打开已超时条目直接提示刷新；未超时的远程条目在打开前也走有界校验，
+  超时后加入集合提示；合并前拦截含超时条目的选择。
+- 新增 pytest：模拟不可达远程条目的中心刷新/选中/打开，不触发远程概览读取；
+  远程概览 worker 超时且第二次读取立即返回；彩色日志格式化器正确插值参数。
+
+### 验证
+
+- `tests/test_widgets/test_dataset_center.py` + `tests/test_labeling/test_logger.py`
+  **11 passed**；`tests/test_dataset_db + tests/test_i18n + dataset_chip +
+  dataset_center + mainwindow_state + test_logger.py` **142 passed**。
+- 用真实 `platform.db` 的副本（含 `\\172.18.20.161` 远程条目）离屏构造数据集
+  中心：0.08 s 返回，远程条目被标记缺失/跳过，自动选中本地
+  `0919train(Local)`，窗口无阻塞；测试不修改真实注册表。
+- 未执行：真实桌面点击复测、重新打包；
+  `resources.py` 未重新嵌入。
+
 ## 4.3.2+fork.101 — 2026-12-21
 
 按用户 2026-12-21 确认的需求：新增空数据集创建与无图片目录打开即建空数据集；

@@ -69,7 +69,10 @@ class ColoredFormatter(logging.Formatter):
         def colored(text, color):
             return termcolor.colored(text, color=color, attrs={"bold": True})
 
-        message = record.msg
+        # Colored output is a custom format string that only prints
+        # ``%(message2)s``; this must be the formatted message, otherwise
+        # lazy ``logger.info("x=%s", value)`` calls print a literal ``%s``.
+        message = record.getMessage()
         if isinstance(message, str):
             message = strip_emoji_prefix(message)
         record.levelname2 = colored(

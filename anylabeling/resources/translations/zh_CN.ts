@@ -2378,340 +2378,347 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DatasetCenterWindow</name>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="138" />
+        <location filename="..\..\views\dataset_center.py" line="143" />
         <source>Dataset Center</source>
         <translation>数据集中心</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="853" />
-        <location filename="..\..\views\dataset_center.py" line="154" />
+        <location filename="..\..\views\dataset_center.py" line="918" />
+        <location filename="..\..\views\dataset_center.py" line="159" />
         <source>New Empty Dataset</source>
         <translation>新建空数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="157" />
+        <location filename="..\..\views\dataset_center.py" line="162" />
         <source>Add Folder…</source>
         <translation>添加文件夹…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="159" />
+        <location filename="..\..\views\dataset_center.py" line="164" />
         <source>Refresh</source>
         <translation>刷新</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="162" />
+        <location filename="..\..\views\dataset_center.py" line="167" />
         <source>Open Dataset</source>
         <translation>打开数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="165" />
+        <location filename="..\..\views\dataset_center.py" line="170" />
         <source>Rename…</source>
         <translation>重命名…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="168" />
+        <location filename="..\..\views\dataset_center.py" line="173" />
         <source>Relocate…</source>
         <translation>重新定位…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="171" />
+        <location filename="..\..\views\dataset_center.py" line="176" />
         <source>Merge…</source>
         <translation>合并…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="174" />
+        <location filename="..\..\views\dataset_center.py" line="179" />
         <source>Recycle Bin…</source>
         <translation>回收站…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="178" />
+        <location filename="..\..\views\dataset_center.py" line="183" />
         <source>Delete Dataset…</source>
         <translation>删除数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="182" />
+        <location filename="..\..\views\dataset_center.py" line="187" />
         <source>Remove Record</source>
         <translation>移除记录</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="201" />
+        <location filename="..\..\views\dataset_center.py" line="206" />
         <source>Search datasets…</source>
         <translation>搜索数据集…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="212" />
+        <location filename="..\..\views\dataset_center.py" line="217" />
         <source>State</source>
         <translation>状态</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="213" />
+        <location filename="..\..\views\dataset_center.py" line="218" />
         <source>Name</source>
         <translation>名称</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="748" />
-        <location filename="..\..\views\dataset_center.py" line="730" />
-        <location filename="..\..\views\dataset_center.py" line="300" />
-        <location filename="..\..\views\dataset_center.py" line="292" />
-        <location filename="..\..\views\dataset_center.py" line="214" />
+        <location filename="..\..\views\dataset_center.py" line="813" />
+        <location filename="..\..\views\dataset_center.py" line="795" />
+        <location filename="..\..\views\dataset_center.py" line="305" />
+        <location filename="..\..\views\dataset_center.py" line="297" />
+        <location filename="..\..\views\dataset_center.py" line="219" />
         <source>Images</source>
         <translation>图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="737" />
-        <location filename="..\..\views\dataset_center.py" line="356" />
-        <location filename="..\..\views\dataset_center.py" line="215" />
+        <location filename="..\..\views\dataset_center.py" line="802" />
+        <location filename="..\..\views\dataset_center.py" line="361" />
+        <location filename="..\..\views\dataset_center.py" line="220" />
         <source>Classes</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="357" />
-        <location filename="..\..\views\dataset_center.py" line="216" />
+        <location filename="..\..\views\dataset_center.py" line="362" />
+        <location filename="..\..\views\dataset_center.py" line="221" />
         <source>Tags</source>
         <translation>标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="217" />
+        <location filename="..\..\views\dataset_center.py" line="222" />
         <source>Last opened</source>
         <translation>最后打开</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="218" />
+        <location filename="..\..\views\dataset_center.py" line="223" />
         <source>Path</source>
         <translation>路径</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="251" />
+        <location filename="..\..\views\dataset_center.py" line="256" />
         <source>Overview</source>
         <translation>统计总览</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="693" />
-        <location filename="..\..\views\dataset_center.py" line="254" />
+        <location filename="..\..\views\dataset_center.py" line="750" />
+        <location filename="..\..\views\dataset_center.py" line="259" />
         <source>Select a dataset to see its overview.</source>
         <translation>选择一个数据集查看概览。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="265" />
+        <location filename="..\..\views\dataset_center.py" line="270" />
         <source>Metric</source>
         <translation>指标</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="265" />
+        <location filename="..\..\views\dataset_center.py" line="270" />
         <source>Value</source>
         <translation>数值</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="265" />
+        <location filename="..\..\views\dataset_center.py" line="270" />
         <source>Share</source>
         <translation>占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="308" />
-        <location filename="..\..\views\dataset_center.py" line="272" />
+        <location filename="..\..\views\dataset_center.py" line="313" />
+        <location filename="..\..\views\dataset_center.py" line="277" />
         <source>Table</source>
         <translation>表格</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="308" />
-        <location filename="..\..\views\dataset_center.py" line="272" />
+        <location filename="..\..\views\dataset_center.py" line="313" />
+        <location filename="..\..\views\dataset_center.py" line="277" />
         <source>Chart</source>
         <translation>图表</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="319" />
-        <location filename="..\..\views\dataset_center.py" line="291" />
+        <location filename="..\..\views\dataset_center.py" line="324" />
+        <location filename="..\..\views\dataset_center.py" line="296" />
         <source>Category</source>
         <translation>类别</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="736" />
-        <location filename="..\..\views\dataset_center.py" line="293" />
+        <location filename="..\..\views\dataset_center.py" line="801" />
+        <location filename="..\..\views\dataset_center.py" line="298" />
         <source>Objects</source>
         <translation>对象</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="300" />
-        <location filename="..\..\views\dataset_center.py" line="294" />
+        <location filename="..\..\views\dataset_center.py" line="305" />
+        <location filename="..\..\views\dataset_center.py" line="299" />
         <source>Image share</source>
         <translation>图片占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="295" />
+        <location filename="..\..\views\dataset_center.py" line="300" />
         <source>Object share</source>
         <translation>对象占比</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="300" />
+        <location filename="..\..\views\dataset_center.py" line="305" />
         <source>Tag</source>
         <translation>标签</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="809" />
-        <location filename="..\..\views\dataset_center.py" line="743" />
-        <location filename="..\..\views\dataset_center.py" line="732" />
-        <location filename="..\..\views\dataset_center.py" line="320" />
+        <location filename="..\..\views\dataset_center.py" line="874" />
+        <location filename="..\..\views\dataset_center.py" line="808" />
+        <location filename="..\..\views\dataset_center.py" line="797" />
+        <location filename="..\..\views\dataset_center.py" line="325" />
         <source>Train</source>
         <translation>训练</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="810" />
-        <location filename="..\..\views\dataset_center.py" line="744" />
-        <location filename="..\..\views\dataset_center.py" line="733" />
-        <location filename="..\..\views\dataset_center.py" line="321" />
+        <location filename="..\..\views\dataset_center.py" line="875" />
+        <location filename="..\..\views\dataset_center.py" line="809" />
+        <location filename="..\..\views\dataset_center.py" line="798" />
+        <location filename="..\..\views\dataset_center.py" line="326" />
         <source>Val</source>
         <translation>验证</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="811" />
-        <location filename="..\..\views\dataset_center.py" line="745" />
-        <location filename="..\..\views\dataset_center.py" line="734" />
-        <location filename="..\..\views\dataset_center.py" line="322" />
+        <location filename="..\..\views\dataset_center.py" line="876" />
+        <location filename="..\..\views\dataset_center.py" line="810" />
+        <location filename="..\..\views\dataset_center.py" line="799" />
+        <location filename="..\..\views\dataset_center.py" line="327" />
         <source>Test</source>
         <translation>测试</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="812" />
-        <location filename="..\..\views\dataset_center.py" line="746" />
-        <location filename="..\..\views\dataset_center.py" line="735" />
-        <location filename="..\..\views\dataset_center.py" line="323" />
+        <location filename="..\..\views\dataset_center.py" line="877" />
+        <location filename="..\..\views\dataset_center.py" line="811" />
+        <location filename="..\..\views\dataset_center.py" line="800" />
+        <location filename="..\..\views\dataset_center.py" line="328" />
         <source>None</source>
         <translation>空</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="797" />
-        <location filename="..\..\views\dataset_center.py" line="324" />
+        <location filename="..\..\views\dataset_center.py" line="862" />
+        <location filename="..\..\views\dataset_center.py" line="329" />
         <source>Total</source>
         <translation>合计</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="325" />
+        <location filename="..\..\views\dataset_center.py" line="330" />
         <source>Notes</source>
         <translation>提示</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="352" />
+        <location filename="..\..\views\dataset_center.py" line="357" />
         <source>Summary</source>
         <translation>概览</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="354" />
+        <location filename="..\..\views\dataset_center.py" line="359" />
         <source>Distribution</source>
         <translation>分布</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="362" />
+        <location filename="..\..\views\dataset_center.py" line="367" />
         <source>Dataset note</source>
         <translation>数据集注释</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="366" />
+        <location filename="..\..\views\dataset_center.py" line="371" />
         <source>Notes about this dataset (requires login)</source>
         <translation>关于此数据集的注释（需要登录）</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="372" />
+        <location filename="..\..\views\dataset_center.py" line="377" />
         <source>Save Note</source>
         <translation>保存注释</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="540" />
+        <location filename="..\..\views\dataset_center.py" line="557" />
         <source>No datasets yet. Use Add Folder… to register one.</source>
         <translation>还没有数据集。用“添加文件夹…”注册一个。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="691" />
+        <location filename="..\..\views\dataset_center.py" line="748" />
         <source>%d datasets selected.</source>
         <translation>已选择 %d 个数据集。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="704" />
+        <location filename="..\..\views\dataset_center.py" line="1072" />
+        <location filename="..\..\views\dataset_center.py" line="1061" />
+        <location filename="..\..\views\dataset_center.py" line="762" />
+        <source>This dataset timed out; refresh to retry: %s</source>
+        <translation>该数据集访问超时，请刷新后重试：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="769" />
         <source>This dataset is %s: %s</source>
         <translation>此数据集%s：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="719" />
+        <location filename="..\..\views\dataset_center.py" line="784" />
         <source>Name: %s</source>
         <translation>名称：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="721" />
+        <location filename="..\..\views\dataset_center.py" line="786" />
         <source>Path: %s</source>
         <translation>路径：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="731" />
+        <location filename="..\..\views\dataset_center.py" line="796" />
         <source>Recycle bin</source>
         <translation>回收站</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="738" />
+        <location filename="..\..\views\dataset_center.py" line="803" />
         <source>Tag kinds</source>
         <translation>标签种类</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="830" />
+        <location filename="..\..\views\dataset_center.py" line="895" />
         <source>Login required</source>
         <translation>需要登录</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="831" />
+        <location filename="..\..\views\dataset_center.py" line="896" />
         <source>Please log in before changing a dataset.</source>
         <translation>修改数据集前请先登录。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="880" />
-        <location filename="..\..\views\dataset_center.py" line="873" />
+        <location filename="..\..\views\dataset_center.py" line="945" />
+        <location filename="..\..\views\dataset_center.py" line="938" />
         <source>Cannot create dataset</source>
         <translation>无法创建数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="892" />
+        <location filename="..\..\views\dataset_center.py" line="957" />
         <source>Cannot register dataset</source>
         <translation>无法登记数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="902" />
+        <location filename="..\..\views\dataset_center.py" line="967" />
         <source>This folder is already a dataset.</source>
         <translation>该文件夹已是数据集。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="904" />
+        <location filename="..\..\views\dataset_center.py" line="969" />
         <source>Choose an empty folder for the new dataset.</source>
         <translation>请为新数据集选择一个空文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="906" />
+        <location filename="..\..\views\dataset_center.py" line="971" />
         <source>The selected folder cannot be read: %s</source>
         <translation>无法读取所选文件夹：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="908" />
+        <location filename="..\..\views\dataset_center.py" line="973" />
         <source>The selected path is not a folder.</source>
         <translation>所选路径不是文件夹。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="910" />
+        <location filename="..\..\views\dataset_center.py" line="975" />
         <source>The selected folder does not exist.</source>
         <translation>所选文件夹不存在。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="911" />
+        <location filename="..\..\views\dataset_center.py" line="976" />
         <source>Could not create the dataset: %s</source>
         <translation>无法创建数据集：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="915" />
+        <location filename="..\..\views\dataset_center.py" line="980" />
         <source>Add Dataset Folder</source>
         <translation>添加数据集文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="926" />
+        <location filename="..\..\views\dataset_center.py" line="991" />
         <source>Cannot add dataset</source>
         <translation>无法添加数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="927" />
+        <location filename="..\..\views\dataset_center.py" line="992" />
         <source>The folder must contain an existing xanylabeling.db dataset database.
 
 %s</source>
@@ -2720,103 +2727,105 @@ Example: person.car.bicycle</source>
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="949" />
+        <location filename="..\..\views\dataset_center.py" line="1014" />
         <source>Select exactly one dataset to open its recycle bin.</source>
         <translation>请只选择一个数据集再打开回收站。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="955" />
+        <location filename="..\..\views\dataset_center.py" line="1020" />
         <source>The recycling bin is available for active datasets.</source>
         <translation>只有可用状态的数据集才能打开回收站。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="965" />
+        <location filename="..\..\views\dataset_center.py" line="1030" />
         <source>Cannot open the dataset: %s</source>
         <translation>无法打开数据集：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="988" />
+        <location filename="..\..\views\dataset_center.py" line="1071" />
+        <location filename="..\..\views\dataset_center.py" line="1060" />
+        <location filename="..\..\views\dataset_center.py" line="1053" />
         <source>Dataset unavailable</source>
         <translation>数据集不可用</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="989" />
+        <location filename="..\..\views\dataset_center.py" line="1054" />
         <source>This dataset is missing or deleted.</source>
         <translation>此数据集已缺失或已删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1011" />
+        <location filename="..\..\views\dataset_center.py" line="1094" />
         <source>Rename Dataset</source>
         <translation>重命名数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1012" />
+        <location filename="..\..\views\dataset_center.py" line="1095" />
         <source>New name:</source>
         <translation>新名称：</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1021" />
+        <location filename="..\..\views\dataset_center.py" line="1104" />
         <source>Rename failed</source>
         <translation>重命名失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1034" />
+        <location filename="..\..\views\dataset_center.py" line="1117" />
         <source>Select the folder that contains xanylabeling.db</source>
         <translation>选择包含 xanylabeling.db 的文件夹</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1046" />
+        <location filename="..\..\views\dataset_center.py" line="1129" />
         <source>Relocate failed</source>
         <translation>重新定位失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1075" />
-        <location filename="..\..\views\dataset_center.py" line="1065" />
+        <location filename="..\..\views\dataset_center.py" line="1158" />
+        <location filename="..\..\views\dataset_center.py" line="1148" />
         <source>Cannot save the note</source>
         <translation>无法保存注释</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1107" />
+        <location filename="..\..\views\dataset_center.py" line="1190" />
         <source>Dataset is open</source>
         <translation>数据集已打开</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1108" />
+        <location filename="..\..\views\dataset_center.py" line="1191" />
         <source>This dataset is open in the labeling window. Switch to another dataset before deleting it.</source>
         <translation>此数据集正在标注窗口中打开。请先切换到其他数据集再删除。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1117" />
+        <location filename="..\..\views\dataset_center.py" line="1200" />
         <source>Delete dataset</source>
         <translation>删除数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1120" />
+        <location filename="..\..\views\dataset_center.py" line="1203" />
         <source>Delete “%s”?</source>
         <translation>删除“%s”？</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1123" />
+        <location filename="..\..\views\dataset_center.py" line="1206" />
         <source>The database is backed up first. “Database and images” also deletes the image files and cannot be undone.</source>
         <translation>会先备份数据库。“数据库和图片”还会删除图片文件，且无法撤销。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1129" />
+        <location filename="..\..\views\dataset_center.py" line="1212" />
         <source>Database only</source>
         <translation>仅数据库</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1132" />
+        <location filename="..\..\views\dataset_center.py" line="1215" />
         <source>Database and images</source>
         <translation>数据库和图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1150" />
+        <location filename="..\..\views\dataset_center.py" line="1233" />
         <source>Backup failed</source>
         <translation>备份失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1151" />
+        <location filename="..\..\views\dataset_center.py" line="1234" />
         <source>The dataset was not deleted.
 
 %s</source>
@@ -2825,12 +2834,12 @@ Example: person.car.bicycle</source>
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1159" />
+        <location filename="..\..\views\dataset_center.py" line="1242" />
         <source>Delete failed</source>
         <translation>删除失败</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1160" />
+        <location filename="..\..\views\dataset_center.py" line="1243" />
         <source>Backup: %s
 
 %s</source>
@@ -2839,24 +2848,30 @@ Example: person.car.bicycle</source>
 %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1211" />
+        <location filename="..\..\views\dataset_center.py" line="1294" />
         <source>Remove record</source>
         <translation>移除记录</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1212" />
+        <location filename="..\..\views\dataset_center.py" line="1295" />
         <source>Remove %d record(s) from the registry? The dataset files are not touched.</source>
         <translation>从注册表移除 %d 条记录？不会改动数据集文件。</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1241" />
+        <location filename="..\..\views\dataset_center.py" line="1334" />
+        <location filename="..\..\views\dataset_center.py" line="1324" />
         <source>Merge datasets</source>
         <translation>合并数据集</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1242" />
+        <location filename="..\..\views\dataset_center.py" line="1325" />
         <source>Select at least one available dataset to merge.</source>
         <translation>至少选择一个可用数据集进行合并。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="1335" />
+        <source>Some selected datasets timed out; refresh before merging: %s</source>
+        <translation>所选数据集中有访问超时的条目，请刷新后再合并：%s</translation>
     </message>
 </context><context>
     <name>DatasetChip</name>

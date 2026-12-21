@@ -114,6 +114,8 @@ class DatasetCenterWindow(QtWidgets.QDialog):
     """Independent dataset manager."""
 
     open_requested = QtCore.pyqtSignal(str)
+    #: Bound for any filesystem/SQLite access to a UNC dataset (fork.102).
+    REMOTE_TIMEOUT = 2.0
 
     def __init__(
         self,
@@ -128,6 +130,9 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.current_dataset_provider = current_dataset_provider
         self._entries = []
         self._overview_cache = {}
+        #: Remote entries whose check/overview timed out in the last refresh.
+        #: Their paths must not be touched again on the UI thread (fork.102).
+        self._timed_out_uuids: set[str] = set()
         #: Entries whose counters are still missing from the table.  Filled one
         #: dataset per event-loop turn so the window opens without aggregating
         #: every dataset first (fork.93).
@@ -393,7 +398,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         """Return whether ``path`` is a UNC/network location."""
         return str(path or "").startswith("\\\\")
 
-    def _check_registry_entry(self, entry, timeout: float = 2.0):
+    def _check_registry_entry(self, entry, timeout: float | None = None):
         """Check one registry entry without blocking forever on a dead UNC.
 
         ``os.path.isfile`` / SQLite on a disconnected SMB path can block for
@@ -401,6 +406,8 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         responsive; a timed-out entry is reported as missing on the next
         refresh when the share is reachable again.
         """
+        if timeout is None:
+            timeout = self.REMOTE_TIMEOUT
         if not self._is_remote_path(entry.db_path):
             return self.registry.check_dataset(entry.db_path)
 
@@ -423,6 +430,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
 
     def refresh(self) -> None:
         self._register_current_dataset()
+        self._timed_out_uuids.clear()
         try:
             self._entries = self.registry.list()
         except Exception as error:  # noqa: BLE001 - show it in the window
@@ -442,6 +450,7 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 )
                 continue
             if check is None:
+                self._timed_out_uuids.add(entry.uuid)
                 logger.warning(
                     "dataset registry entry %s timed out; skipping this refresh",
                     entry.uuid,
@@ -532,7 +541,15 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         self.table.blockSignals(False)
         self._apply_filter(self.search_edit.text())
         if self._entries:
-            self.table.selectRow(0)
+            selected_row = next(
+                (
+                    row
+                    for row, entry in enumerate(self._entries)
+                    if entry.uuid not in self._timed_out_uuids
+                ),
+                0,
+            )
+            self.table.selectRow(selected_row)
             self._on_selection_changed()
             self._start_counter_fill()
         else:
@@ -641,6 +658,18 @@ class DatasetCenterWindow(QtWidgets.QDialog):
         cached = self._overview_cache.get(entry.uuid)
         if cached is not None:
             return cached
+        if entry.uuid in self._timed_out_uuids:
+            return None
+        if self._is_remote_path(entry.db_path):
+            return self._load_remote_overview(entry)
+        overview = self._read_overview(entry)
+        if overview is not None:
+            self._overview_cache[entry.uuid] = overview
+        return overview
+
+    def _read_overview(self, entry):
+        """Read one dataset overview without caching (safe for a worker)."""
+
         try:
             database = DatasetDatabase.open_for_reading(entry.db_path)
         except Exception:  # noqa: BLE001 - missing entries are reported in UI
@@ -653,7 +682,35 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             return None
         finally:
             database.close()
-        self._overview_cache[entry.uuid] = overview
+        return overview
+
+    def _load_remote_overview(self, entry):
+        """Read a UNC overview in a bounded worker; never block on dead shares."""
+
+        result = {}
+
+        def load():
+            try:
+                result["value"] = self._read_overview(entry)
+            except Exception as error:  # noqa: BLE001 - reported as unavailable
+                result["error"] = error
+
+        worker = threading.Thread(target=load, daemon=True)
+        worker.start()
+        worker.join(self.REMOTE_TIMEOUT)
+        if worker.is_alive():
+            self._timed_out_uuids.add(entry.uuid)
+            return None
+        if "error" in result:
+            logger.warning(
+                "failed to read remote dataset overview %s: %s",
+                entry.db_path,
+                result["error"],
+            )
+            return None
+        overview = result.get("value")
+        if overview is not None:
+            self._overview_cache[entry.uuid] = overview
         return overview
 
     # -- selection ---------------------------------------------------------
@@ -700,6 +757,14 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             else None
         )
         if overview is None:
+            if entry.uuid in self._timed_out_uuids:
+                self._clear_overview(
+                    self.tr(
+                        "This dataset timed out; refresh to retry: %s"
+                    )
+                    % entry.db_path
+                )
+                return
             self._clear_overview(
                 self.tr("This dataset is %s: %s")
                 % (
@@ -989,7 +1054,25 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 self.tr("This dataset is missing or deleted."),
             )
             return
-        check = self.registry.check_dataset(entry.db_path)
+        if entry.uuid in self._timed_out_uuids:
+            QtWidgets.QMessageBox.warning(
+                self,
+                self.tr("Dataset unavailable"),
+                self.tr("This dataset timed out; refresh to retry: %s")
+                % entry.db_path,
+            )
+            return
+        check = self._check_registry_entry(entry)
+        if check is None:
+            self._timed_out_uuids.add(entry.uuid)
+            self._on_selection_changed()
+            QtWidgets.QMessageBox.warning(
+                self,
+                self.tr("Dataset unavailable"),
+                self.tr("This dataset timed out; refresh to retry: %s")
+                % entry.db_path,
+            )
+            return
         if not check.ok:
             self.refresh()
             return
@@ -1240,6 +1323,20 @@ class DatasetCenterWindow(QtWidgets.QDialog):
                 self,
                 self.tr("Merge datasets"),
                 self.tr("Select at least one available dataset to merge."),
+            )
+            return
+        timed_out = [
+            entry for entry in entries if entry.uuid in self._timed_out_uuids
+        ]
+        if timed_out:
+            QtWidgets.QMessageBox.warning(
+                self,
+                self.tr("Merge datasets"),
+                self.tr(
+                    "Some selected datasets timed out; refresh before "
+                    "merging: %s"
+                )
+                % ", ".join(entry.db_path for entry in timed_out),
             )
             return
         from .dataset_center_merge import MergeDialog

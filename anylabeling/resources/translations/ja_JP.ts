@@ -2378,478 +2378,493 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>DatasetCenterWindow</name>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="138" />
+        <location filename="..\..\views\dataset_center.py" line="143" />
         <source>Dataset Center</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="853" />
-        <location filename="..\..\views\dataset_center.py" line="154" />
+        <location filename="..\..\views\dataset_center.py" line="918" />
+        <location filename="..\..\views\dataset_center.py" line="159" />
         <source>New Empty Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="157" />
+        <location filename="..\..\views\dataset_center.py" line="162" />
         <source>Add Folder…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="159" />
+        <location filename="..\..\views\dataset_center.py" line="164" />
         <source>Refresh</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="162" />
+        <location filename="..\..\views\dataset_center.py" line="167" />
         <source>Open Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="165" />
+        <location filename="..\..\views\dataset_center.py" line="170" />
         <source>Rename…</source>
         <translation>名前を変更…</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="168" />
+        <location filename="..\..\views\dataset_center.py" line="173" />
         <source>Relocate…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="171" />
+        <location filename="..\..\views\dataset_center.py" line="176" />
         <source>Merge…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="174" />
+        <location filename="..\..\views\dataset_center.py" line="179" />
         <source>Recycle Bin…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="178" />
+        <location filename="..\..\views\dataset_center.py" line="183" />
         <source>Delete Dataset…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="182" />
+        <location filename="..\..\views\dataset_center.py" line="187" />
         <source>Remove Record</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="201" />
+        <location filename="..\..\views\dataset_center.py" line="206" />
         <source>Search datasets…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="212" />
+        <location filename="..\..\views\dataset_center.py" line="217" />
         <source>State</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="213" />
+        <location filename="..\..\views\dataset_center.py" line="218" />
         <source>Name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="748" />
-        <location filename="..\..\views\dataset_center.py" line="730" />
-        <location filename="..\..\views\dataset_center.py" line="300" />
-        <location filename="..\..\views\dataset_center.py" line="292" />
-        <location filename="..\..\views\dataset_center.py" line="214" />
+        <location filename="..\..\views\dataset_center.py" line="813" />
+        <location filename="..\..\views\dataset_center.py" line="795" />
+        <location filename="..\..\views\dataset_center.py" line="305" />
+        <location filename="..\..\views\dataset_center.py" line="297" />
+        <location filename="..\..\views\dataset_center.py" line="219" />
         <source>Images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="737" />
-        <location filename="..\..\views\dataset_center.py" line="356" />
-        <location filename="..\..\views\dataset_center.py" line="215" />
+        <location filename="..\..\views\dataset_center.py" line="802" />
+        <location filename="..\..\views\dataset_center.py" line="361" />
+        <location filename="..\..\views\dataset_center.py" line="220" />
         <source>Classes</source>
         <translation>クラス</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="357" />
-        <location filename="..\..\views\dataset_center.py" line="216" />
+        <location filename="..\..\views\dataset_center.py" line="362" />
+        <location filename="..\..\views\dataset_center.py" line="221" />
         <source>Tags</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="217" />
+        <location filename="..\..\views\dataset_center.py" line="222" />
         <source>Last opened</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="218" />
+        <location filename="..\..\views\dataset_center.py" line="223" />
         <source>Path</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="251" />
+        <location filename="..\..\views\dataset_center.py" line="256" />
         <source>Overview</source>
         <translation>統計概要</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="693" />
-        <location filename="..\..\views\dataset_center.py" line="254" />
+        <location filename="..\..\views\dataset_center.py" line="750" />
+        <location filename="..\..\views\dataset_center.py" line="259" />
         <source>Select a dataset to see its overview.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="265" />
+        <location filename="..\..\views\dataset_center.py" line="270" />
         <source>Metric</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="265" />
+        <location filename="..\..\views\dataset_center.py" line="270" />
         <source>Value</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="265" />
+        <location filename="..\..\views\dataset_center.py" line="270" />
         <source>Share</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="308" />
-        <location filename="..\..\views\dataset_center.py" line="272" />
+        <location filename="..\..\views\dataset_center.py" line="313" />
+        <location filename="..\..\views\dataset_center.py" line="277" />
         <source>Table</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="308" />
-        <location filename="..\..\views\dataset_center.py" line="272" />
+        <location filename="..\..\views\dataset_center.py" line="313" />
+        <location filename="..\..\views\dataset_center.py" line="277" />
         <source>Chart</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="319" />
-        <location filename="..\..\views\dataset_center.py" line="291" />
+        <location filename="..\..\views\dataset_center.py" line="324" />
+        <location filename="..\..\views\dataset_center.py" line="296" />
         <source>Category</source>
         <translation>カテゴリ</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="736" />
-        <location filename="..\..\views\dataset_center.py" line="293" />
+        <location filename="..\..\views\dataset_center.py" line="801" />
+        <location filename="..\..\views\dataset_center.py" line="298" />
         <source>Objects</source>
         <translation>オブジェクト</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="300" />
-        <location filename="..\..\views\dataset_center.py" line="294" />
+        <location filename="..\..\views\dataset_center.py" line="305" />
+        <location filename="..\..\views\dataset_center.py" line="299" />
         <source>Image share</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="295" />
+        <location filename="..\..\views\dataset_center.py" line="300" />
         <source>Object share</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="300" />
+        <location filename="..\..\views\dataset_center.py" line="305" />
         <source>Tag</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="809" />
-        <location filename="..\..\views\dataset_center.py" line="743" />
-        <location filename="..\..\views\dataset_center.py" line="732" />
-        <location filename="..\..\views\dataset_center.py" line="320" />
+        <location filename="..\..\views\dataset_center.py" line="874" />
+        <location filename="..\..\views\dataset_center.py" line="808" />
+        <location filename="..\..\views\dataset_center.py" line="797" />
+        <location filename="..\..\views\dataset_center.py" line="325" />
         <source>Train</source>
         <translation>訓練</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="810" />
-        <location filename="..\..\views\dataset_center.py" line="744" />
-        <location filename="..\..\views\dataset_center.py" line="733" />
-        <location filename="..\..\views\dataset_center.py" line="321" />
+        <location filename="..\..\views\dataset_center.py" line="875" />
+        <location filename="..\..\views\dataset_center.py" line="809" />
+        <location filename="..\..\views\dataset_center.py" line="798" />
+        <location filename="..\..\views\dataset_center.py" line="326" />
         <source>Val</source>
         <translation>Val</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="811" />
-        <location filename="..\..\views\dataset_center.py" line="745" />
-        <location filename="..\..\views\dataset_center.py" line="734" />
-        <location filename="..\..\views\dataset_center.py" line="322" />
+        <location filename="..\..\views\dataset_center.py" line="876" />
+        <location filename="..\..\views\dataset_center.py" line="810" />
+        <location filename="..\..\views\dataset_center.py" line="799" />
+        <location filename="..\..\views\dataset_center.py" line="327" />
         <source>Test</source>
         <translation>Test</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="812" />
-        <location filename="..\..\views\dataset_center.py" line="746" />
-        <location filename="..\..\views\dataset_center.py" line="735" />
-        <location filename="..\..\views\dataset_center.py" line="323" />
+        <location filename="..\..\views\dataset_center.py" line="877" />
+        <location filename="..\..\views\dataset_center.py" line="811" />
+        <location filename="..\..\views\dataset_center.py" line="800" />
+        <location filename="..\..\views\dataset_center.py" line="328" />
         <source>None</source>
         <translation>なし</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="797" />
-        <location filename="..\..\views\dataset_center.py" line="324" />
+        <location filename="..\..\views\dataset_center.py" line="862" />
+        <location filename="..\..\views\dataset_center.py" line="329" />
         <source>Total</source>
         <translation>合計</translation>
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="325" />
+        <location filename="..\..\views\dataset_center.py" line="330" />
         <source>Notes</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="352" />
+        <location filename="..\..\views\dataset_center.py" line="357" />
         <source>Summary</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="354" />
+        <location filename="..\..\views\dataset_center.py" line="359" />
         <source>Distribution</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="362" />
+        <location filename="..\..\views\dataset_center.py" line="367" />
         <source>Dataset note</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="366" />
+        <location filename="..\..\views\dataset_center.py" line="371" />
         <source>Notes about this dataset (requires login)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="372" />
+        <location filename="..\..\views\dataset_center.py" line="377" />
         <source>Save Note</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="540" />
+        <location filename="..\..\views\dataset_center.py" line="557" />
         <source>No datasets yet. Use Add Folder… to register one.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="691" />
+        <location filename="..\..\views\dataset_center.py" line="748" />
         <source>%d datasets selected.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="704" />
+        <location filename="..\..\views\dataset_center.py" line="1072" />
+        <location filename="..\..\views\dataset_center.py" line="1061" />
+        <location filename="..\..\views\dataset_center.py" line="762" />
+        <source>This dataset timed out; refresh to retry: %s</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="769" />
         <source>This dataset is %s: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="719" />
+        <location filename="..\..\views\dataset_center.py" line="784" />
         <source>Name: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="721" />
+        <location filename="..\..\views\dataset_center.py" line="786" />
         <source>Path: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="731" />
+        <location filename="..\..\views\dataset_center.py" line="796" />
         <source>Recycle bin</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="738" />
+        <location filename="..\..\views\dataset_center.py" line="803" />
         <source>Tag kinds</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="830" />
+        <location filename="..\..\views\dataset_center.py" line="895" />
         <source>Login required</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="831" />
+        <location filename="..\..\views\dataset_center.py" line="896" />
         <source>Please log in before changing a dataset.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="880" />
-        <location filename="..\..\views\dataset_center.py" line="873" />
+        <location filename="..\..\views\dataset_center.py" line="945" />
+        <location filename="..\..\views\dataset_center.py" line="938" />
         <source>Cannot create dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="892" />
+        <location filename="..\..\views\dataset_center.py" line="957" />
         <source>Cannot register dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="902" />
+        <location filename="..\..\views\dataset_center.py" line="967" />
         <source>This folder is already a dataset.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="904" />
+        <location filename="..\..\views\dataset_center.py" line="969" />
         <source>Choose an empty folder for the new dataset.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="906" />
+        <location filename="..\..\views\dataset_center.py" line="971" />
         <source>The selected folder cannot be read: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="908" />
+        <location filename="..\..\views\dataset_center.py" line="973" />
         <source>The selected path is not a folder.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="910" />
+        <location filename="..\..\views\dataset_center.py" line="975" />
         <source>The selected folder does not exist.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="911" />
+        <location filename="..\..\views\dataset_center.py" line="976" />
         <source>Could not create the dataset: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="915" />
+        <location filename="..\..\views\dataset_center.py" line="980" />
         <source>Add Dataset Folder</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="926" />
+        <location filename="..\..\views\dataset_center.py" line="991" />
         <source>Cannot add dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="927" />
+        <location filename="..\..\views\dataset_center.py" line="992" />
         <source>The folder must contain an existing xanylabeling.db dataset database.
 
 %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="949" />
+        <location filename="..\..\views\dataset_center.py" line="1014" />
         <source>Select exactly one dataset to open its recycle bin.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="955" />
+        <location filename="..\..\views\dataset_center.py" line="1020" />
         <source>The recycling bin is available for active datasets.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="965" />
+        <location filename="..\..\views\dataset_center.py" line="1030" />
         <source>Cannot open the dataset: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="988" />
+        <location filename="..\..\views\dataset_center.py" line="1071" />
+        <location filename="..\..\views\dataset_center.py" line="1060" />
+        <location filename="..\..\views\dataset_center.py" line="1053" />
         <source>Dataset unavailable</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="989" />
+        <location filename="..\..\views\dataset_center.py" line="1054" />
         <source>This dataset is missing or deleted.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1011" />
+        <location filename="..\..\views\dataset_center.py" line="1094" />
         <source>Rename Dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1012" />
+        <location filename="..\..\views\dataset_center.py" line="1095" />
         <source>New name:</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1021" />
+        <location filename="..\..\views\dataset_center.py" line="1104" />
         <source>Rename failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1034" />
+        <location filename="..\..\views\dataset_center.py" line="1117" />
         <source>Select the folder that contains xanylabeling.db</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1046" />
+        <location filename="..\..\views\dataset_center.py" line="1129" />
         <source>Relocate failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1075" />
-        <location filename="..\..\views\dataset_center.py" line="1065" />
+        <location filename="..\..\views\dataset_center.py" line="1158" />
+        <location filename="..\..\views\dataset_center.py" line="1148" />
         <source>Cannot save the note</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1107" />
+        <location filename="..\..\views\dataset_center.py" line="1190" />
         <source>Dataset is open</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1108" />
+        <location filename="..\..\views\dataset_center.py" line="1191" />
         <source>This dataset is open in the labeling window. Switch to another dataset before deleting it.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1117" />
+        <location filename="..\..\views\dataset_center.py" line="1200" />
         <source>Delete dataset</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1120" />
+        <location filename="..\..\views\dataset_center.py" line="1203" />
         <source>Delete “%s”?</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1123" />
+        <location filename="..\..\views\dataset_center.py" line="1206" />
         <source>The database is backed up first. “Database and images” also deletes the image files and cannot be undone.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1129" />
+        <location filename="..\..\views\dataset_center.py" line="1212" />
         <source>Database only</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1132" />
+        <location filename="..\..\views\dataset_center.py" line="1215" />
         <source>Database and images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1150" />
+        <location filename="..\..\views\dataset_center.py" line="1233" />
         <source>Backup failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1151" />
+        <location filename="..\..\views\dataset_center.py" line="1234" />
         <source>The dataset was not deleted.
 
 %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1159" />
+        <location filename="..\..\views\dataset_center.py" line="1242" />
         <source>Delete failed</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1160" />
+        <location filename="..\..\views\dataset_center.py" line="1243" />
         <source>Backup: %s
 
 %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1211" />
+        <location filename="..\..\views\dataset_center.py" line="1294" />
         <source>Remove record</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1212" />
+        <location filename="..\..\views\dataset_center.py" line="1295" />
         <source>Remove %d record(s) from the registry? The dataset files are not touched.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1241" />
+        <location filename="..\..\views\dataset_center.py" line="1334" />
+        <location filename="..\..\views\dataset_center.py" line="1324" />
         <source>Merge datasets</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\dataset_center.py" line="1242" />
+        <location filename="..\..\views\dataset_center.py" line="1325" />
         <source>Select at least one available dataset to merge.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\dataset_center.py" line="1335" />
+        <source>Some selected datasets timed out; refresh before merging: %s</source>
         <translation type="unfinished" />
     </message>
 </context><context>

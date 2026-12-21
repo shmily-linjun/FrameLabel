@@ -1,6 +1,8 @@
 """Offscreen smoke test for the dataset center window (fork.53)."""
 
 import os
+import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -294,3 +296,109 @@ def test_center_can_create_and_open_an_empty_dataset(
         os.path.normcase(entry.db_path) == os.path.normcase(db_path)
         for entry in registry.list()
     )
+
+
+def test_timed_out_remote_dataset_does_not_hang_the_center(
+    app, tmp_path, monkeypatch
+):
+    """fork.102: a dead UNC entry must not be read on the UI thread."""
+
+    roots = []
+    for name in ("aaa-remote", "zzz-local"):
+        root = tmp_path / name
+        root.mkdir()
+        database = DatasetDatabase.create(
+            root / "xanylabeling.db", name=name
+        )
+        database.close()
+        roots.append(root)
+
+    app_db = str(tmp_path / "platform.db")
+    registry = RegistryStore(app_db)
+    remote_entry = registry.add_from_folder(str(roots[0]))
+    local_entry = registry.add_from_folder(str(roots[1]))
+    assert remote_entry.display_name < local_entry.display_name
+
+    reads = []
+    original_read = DatasetCenterWindow._read_overview
+
+    def fake_read(self, entry):
+        reads.append(entry.uuid)
+        if "aaa-remote" in entry.db_path:
+            raise AssertionError("timed-out remote overview must not be read")
+        return original_read(self, entry)
+
+    original_check = DatasetCenterWindow._check_registry_entry
+
+    def fake_check(self, entry, timeout=None):
+        if "aaa-remote" in entry.db_path:
+            return None
+        return original_check(self, entry, timeout)
+
+    monkeypatch.setattr(
+        DatasetCenterWindow,
+        "_is_remote_path",
+        staticmethod(lambda path: "aaa-remote" in str(path)),
+    )
+    monkeypatch.setattr(DatasetCenterWindow, "_read_overview", fake_read)
+    monkeypatch.setattr(
+        DatasetCenterWindow, "_check_registry_entry", fake_check
+    )
+
+    center = DatasetCenterWindow(
+        registry=registry,
+        operator_service=OperatorService(db_path=app_db),
+    )
+    try:
+        assert remote_entry.uuid in center._timed_out_uuids
+        selected = center._selected_entries()
+        assert [entry.uuid for entry in selected] == [local_entry.uuid]
+        assert remote_entry.uuid not in reads
+
+        remote_row = center._row_for_uuid(remote_entry.uuid)
+        assert remote_row is not None
+        center.table.selectRow(remote_row)
+        center._on_selection_changed()
+        assert remote_entry.uuid not in reads
+        assert "timed out" in center.overview_hint.text()
+
+        warnings = []
+        opened = []
+        center.open_requested.connect(opened.append)
+        monkeypatch.setattr(
+            QtWidgets.QMessageBox,
+            "warning",
+            lambda *args, **kwargs: warnings.append(args),
+        )
+        center._open_selected()
+        assert warnings and "timed out" in warnings[0][2]
+        assert opened == []
+    finally:
+        center._count_fill_timer.stop()
+        center.deleteLater()
+        app.processEvents()
+
+
+def test_remote_overview_read_is_bounded(window, monkeypatch):
+    """fork.102: remote overview reads get a timeout and are then memoized."""
+
+    center, _registry, _dataset_root, _service = window
+    center.REMOTE_TIMEOUT = 0.05
+    entry = SimpleNamespace(
+        uuid="remote-timeout",
+        db_path="\\\\172.18.20.161\\share\\xanylabeling.db",
+    )
+    monkeypatch.setattr(center, "_is_remote_path", lambda path: True)
+
+    def slow_read(entry):
+        time.sleep(0.25)
+        return {"totals": {}}
+
+    monkeypatch.setattr(center, "_read_overview", slow_read)
+    started = time.monotonic()
+    assert center._load_overview(entry) is None
+    assert time.monotonic() - started < 0.2
+    assert entry.uuid in center._timed_out_uuids
+    # A second selection of the same entry returns immediately, without a
+    # second worker/UNC read.
+    assert center._load_overview(entry) is None
