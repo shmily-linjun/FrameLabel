@@ -186,10 +186,11 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
     assert run["status"] == "completed"
     assert run["metrics"]["overall"]["tp"] == 1
     assert run["metrics"]["overall"]["fp"] == 0
-    assert panel.metrics_labels["input_size"].text() == "640×640"
-    assert panel.metrics_labels["source_size"].text() == "64×64"
     assert panel.metrics_labels["counts"].text() == "1 / 0 / 0 / 0"
-    assert "ms/" in panel.metrics_labels["time_mean"].text()
+    mean_text = panel.metrics_labels["time_mean"].text()
+    assert "ms (" in mean_text
+    assert "640×640" in mean_text
+    assert "64×64" in mean_text
     assert panel.metrics_labels["classes"].text() == "1"
     assert (
         panel.metrics_labels["map50"].textInteractionFlags()

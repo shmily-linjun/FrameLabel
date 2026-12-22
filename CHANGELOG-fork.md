@@ -6,6 +6,34 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.109 — 2026-12-22
+
+按反馈修正指标摘要呈现：不新增“输入尺寸/原图尺寸”两行，而把两者放到平均单张
+耗时后面。
+
+### 改动
+
+- `EvaluationPanel` 删除独立 `Input size`、`Source size` 两行；
+  `Average per image` 的值改为 `30.0 ms (800×800, 2048×2448)` 形式：
+  括号内依次为模型输入尺寸、原图尺寸（悬停 tooltip 说明顺序；多种原图尺寸时显示
+  宽高范围）。耗时仍保留平均单张、总耗时/加载两行。
+- 数据记录不变：`EvaluationWorker` 仍记录每图宽高与模型输入尺寸，
+  `metrics` JSON schema 2 继续保存 `input_width`、`input_height`、
+  `image_sizes`；复制 TSV 时该行包含两个尺寸。
+- 版本升到 `4.3.2+fork.109`；数据库 schema、评估算法不变。
+
+### 验证
+
+- `tests/test_evaluation` **19 passed**（面板断言平均耗时行包含输入尺寸 `640×640`
+  与原图尺寸 `64×64`；其余 schema 2/计数/复制用例保持通过）。
+- `tests/test_i18n + tests/test_auto_labeling/test_yolo_output_layout.py`
+  **21 passed**；sidebar 最小宽度/拖动/页签可见性 **3 passed**。
+- **未执行**：真实桌面目测、打包；`resources.py` 未重新嵌入。
+
+### 文档补充
+
+- 主设计书 v1.93、结构报告、zh_cn 用户手册同步“平均耗时括号带两尺寸”的格式。
+
 ## 4.3.2+fork.108 — 2026-12-22
 
 按评估页反馈改进指标摘要：同排展示 TN、突出平均单张耗时、记录模型输入/原图尺寸、

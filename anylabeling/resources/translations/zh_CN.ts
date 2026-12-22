@@ -4096,148 +4096,143 @@ Example: person.car.bicycle</source>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="201" />
-        <source>Input size</source>
-        <translation>输入尺寸</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="202" />
-        <source>Source size</source>
-        <translation>原图尺寸</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="203" />
         <source>Average per image</source>
         <translation>平均单张耗时</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="204" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="202" />
         <source>Total time</source>
         <translation>总耗时</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="205" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="203" />
         <source>Class count</source>
         <translation>类别数</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="643" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="316" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="236" />
+        <source>Parentheses: model input size, source image size.</source>
+        <translation>括号内依次为：模型输入尺寸，原图尺寸。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="654" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="322" />
         <source>Open a dataset database to run evaluation.</source>
         <translation>请打开数据集数据库后再运行评估。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="433" />
-        <source>%.1f ms/image</source>
-        <translation>%.1f ms/张</translation>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="432" />
+        <source>%.1f ms</source>
+        <translation>%.1f ms</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="436" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="445" />
         <source>%.1f s (load %.1f s)</source>
         <translation>%.1f 秒（加载 %.1f 秒）</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="446" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="457" />
         <source>Metric</source>
         <translation>指标</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="446" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="457" />
         <source>Value</source>
         <translation>数值</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="504" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="515" />
         <source>TN is class-flag-level for classification.</source>
         <translation>分类任务的 TN 为类别 flag 级。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="508" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="519" />
         <source>TP/FP/FN are object-level; TN is image-level (no GT and no prediction).</source>
         <translation>TP/FP/FN 为对象级；TN 为图像级（无真值且无预测）。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="633" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="644" />
         <source>Model imported.</source>
         <translation>模型已导入。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="689" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="700" />
         <source>Use for Auto Labeling</source>
         <translation>用于自动标注</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="690" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="701" />
         <source>The selected model's classes do not match this dataset's categories. Auto-labeling may create new categories. Continue?</source>
         <translation>所选模型的类别与当前数据集的类别不匹配。自动标注可能会创建新类别。是否继续？</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="726" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="704" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="737" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="715" />
         <source>Choose a model first.</source>
         <translation>请先选择模型。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="712" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="723" />
         <source>Could not select this model for auto labeling.</source>
         <translation>无法将此模型选为自动标注模型。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="715" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="726" />
         <source>Selected in auto labeling.</source>
         <translation>已在自动标注中选择。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="731" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="742" />
         <source>No images selected for evaluation.</source>
         <translation>未选择用于评估的图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="750" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="761" />
         <source>Could not load annotation: %s</source>
         <translation>无法加载标注：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="768" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="779" />
         <source>No matching dataset images were found.</source>
         <translation>未找到匹配的数据集图片。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="794" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="805" />
         <source>Could not start evaluation: %s</source>
         <translation>无法开始评估：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="805" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="816" />
         <source>Evaluating…</source>
         <translation>评估中…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="835" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="846" />
         <source>Evaluating… %d/%d</source>
         <translation>评估中… %d/%d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="855" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="866" />
         <source>Could not save evaluation result: %s</source>
         <translation>无法保存评估结果：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="883" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="894" />
         <source>Evaluation completed.</source>
         <translation>评估完成。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="885" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="896" />
         <source>Evaluation cancelled.</source>
         <translation>评估已取消。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="896" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="907" />
         <source>Evaluation failed: %s</source>
         <translation>评估失败：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="917" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="928" />
         <source>Cancelling…</source>
         <translation>正在取消…</translation>
     </message>

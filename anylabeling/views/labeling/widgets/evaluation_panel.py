@@ -198,8 +198,6 @@ class EvaluationPanel(QtWidgets.QWidget):
             ("map5095", self.tr("mAP@0.5:0.95")),
             ("prf", self.tr("P / R / F1")),
             ("counts", self.tr("TP / FP / FN / TN")),
-            ("input_size", self.tr("Input size")),
-            ("source_size", self.tr("Source size")),
             ("time_mean", self.tr("Average per image")),
             ("time_total", self.tr("Total time")),
             ("classes", self.tr("Class count")),
@@ -235,6 +233,14 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.metrics_grid.setColumnStretch(2, 1)
         self.metrics_grid.setColumnMinimumWidth(1, 1)
         layout.addLayout(self.metrics_grid)
+        time_hint = self.tr(
+            "Parentheses: model input size, source image size."
+        )
+        for widget in (
+            self._metric_label_widgets["time_mean"],
+            self.metrics_labels["time_mean"],
+        ):
+            widget.setToolTip(time_hint)
         layout.addStretch(1)
         self._update_counts_tooltip(None)
 
@@ -420,18 +426,21 @@ class EvaluationPanel(QtWidgets.QWidget):
             )
         )
         self._update_counts_tooltip(metrics)
-        self.metrics_labels["input_size"].setText(
-            self._format_input_size(metrics)
-        )
-        self.metrics_labels["source_size"].setText(
-            self._format_source_sizes(metrics)
-        )
         mean_ms = timing.get("mean_ms")
-        self.metrics_labels["time_mean"].setText(
-            "—"
-            if mean_ms is None
-            else self.tr("%.1f ms/image") % float(mean_ms)
-        )
+        mean_text = "—"
+        if mean_ms is not None:
+            mean_text = self.tr("%.1f ms") % float(mean_ms)
+            sizes = [
+                size
+                for size in (
+                    self._format_input_size(metrics),
+                    self._format_source_sizes(metrics),
+                )
+                if size != "—"
+            ]
+            if sizes:
+                mean_text = f"{mean_text} ({', '.join(sizes)})"
+        self.metrics_labels["time_mean"].setText(mean_text)
         self.metrics_labels["time_total"].setText(
             self.tr("%.1f s (load %.1f s)")
             % (

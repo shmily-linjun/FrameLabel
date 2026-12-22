@@ -4090,148 +4090,143 @@ Example: person.car.bicycle</source>
     </message>
     <message>
         <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="201" />
-        <source>Input size</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="202" />
-        <source>Source size</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="203" />
         <source>Average per image</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="204" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="202" />
         <source>Total time</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="205" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="203" />
         <source>Class count</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="643" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="316" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="236" />
+        <source>Parentheses: model input size, source image size.</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="654" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="322" />
         <source>Open a dataset database to run evaluation.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="433" />
-        <source>%.1f ms/image</source>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="432" />
+        <source>%.1f ms</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="436" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="445" />
         <source>%.1f s (load %.1f s)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="446" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="457" />
         <source>Metric</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="446" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="457" />
         <source>Value</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="504" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="515" />
         <source>TN is class-flag-level for classification.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="508" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="519" />
         <source>TP/FP/FN are object-level; TN is image-level (no GT and no prediction).</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="633" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="644" />
         <source>Model imported.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="689" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="700" />
         <source>Use for Auto Labeling</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="690" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="701" />
         <source>The selected model's classes do not match this dataset's categories. Auto-labeling may create new categories. Continue?</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="726" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="704" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="737" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="715" />
         <source>Choose a model first.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="712" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="723" />
         <source>Could not select this model for auto labeling.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="715" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="726" />
         <source>Selected in auto labeling.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="731" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="742" />
         <source>No images selected for evaluation.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="750" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="761" />
         <source>Could not load annotation: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="768" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="779" />
         <source>No matching dataset images were found.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="794" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="805" />
         <source>Could not start evaluation: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="805" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="816" />
         <source>Evaluating…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="835" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="846" />
         <source>Evaluating… %d/%d</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="855" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="866" />
         <source>Could not save evaluation result: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="883" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="894" />
         <source>Evaluation completed.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="885" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="896" />
         <source>Evaluation cancelled.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="896" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="907" />
         <source>Evaluation failed: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="917" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="928" />
         <source>Cancelling…</source>
         <translation type="unfinished" />
     </message>
