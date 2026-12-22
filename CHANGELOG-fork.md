@@ -6,6 +6,36 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.110 — 2026-12-22
+
+删除评估页内部重复标题，并修复自定义模型库在关闭软件后被旧配置快照清空的问题。
+
+### 改动
+
+- **评估页标题：** 删除 `Model Evaluation` 内部标题行；`Copy` 按钮移入
+  `Compare…`/`Use for Auto` 同一行动作区，不再单独占一行。
+- **模型列表持久化：** 修复 `LabelingWidget._config` 在启动时持有旧配置、
+  关闭应用时 `save_config(self._config)` 将 `custom_models` 覆盖为空的问题。
+  `AutoLabelingWidget._sync_host_custom_models()` 在初始化及每次
+  `model_configs_changed` 时，把磁盘 `.xanylabelingrc` 的 `custom_models`
+  同步回宿主配置；导入、删除、训练导出注册及关闭保存均保持同一份模型库清单。
+- **存储位置：** 模型库仍是应用级 `.xanylabelingrc` 的 `custom_models` +
+  工作目录 `xanylabeling_data/generated_models/*.yaml`；数据集
+  `xanylabeling.db` 只保存评估运行与结果快照，不保存模型登记表，也不做模型
+  外键。评估下拉在未打开数据集时也显示当前自定义模型，但运行按钮禁用。
+- 版本升到 `4.3.2+fork.110`；数据库 schema 不变。
+
+### 验证
+
+- `tests/test_evaluation + tests/test_i18n + tests/test_auto_labeling/test_yolo_output_layout.py + tests/test_auto_labeling/test_model_persistence.py` **42 passed**（新增：关闭窗口后 `.xanylabelingrc` 的 `custom_models` 仍保留；无数据集时评估下拉仍列自定义模型且运行按钮禁用；标题标签已移除）。
+- sidebar 最小宽度/拖动/页签可见性 **3 passed**。
+- **未执行**：真实桌面关闭后重启目测、打包；`resources.py` 未重新嵌入。
+
+### 文档补充
+
+- 主设计书 v1.94 明确模型库应用级归属与持久化边界；结构报告、zh_cn 用户手册
+  和讨论稿同步。
+
 ## 4.3.2+fork.109 — 2026-12-22
 
 按反馈修正指标摘要呈现：不新增“输入尺寸/原图尺寸”两行，而把两者放到平均单张

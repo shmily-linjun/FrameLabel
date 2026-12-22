@@ -249,6 +249,7 @@ class AutoLabelingWidget(QWidget):
         self.model_manager.model_configs_changed.connect(
             self._on_model_configs_changed
         )
+        self._sync_host_custom_models()
         self.model_selection_button.setAutoDefault(False)
         self.model_selection_button.setDefault(False)
         self.model_selection_button.setStyleSheet(get_normal_button_style())
@@ -745,10 +746,24 @@ class AutoLabelingWidget(QWidget):
         self.model_dropdown.update_models_data(models_data)
 
     def _on_model_configs_changed(self, _configs=None):
+        self._sync_host_custom_models()
         if self._refreshing_model_library:
             return
         models_data = self.init_model_data()
         self.model_dropdown.update_models_data(models_data)
+
+    def _sync_host_custom_models(self):
+        """Keep the closing host config snapshot in sync with the model library."""
+
+        host_config = getattr(self.parent, "_config", None)
+        if not isinstance(host_config, dict):
+            return
+        try:
+            custom_models = get_config().get("custom_models", [])
+        except Exception:  # noqa: BLE001 - config is best-effort here
+            return
+        if isinstance(custom_models, list):
+            host_config["custom_models"] = custom_models
 
     def on_evaluate_model_requested(self, model_name):
         panel = getattr(self.parent, "evaluation_panel", None)

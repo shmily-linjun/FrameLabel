@@ -68,6 +68,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         signal = getattr(host, "dataset_changed", None)
         if signal is not None:
             signal.connect(self.on_dataset_changed)
+        self._refresh_dataset()
 
     # -- UI ---------------------------------------------------------------
     def _build_ui(self):
@@ -91,22 +92,6 @@ class EvaluationPanel(QtWidgets.QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
         self.scroll_area.setWidget(self.scroll_content)
-
-        title_row = QtWidgets.QHBoxLayout()
-        self.title_label = QtWidgets.QLabel(self.tr("Model Evaluation"))
-        self.title_label.setWordWrap(True)
-        self.title_label.setStyleSheet("font-weight: 600;")
-        title_row.addWidget(self.title_label, 1)
-        self.copy_button = QtWidgets.QToolButton()
-        self.copy_button.setText(self.tr("Copy"))
-        self.copy_button.setToolTip(self.tr("Copy all metrics as TSV"))
-        self.copy_button.setToolButtonStyle(
-            QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly
-        )
-        self.copy_button.setEnabled(False)
-        self.copy_button.clicked.connect(self.copy_metrics)
-        title_row.addWidget(self.copy_button)
-        layout.addLayout(title_row)
 
         model_row = QtWidgets.QHBoxLayout()
         model_row.addWidget(QtWidgets.QLabel(self.tr("Custom model")))
@@ -175,6 +160,15 @@ class EvaluationPanel(QtWidgets.QWidget):
         )
         self.use_button.clicked.connect(self.use_for_auto_labeling)
         action_row.addWidget(self.use_button)
+        self.copy_button = QtWidgets.QToolButton()
+        self.copy_button.setText(self.tr("Copy"))
+        self.copy_button.setToolTip(self.tr("Copy all metrics as TSV"))
+        self.copy_button.setToolButtonStyle(
+            QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly
+        )
+        self.copy_button.setEnabled(False)
+        self.copy_button.clicked.connect(self.copy_metrics)
+        action_row.addWidget(self.copy_button)
         layout.addLayout(action_row)
 
         self.progress = QtWidgets.QProgressBar()
@@ -294,8 +288,6 @@ class EvaluationPanel(QtWidgets.QWidget):
             )
 
     def _on_model_library_changed(self, _configs=None):
-        if self.store is None:
-            return
         if self._worker is not None:
             self._model_refresh_pending = True
             return
@@ -314,8 +306,7 @@ class EvaluationPanel(QtWidgets.QWidget):
             self._active_run = None
             self._path_to_id_cache = {}
             self._id_to_path = {}
-            self.model_combo.clear()
-            self._model_configs = {}
+            self._refresh_models()
             self._update_overlay()
             self._update_counts()
             self.status_label.setText(

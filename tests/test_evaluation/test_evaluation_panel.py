@@ -236,6 +236,7 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
     app.processEvents()
 
     panel = view.evaluation_panel
+    assert not hasattr(panel, "title_label")
     assert "fake_eval" in panel._model_configs
     assert "fake_builtin" not in panel._model_configs
     assert "fake_sam" not in panel._model_configs
@@ -294,6 +295,22 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
     assert "fake_eval" not in view.auto_labeling_widget.model_info
     assert "fake_builtin" not in panel._model_configs
     assert "fake_builtin" in view.auto_labeling_widget.model_info
+
+
+def test_evaluation_lists_custom_models_without_dataset(window):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    manager = view.auto_labeling_widget.model_manager
+    _install_handoff_models(manager)
+    app.processEvents()
+
+    panel = view.evaluation_panel
+    assert panel.store is None
+    assert panel.model_combo.findData("fake_eval") >= 0
+    assert "fake_builtin" not in panel._model_configs
+    assert "fake_sam" not in panel._model_configs
+    assert not panel.run_button.isEnabled()
+    assert not panel.copy_button.isEnabled()
 
 
 def test_use_for_auto_labeling_selects_without_running_inference(

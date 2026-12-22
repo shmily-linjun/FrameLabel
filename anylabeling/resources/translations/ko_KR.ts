@@ -412,228 +412,228 @@ Reset the label as {}.</source>
 </context><context>
     <name>AutoLabelingWidget</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="268" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="269" />
         <source>Output</source>
         <translation>출력</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="272" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="273" />
         <source>Run (i)</source>
         <translation>실행 (i)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="277" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="278" />
         <source>Reset Tracker</source>
         <translation>트래커 재설정</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="282" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="283" />
         <source>Classes</source>
         <translation>레이블 필터</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="290" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="291" />
         <source>You can set the API token via the GROUNDING_DINO_API_TOKEN environment variable</source>
         <translation>GROUNDING_DINO_API_TOKEN 환경 변수로 API 토큰을 설정할 수 있습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="297" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="298" />
         <source>Box threshold</source>
         <translation>박스 임계값</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="301" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="302" />
         <source>Send</source>
         <translation>전송</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="305" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="306" />
         <source>Confidence</source>
         <translation>신뢰도</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="312" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="313" />
         <source>IoU</source>
         <translation>IoU</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="321" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="322" />
         <source>Enter text prompt here. Use dots (.) to separate multiple classes.
 Example: person.car.bicycle</source>
         <translation>텍스트 프롬프트를 입력하세요. 여러 클래스는 마침표(.)로 구분합니다.
 예: person.car.bicycle</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="346" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="342" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="347" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="343" />
         <source>+Rect</source>
         <translation>+사각형</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="350" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="351" />
         <source>-Rect</source>
         <translation>-사각형</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="355" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="356" />
         <source>Run Rect</source>
         <translation>사각형 실행</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="359" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="360" />
         <source>Clear (b)</source>
         <translation>지우기 (b)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="363" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="364" />
         <source>Finish (f)</source>
         <translation>완료 (f)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="371" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="372" />
         <source>Enable auto mask decode mode for continuous point tracking</source>
         <translation>연속 점 추적을 위한 자동 마스크 디코드 모드를 활성화합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="377" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="378" />
         <source>TinyObj</source>
         <translation>작은 객체</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="381" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="382" />
         <source>Enable local cropping for rectangle prompts to improve accuracy for small objects in high-resolution images</source>
         <translation>고해상도 이미지의 작은 객체 정확도를 높이기 위해 사각형 프롬프트에 부분 자르기를 사용합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="393" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="394" />
         <source>Existing annotations are kept and new model results are appended. Click to switch to replacing.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="397" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="398" />
         <source>Existing annotations will be replaced by new model results (a confirmation is required). Click to switch to keeping.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1717" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1522" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="405" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1732" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1537" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="406" />
         <source>Keep existing annotations</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="416" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="417" />
         <source>Skip detection model and use existing annotations as detection boxes</source>
         <translation>감지 모델을 건너뛰고 기존 주석을 감지 상자로 사용합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="433" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="434" />
         <source>Adjust mask fineness: lower=finer, higher=coarser [Default: 0.001]</source>
         <translation>마스크 세밀도를 조정합니다. 값이 낮을수록 더 세밀하고, 높을수록 더 거칠어집니다. [기본값: 0.001]</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1183" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="450" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1198" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="451" />
         <source>AMG</source>
         <translation>AMG</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="456" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="457" />
         <source>Automatically segment the whole image (no prompts)</source>
         <translation>프롬프트 없이 현재 이미지 전체를 자동으로 분할합니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="693" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="694" />
         <source>Delete downloaded model files</source>
         <translation>다운로드한 모델 파일 삭제</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="695" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="696" />
         <source>Are you sure you want to permanently delete "{path}"?</source>
         <translation>"{path}"을(를) 영구적으로 삭제하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="701" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="702" />
         <source>If needed, these files can be downloaded again the next time you use this model.</source>
         <translation>필요한 경우 다음에 이 모델을 사용할 때 다시 다운로드할 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="716" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="717" />
         <source>Could not delete model files</source>
         <translation>모델 파일을 삭제할 수 없습니다</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="720" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="721" />
         <source>Model files deleted successfully.</source>
         <translation>모델 파일이 삭제되었습니다.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="999" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="921" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="866" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="732" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1014" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="936" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="881" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="733" />
         <source>No Model</source>
         <translation>모델 없음</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="805" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="820" />
         <source>Select a model file</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="807" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="822" />
         <source>Model files (*.onnx *.yaml *.yml);;ONNX model (*.onnx);;YAML config (*.yaml *.yml)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="842" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="822" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="857" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="837" />
         <source>Import ONNX Model</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="823" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="838" />
         <source>Could not inspect the ONNX model: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="843" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="858" />
         <source>Could not build the model configuration: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1184" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1199" />
         <source>AMG may take a long time to process the current image. Do you want to continue?</source>
         <translation>AMG로 현재 이미지를 처리하는 데 시간이 오래 걸릴 수 있습니다. 계속하시겠습니까?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1229" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1244" />
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1291" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1306" />
         <source>Cancelling...</source>
         <translation>취소 중...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1724" />
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1529" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1739" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="1544" />
         <source>Replace existing annotations</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="2082" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="2097" />
         <source>Skip Det (On)</source>
         <translation>감지 건너뛰기 (켜짐)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="2084" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="2099" />
         <source>Skip Det (Off)</source>
         <translation>감지 건너뛰기 (꺼짐)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="2103" />
+        <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling.py" line="2118" />
         <source>Existing unsupported shape type. Only rectangle, rotation and polygon shapes are supported for detection boxes.</source>
         <translation>지원되지 않는 도형 유형이 있습니다. 감지 상자는 사각형, 회전, 다각형만 지원합니다.</translation>
     </message>
@@ -3995,240 +3995,235 @@ Example: person.car.bicycle</source>
 </context><context>
     <name>EvaluationPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="96" />
-        <source>Model Evaluation</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="101" />
-        <source>Copy</source>
-        <translation>복사</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="102" />
-        <source>Copy all metrics as TSV</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="112" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="97" />
         <source>Custom model</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="128" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="113" />
         <source>Import model file</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="196" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="134" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="190" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="119" />
         <source>Images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="140" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="125" />
         <source>Current image</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="141" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="126" />
         <source>Selected images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="142" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="127" />
         <source>All listed images</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="147" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="132" />
         <source>Confidence</source>
         <translation>신뢰도</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="155" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="140" />
         <source>Run</source>
         <translation>실행</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="157" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="142" />
         <source>Cancel</source>
         <translation>취소</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="165" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="150" />
         <source>Compare…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="168" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="153" />
         <source>Use for Auto</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="171" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="156" />
         <source>Select this model for auto labeling (does not run inference).</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="197" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="164" />
+        <source>Copy</source>
+        <translation>복사</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="165" />
+        <source>Copy all metrics as TSV</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="191" />
         <source>mAP@0.5</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="198" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="192" />
         <source>mAP@0.5:0.95</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="199" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="193" />
         <source>P / R / F1</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="200" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="194" />
         <source>TP / FP / FN / TN</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="201" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="195" />
         <source>Average per image</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="202" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="196" />
         <source>Total time</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="203" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="197" />
         <source>Class count</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="236" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="230" />
         <source>Parentheses: model input size, source image size.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="654" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="322" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="645" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="313" />
         <source>Open a dataset database to run evaluation.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="432" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="423" />
         <source>%.1f ms</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="445" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="436" />
         <source>%.1f s (load %.1f s)</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="457" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="448" />
         <source>Metric</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="457" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="448" />
         <source>Value</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="515" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="506" />
         <source>TN is class-flag-level for classification.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="519" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="510" />
         <source>TP/FP/FN are object-level; TN is image-level (no GT and no prediction).</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="644" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="635" />
         <source>Model imported.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="700" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="691" />
         <source>Use for Auto Labeling</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="701" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="692" />
         <source>The selected model's classes do not match this dataset's categories. Auto-labeling may create new categories. Continue?</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="737" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="715" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="728" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="706" />
         <source>Choose a model first.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="723" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="714" />
         <source>Could not select this model for auto labeling.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="726" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="717" />
         <source>Selected in auto labeling.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="742" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="733" />
         <source>No images selected for evaluation.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="761" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="752" />
         <source>Could not load annotation: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="779" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="770" />
         <source>No matching dataset images were found.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="805" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="796" />
         <source>Could not start evaluation: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="816" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="807" />
         <source>Evaluating…</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="846" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="837" />
         <source>Evaluating… %d/%d</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="866" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="857" />
         <source>Could not save evaluation result: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="894" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="885" />
         <source>Evaluation completed.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="896" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="887" />
         <source>Evaluation cancelled.</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="907" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="898" />
         <source>Evaluation failed: %s</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="928" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="919" />
         <source>Cancelling…</source>
         <translation type="unfinished" />
     </message>
