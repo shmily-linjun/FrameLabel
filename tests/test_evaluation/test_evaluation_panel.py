@@ -217,6 +217,33 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
     app.processEvents()
     assert view.right_tabs.currentWidget() is panel
     assert panel.model_combo.currentData() == "fake_eval"
+    assert panel.scroll_area.widget() is panel.scroll_content
+    assert (
+        panel.scroll_area.verticalScrollBarPolicy()
+        == QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    )
+    assert (
+        panel.scroll_area.horizontalScrollBarPolicy()
+        == QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    )
+    assert (
+        panel.minimumSizeHint().height()
+        < panel.scroll_content.sizeHint().height()
+    )
+    assert panel.import_button.width() == panel.import_button.height()
+    assert panel.import_button.height() == panel.model_combo.height()
+    assert not panel.import_button.icon().isNull()
+    assert (
+        panel.import_button.toolButtonStyle()
+        == QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly
+    )
+
+    def center_y(widget):
+        return widget.mapTo(panel.scroll_content, widget.rect().center()).y()
+
+    assert abs(center_y(panel.conf_label) - center_y(panel.conf_spin)) <= 2
+    assert abs(center_y(panel.run_button) - center_y(panel.cancel_button)) <= 2
+    assert abs(center_y(panel.compare_button) - center_y(panel.use_button)) <= 2
 
     manager.model_configs[:] = [
         config

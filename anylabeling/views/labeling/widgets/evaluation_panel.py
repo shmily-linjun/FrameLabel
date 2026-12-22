@@ -13,7 +13,7 @@ import json
 import os.path as osp
 from pathlib import Path
 
-from PyQt6 import QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from anylabeling.services.auto_labeling.onnx_import import (
     TYPE_TASKS,
@@ -22,6 +22,7 @@ from anylabeling.services.auto_labeling.onnx_import import (
 from anylabeling.services.evaluation.runner import EvaluationWorker
 from anylabeling.services.evaluation.store import EvaluationStore
 from anylabeling.views.labeling.shape import Shape
+from anylabeling.views.labeling.utils.qt import new_icon
 
 from .evaluation_window import EvaluationWindow
 
@@ -70,9 +71,26 @@ class EvaluationPanel(QtWidgets.QWidget):
 
     # -- UI ---------------------------------------------------------------
     def _build_ui(self):
-        layout = QtWidgets.QVBoxLayout(self)
+        outer_layout = QtWidgets.QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.setSpacing(0)
+
+        self.scroll_area = QtWidgets.QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self.scroll_area.setVerticalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        outer_layout.addWidget(self.scroll_area)
+
+        self.scroll_content = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(self.scroll_content)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
+        self.scroll_area.setWidget(self.scroll_content)
 
         self.title_label = QtWidgets.QLabel(self.tr("Model Evaluation"))
         self.title_label.setWordWrap(True)
@@ -88,8 +106,14 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.model_combo.setMinimumContentsLength(4)
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
         model_row.addWidget(self.model_combo, 1)
+        combo_height = self.model_combo.sizeHint().height() or 24
         self.import_button = QtWidgets.QToolButton()
-        self.import_button.setText("…")
+        self.import_button.setToolButtonStyle(
+            QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly
+        )
+        self.import_button.setIcon(new_icon("circle-plus", "svg"))
+        self.import_button.setIconSize(QtCore.QSize(16, 16))
+        self.import_button.setFixedSize(combo_height, combo_height)
         self.import_button.setToolTip(self.tr("Import model file"))
         self.import_button.clicked.connect(self._import_model)
         model_row.addWidget(self.import_button)
@@ -108,28 +132,28 @@ class EvaluationPanel(QtWidgets.QWidget):
         scope_row.addWidget(self.scope_combo, 1)
         layout.addLayout(scope_row)
 
-        conf_row = QtWidgets.QVBoxLayout()
-        conf_row.addWidget(QtWidgets.QLabel(self.tr("Confidence")))
+        conf_row = QtWidgets.QHBoxLayout()
+        self.conf_label = QtWidgets.QLabel(self.tr("Confidence"))
+        conf_row.addWidget(self.conf_label)
         self.conf_spin = QtWidgets.QDoubleSpinBox()
         self.conf_spin.setRange(0.01, 1.0)
         self.conf_spin.setDecimals(2)
         self.conf_spin.setSingleStep(0.05)
         self.conf_spin.setValue(0.25)
-        conf_row.addWidget(self.conf_spin)
-        layout.addLayout(conf_row)
-
-        actions = QtWidgets.QHBoxLayout()
+        conf_row.addWidget(self.conf_spin, 1)
         self.run_button = QtWidgets.QPushButton(self.tr("Run"))
         self.run_button.clicked.connect(self.run_evaluation)
         self.cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
         self.cancel_button.setEnabled(False)
         self.cancel_button.clicked.connect(self.cancel_evaluation)
-        actions.addWidget(self.run_button)
-        actions.addWidget(self.cancel_button)
-        layout.addLayout(actions)
+        conf_row.addWidget(self.run_button)
+        conf_row.addWidget(self.cancel_button)
+        layout.addLayout(conf_row)
+
+        action_row = QtWidgets.QHBoxLayout()
         self.compare_button = QtWidgets.QPushButton(self.tr("Compare…"))
         self.compare_button.clicked.connect(self.open_comparison_window)
-        layout.addWidget(self.compare_button)
+        action_row.addWidget(self.compare_button)
         self.use_button = QtWidgets.QPushButton(self.tr("Use for Auto"))
         self.use_button.setEnabled(False)
         self.use_button.setToolTip(
@@ -139,7 +163,8 @@ class EvaluationPanel(QtWidgets.QWidget):
             )
         )
         self.use_button.clicked.connect(self.use_for_auto_labeling)
-        layout.addWidget(self.use_button)
+        action_row.addWidget(self.use_button)
+        layout.addLayout(action_row)
 
         self.progress = QtWidgets.QProgressBar()
         self.progress.setVisible(False)
