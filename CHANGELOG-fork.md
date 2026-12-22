@@ -6,6 +6,44 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.108 — 2026-12-22
+
+按评估页反馈改进指标摘要：同排展示 TN、突出平均单张耗时、记录模型输入/原图尺寸、
+增强行分隔并提供整表 TSV 复制。
+
+### 改动
+
+- **指标摘要布局：** 指标区从 `QFormLayout` 改为带横/竖分隔线的两列表格布局；
+  `TP / FP / FN / TN` 合并为一行，悬停说明口径（对象任务 TN 是空图级；分类任务
+  TN 是类别 flag 级）。`Classes` 改为 `Class count`，避免原“标签过滤”译文误解。
+- **耗时口径：** 主显新增“平均单张耗时”（`mean_ms`，`ms/张`），保留总耗时（含
+  模型加载单独标注）；`evaluation_panel.py` 不再只显示总耗时。
+- **尺寸记录：** `EvaluationWorker` 记录每张 QImage 的原图宽高，并把模型实际
+  输入尺寸（优先模型对象 `input_width/input_height`，否则回退模型配置）传给
+  `compute_metrics()`；metrics JSON 升到 schema 2，新增 `input_width`、
+  `input_height` 和去重后的 `image_sizes`。UI 同时显示“输入尺寸”和“原图尺寸”，
+  输入尺寸排在前面；多种原图尺寸显示为宽高范围。旧评估记录缺少这些字段时显示
+  `—`，不改数据库 schema。
+- **复制：** 标题行新增 `Copy` 按钮，复制整张指标表为 TSV（含 `指标/值` 表头）；
+  所有指标值仍用鼠标选中并按 Qt 原生 Ctrl+C 复制单个值。
+- 版本升到 `4.3.2+fork.108`；评估算法/匹配规则不变。
+
+### 验证
+
+- `tests/test_evaluation` **19 passed**（新增 metrics schema 2/尺寸聚合用例；面板
+  用例覆盖输入尺寸、原图尺寸、四联计数、平均耗时、可选文本和 TSV 复制）。
+- `tests/test_i18n` **18 passed**（新增 11 条中文文案并重新编译 zh_CN.qm）。
+- sidebar 最小宽度/拖动/页签可见性用例 **3 passed**；`tests/test_auto_labeling/test_yolo_output_layout.py`
+  沿用前一版本 **3 passed**。
+- 离屏检查：合成 240 图指标时指标区含分隔线，复制按钮可用；内容位于既有
+  `QScrollArea` 内，不挤压文件列表。**未执行**：真实桌面目测、打包；
+  `resources.py` 未重新嵌入。
+
+### 文档补充
+
+- 主设计书 v1.92 记录指标摘要、尺寸字段和 metrics schema 2；结构报告与 zh_cn
+  用户手册同步。
+
 ## 4.3.2+fork.107 — 2026-12-22
 
 修正两处评估/推理问题：评估页模型列表只显示已导入的兼容自定义模型；兼容部分

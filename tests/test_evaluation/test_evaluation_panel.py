@@ -157,6 +157,8 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
             "is_custom_model": True,
             "display_name": "Fake Eval",
             "model_path": "fake.onnx",
+            "input_width": 640,
+            "input_height": 640,
             "classes": ["bolt"],
             "config_file": "fake.yaml",
         }
@@ -184,6 +186,23 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
     assert run["status"] == "completed"
     assert run["metrics"]["overall"]["tp"] == 1
     assert run["metrics"]["overall"]["fp"] == 0
+    assert panel.metrics_labels["input_size"].text() == "640×640"
+    assert panel.metrics_labels["source_size"].text() == "64×64"
+    assert panel.metrics_labels["counts"].text() == "1 / 0 / 0 / 0"
+    assert "ms/" in panel.metrics_labels["time_mean"].text()
+    assert panel.metrics_labels["classes"].text() == "1"
+    assert (
+        panel.metrics_labels["map50"].textInteractionFlags()
+        != QtCore.Qt.TextInteractionFlag.NoTextInteraction
+    )
+    assert panel.copy_button.isEnabled()
+    panel.copy_button.click()
+    app.processEvents()
+    copied = app.clipboard().text()
+    assert "mAP@0.5\t" in copied
+    assert "640×640" in copied
+    assert "64×64" in copied
+    assert "1 / 0 / 0 / 0" in copied
     row = view.fn_to_index[str(view.filename)]
     assert view.files.table.item(row, FILE_COL_INFERENCE).text() == "1"
     assert len(view.canvas.evaluation_shapes) == 1

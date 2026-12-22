@@ -92,10 +92,21 @@ class EvaluationPanel(QtWidgets.QWidget):
         layout.setSpacing(4)
         self.scroll_area.setWidget(self.scroll_content)
 
+        title_row = QtWidgets.QHBoxLayout()
         self.title_label = QtWidgets.QLabel(self.tr("Model Evaluation"))
         self.title_label.setWordWrap(True)
         self.title_label.setStyleSheet("font-weight: 600;")
-        layout.addWidget(self.title_label)
+        title_row.addWidget(self.title_label, 1)
+        self.copy_button = QtWidgets.QToolButton()
+        self.copy_button.setText(self.tr("Copy"))
+        self.copy_button.setToolTip(self.tr("Copy all metrics as TSV"))
+        self.copy_button.setToolButtonStyle(
+            QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly
+        )
+        self.copy_button.setEnabled(False)
+        self.copy_button.clicked.connect(self.copy_metrics)
+        title_row.addWidget(self.copy_button)
+        layout.addLayout(title_row)
 
         model_row = QtWidgets.QHBoxLayout()
         model_row.addWidget(QtWidgets.QLabel(self.tr("Custom model")))
@@ -174,25 +185,74 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
 
-        form = QtWidgets.QFormLayout()
-        form.setContentsMargins(0, 4, 0, 0)
+        self.metrics_grid = QtWidgets.QGridLayout()
+        self.metrics_grid.setContentsMargins(0, 4, 0, 0)
+        self.metrics_grid.setHorizontalSpacing(8)
+        self.metrics_grid.setVerticalSpacing(2)
         self.metrics_labels = {}
-        for key, label in (
+        self._metric_label_widgets = {}
+        self._metric_key_order = []
+        metric_specs = (
             ("images", self.tr("Images")),
             ("map50", self.tr("mAP@0.5")),
             ("map5095", self.tr("mAP@0.5:0.95")),
             ("prf", self.tr("P / R / F1")),
-            ("counts", self.tr("TP / FP / FN")),
-            ("tn", self.tr("TN")),
-            ("time", self.tr("Time")),
-            ("classes", self.tr("Classes")),
-        ):
+            ("counts", self.tr("TP / FP / FN / TN")),
+            ("input_size", self.tr("Input size")),
+            ("source_size", self.tr("Source size")),
+            ("time_mean", self.tr("Average per image")),
+            ("time_total", self.tr("Total time")),
+            ("classes", self.tr("Class count")),
+        )
+        grid_row = 0
+        for index, (key, label) in enumerate(metric_specs):
+            name_label = QtWidgets.QLabel(label)
+            name_label.setWordWrap(False)
             value = QtWidgets.QLabel("—")
             value.setWordWrap(True)
+            value.setTextInteractionFlags(
+                QtCore.Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            value.setFocusPolicy(QtCore.Qt.FocusPolicy.ClickFocus)
+            self._metric_label_widgets[key] = name_label
             self.metrics_labels[key] = value
-            form.addRow(label, value)
-        layout.addLayout(form)
+            self._metric_key_order.append(key)
+            self.metrics_grid.addWidget(name_label, grid_row, 0)
+            self.metrics_grid.addWidget(
+                self._make_vertical_separator(), grid_row, 1
+            )
+            self.metrics_grid.addWidget(value, grid_row, 2)
+            grid_row += 1
+            if index < len(metric_specs) - 1:
+                self.metrics_grid.addWidget(
+                    self._make_horizontal_separator(),
+                    grid_row,
+                    0,
+                    1,
+                    3,
+                )
+                grid_row += 1
+        self.metrics_grid.setColumnStretch(2, 1)
+        self.metrics_grid.setColumnMinimumWidth(1, 1)
+        layout.addLayout(self.metrics_grid)
         layout.addStretch(1)
+        self._update_counts_tooltip(None)
+
+    @staticmethod
+    def _make_vertical_separator():
+        line = QtWidgets.QFrame()
+        line.setFrameShape(QtWidgets.QFrame.Shape.VLine)
+        line.setFrameShadow(QtWidgets.QFrame.Shadow.Plain)
+        line.setStyleSheet("color: palette(mid);")
+        return line
+
+    @staticmethod
+    def _make_horizontal_separator():
+        line = QtWidgets.QFrame()
+        line.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        line.setFrameShadow(QtWidgets.QFrame.Shadow.Plain)
+        line.setStyleSheet("color: palette(mid);")
+        return line
 
     def sizeHint(self):
         # Keep the right sidebar draggable to its previous minimum width: the
@@ -325,7 +385,10 @@ class EvaluationPanel(QtWidgets.QWidget):
         if not run:
             for label in self.metrics_labels.values():
                 label.setText("—")
+            self.copy_button.setEnabled(False)
+            self._update_counts_tooltip(None)
             return
+        self.copy_button.setEnabled(True)
         metrics = run.get("metrics") or {}
         overall = metrics.get("overall") or {}
         timing = metrics.get("timing") or {}
@@ -344,22 +407,33 @@ class EvaluationPanel(QtWidgets.QWidget):
                 self._fmt(overall.get("f1")),
             )
         )
+        tn = overall.get("image_tn")
+        if tn is None:
+            tn = overall.get("tn")
         self.metrics_labels["counts"].setText(
-            "%s / %s / %s"
+            "%s / %s / %s / %s"
             % (
                 overall.get("tp", "—"),
                 overall.get("fp", "—"),
                 overall.get("fn", "—"),
+                "—" if tn is None else tn,
             )
         )
-        tn = overall.get("image_tn")
-        if tn is None:
-            tn = overall.get("tn")
-        self.metrics_labels["tn"].setText(
-            "—" if tn is None else str(tn)
+        self._update_counts_tooltip(metrics)
+        self.metrics_labels["input_size"].setText(
+            self._format_input_size(metrics)
         )
-        self.metrics_labels["time"].setText(
-            self.tr("%.1f s total (load %.1f s)")
+        self.metrics_labels["source_size"].setText(
+            self._format_source_sizes(metrics)
+        )
+        mean_ms = timing.get("mean_ms")
+        self.metrics_labels["time_mean"].setText(
+            "—"
+            if mean_ms is None
+            else self.tr("%.1f ms/image") % float(mean_ms)
+        )
+        self.metrics_labels["time_total"].setText(
+            self.tr("%.1f s (load %.1f s)")
             % (
                 float(timing.get("total_ms") or 0.0) / 1000.0,
                 float(timing.get("model_load_ms") or 0.0) / 1000.0,
@@ -367,6 +441,81 @@ class EvaluationPanel(QtWidgets.QWidget):
         )
         per_class = metrics.get("per_class") or {}
         self.metrics_labels["classes"].setText(str(len(per_class)))
+
+    def copy_metrics(self):
+        """Copy the metrics grid as TSV while value labels stay selectable."""
+
+        rows = [f"{self.tr('Metric')}\t{self.tr('Value')}"]
+        for key in self._metric_key_order:
+            label = self._metric_label_widgets[key].text()
+            value = self.metrics_labels[key].text()
+            rows.append(
+                f"{self._tsv_cell(label)}\t{self._tsv_cell(value)}"
+            )
+        QtWidgets.QApplication.clipboard().setText("\n".join(rows))
+
+    @staticmethod
+    def _tsv_cell(value):
+        return (
+            str(value)
+            .replace("\t", " ")
+            .replace("\r", " ")
+            .replace("\n", " ")
+        )
+
+    @staticmethod
+    def _format_input_size(metrics):
+        width = metrics.get("input_width")
+        height = metrics.get("input_height")
+        try:
+            width = int(width)
+            height = int(height)
+        except (TypeError, ValueError):
+            return "—"
+        if width <= 0 or height <= 0:
+            return "—"
+        return f"{width}×{height}"
+
+    @staticmethod
+    def _format_source_sizes(metrics):
+        pairs = []
+        for item in metrics.get("image_sizes") or []:
+            if not isinstance(item, (list, tuple)) or len(item) < 2:
+                continue
+            try:
+                width = int(item[0])
+                height = int(item[1])
+            except (TypeError, ValueError):
+                continue
+            if width > 0 and height > 0:
+                pairs.append((width, height))
+        if not pairs:
+            return "—"
+        if len(pairs) == 1:
+            return f"{pairs[0][0]}×{pairs[0][1]}"
+        widths = [item[0] for item in pairs]
+        heights = [item[1] for item in pairs]
+        return (
+            f"{min(widths)}×{min(heights)}–"
+            f"{max(widths)}×{max(heights)}"
+        )
+
+    def _update_counts_tooltip(self, metrics):
+        task = (metrics or {}).get("task")
+        if task == "classify":
+            text = self.tr(
+                "TN is class-flag-level for classification."
+            )
+        else:
+            text = self.tr(
+                "TP/FP/FN are object-level; TN is image-level "
+                "(no GT and no prediction)."
+            )
+        for widget in (
+            self._metric_label_widgets["counts"],
+            self.metrics_labels["counts"],
+        ):
+            widget.setToolTip(text)
 
     @staticmethod
     def _fmt(value):

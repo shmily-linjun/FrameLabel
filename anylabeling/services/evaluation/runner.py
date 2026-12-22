@@ -38,6 +38,16 @@ def _object_count(predictions, task):
     return count
 
 
+def _positive_int(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
 class EvaluationWorker(QThread):
     """Run one model over a list of image tasks."""
 
@@ -81,6 +91,16 @@ class EvaluationWorker(QThread):
                 ),
             )
             model_load_ms = (time.perf_counter() - started_at) * 1000.0
+            input_width = _positive_int(getattr(model, "input_width", None))
+            input_height = _positive_int(getattr(model, "input_height", None))
+            if input_width is None:
+                input_width = _positive_int(
+                    self.model_config.get("input_width")
+                )
+            if input_height is None:
+                input_height = _positive_int(
+                    self.model_config.get("input_height")
+                )
             conf = self.params.get("conf")
             iou = self.params.get("iou")
             if conf is not None and hasattr(model, "set_auto_labeling_conf"):
@@ -104,6 +124,8 @@ class EvaluationWorker(QThread):
                 image_id = task["image_id"]
                 image_path = task["path"]
                 start = time.perf_counter()
+                image_width = 0
+                image_height = 0
                 predictions = []
                 result_payload = {}
                 error = ""
@@ -112,6 +134,8 @@ class EvaluationWorker(QThread):
                     image = QImage(image_path)
                     if image.isNull():
                         raise ValueError(f"Cannot read image: {image_path}")
+                    image_width = image.width()
+                    image_height = image.height()
                     result = model.predict_shapes(image, image_path)
                     if not isinstance(result, AutoLabelingResult):
                         raise ValueError(
@@ -139,6 +163,8 @@ class EvaluationWorker(QThread):
                 record = {
                     "image_id": image_id,
                     "duration_ms": duration_ms,
+                    "image_width": image_width,
+                    "image_height": image_height,
                     "predictions": predictions,
                     "result": result_payload,
                     "ground_truth": task.get("ground_truth") or [],
@@ -163,6 +189,8 @@ class EvaluationWorker(QThread):
                 self.task,
                 model_load_ms=model_load_ms,
                 match_iou=self.match_iou,
+                input_width=input_width,
+                input_height=input_height,
             )
             self.run_completed.emit(
                 {

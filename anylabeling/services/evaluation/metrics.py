@@ -57,6 +57,13 @@ def _num(value: Any) -> float | None:
     return result
 
 
+def _positive_int(value: Any) -> int | None:
+    number = _num(value)
+    if number is None or number <= 0:
+        return None
+    return int(number)
+
+
 def _points(shape: dict[str, Any]) -> list[tuple[float, float]]:
     result = []
     for point in shape.get("points") or []:
@@ -322,12 +329,16 @@ def compute_metrics(
     model_load_ms: float = 0.0,
     match_iou: float = 0.5,
     thresholds: Iterable[float] | None = None,
+    input_width: int | None = None,
+    input_height: int | None = None,
 ) -> dict[str, Any]:
-    """Compute P/R/mAP/TP-FP-FN/TN and timing from per-image records.
+    """Compute P/R/mAP/TP-FP-FN/TN, timing and sizes from per-image records.
 
     Each record has ``image_id``, ``predictions`` (shape dicts),
     ``ground_truth`` (shape dicts), optional ``result`` (with flags for
-    classification) and ``ground_truth_flags``.
+    classification), ``ground_truth_flags`` and optional
+    ``image_width``/``image_height``.  Model input dimensions are recorded
+    when supplied by the caller.
     """
 
     task = _norm_task(task)
@@ -341,6 +352,15 @@ def compute_metrics(
     record_list = list(records or [])
     durations = [
         _num(record.get("duration_ms")) or 0.0 for record in record_list
+    ]
+    image_size_pairs = set()
+    for record in record_list:
+        width = _positive_int(record.get("image_width"))
+        height = _positive_int(record.get("image_height"))
+        if width is not None and height is not None:
+            image_size_pairs.add((width, height))
+    image_sizes = [
+        [width, height] for width, height in sorted(image_size_pairs)
     ]
 
     if task == "classify":
@@ -516,12 +536,15 @@ def compute_metrics(
         "max_ms": max(sorted_durations) if sorted_durations else 0.0,
     }
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "task": task,
         "match_iou": match_iou,
         "iou_thresholds": thresholds,
         "overall": overall,
         "per_class": per_class,
         "timing": timing,
+        "input_width": _positive_int(input_width),
+        "input_height": _positive_int(input_height),
+        "image_sizes": image_sizes,
         "notes": notes,
     }

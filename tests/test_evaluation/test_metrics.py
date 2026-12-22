@@ -58,6 +58,43 @@ def test_detection_counts_and_map():
     assert metrics["timing"]["mean_ms"] == 4.0
 
 
+def test_metrics_record_input_and_image_sizes():
+    records = [
+        {
+            "image_id": 1,
+            "ground_truth": [],
+            "predictions": [],
+            "duration_ms": 4,
+            "image_width": 640,
+            "image_height": 480,
+        },
+        {
+            "image_id": 2,
+            "ground_truth": [],
+            "predictions": [],
+            "duration_ms": 6,
+            "image_width": 1280,
+            "image_height": 720,
+        },
+        {
+            "image_id": 3,
+            "ground_truth": [],
+            "predictions": [],
+            "duration_ms": 2,
+        },
+    ]
+    metrics = compute_metrics(
+        records,
+        "detect",
+        input_width=800,
+        input_height=800,
+    )
+    assert metrics["schema_version"] == 2
+    assert metrics["input_width"] == 800
+    assert metrics["input_height"] == 800
+    assert metrics["image_sizes"] == [[640, 480], [1280, 720]]
+
+
 def test_difficult_ground_truth_is_excluded():
     metrics = compute_metrics(
         [
