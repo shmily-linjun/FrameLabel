@@ -99,6 +99,7 @@ def _install_handoff_models(manager):
                 "name": "fake_eval",
                 "type": "yolo11",
                 "provider": "Others",
+                "is_custom_model": True,
                 "display_name": "Fake Eval",
                 "model_path": "fake.onnx",
                 "classes": ["bolt"],
@@ -108,10 +109,20 @@ def _install_handoff_models(manager):
                 "name": "fake_sam",
                 "type": "segment_anything",
                 "provider": "Others",
+                "is_custom_model": True,
                 "display_name": "Fake SAM",
                 "model_path": "fake_sam.onnx",
                 "classes": ["bolt"],
                 "config_file": "fake_sam.yaml",
+            },
+            {
+                "name": "fake_builtin",
+                "type": "yolo11",
+                "provider": "Others",
+                "display_name": "Fake Builtin",
+                "model_path": "fake_builtin.onnx",
+                "classes": ["bolt"],
+                "config_file": "fake_builtin.yaml",
             },
         ]
     )
@@ -143,6 +154,7 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
         {
             "name": "fake_eval",
             "type": "yolo11",
+            "is_custom_model": True,
             "display_name": "Fake Eval",
             "model_path": "fake.onnx",
             "classes": ["bolt"],
@@ -205,12 +217,18 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
 
     panel = view.evaluation_panel
     assert "fake_eval" in panel._model_configs
+    assert "fake_builtin" not in panel._model_configs
     assert "fake_sam" not in panel._model_configs
     assert "fake_eval" in view.auto_labeling_widget.model_info
+    assert "fake_builtin" in view.auto_labeling_widget.model_info
     assert "fake_sam" in view.auto_labeling_widget.model_info
     item = view.auto_labeling_widget.model_dropdown.model_items["fake_eval"]
+    builtin = view.auto_labeling_widget.model_dropdown.model_items[
+        "fake_builtin"
+    ]
     unsupported = view.auto_labeling_widget.model_dropdown.model_items["fake_sam"]
     assert item.evaluate_button is not None
+    assert builtin.evaluate_button is None
     assert unsupported.evaluate_button is None
 
     item.evaluate_button.click()
@@ -254,6 +272,8 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
     app.processEvents()
     assert "fake_eval" not in panel._model_configs
     assert "fake_eval" not in view.auto_labeling_widget.model_info
+    assert "fake_builtin" not in panel._model_configs
+    assert "fake_builtin" in view.auto_labeling_widget.model_info
 
 
 def test_use_for_auto_labeling_selects_without_running_inference(
@@ -278,9 +298,9 @@ def test_use_for_auto_labeling_selects_without_running_inference(
     panel.use_for_auto_labeling()
     app.processEvents()
 
-    assert selected == [("Others", "fake_eval")]
+    assert selected == [("Custom", "fake_eval")]
     assert (
-        view.auto_labeling_widget.model_dropdown.models_data["Others"][
+        view.auto_labeling_widget.model_dropdown.models_data["Custom"][
             "fake_eval"
         ]["selected"]
         is True

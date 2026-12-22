@@ -624,7 +624,8 @@ class AutoLabelingWidget(QWidget):
         evaluable_names = {
             model_config.get("name")
             for model_config in model_list
-            if model_config.get("type") in TYPE_TASKS
+            if model_config.get("is_custom_model", False)
+            and model_config.get("type") in TYPE_TASKS
         }
         for models in model_data.values():
             for model_name, details in models.items():

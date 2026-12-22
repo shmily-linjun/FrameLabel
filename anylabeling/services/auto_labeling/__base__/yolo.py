@@ -329,7 +329,71 @@ class YOLO(Model):
         blob = input_img / 255.0
         return blob
 
+    _TRANSPOSED_OUTPUT_TYPES = frozenset(
+        {
+            "yolov8",
+            "yolov8_seg",
+            "yolov8_det_track",
+            "yolov8_seg_track",
+            "yolov9",
+            "yolow",
+            "yolow_ram",
+            "yolo11",
+            "yolo11_seg",
+            "yolo11_det_track",
+            "yolo11_seg_track",
+            "yolo12",
+        }
+    )
+
+    @staticmethod
+    def _normalize_output_layout(preds, *, model_type, task, nc):
+        """Convert channel-last YOLO outputs to the channel-first NMS layout.
+
+        Some ONNX exporters emit raw detection/segmentation outputs as
+        ``[batch, anchors, channels]`` instead of ``[batch, channels, anchors]``.
+        The channel count is known from the configured classes and, for
+        segmentation, the prototype output.  Transpose only when the last
+        dimension matches that expected count, so standard outputs and
+        end-to-end outputs are left untouched.
+        """
+
+        if (
+            preds is None
+            or len(preds) == 0
+            or model_type not in YOLO._TRANSPOSED_OUTPUT_TYPES
+            or not isinstance(preds[0], np.ndarray)
+            or preds[0].ndim != 3
+        ):
+            return preds
+        primary = preds[0]
+        if task == "det":
+            channel_count = 4 + nc
+        elif task == "seg":
+            if len(preds) < 2 or not isinstance(preds[1], np.ndarray):
+                return preds
+            proto = preds[1]
+            if proto.ndim != 4:
+                return preds
+            channel_count = 4 + nc + int(proto.shape[1])
+        else:
+            return preds
+        if (
+            primary.shape[1] == channel_count
+            or primary.shape[2] != channel_count
+        ):
+            return preds
+        normalized = list(preds)
+        normalized[0] = np.transpose(primary, (0, 2, 1))
+        return normalized
+
     def postprocess(self, preds):
+        preds = self._normalize_output_layout(
+            preds,
+            model_type=self.model_type,
+            task=self.task,
+            nc=self.nc,
+        )
         if self.model_type in [
             "yolov5",
             "yolov5_resnet",

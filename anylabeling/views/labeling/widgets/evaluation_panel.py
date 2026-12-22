@@ -98,7 +98,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         layout.addWidget(self.title_label)
 
         model_row = QtWidgets.QHBoxLayout()
-        model_row.addWidget(QtWidgets.QLabel(self.tr("Model")))
+        model_row.addWidget(QtWidgets.QLabel(self.tr("Custom model")))
         self.model_combo = QtWidgets.QComboBox()
         self.model_combo.setSizeAdjustPolicy(
             QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -277,7 +277,8 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._model_configs = {
             config["name"]: config
             for config in configs
-            if config.get("type") in TYPE_TASKS
+            if config.get("is_custom_model", False)
+            and config.get("type") in TYPE_TASKS
         }
         self.model_combo.blockSignals(True)
         self.model_combo.clear()

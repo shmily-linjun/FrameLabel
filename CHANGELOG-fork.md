@@ -6,6 +6,46 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.107 — 2026-12-22
+
+修正两处评估/推理问题：评估页模型列表只显示已导入的兼容自定义模型；兼容部分
+ONNX 导出器的通道在后（channel-last）原始输出布局。
+
+### 改动
+
+- **评估页只列自定义模型：** `EvaluationPanel._refresh_models()` 过滤条件改为
+  `is_custom_model` 且 `type in TYPE_TASKS`；内置模型（YOLO/RF-DETR 等）不再
+  进入评估下拉。自动标注模型项的“在评估中查看”同样只对自定义且兼容评估的模型
+  显示。评估页模型标签改为 `Custom model`（zh_CN：自定义模型）。
+- **转置输出兼容：** `YOLO` 适配器在 `postprocess()` 前用
+  `_normalize_output_layout()` 检测通道在后的检测/分割原始输出
+  `[batch, anchors, 4+nc(+mask)]`，按配置类别数和（分割时）mask 原型通道数
+  转回标准 `[batch, channels, anchors]`；标准输出和 YOLO26 等端到端输出保持不变。
+  这修复了 `output0` 为 `[batch, anchors, Concatoutput0_dim_1]`、
+  `output1` 为 `[batch, 32, mask_height, mask_width]` 的动态输入分割模型无法
+  推理的问题，也覆盖同样布局的检测模型。
+- 版本升到 `4.3.2+fork.107`；不修改模型文件、数据库或评估指标算法。
+
+### 验证
+
+- `tests/test_evaluation` **18 passed**（新增断言：内置模型、不支持的自定义模型
+  不进评估下拉且无“在评估中查看”按钮；自定义兼容模型正常进入）。
+- 新增 `tests/test_auto_labeling/test_yolo_output_layout.py` **3 passed**（检测
+  通道在后、分割使用 proto 通道数、标准/端到端输出不改写）。
+- `tests/test_i18n` **18 passed**（新增 `Custom model` 中文翻译并重新编译
+  zh_CN.qm）。
+- 用本机两个真实 `.transd.onnx`（检测 19 类、分割 3 类，分割输入为动态
+  `height/width`）实跑 preprocess → inference → postprocess：输出形状分别为
+  `(1, 8400, 23)` 与 `(1, 13125, 39)` + `(1, 32, 200, 200)`，postprocess 均
+  无异常返回；黑图无目标时返回 0 个框，随机噪声图在分割模型上得到 7 个检测框及
+  7 个 800×800 mask，说明 mask 分支也正常。
+- **未执行**：真实桌面点击评估/自动标注、打包；`resources.py` 未重新嵌入。
+
+### 文档补充
+
+- 主设计书 v1.91 记录评估仅列自定义兼容模型与转置输出兼容；结构报告与 zh_cn
+  用户手册同步。
+
 ## 4.3.2+fork.106 — 2026-12-22
 
 压缩右侧“评估”页签高度，避免其把下方文件表挤压；仅调整布局，不改变评估算法、
