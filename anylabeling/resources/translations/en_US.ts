@@ -1059,159 +1059,159 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>Canvas</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="306" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="307" />
         <source>Loading...</source>
         <translation>Loading...</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3903" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="540" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3904" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="541" />
         <source>Move object</source>
         <translation>Move object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1543" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1544" />
         <source>Edit brush</source>
         <translation>Edit brush</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1849" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1850" />
         <source>Undid: brush stroke</source>
         <translation>Undid: brush stroke</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="1862" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="1863" />
         <source>Redid: brush stroke</source>
         <translation>Redid: brush stroke</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2002" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2003" />
         <source>Ctrl+click or Ctrl+drag erases an object; click a hole to create a new object</source>
         <translation>Ctrl+click or Ctrl+drag erases an object; click a hole to create a new object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2011" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2012" />
         <source>Click an unlocked object to edit with the brush</source>
         <translation>Click an unlocked object to edit with the brush</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2357" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2358" />
         <source>Auto Labeling</source>
         <translation>Auto Labeling</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2360" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2361" />
         <source>Magic Wand</source>
         <translation>Magic Wand</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2361" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2362" />
         <source>Drawing</source>
         <translation>Drawing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2364" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2365" />
         <source>Edit Brush</source>
         <translation>Edit Brush</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2365" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2366" />
         <source>Editing</source>
         <translation>Editing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2367" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2368" />
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2456" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2457" />
         <source>Click &amp; drag to erase points of shape '%s'</source>
         <translation>Click &amp; drag to erase points of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="5067" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="5052" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2490" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="5068" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="5053" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2491" />
         <source>Delete object</source>
         <translation>Delete object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2661" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2662" />
         <source>Click or drag to rotate shape '%s'</source>
         <translation>Click or drag to rotate shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="2738" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="2739" />
         <source>Rotate object</source>
         <translation>Rotate object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3235" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3236" />
         <source>Click &amp; drag to adjust cuboid depth of shape '%s'</source>
         <translation>Click &amp; drag to adjust cuboid depth of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3242" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3243" />
         <source>Click &amp; drag to adjust rear edge of cuboid shape '%s'</source>
         <translation>Click &amp; drag to adjust rear edge of cuboid shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3319" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3249" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3320" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3250" />
         <source>Click &amp; drag to move point of shape '%s'</source>
         <translation>Click &amp; drag to move point of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3379" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3267" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3380" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3268" />
         <source>Click &amp; drag to move shape '%s'</source>
         <translation>Click &amp; drag to move shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3287" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3288" />
         <source>Click &amp; drag to adjust cuboid %s face of shape '%s'</source>
         <translation>Click &amp; drag to adjust cuboid %s face of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3341" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3342" />
         <source>Click to create point of shape '%s'</source>
         <translation>Click to create point of shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3371" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3372" />
         <source>Locked shape '%s'</source>
         <translation>Locked shape '%s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="3374" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="3375" />
         <source>Click &amp; drag to move shape '%s %s'</source>
         <translation>Click &amp; drag to move shape '%s %s'</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4433" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4434" />
         <source>Group %s · %d shapes</source>
         <translation>Group %s · %d shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4435" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4436" />
         <source>Locked %s</source>
         <translation>Locked %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="4437" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="4438" />
         <source>Click &amp; drag to move %s</source>
         <translation>Click &amp; drag to move %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="6832" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="6251" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6836" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6255" />
         <source>Add object</source>
         <translation>Add object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="6809" />
-        <location filename="..\..\views\labeling\widgets\canvas.py" line="6447" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6813" />
+        <location filename="..\..\views\labeling\widgets\canvas.py" line="6451" />
         <source>Edit geometry</source>
         <translation>Edit geometry</translation>
     </message>
@@ -4001,235 +4001,245 @@ Example: person.car.bicycle</translation>
 </context><context>
     <name>EvaluationPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="97" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="98" />
         <source>Custom model</source>
         <translation>Custom model</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="113" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="114" />
         <source>Import model file</source>
         <translation>Import model file</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="190" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="119" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="209" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="120" />
         <source>Images</source>
         <translation>Images</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="125" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="126" />
         <source>Current image</source>
         <translation>Current image</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="126" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="127" />
         <source>Selected images</source>
         <translation>Selected images</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="127" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="128" />
         <source>All listed images</source>
         <translation>All listed images</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="132" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="133" />
         <source>Confidence</source>
         <translation>Confidence</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="140" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="141" />
         <source>Run</source>
         <translation>Run</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="142" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="143" />
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="150" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="151" />
         <source>Compare…</source>
         <translation>Compare…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="153" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="154" />
         <source>Use for Auto</source>
         <translation>Use for Auto</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="156" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="157" />
         <source>Select this model for auto labeling (does not run inference).</source>
         <translation>Select this model for auto labeling (does not run inference).</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="164" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="165" />
         <source>Copy</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="165" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="166" />
         <source>Copy all metrics as TSV</source>
         <translation>Copy all metrics as TSV</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="191" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="175" />
+        <source>Predictions</source>
+        <translation>Predictions</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="183" />
+        <source>Show or hide evaluation predictions on the canvas (dashed).</source>
+        <translation>Show or hide evaluation predictions on the canvas (dashed).</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="210" />
         <source>mAP@0.5</source>
         <translation>mAP@0.5</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="192" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="211" />
         <source>mAP@0.5:0.95</source>
         <translation>mAP@0.5:0.95</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="193" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="212" />
         <source>P / R / F1</source>
         <translation>P / R / F1</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="194" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="213" />
         <source>TP / FP / FN / TN</source>
         <translation>TP / FP / FN / TN</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="195" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="214" />
         <source>Average per image</source>
         <translation>Average per image</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="196" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="215" />
         <source>Total time</source>
         <translation>Total time</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="197" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="216" />
         <source>Class count</source>
         <translation>Class count</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="230" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="249" />
         <source>Parentheses: model input size, source image size.</source>
         <translation>Parentheses: model input size, source image size.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="645" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="313" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="698" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="366" />
         <source>Open a dataset database to run evaluation.</source>
         <translation>Open a dataset database to run evaluation.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="423" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="476" />
         <source>%.1f ms</source>
         <translation>%.1f ms</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="436" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="489" />
         <source>%.1f s (load %.1f s)</source>
         <translation>%.1f s (load %.1f s)</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="448" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="501" />
         <source>Metric</source>
         <translation>Metric</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="448" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="501" />
         <source>Value</source>
         <translation>Value</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="506" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="559" />
         <source>TN is class-flag-level for classification.</source>
         <translation>TN is class-flag-level for classification.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="510" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="563" />
         <source>TP/FP/FN are object-level; TN is image-level (no GT and no prediction).</source>
         <translation>TP/FP/FN are object-level; TN is image-level (no GT and no prediction).</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="635" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="688" />
         <source>Model imported.</source>
         <translation>Model imported.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="691" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="744" />
         <source>Use for Auto Labeling</source>
         <translation>Use for Auto Labeling</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="692" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="745" />
         <source>The selected model's classes do not match this dataset's categories. Auto-labeling may create new categories. Continue?</source>
         <translation>The selected model's classes do not match this dataset's categories. Auto-labeling may create new categories. Continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="728" />
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="706" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="781" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="759" />
         <source>Choose a model first.</source>
         <translation>Choose a model first.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="714" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="767" />
         <source>Could not select this model for auto labeling.</source>
         <translation>Could not select this model for auto labeling.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="717" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="770" />
         <source>Selected in auto labeling.</source>
         <translation>Selected in auto labeling.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="733" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="786" />
         <source>No images selected for evaluation.</source>
         <translation>No images selected for evaluation.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="752" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="805" />
         <source>Could not load annotation: %s</source>
         <translation>Could not load annotation: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="770" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="823" />
         <source>No matching dataset images were found.</source>
         <translation>No matching dataset images were found.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="796" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="849" />
         <source>Could not start evaluation: %s</source>
         <translation>Could not start evaluation: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="807" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="860" />
         <source>Evaluating…</source>
         <translation>Evaluating…</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="837" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="890" />
         <source>Evaluating… %d/%d</source>
         <translation>Evaluating… %d/%d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="857" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="910" />
         <source>Could not save evaluation result: %s</source>
         <translation>Could not save evaluation result: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="885" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="938" />
         <source>Evaluation completed.</source>
         <translation>Evaluation completed.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="887" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="940" />
         <source>Evaluation cancelled.</source>
         <translation>Evaluation cancelled.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="898" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="951" />
         <source>Evaluation failed: %s</source>
         <translation>Evaluation failed: %s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="919" />
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="972" />
         <source>Cancelling…</source>
         <translation>Cancelling…</translation>
     </message>
@@ -6364,52 +6374,52 @@ Continue?</translation>
         <translation>H: %d, W: %d</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1562" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1565" />
         <source>Login to edit annotations</source>
         <translation>Login to edit annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1633" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1636" />
         <source>Replace existing annotations</source>
         <translation>Replace existing annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1636" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1639" />
         <source>This will replace existing manual annotations in the current image with model results.</source>
         <translation>This will replace existing manual annotations in the current image with model results.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1643" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1646" />
         <source>This will replace existing manual annotations in %d images with model results.</source>
         <translation>This will replace existing manual annotations in %d images with model results.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1650" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1653" />
         <source>Locked objects are kept. Continue?</source>
         <translation>Locked objects are kept. Continue?</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1930" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1933" />
         <source>Please open an image first</source>
         <translation>Please open an image first</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1935" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1938" />
         <source>Select Compare Image Directory</source>
         <translation>Select Compare Image Directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1944" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1947" />
         <source>Invalid compare directory</source>
         <translation>Invalid compare directory</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1955" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1958" />
         <source>Close Compare View</source>
         <translation>Close Compare View</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\label_widget.py" line="1956" />
+        <location filename="..\..\views\labeling\label_widget.py" line="1959" />
         <source>Are you sure you want to close the compare view?</source>
         <translation>Are you sure you want to close the compare view?</translation>
     </message>
@@ -7582,476 +7592,486 @@ Results have been saved to:
     </message>
     <message>
         <location filename="..\..\views\labeling\actions\builder.py" line="924" />
+        <source>Show Evaluation Predictions</source>
+        <translation>Show Evaluation Predictions</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="927" />
+        <source>Show or hide evaluation predictions on the canvas (dashed).</source>
+        <translation>Show or hide evaluation predictions on the canvas (dashed).</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="937" />
         <source>Show Masks</source>
         <translation>Show Masks</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="927" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="940" />
         <source>Show semi-transparent masks for shapes</source>
         <translation>Show semi-transparent masks for shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="935" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="948" />
         <source>Show Texts</source>
         <translation>Show Texts</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="938" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="951" />
         <source>Show text above shapes</source>
         <translation>Show text above shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="946" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="959" />
         <source>Show Labels</source>
         <translation>Show Labels</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="949" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="962" />
         <source>Show label inside shapes</source>
         <translation>Show label inside shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="957" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="970" />
         <source>Show Scores</source>
         <translation>Show Scores</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="959" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="972" />
         <source>Show score inside shapes</source>
         <translation>Show score inside shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="967" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="980" />
         <source>Show Attributes</source>
         <translation>Show Attributes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="970" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="983" />
         <source>Show attribute inside shapes</source>
         <translation>Show attribute inside shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="978" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="991" />
         <source>Show Degress</source>
         <translation>Show Degress</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="980" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="993" />
         <source>Show degrees above rotated shapes</source>
         <translation>Show degrees above rotated shapes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="988" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1001" />
         <source>Show KIE Linking</source>
         <translation>Show KIE Linking</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="991" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1004" />
         <source>Show KIE linking between key and value</source>
         <translation>Show KIE linking between key and value</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1037" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1050" />
         <source>System</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1038" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1051" />
         <source>Light</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1039" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1052" />
         <source>Dark</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1055" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1068" />
         <source>Image Flags</source>
         <translation>Image Flags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1059" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1072" />
         <source>Upload Custom Image Flags File</source>
         <translation>Upload Custom Image Flags File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1062" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1075" />
         <source>Label Flags</source>
         <translation>Label Flags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1066" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1079" />
         <source>Upload Custom Label Flags File</source>
         <translation>Upload Custom Label Flags File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1069" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1082" />
         <source>Attributes</source>
         <translation>Attributes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1073" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1086" />
         <source>Upload Custom Attributes File</source>
         <translation>Upload Custom Attributes File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1076" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1089" />
         <source>Label Classes</source>
         <translation>Label Classes</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1080" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1093" />
         <source>Upload Custom Label Classes File</source>
         <translation>Upload Custom Label Classes File</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1083" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1096" />
         <source>YOLO HBB</source>
         <translation>YOLO HBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1087" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1100" />
         <source>Upload Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>Upload Custom YOLO Horizontal Bounding Boxes Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1092" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1105" />
         <source>YOLO OBB</source>
         <translation>YOLO OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1096" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1109" />
         <source>Upload Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>Upload Custom YOLO Oriented Bounding Boxes Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1101" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1114" />
         <source>YOLO Seg</source>
         <translation>YOLO Seg</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1105" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1118" />
         <source>Upload Custom YOLO Segmentation Annotations</source>
         <translation>Upload Custom YOLO Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1108" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1121" />
         <source>YOLO Pose</source>
         <translation>YOLO Pose</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1112" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1125" />
         <source>Upload Custom YOLO Pose Annotations</source>
         <translation>Upload Custom YOLO Pose Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1115" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1128" />
         <source>VOC Detection</source>
         <translation>VOC Detection</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1119" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1132" />
         <source>Upload Custom Pascal VOC Detection Annotations</source>
         <translation>Upload Custom Pascal VOC Detection Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1122" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1135" />
         <source>VOC Segmentation</source>
         <translation>VOC Segmentation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1126" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1139" />
         <source>Upload Custom Pascal VOC Segmentation Annotations</source>
         <translation>Upload Custom Pascal VOC Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1129" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1142" />
         <source>COCO Detection</source>
         <translation>COCO Detection</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1133" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1146" />
         <source>Upload Custom COCO Detection Annotations</source>
         <translation>Upload Custom COCO Detection Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1136" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1149" />
         <source>COCO Segmentation</source>
         <translation>COCO Segmentation</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1140" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1153" />
         <source>Upload Custom COCO Instance Segmentation Annotations</source>
         <translation>Upload Custom COCO Instance Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1145" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1158" />
         <source>COCO Keypoints</source>
         <translation>COCO Keypoints</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1149" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1162" />
         <source>Upload Custom COCO Keypoint Annotations</source>
         <translation>Upload Custom COCO Keypoint Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1152" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1165" />
         <source>DOTA</source>
         <translation>DOTA</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1156" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1169" />
         <source>Upload Custom DOTA Annotations</source>
         <translation>Upload Custom DOTA Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1159" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1172" />
         <source>MASK</source>
         <translation>MASK</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1163" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1176" />
         <source>Upload Custom MASK Annotations</source>
         <translation>Upload Custom MASK Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1166" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1179" />
         <source>MOT</source>
         <translation>MOT</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1170" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1183" />
         <source>Upload Custom Multi-Object-Tracking Annotations</source>
         <translation>Upload Custom Multi-Object-Tracking Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1173" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1186" />
         <source>ODVG</source>
         <translation>ODVG</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1177" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1190" />
         <source>Upload Custom Object Detection Visual Grounding Annotations</source>
         <translation>Upload Custom Object Detection Visual Grounding Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1182" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1195" />
         <source>MM-Grounding-DINO</source>
         <translation>MM-Grounding-DINO</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1186" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1199" />
         <source>Upload Custom MM-Grounding-DINO Annotations</source>
         <translation>Upload Custom MM-Grounding-DINO Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1189" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1202" />
         <source>PPOCR Rec</source>
         <translation>PPOCR Rec</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1193" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1206" />
         <source>Upload Custom PPOCR Recognition Annotations</source>
         <translation>Upload Custom PPOCR Recognition Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1196" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1209" />
         <source>PPOCR KIE</source>
         <translation>PPOCR KIE</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1200" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1213" />
         <source>Upload Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>Upload Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1205" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1218" />
         <source>VLM-R1 OVD</source>
         <translation>VLM-R1 OVD</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1209" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1222" />
         <source>Upload Custom VLM-R1 OVD Annotations</source>
         <translation>Upload Custom VLM-R1 OVD Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1212" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1225" />
         <source>tlabel HBB</source>
         <translation>tlabel HBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1216" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1229" />
         <source>Import external tlabel horizontal bounding boxes into the dataset database</source>
         <translation>Import external tlabel horizontal bounding boxes into the dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1221" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1234" />
         <source>tlabel OBB</source>
         <translation>tlabel OBB</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1225" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1238" />
         <source>Import external tlabel oriented bounding boxes into the dataset database</source>
         <translation>Import external tlabel oriented bounding boxes into the dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1230" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1243" />
         <source>tlabel SEG</source>
         <translation>tlabel SEG</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1234" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1247" />
         <source>Import external tlabel segmentation polygons into the dataset database</source>
         <translation>Import external tlabel segmentation polygons into the dataset database</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1245" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1258" />
         <source>Export Custom YOLO Horizontal Bounding Boxes Annotations</source>
         <translation>Export Custom YOLO Horizontal Bounding Boxes Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1254" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1267" />
         <source>Export Custom YOLO Oriented Bounding Boxes Annotations</source>
         <translation>Export Custom YOLO Oriented Bounding Boxes Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1263" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1276" />
         <source>Export Custom YOLO Segmentation Annotations</source>
         <translation>Export Custom YOLO Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1270" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1283" />
         <source>Export Custom YOLO Pose Annotations</source>
         <translation>Export Custom YOLO Pose Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1277" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1290" />
         <source>Export Custom PASCAL VOC Detection Annotations</source>
         <translation>Export Custom PASCAL VOC Detection Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1284" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1297" />
         <source>Export Custom PASCAL VOC Segmentation Annotations</source>
         <translation>Export Custom PASCAL VOC Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1291" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1304" />
         <source>Export Custom COCO Rectangle Annotations</source>
         <translation>Export Custom COCO Rectangle Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1298" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1311" />
         <source>Export Custom COCO Instance Segmentation Annotations</source>
         <translation>Export Custom COCO Instance Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1307" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1320" />
         <source>Export Custom COCO Keypoint Annotations</source>
         <translation>Export Custom COCO Keypoint Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1314" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1327" />
         <source>Export Custom DOTA Annotations</source>
         <translation>Export Custom DOTA Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1321" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1334" />
         <source>Export Custom MASK Annotations - RGB/Gray</source>
         <translation>Export Custom MASK Annotations - RGB/Gray</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1328" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1341" />
         <source>Export Custom Multi-Object-Tracking Annotations</source>
         <translation>Export Custom Multi-Object-Tracking Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1331" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1344" />
         <source>MOTS</source>
         <translation>MOTS</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1335" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1348" />
         <source>Export Custom Multi-Object-Tracking-Segmentation Annotations</source>
         <translation>Export Custom Multi-Object-Tracking-Segmentation Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1344" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1357" />
         <source>Export Custom Object Detection Visual Grounding Annotations</source>
         <translation>Export Custom Object Detection Visual Grounding Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1353" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1366" />
         <source>Export Custom PPOCR Recognition Annotations</source>
         <translation>Export Custom PPOCR Recognition Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1360" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1373" />
         <source>Export Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</source>
         <translation>Export Custom PPOCR Key Information Extraction (KIE - Semantic Entity Recognition &amp; Relation Extraction) Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1369" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1382" />
         <source>Export Custom VLM-R1 OVD Annotations</source>
         <translation>Export Custom VLM-R1 OVD Annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1376" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1389" />
         <source>Export tlabel horizontal bounding box annotations</source>
         <translation>Export tlabel horizontal bounding box annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1383" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1396" />
         <source>Export tlabel oriented bounding box annotations</source>
         <translation>Export tlabel oriented bounding box annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1390" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1403" />
         <source>Export tlabel segmentation annotations</source>
         <translation>Export tlabel segmentation annotations</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1412" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1425" />
         <source>Edit Label</source>
         <translation>Edit Label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1416" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1429" />
         <source>Modify the label of the selected polygon</source>
         <translation>Modify the label of the selected polygon</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1421" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1434" />
         <source>Fill Drawing Polygon</source>
         <translation>Fill Drawing Polygon</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1425" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1438" />
         <source>Fill polygon while drawing</source>
         <translation>Fill polygon while drawing</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1432" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1445" />
         <source>Navigator</source>
         <translation>Navigator</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1436" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1449" />
         <source>Show/hide the navigator window</source>
         <translation>Show/hide the navigator window</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1442" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1455" />
         <source>Image Tags</source>
         <translation>Image Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1445" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1458" />
         <source>Edit image tags</source>
         <translation>Edit image tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\actions\builder.py" line="1459" />
+        <location filename="..\..\views\labeling\actions\builder.py" line="1472" />
         <source>Auto Labeling</source>
         <translation>Auto Labeling</translation>
     </message>
@@ -9095,47 +9115,47 @@ This warning will only be shown once. Do you want to continue?</translation>
         <translation>At least one panel must stay visible</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="157" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="160" />
         <source>Quit</source>
         <translation>Quit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="163" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="166" />
         <source>Open Settings</source>
         <translation>Open Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="170" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="173" />
         <source>Add Point To Edge</source>
         <translation>Add Point To Edge</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="177" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="180" />
         <source>Auto Labeling Add Point</source>
         <translation>Auto Labeling Add Point</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="184" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="187" />
         <source>Auto Labeling Remove Point</source>
         <translation>Auto Labeling Remove Point</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="193" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="196" />
         <source>Auto Labeling Run</source>
         <translation>Auto Labeling Run</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="200" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="203" />
         <source>Auto Labeling Clear</source>
         <translation>Auto Labeling Clear</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="207" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="210" />
         <source>Auto Labeling Finish Object</source>
         <translation>Auto Labeling Finish Object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="620" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="623" />
         <source>Some model files could not be moved to the new directory:
 {details}
 
@@ -9152,7 +9172,7 @@ The original files were kept in:
 You can download the models again in the new directory.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="629" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="632" />
         <source>Model Directory</source>
         <translation>Model Directory</translation>
     </message>
@@ -14568,124 +14588,129 @@ Changes will not be saved until you click Save.</translation>
         <translation>Zoom To Original</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="549" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="529" />
+        <source>Show Evaluation Predictions</source>
+        <translation>Show Evaluation Predictions</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\settings\schema.py" line="553" />
         <source>Check Passed</source>
         <translation>Check Passed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="552" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="556" />
         <source>Unchecked</source>
         <translation>Unchecked</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="555" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="559" />
         <source>Check Failed</source>
         <translation>Check Failed</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="558" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="562" />
         <source>Edit Image Tags</source>
         <translation>Edit Image Tags</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="667" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="671" />
         <source>Sort Labels</source>
         <translation>Sort Labels</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="675" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="679" />
         <source>Validate Label</source>
         <translation>Validate Label</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="685" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="689" />
         <source>Show Label Text Field</source>
         <translation>Show Label Text Field</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="695" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="699" />
         <source>Label Completion</source>
         <translation>Label Completion</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="706" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="710" />
         <source>Move Mode</source>
         <translation>Move Mode</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="715" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="719" />
         <source>Fit To Content Column</source>
         <translation>Fit To Content Column</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="725" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="729" />
         <source>Fit To Content Row</source>
         <translation>Fit To Content Row</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="907" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="911" />
         <source>Wheel Navigation Mode</source>
         <translation>Wheel Navigation Mode</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\schema.py" line="915" />
+        <location filename="..\..\views\labeling\settings\schema.py" line="919" />
         <source>Wheel zooms in Direct Zoom mode; scrolls in Traditional Navigation mode.</source>
         <translation>Wheel zooms in Direct Zoom mode; scrolls in Traditional Navigation mode.</translation>
     </message>
 </context><context>
     <name>SettingsRuntimeApplier</name>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="157" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="160" />
         <source>Quit</source>
         <translation>Quit</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="163" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="166" />
         <source>Open Settings</source>
         <translation>Open Settings</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="170" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="173" />
         <source>Add Point To Edge</source>
         <translation>Add Point To Edge</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="177" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="180" />
         <source>Auto Labeling Add Point</source>
         <translation>Auto Labeling Add Point</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="184" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="187" />
         <source>Auto Labeling Remove Point</source>
         <translation>Auto Labeling Remove Point</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="193" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="196" />
         <source>Auto Labeling Run</source>
         <translation>Auto Labeling Run</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="200" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="203" />
         <source>Auto Labeling Clear</source>
         <translation>Auto Labeling Clear</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="207" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="210" />
         <source>Auto Labeling Finish Object</source>
         <translation>Auto Labeling Finish Object</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="230" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="233" />
         <source>Zoom in or out of the image. Also accessible with {} and {} from the canvas.</source>
         <translation>Zoom in or out of the image. Also accessible with {} and {} from the canvas.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="236" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="239" />
         <source>Wheel</source>
         <translation>Wheel</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="620" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="623" />
         <source>Some model files could not be moved to the new directory:
 {details}
 
@@ -14702,7 +14727,7 @@ The original files were kept in:
 You can download the models again in the new directory.</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="629" />
+        <location filename="..\..\views\labeling\settings\runtime_applier.py" line="632" />
         <source>Model Directory</source>
         <translation>Model Directory</translation>
     </message>

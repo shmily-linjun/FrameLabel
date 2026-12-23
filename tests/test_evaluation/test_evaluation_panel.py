@@ -17,6 +17,9 @@ from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.services.evaluation import runner as evaluation_runner
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.settings.schema import load_template_config
+from anylabeling.views.labeling.settings.runtime_applier import (
+    SettingsRuntimeApplier,
+)
 from anylabeling.views.mainwindow import MainWindow
 from anylabeling.views.labeling.file_list.constants import FILE_COL_INFERENCE
 
@@ -207,6 +210,31 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
     row = view.fn_to_index[str(view.filename)]
     assert view.files.table.item(row, FILE_COL_INFERENCE).text() == "1"
     assert len(view.canvas.evaluation_shapes) == 1
+    assert all(
+        not shape.selected for shape in view.canvas.evaluation_shapes
+    )
+    overlay_action = view.actions.show_evaluation_predictions
+    assert overlay_action in view.menus.view.actions()
+    assert overlay_action.shortcut().toString() == "Ctrl+Shift+E"
+    assert overlay_action.isChecked()
+    assert panel.overlay_button.isChecked()
+    assert view.canvas.show_evaluation_predictions
+    panel.overlay_button.click()
+    app.processEvents()
+    assert not overlay_action.isChecked()
+    assert not panel.overlay_button.isChecked()
+    assert not view.canvas.show_evaluation_predictions
+    assert view._config["show_evaluation_predictions"] is False
+    # Hiding the overlay keeps the read-only predictions and counts intact.
+    assert len(view.canvas.evaluation_shapes) == 1
+    assert view.files.table.item(row, FILE_COL_INFERENCE).text() == "1"
+    overlay_action.trigger()
+    app.processEvents()
+    assert overlay_action.isChecked()
+    assert panel.overlay_button.isChecked()
+    assert view.canvas.show_evaluation_predictions
+    assert view._config["show_evaluation_predictions"] is True
+    assert len(view.canvas.evaluation_shapes) == 1
     # The evaluation is read-only: annotation objects stay identical.
     annotation = view.dataset_repository.load_annotation(image_id)
     assert len(annotation.shapes) == 1
@@ -311,6 +339,19 @@ def test_evaluation_lists_custom_models_without_dataset(window):
     assert "fake_sam" not in panel._model_configs
     assert not panel.run_button.isEnabled()
     assert not panel.copy_button.isEnabled()
+
+
+def test_evaluation_overlay_shortcut_is_remappable(window):
+    view = window.labeling_widget.view
+    applier = SettingsRuntimeApplier(view)
+    applier.build_shortcut_action_map()
+    applier.apply_shortcuts(
+        "shortcuts.show_evaluation_predictions", "Ctrl+Alt+E"
+    )
+    assert (
+        view.actions.show_evaluation_predictions.shortcut().toString()
+        == "Ctrl+Alt+E"
+    )
 
 
 def test_use_for_auto_labeling_selects_without_running_inference(

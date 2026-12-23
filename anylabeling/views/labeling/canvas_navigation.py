@@ -367,6 +367,23 @@ class CanvasNavigation:
             self.host.canvas.selected_relation = None
         self.host.canvas.update()
 
+    def set_evaluation_overlay_visible(self, visible):
+        """Show or hide the read-only evaluation overlay everywhere."""
+
+        visible = bool(visible)
+        action = getattr(
+            getattr(self.host, "actions", None),
+            "show_evaluation_predictions",
+            None,
+        )
+        if action is not None and action.isChecked() != visible:
+            with QtCore.QSignalBlocker(action):
+                action.setChecked(visible)
+        self.set_canvas_params("show_evaluation_predictions", visible)
+        panel = getattr(self.host, "evaluation_panel", None)
+        if panel is not None and hasattr(panel, "sync_overlay_visibility"):
+            panel.sync_overlay_visibility(visible)
+
     def paint_canvas(self):
         if self.host.image.isNull():
             return

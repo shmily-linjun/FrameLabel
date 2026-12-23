@@ -1476,6 +1476,9 @@ class LabelingWidget(LabelDialog):
     def set_canvas_params(self, key, value):
         return CanvasNavigation(self).set_canvas_params(key, value)
 
+    def set_evaluation_overlay_visible(self, visible):
+        return CanvasNavigation(self).set_evaluation_overlay_visible(visible)
+
     def open_settings_dialog(self, _checked=False, field_key=None):
         return AppearanceController(self).open_settings_dialog(_checked, field_key)
 

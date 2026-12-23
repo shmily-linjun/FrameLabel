@@ -256,6 +256,7 @@ class Canvas(
         self._instance_color_ids = weakref.WeakKeyDictionary()
         self._next_instance_color_id = 0
         self.show_groups = False
+        self.show_evaluation_predictions = True
         self.show_masks = True
         self.show_texts = True
         self.show_labels = True
@@ -5112,7 +5113,10 @@ class Canvas(
     def _paint_evaluation_shapes(self, painter):
         """Paint read-only model predictions as a dashed overlay."""
 
-        if not self.evaluation_shapes:
+        if (
+            not self.evaluation_shapes
+            or not self.show_evaluation_predictions
+        ):
             return
         color = QtGui.QColor(0, 170, 255)
         visible_shapes = []

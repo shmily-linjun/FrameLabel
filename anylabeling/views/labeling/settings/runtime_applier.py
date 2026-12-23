@@ -140,6 +140,9 @@ class SettingsRuntimeApplier:
             "shortcuts.show_masks": self._widget.actions.show_masks,
             "shortcuts.show_texts": self._widget.actions.show_texts,
             "shortcuts.show_labels": self._widget.actions.show_labels,
+            "shortcuts.show_evaluation_predictions": (
+                self._widget.actions.show_evaluation_predictions
+            ),
             "shortcuts.show_linking": self._widget.actions.show_linking,
             "shortcuts.show_attributes": self._widget.actions.show_attributes,
             "shortcuts.union_selected_shapes": self._widget.actions.union_selection,

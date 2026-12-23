@@ -430,6 +430,7 @@ EXCLUDED_KEYS = frozenset(
         "auto_use_last_label",
         "auto_use_last_gid",
         "show_groups",
+        "show_evaluation_predictions",
         "show_masks",
         "show_texts",
         "show_labels",
@@ -524,6 +525,9 @@ def _shortcut_label(short_key: str) -> str:
         ),
         "show_overview": QT_TRANSLATE_NOOP(
             SETTINGS_TRANSLATION_CONTEXT, "Open Overview Dialog"
+        ),
+        "show_evaluation_predictions": QT_TRANSLATE_NOOP(
+            SETTINGS_TRANSLATION_CONTEXT, "Show Evaluation Predictions"
         ),
         "edit_shapes": QT_TRANSLATE_NOOP(
             SETTINGS_TRANSLATION_CONTEXT, "Open Shape Manager Dialog"
@@ -1491,6 +1495,7 @@ def _shortcut_category_map() -> dict[str, tuple[str, ...]]:
             "show_labels",
             "show_linking",
             "show_masks",
+            "show_evaluation_predictions",
             "show_texts",
             "toggle_image_tags",
             "toggle_auto_use_last_gid",

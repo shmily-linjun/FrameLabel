@@ -223,6 +223,7 @@ def build_menus(host):
             host.actions.show_attributes,
             host.actions.show_linking,
             host.actions.show_groups,
+            host.actions.show_evaluation_predictions,
             host.actions.hide_selected_polygons,
             host.actions.show_hidden_polygons,
             host.actions.group_selected_shapes,

@@ -64,6 +64,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._model_manager = None
         self._model_refresh_pending = False
         self._build_ui()
+        self.sync_overlay_visibility(self._initial_overlay_visibility())
         self._connect_model_library()
         signal = getattr(host, "dataset_changed", None)
         if signal is not None:
@@ -169,6 +170,24 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.copy_button.setEnabled(False)
         self.copy_button.clicked.connect(self.copy_metrics)
         action_row.addWidget(self.copy_button)
+        self.overlay_button = QtWidgets.QToolButton()
+        self.overlay_button.setCheckable(True)
+        self.overlay_button.setText(self.tr("Predictions"))
+        self.overlay_button.setIcon(new_icon("eye", "svg"))
+        self.overlay_button.setIconSize(QtCore.QSize(16, 16))
+        self.overlay_button.setToolButtonStyle(
+            QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly
+        )
+        self.overlay_button.setFixedSize(combo_height, combo_height)
+        self.overlay_button.setToolTip(
+            self.tr(
+                "Show or hide evaluation predictions on the canvas (dashed)."
+            )
+        )
+        self.overlay_button.toggled.connect(
+            self._on_overlay_button_toggled
+        )
+        action_row.addWidget(self.overlay_button)
         layout.addLayout(action_row)
 
         self.progress = QtWidgets.QProgressBar()
@@ -263,6 +282,40 @@ class EvaluationPanel(QtWidgets.QWidget):
         return hint
 
     # -- dataset/model state ----------------------------------------------
+    def _initial_overlay_visibility(self):
+        action = getattr(
+            getattr(self.host, "actions", None),
+            "show_evaluation_predictions",
+            None,
+        )
+        if action is not None:
+            return bool(action.isChecked())
+        canvas = getattr(self.host, "canvas", None)
+        return bool(getattr(canvas, "show_evaluation_predictions", True))
+
+    def sync_overlay_visibility(self, visible):
+        """Reflect the current prediction-layer visibility in the panel."""
+
+        visible = bool(visible)
+        if self.overlay_button.isChecked() != visible:
+            with QtCore.QSignalBlocker(self.overlay_button):
+                self.overlay_button.setChecked(visible)
+        self.overlay_button.setIcon(
+            new_icon("eye" if visible else "eye-off", "svg")
+        )
+
+    def _on_overlay_button_toggled(self, checked):
+        setter = getattr(
+            self.host, "set_evaluation_overlay_visible", None
+        )
+        if callable(setter):
+            setter(bool(checked))
+            return
+        self.host.set_canvas_params(
+            "show_evaluation_predictions", bool(checked)
+        )
+        self.sync_overlay_visibility(bool(checked))
+
     def on_dataset_changed(self):
         self._refresh_dataset()
 

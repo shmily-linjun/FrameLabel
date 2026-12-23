@@ -23,6 +23,7 @@ auto_highlight_shape: true
 auto_switch_to_edit_mode: true
 exif_scan_enabled: true
 show_groups: false
+show_evaluation_predictions: true
 show_masks: true
 show_texts: true
 show_labels: true
@@ -201,6 +202,7 @@ shortcuts:
   show_masks: Ctrl+M
   show_texts: Ctrl+T
   show_labels: Ctrl+L
+  show_evaluation_predictions: Ctrl+Shift+E
   show_linking: Ctrl+K
   show_attributes: Ctrl+Shift+L
   union_selected_shapes: Ctrl+Shift+M

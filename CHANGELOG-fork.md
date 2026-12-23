@@ -6,6 +6,44 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.111 — 2026-12-23
+
+补齐 `docs/dev/自动标注与模型评估-讨论稿.md` §4.5.2 已约定但此前未落地的
+“评估叠加层显示/隐藏开关”：现在用户可控制画布上模型评估预测的显示隐藏。
+
+### 改动
+
+- **画布**：`Canvas` 新增 `show_evaluation_predictions` 显示标志，默认显示；
+  `_paint_evaluation_shapes()` 在隐藏时跳过绘制，但不清空
+  `evaluation_shapes`，切回显示无需重查数据库或重新推理。
+- **入口**：
+  - 评估页动作行新增紧凑的**图标-only 眼睛勾选按钮**（`eye` / `eye-off`，
+    与模型导入按钮同高），tooltip 说明“虚线为模型预测”；不新增行、不扩宽动作行；
+  - `View` 菜单新增 `Show Evaluation Predictions`（可勾选，眼睛图标）；
+  - 新快捷键 `Ctrl+Shift+E`（`shortcuts.show_evaluation_predictions`，可在设置中改键）。
+  三处状态通过 `CanvasNavigation.set_evaluation_overlay_visible()` 同步；配置键
+  `show_evaluation_predictions` 默认 `true`，作为应用级显示偏好保存。
+- **快捷键改键**：`SettingsRuntimeApplier.build_shortcut_action_map()` 注册新键，
+  设置页修改后即时应用到行动作，无需重启。
+- **只读边界不变**：显隐仅影响画布绘制，不改 `evaluation_shapes` 数据、评估指标、
+  `推理` 列计数、运行记录或标注；预测仍不进对象列表、不可编辑。未新增独立图例行
+  （以按钮 tooltip + 菜单说明 + 可访问文本承载，避免再次挤压右侧栏）；未实现逐预测/
+  逐类别显隐。
+- 版本升到 `4.3.2+fork.111`；数据库 schema、评估算法/匹配规则不变。
+
+### 验证
+
+- `tests/test_evaluation + tests/test_i18n + tests/test_auto_labeling/test_yolo_output_layout.py + tests/test_auto_labeling/test_model_persistence.py + tests/test_app_info.py + tests/test_settings/test_runtime_applier.py` **53 passed / 1 skipped**（含评估面板/画布显隐/按钮与菜单同步/隐藏保留预测与计数、快捷键改键即时生效；i18n 全绿；app_info 版本校验通过）。
+- `tests/test_canvas/test_display_modes.py + tests/test_settings + tests/test_config` **75 passed / 1 skipped / 9 subtests passed**（新增画布像素级显隐用例；设置字段/快捷键计数更新；配置键默认值加载通过）。
+- sidebar 最小宽度/拖动/页签可见性 **3 passed**。
+- 离屏 `MainWindow` 检查评估页（无数据集）：标题行仍隐藏；默认宽度下动作行为 Compare/Use/Copy/24px 眼睛按钮，行宽 546 < 视口 566；最小侧栏宽度 243 时评估内容宽 406，与未加叠加按钮时一致（既有 Compare/Use/Copy 行的横向滚动未被扩大）。
+- **未执行**：真实桌面点击/快捷键/重启后偏好保持目测、打包；`resources.py` 未重新嵌入。
+
+### 文档补充
+
+- 主设计书 v1.95 增补评估叠加层显隐约束；讨论稿补多角色/对标与取舍记录；
+  结构报告、zh_cn 用户手册与快捷键表同步。
+
 ## 4.3.2+fork.110 — 2026-12-22
 
 删除评估页内部重复标题，并修复自定义模型库在关闭软件后被旧配置快照清空的问题。

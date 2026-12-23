@@ -120,3 +120,37 @@ class TestDisplayModes(unittest.TestCase):
         self.assertEqual(image.pixelColor(20, 20), QtGui.QColor("white"))
         self.assertEqual(image.pixelColor(60, 60), QtGui.QColor("white"))
         self.assertEqual(image.pixelColor(72, 60), QtGui.QColor("black"))
+
+    def test_evaluation_overlay_respects_visibility_toggle(self):
+        self.canvas.shapes = []
+        self.canvas.pixmap.fill(QtGui.QColor("white"))
+        self.canvas.show_labels = False
+        self.canvas.cross_line_show = False
+        prediction = Shape(label="prediction", shape_type="rectangle")
+        prediction.points = [
+            QtCore.QPointF(20, 20),
+            QtCore.QPointF(80, 20),
+            QtCore.QPointF(80, 80),
+            QtCore.QPointF(20, 80),
+        ]
+        prediction.other_data["source"] = "evaluation"
+        prediction.close()
+        self.canvas.set_evaluation_shapes([prediction])
+
+        def non_white_pixels(image):
+            white = QtGui.QColor("white")
+            return sum(
+                image.pixelColor(x, y) != white
+                for x in range(image.width())
+                for y in range(image.height())
+            )
+
+        self.canvas.show_evaluation_predictions = True
+        visible = self.render("label")
+        self.assertGreater(non_white_pixels(visible), 0)
+
+        self.canvas.show_evaluation_predictions = False
+        hidden = self.render("label")
+        self.assertEqual(non_white_pixels(hidden), 0)
+        # Hiding is presentation-only; the loaded predictions stay available.
+        self.assertEqual(len(self.canvas.evaluation_shapes), 1)

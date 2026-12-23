@@ -920,6 +920,19 @@ def build_actions(host):  # noqa: C901
         enabled=True,
         auto_trigger=True,
     )
+    show_evaluation_predictions = action(
+        host.tr("Show Evaluation Predictions"),
+        host.set_evaluation_overlay_visible,
+        shortcut=shortcuts["show_evaluation_predictions"],
+        tip=host.tr(
+            "Show or hide evaluation predictions on the canvas (dashed)."
+        ),
+        icon="eye",
+        checkable=True,
+        checked=host._config["show_evaluation_predictions"],
+        enabled=True,
+        auto_trigger=True,
+    )
     show_masks = action(
         host.tr("Show Masks"),
         lambda x: host.set_canvas_params("show_masks", x),
@@ -1588,6 +1601,7 @@ def build_actions(host):  # noqa: C901
         fit_window=fit_window,
         fit_width=fit_width,
         show_groups=show_groups,
+        show_evaluation_predictions=show_evaluation_predictions,
         show_masks=show_masks,
         show_texts=show_texts,
         show_labels=show_labels,
