@@ -22,7 +22,7 @@
 #   - `-e .[cpu,dev]` 同时安装项目本体、CPU ONNX Runtime、PyInstaller、
 #     PySide6（提供 pyside6-lrelease）和测试工具；
 #   - 不要在同一个环境中再安装 onnxruntime-gpu；
-#   - 如果换了源码目录，需要重新执行一次 pip 的 editable 安装（见 docs/dev/打包环境-conda.md）。
+#   - 如果换了源码目录，需要重新执行一次 pip 的 editable 安装（见 docs/dev/Windows-CPU打包与安装包教程.md）。
 
 name: xanylabeling-cpu
 

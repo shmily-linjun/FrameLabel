@@ -44,6 +44,10 @@
 - 主设计书 v1.95 增补评估叠加层显隐约束；讨论稿补多角色/对标与取舍记录；
   结构报告、zh_cn 用户手册与快捷键表同步。
 
+### 文档补充（2026-12-24，纯文档，不升版本）
+
+- 将 `docs/dev/打包环境-conda.md` 合并进 `docs/dev/Windows-CPU打包与安装包教程.md` 并删除前者：第 3 章扩写为完整的 Conda 环境准备（环境文件、YAML 路径问题、CPU/GPU 创建与验证、更新与重建、版本锁定说明），第 5.9 节补充脚本构建单文件 exe 与 GPU 变体说明；同步更新仓库内引用（`docs/开始.md` T9、`CODE_STRUCTURE_REPORT.md`、`docs/user/zh_cn/get_started.md`、`packaging/README.md`、`environment-cpu.yml` 及历史 CHANGELOG 路径）。
+
 ## 4.3.2+fork.110 — 2026-12-22
 
 删除评估页内部重复标题，并修复自定义模型库在关闭软件后被旧配置快照清空的问题。
@@ -4768,13 +4772,13 @@ TypeError: %d format: a real number is required, not str
   - `onnxruntime-gpu`
 - 版本约束仍由 `pyproject.toml` 的 `[cpu]` / `[gpu]` extra 决定，避免切换
   `gpu-cu11` / `gpu-cu13` 时重复 pin 冲突。
-- `docs/dev/打包环境-conda.md` 说明：失败环境没有 ORT 是 pip 未开始安装，
+- `docs/dev/Windows-CPU打包与安装包教程.md` 说明：失败环境没有 ORT 是 pip 未开始安装，
   不是清单漏写；先解决 YAML 路径再重建。
 - 版本：4.3.2+fork.47 → 4.3.2+fork.48。
 
 ### 3. 涉及模块与文件
 
-- 修改：`environment-cpu.yml`、`environment-gpu.yml`、`docs/dev/打包环境-conda.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/开始.md`、`anylabeling/app_info.py`
+- 修改：`environment-cpu.yml`、`environment-gpu.yml`、`docs/dev/Windows-CPU打包与安装包教程.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/开始.md`、`anylabeling/app_info.py`
 - 未修改运行时代码。
 
 ### 4. 行为、接口与兼容性影响
@@ -4819,13 +4823,13 @@ ERROR: file:///D:/cbg does not appear to be a Python project
     `conda env create -f D:\path\to\repo\environment-gpu.yml`。
 - 修正 `scripts/setup_conda_env.ps1` 的说明：脚本通过传入仓库根 YAML 解决路径，
   而不是依赖 `Push-Location` 改变 conda 的 pip cwd。
-- 修正 `docs/dev/打包环境-conda.md` 的“最常见错误”专节，给出
+- 修正 `docs/dev/Windows-CPU打包与安装包教程.md` 的“最常见错误”专节，给出
   `Test-Path D:\...\pyproject.toml` 和绝对路径命令。
 - 版本：4.3.2+fork.46 → 4.3.2+fork.47。
 
 ### 3. 涉及模块与文件
 
-- 修改：`environment-cpu.yml`、`environment-gpu.yml`、`scripts/setup_conda_env.ps1`、`docs/dev/打包环境-conda.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/开始.md`、`anylabeling/app_info.py`
+- 修改：`environment-cpu.yml`、`environment-gpu.yml`、`scripts/setup_conda_env.ps1`、`docs/dev/Windows-CPU打包与安装包教程.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`docs/开始.md`、`anylabeling/app_info.py`
 - 未修改运行时代码。
 
 ### 4. 行为、接口与兼容性影响
@@ -4868,13 +4872,13 @@ neither 'setup.py' nor 'pyproject.toml' found.
   - 支持 `-Device cpu|gpu`、`-Recreate`（清理失败/半成品环境）、`-DryRun`（只打印命令）；
   - 检测环境已存在并提示用 `-Recreate`，不再产生二次失败。
 - 两份 `environment-*.yml` 顶部加醒目警告，说明必须从仓库根执行及失败报错特征。
-- `docs/dev/打包环境-conda.md` 增加“最常见的错误：不在仓库根目录执行”专节，给出 `Get-Location`/`Test-Path pyproject.toml`、删除半成品环境、脚本一键创建步骤。
+- `docs/dev/Windows-CPU打包与安装包教程.md` 增加“最常见的错误：不在仓库根目录执行”专节，给出 `Get-Location`/`Test-Path pyproject.toml`、删除半成品环境、脚本一键创建步骤。
 - 版本：4.3.2+fork.45 → 4.3.2+fork.46。
 
 ### 3. 涉及模块与文件
 
 - 新增：`scripts/setup_conda_env.ps1`
-- 修改：`environment-cpu.yml`、`environment-gpu.yml`、`docs/dev/打包环境-conda.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`anylabeling/app_info.py`
+- 修改：`environment-cpu.yml`、`environment-gpu.yml`、`docs/dev/Windows-CPU打包与安装包教程.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`anylabeling/app_info.py`
 - 未修改运行时代码。
 
 ### 4. 行为、接口与兼容性影响
@@ -4919,13 +4923,13 @@ neither 'setup.py' nor 'pyproject.toml' found.
   - 同样的 Python/打包工具；
   - pip 安装 `-e .[gpu,dev]`，默认 CUDA 12.x + cuDNN 9.x；
   - 注释说明切换 `gpu-cu13` / `gpu-cu11` 的方式，以及 CUDA/cuDNN 需在系统安装。
-- 新增 [`docs/dev/打包环境-conda.md`](docs/dev/打包环境-conda.md)：创建、验证、构建、更新、GPU 排错、单文件 exe/安装包区别。
+- 新增 [`docs/dev/Windows-CPU打包与安装包教程.md`](docs/dev/Windows-CPU打包与安装包教程.md)：创建、验证、构建、更新、GPU 排错、单文件 exe/安装包区别。
 - `packaging/README.md` 与 `docs/user/zh_cn/get_started.md` 增加环境文件入口。
 - 版本：4.3.2+fork.44 → 4.3.2+fork.45。
 
 ### 3. 涉及模块与文件
 
-- 新增：`environment-cpu.yml`、`environment-gpu.yml`、`docs/dev/打包环境-conda.md`
+- 新增：`environment-cpu.yml`、`environment-gpu.yml`、`docs/dev/Windows-CPU打包与安装包教程.md`
 - 修改：`packaging/README.md`、`docs/user/zh_cn/get_started.md`、`docs/开始.md`、`docs/dev/CODE_STRUCTURE_REPORT.md`、`anylabeling/app_info.py`
 - 未修改运行时代码。
 

@@ -1,6 +1,6 @@
-# Windows 11 CPU / GPU 打包与安装包教程（从零开始）
+# Windows 11 CPU / GPU 打包环境、构建与安装包教程（从零开始）
 
-本文面向第一次打包的人，按顺序执行即可。
+本文面向第一次打包的人，按顺序执行即可；内容合并自原《Windows-CPU打包与安装包教程》与《打包环境-conda》（环境创建、YAML 路径问题、环境更新与重建）。
 
 最终目标：生成一个 **`Setup.exe` 安装包**。用户双击安装后，程序以文件夹形式
 安装到 `%LOCALAPPDATA%\Programs\X-AnyLabeling`，创建快捷方式和卸载项；以后
@@ -26,7 +26,7 @@ Inno Setup 6.7.3+，那么在 **Anaconda Prompt** 里依次执行这 5 步即可
 cd /d E:\dev-GitHub\X-AnyLabeling-main
 
 :: 2. 激活环境（换成你的环境名）
-conda activate x-anylabeling-cpu
+conda activate xanylabeling-cpu
 
 :: 3. 第一次打包才需要：安装项目依赖和 PyInstaller
 python -m pip install -e ".[cpu,dev]"
@@ -261,9 +261,24 @@ scripts\...` 都必须在这个目录执行。
 
 ---
 
-## 3. 准备 Python 环境
+## 3. 准备 Conda 环境
 
-### 3.1 如果你已经有环境
+### 3.1 使用仓库根目录的环境文件
+
+仓库根目录提供两份环境文件：
+
+| 文件 | 环境名 | 用途 |
+|---|---|---|
+| [`environment-cpu.yml`](../../environment-cpu.yml) | `xanylabeling-cpu` | 无显卡机器，CPU ONNX Runtime |
+| [`environment-gpu.yml`](../../environment-gpu.yml) | `xanylabeling-gpu` | NVIDIA 显卡，默认 CUDA 12.x + cuDNN 9.x |
+
+两份文件都安装 `dev` 依赖，因此包含 `PyInstaller`、`pytest`、`PySide6`（提供 `pyside6-lrelease`）等打包工具。**不要在同一环境中同时装 CPU 和 GPU 的 onnxruntime**。
+
+为便于检查，`environment-cpu.yml` 的 pip 段显式列出 `onnx`、`onnxruntime`，`environment-gpu.yml` 显式列出 `onnx`、`onnxruntime-gpu`；版本约束仍由 `pyproject.toml` 的 `[cpu]` / `[gpu]` extra 决定。
+
+> 环境名说明：仓库 YAML 的默认环境名是 `xanylabeling-cpu` / `xanylabeling-gpu`（没有中间连字符）。如果你本机已有名为 `x-anylabeling-cpu` 的旧环境，可以直接 `conda activate x-anylabeling-cpu`；下文的 `conda activate` 请按你实际的环境名替换。
+
+### 3.2 使用已有环境
 
 例如你已经有一个名为 `x-anylabeling-cpu` 的环境：
 
@@ -283,48 +298,127 @@ conda activate x-anylabeling-cpu
 python -c "import sys; print(sys.executable)"
 ```
 
-输出的路径应该包含：
+输出的路径应该包含你的环境目录（例如 `D:\soft\miniconda3\envs\x-anylabeling-cpu\python.exe`）。如果输出的是 base 或其他环境，说明没有激活成功，先不要继续。
+
+### 3.3 最常见的错误：YAML 不在仓库根目录
+
+Conda 在安装 `pip:` 段时，会把 pip 子进程的工作目录设为 **environment.yml 所在目录**（不是终端的当前目录）。所以：
+
+- `environment-*.yml` 必须和 `pyproject.toml` 放在同一个仓库根目录；
+- 不能只把 YAML 复制到 `D:\cbg` 再执行，否则 `-e .` 会指向 `D:\cbg`，报：
 
 ```text
-D:\soft\miniconda3\envs\x-anylabeling-cpu\python.exe
+ERROR: file:///D:/cbg does not appear to be a Python project:
+neither 'setup.py' nor 'pyproject.toml' found.
 ```
 
-如果输出的是 base 或其他环境，说明没有激活成功，先不要继续。
+如果环境创建在 `Obtaining file:///D:/cbg` 这一步失败，pip 还没有开始安装依赖，所以环境里看不到 `onnxruntime`/`onnxruntime-gpu` 是正常的。必须先解决 YAML 路径问题，再重建环境；不是依赖清单漏写。
 
-### 3.2 如果没有环境：新建 CPU 环境
+正确做法是使用仓库根里的 YAML，路径可以写绝对路径，终端在哪个目录都可以（示例路径 `D:\cbg\X-AnyLabeling-main`，请换成你的实际仓库路径）：
+
+```powershell
+# 先确认仓库根有 pyproject.toml
+Test-Path D:\cbg\X-AnyLabeling-main\pyproject.toml
+
+# 必须使用仓库根里的 environment-*.yml
+conda env create -f D:\cbg\X-AnyLabeling-main\environment-gpu.yml
+```
+
+不要使用 `D:\cbg\environment-gpu.yml` 这种复制出来的副本。
+
+如果上一次已经留下不完整的环境，先删除再重来：
+
+```powershell
+conda env remove -n xanylabeling-gpu -y
+```
+
+也可以在仓库根目录用脚本自动使用正确路径（`-Device` 支持 `cpu` / `gpu`，`-Recreate` 会先删除同名环境）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_conda_env.ps1 -Device gpu
+```
+
+失败后重建：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_conda_env.ps1 -Device gpu -Recreate
+```
+
+### 3.4 创建 CPU 环境并验证
 
 在仓库根目录执行：
 
-```bat
+```powershell
 conda env create -f environment-cpu.yml
 conda activate xanylabeling-cpu
 ```
 
-注意：`environment-cpu.yml` 里的环境名是 `xanylabeling-cpu`（没有中间连字符）。
-如果你想要别的名字，改 YAML 里的 `name:` 后再创建。
+如果不想使用默认环境名，改 `environment-cpu.yml` 里的 `name:` 后再创建。
 
-### 3.3 如果没有环境：新建 GPU 环境
+验证：
 
-先安装好 NVIDIA 驱动、CUDA Runtime 和 cuDNN，然后：
+```powershell
+python -c "import sys, onnxruntime as ort; print(sys.version); print(ort.__version__); print(ort.get_available_providers())"
+python -c "import PyInstaller, PyQt6, PySide6; print('build deps ok')"
+pyside6-lrelease -version
+```
 
-```bat
+CPU 环境应包含 `CPUExecutionProvider`，不能包含 `CUDAExecutionProvider`；`AzureExecutionProvider` 不是 GPU，不影响 CPU 推理。
+
+### 3.5 创建 GPU 环境并验证
+
+#### GPU 额外前置条件
+
+- NVIDIA 驱动（建议 550 以上，以 ONNX Runtime 文档为准）；
+- CUDA 12.x Runtime；
+- cuDNN 9.x；
+- CUDA/cuDNN 的 `bin` 目录在 `PATH` 中。
+
+先安装好 NVIDIA 驱动、CUDA 12.x Runtime 和 cuDNN 9.x，并确认 `nvidia-smi` 可用，然后在仓库根目录执行：
+
+```powershell
 conda env create -f environment-gpu.yml
 conda activate xanylabeling-gpu
 ```
 
-GPU 的 CUDA 11/13 版本需要改 YAML 里的依赖：
+验证：
 
-```yaml
-# CUDA 11
-- -e .[gpu-cu11,dev]
-
-# CUDA 13
-- -e .[gpu-cu13,dev]
+```powershell
+python -c "import onnxruntime as ort; print(ort.__version__); print(ort.get_available_providers())"
 ```
 
-默认 `environment-gpu.yml` 使用 CUDA 12（`-e .[gpu,dev]`）。
+应至少包含 `CUDAExecutionProvider`。如果只有 `CPUExecutionProvider`，依次检查：
 
-### 3.4 安装项目本体和打包工具
+```powershell
+where.exe nvidia-smi
+where.exe cudart64_12.dll
+where.exe cudnn64_9.dll
+pip show onnxruntime-gpu
+pip show onnxruntime
+```
+
+- `pip show onnxruntime` 如果存在，说明混装了 CPU 版；卸载后重装：
+  ```powershell
+  pip uninstall -y onnxruntime onnxruntime-gpu
+  pip install -e ".[gpu,dev]"
+  ```
+- `cudart64_12.dll` / `cudnn64_9.dll` 找不到时，把 CUDA/cuDNN 的 `bin` 加入 `PATH`，重新打开终端再验证。
+
+#### CUDA 13 或 11
+
+`environment-gpu.yml` 默认使用 `[gpu]`（CUDA 12.x）。如果目标机是 CUDA 13.x 或 11.x，修改该文件中的 pip 行后**重建环境**：
+
+```yaml
+# CUDA 13.x
+- -e .[gpu-cu13,dev]
+
+# CUDA 11.x
+- -e .[gpu-cu11,dev]
+```
+
+三个 extra 互斥，不要叠加安装。
+
+### 3.6 安装项目本体和打包工具
 
 在仓库根目录，且已经激活环境后：
 
@@ -344,8 +438,42 @@ python -m pip install -e ".[gpu,dev]"
 - `-e .` 是 editable 安装，后面改代码不用重新安装；
 - `[cpu,dev]` 会安装 CPU 版 ONNX Runtime、PyQt6、PySide6、PyInstaller 等；
 - `[gpu,dev]` 会安装 GPU 版 ONNX Runtime 和同样的构建工具；
-- `pyinstaller==6.22.3` 是本文验证过的版本；如果你已经安装了别的 6.x 版本，
-  也可以先继续，但遇到构建差异时优先回到这个版本。
+- 如果环境已经由 `environment-*.yml` 创建，依赖和 `dev` 已安装，可以只按本文验证过的版本补装 PyInstaller；
+- `pyinstaller==6.22.3` 是本文验证过的版本；如果你已经安装了别的 6.x 版本，也可以先继续，但遇到构建差异时优先回到这个版本。
+
+### 3.7 更新与重建环境
+
+项目依赖变化后，在仓库根目录更新环境：
+
+```powershell
+conda activate xanylabeling-cpu
+conda env update -f environment-cpu.yml --prune
+```
+
+彻底重建（推荐，避免残留 CPU/GPU onnxruntime）：
+
+```powershell
+conda deactivate
+conda env remove -n xanylabeling-cpu
+conda env create -f environment-cpu.yml
+```
+
+GPU 环境同理，把环境名和文件名换成 `xanylabeling-gpu` / `environment-gpu.yml`。如果 `conda env create` 的 pip 阶段没有在仓库根目录执行，`-e .` 会指向错误目录；进入仓库根目录后手动补一次：
+
+```powershell
+conda activate xanylabeling-cpu
+python -m pip install -e ".[cpu,dev]"
+```
+
+### 3.8 环境文件为什么没有锁死所有版本
+
+`environment-cpu.yml` / `environment-gpu.yml` 跟随 `pyproject.toml` 的下界，便于不同机器上解析到兼容的新版本；真正发布前建议记录一次实际版本：
+
+```powershell
+python -m pip freeze > temporary/requirements-build-cpu.txt
+```
+
+如果目标机需要完全可复现的构建，可把该文件作为约束使用；不要把它提交成项目依赖清单，避免把本机 CUDA/驱动相关包带进其他机器。
 
 ---
 
@@ -448,7 +576,7 @@ where bash
 
 ```bat
 cd /d E:\dev-GitHub\X-AnyLabeling-main
-conda activate x-anylabeling-cpu
+conda activate xanylabeling-cpu
 ```
 
 然后确认：
@@ -693,6 +821,41 @@ dist\X-AnyLabeling-v<version>-CPU.exe
 
 单文件版每次启动都要解压约 900 MB 到 `%TEMP%`，冷启动明显更慢；需要自动更新
 和更快的启动时，优先用安装包或 onedir。
+
+### 5.9 用脚本直接构建单文件 exe（CPU / GPU）
+
+在 Git Bash 中、仓库根目录执行：
+
+```bash
+# CPU 单文件 exe
+bash scripts/build_executable.sh win-cpu
+
+# GPU 单文件 exe
+bash scripts/build_executable.sh win-gpu
+```
+
+输出在 `dist/`，例如：
+
+```text
+dist/X-AnyLabeling-v<version>-CPU.exe
+dist/X-AnyLabeling-v<version>-GPU.exe
+```
+
+需要安装包时：
+
+```bash
+# 需要 Inno Setup 6.7.3+
+bash scripts/build_executable.sh win-cpu-installer
+bash scripts/build_executable.sh win-gpu-installer
+```
+
+GPU 安装包默认按 `CUDA12` 打包；CUDA 13 使用：
+
+```bash
+X_ANYLABELING_VARIANT=CUDA13 bash scripts/build_executable.sh win-gpu-installer
+```
+
+> **GPU exe 不是完全绿色包**：当前 PyInstaller 规格收集 ONNX Runtime 的 Provider DLL，但 CUDA/cuDNN 运行库仍需目标机安装，或由你自行把对应 DLL 一并分发。只追求“复制即可运行”时，优先用 CPU 版 exe。
 
 ---
 
@@ -1003,7 +1166,7 @@ setx TMP "%LOCALAPPDATA%\Temp"
 cd /d E:\dev-GitHub\X-AnyLabeling-main
 
 :: 2. 激活环境
-conda activate x-anylabeling-cpu
+conda activate xanylabeling-cpu
 
 :: 3. 安装项目和打包工具
 python -m pip install -e ".[cpu,dev]"
