@@ -25,6 +25,9 @@ from . import (
     canvas_relations,
 )
 from .canvas_evaluation import EvaluationOverlay
+from .canvas_magic_wand import MagicWandTool
+from .canvas_brush import BrushEditTool
+from .canvas_renderer import CanvasRenderer
 from .canvas_cuboid import (
     CUBOID_BACK_EDGE_CENTER_INDICES,
     CUBOID_FACE_BACK,
@@ -52,6 +55,16 @@ ROTATION_HANDLE_DISTANCE = 32.0
 ROTATION_HANDLE_HIT_RADIUS = 10.0
 ROTATION_HANDLE_SNAP_DEGREES = 15.0
 LABEL_COLORMAP = label_colormap()
+
+
+def _tool_property(tool_attr, field):
+    """Create a compatibility property backed by a composed tool's state."""
+    return property(
+        lambda self: getattr(getattr(self, tool_attr), field),
+        lambda self, value: setattr(
+            getattr(self, tool_attr), field, value
+        ),
+    )
 
 
 class Canvas(
@@ -248,6 +261,7 @@ class Canvas(
         ]
         self.cuboid_min_depth = float(self.cuboid_config.get("min_depth", 5.0))
         self._painter = QtGui.QPainter()
+        self._renderer = CanvasRenderer(self)
         self._cursor = CURSOR_DEFAULT
         # Menus:
         # 0: right-click without selection and dragging of shapes
@@ -331,44 +345,13 @@ class Canvas(
             max(1, min(200, int(self.brush_config.get("radius", 12))))
         )
         self.eraser_mode = False  # True while Ctrl is held
-        self._brush_target_shape = None
-        self._brush_original_shape = None
-        self._prev_brush_pos = None
-        # shape -> (mask_version, outline_path)
-        self._brush_overlay_cache = {}
-        self._brush_modified = False
         # Mask -> polygon simplification tolerance, in image pixels.
         self.brush_simplify_epsilon_px = float(
             self.brush_config.get("simplify_epsilon", 2.0)
         )
-        # Per-stroke mask snapshots powering brush undo/redo.
-        self._brush_undo_stack = []
-        self._brush_redo_stack = []
-        self._brush_baseline_mask = None
-        self._brush_stroke_dirty = False
-        # Click-to-punch state (single click without dragging).
-        self._brush_press_pos = None
-        self._brush_press_view = None
-        self._brush_dragging = False
-        self._brush_punch_mask = None
-        self._brush_punch_path = None
-        self._brush_punch_active = False
-        # A few view pixels of movement turn a click into a brush stroke.
-        self._brush_punch_tolerance = 3.0
-        # Pending "click inside an annotation hole" state: release creates a
-        # new object from the hole unless the gesture became a drag.
-        self._brush_hole_ring = None
-        self._brush_hole_label = ""
-        self._brush_hole_point = None
-        self._brush_swallow_press = False
-        self._brush_max_undo_steps = max(
-            1, int(self.brush_config.get("max_undo_steps", 30))
-        )
-        self._brush_max_undo_bytes = (
-            max(1, int(self.brush_config.get("max_undo_memory_mb", 128)))
-            * 1024
-            * 1024
-        )
+        # The brush-edit tool owns target/mask/history/gesture state.  The
+        # properties below expose the historical fields for compatibility.
+        self._brush_tool = BrushEditTool(self)
 
         self.is_magic_wand_mode = False
         self.magic_wand_default_threshold = max(
@@ -397,14 +380,7 @@ class Canvas(
             0.0,
             min(1.0, float(self.magic_wand_config.get("opacity", 0.6))),
         )
-        self._magic_wand_active = False
-        self._magic_wand_source = None
-        self._magic_wand_distance = None
-        self._magic_wand_seed = None
-        self._magic_wand_anchor = None
-        self._magic_wand_threshold = self.magic_wand_default_threshold
-        self._magic_wand_mask = None
-        self._magic_wand_path = None
+        self._magic_wand_tool = MagicWandTool(self)
 
         # Compare view support
         self.compare_pixmap = None
@@ -709,112 +685,123 @@ class Canvas(
 
     def _magic_wand_image(self) -> np.ndarray:
         """Return a cached contiguous RGB view of the current pixmap."""
-        if self._magic_wand_source is None:
-            image = self.pixmap.toImage().convertToFormat(
-                QtGui.QImage.Format.Format_RGB888
-            )
-            height, width = image.height(), image.width()
-            ptr = image.bits()
-            ptr.setsize(image.sizeInBytes())
-            rows = np.frombuffer(ptr, dtype=np.uint8).reshape(
-                height, image.bytesPerLine()
-            )
-            rgb = rows[:, : width * 3].reshape(height, width, 3)
-            self._magic_wand_source = np.array(
-                rgb, dtype=np.uint8, copy=True, order="C"
-            )
-        return self._magic_wand_source
+        return self._magic_wand_tool.image()
 
     def _update_magic_wand_preview(self, threshold: int) -> None:
         """Recompute and display the selected region at a new threshold."""
-        if self._magic_wand_seed is None:
-            return
-        self._magic_wand_threshold = max(0, min(255, int(threshold)))
-        if self._magic_wand_distance is None:
-            self._magic_wand_distance = self._compute_magic_wand_distance(
-                self._magic_wand_image(),
-                self._magic_wand_seed,
-                self.magic_wand_luminance_weight,
-            )
-        self._magic_wand_mask = self._connected_magic_wand_mask(
-            self._magic_wand_distance,
-            self._magic_wand_seed,
-            self._magic_wand_threshold,
-        )
-        x, y, width, height = cv2.boundingRect(self._magic_wand_mask)
-        self._magic_wand_path = self._polylines_to_painter_path(
-            self._mask_to_polylines(
-                self._magic_wand_mask[y : y + height, x : x + width],
-                include_holes=True,
-            )
-        )
-        self._magic_wand_path.translate(x, y)
-        self.update()
+        self._magic_wand_tool.update_preview(threshold)
 
     def _start_magic_wand(
         self, pos: QtCore.QPointF, anchor: QtCore.QPointF
     ) -> bool:
         """Start a thresholded flood selection at an image position."""
-        if self.out_off_pixmap(pos):
-            return False
-        self._clear_magic_wand_preview()
-        self._magic_wand_active = True
-        self._magic_wand_seed = (
-            int(round(pos.x())),
-            int(round(pos.y())),
-        )
-        self._magic_wand_anchor = QtCore.QPointF(anchor)
-        self._update_magic_wand_preview(self.magic_wand_default_threshold)
-        return True
+        return self._magic_wand_tool.start(pos, anchor)
 
     def _drag_magic_wand(self, anchor: QtCore.QPointF) -> None:
         """Update tolerance from the distance to the press position."""
-        if not self._magic_wand_active or self._magic_wand_anchor is None:
-            return
-        delta = anchor - self._magic_wand_anchor
-        distance = math.hypot(delta.x(), delta.y())
-        threshold = self.magic_wand_default_threshold + int(
-            distance / self.magic_wand_drag_sensitivity
-        )
-        threshold = max(0, min(255, threshold))
-        if threshold != self._magic_wand_threshold:
-            self._update_magic_wand_preview(threshold)
+        self._magic_wand_tool.drag(anchor)
 
     def _clear_magic_wand_preview(self) -> None:
         """Clear an in-progress magic wand selection."""
-        self._magic_wand_active = False
-        self._magic_wand_seed = None
-        self._magic_wand_anchor = None
-        self._magic_wand_distance = None
-        self._magic_wand_mask = None
-        self._magic_wand_path = None
-        self._magic_wand_threshold = self.magic_wand_default_threshold
-        self.update()
+        self._magic_wand_tool.clear_preview()
 
     def _finish_magic_wand(self) -> bool:
         """Convert the current magic wand mask to a polygon shape."""
-        mask = self._magic_wand_mask
-        self._clear_magic_wand_preview()
-        if mask is None:
-            return False
-        shape = Shape(shape_type="polygon")
-        shape.mask = mask
-        if not self._update_shape_points_from_mask(
-            shape, self.magic_wand_simplify_epsilon_px
-        ):
-            return False
-        shape.mask = None
-        shape._brush_using_mask = False
-        self.current = shape
-        self.finalise()
-        return True
+        return self._magic_wand_tool.finish()
 
     def set_magic_wand_mode(self, enabled: bool) -> None:
         """Enable or disable thresholded flood selection mode."""
-        self._clear_magic_wand_preview()
-        self.is_magic_wand_mode = bool(enabled)
-        if not enabled:
-            self._magic_wand_source = None
+        self._magic_wand_tool.set_enabled(enabled)
+
+    _magic_wand_active = _tool_property(
+        "_magic_wand_tool", "_magic_wand_active"
+    )
+    _magic_wand_source = _tool_property(
+        "_magic_wand_tool", "_magic_wand_source"
+    )
+    _magic_wand_distance = _tool_property(
+        "_magic_wand_tool", "_magic_wand_distance"
+    )
+    _magic_wand_seed = _tool_property(
+        "_magic_wand_tool", "_magic_wand_seed"
+    )
+    _magic_wand_anchor = _tool_property(
+        "_magic_wand_tool", "_magic_wand_anchor"
+    )
+    _magic_wand_threshold = _tool_property(
+        "_magic_wand_tool", "_magic_wand_threshold"
+    )
+    _magic_wand_mask = _tool_property(
+        "_magic_wand_tool", "_magic_wand_mask"
+    )
+    _magic_wand_path = _tool_property(
+        "_magic_wand_tool", "_magic_wand_path"
+    )
+
+    _brush_target_shape = _tool_property(
+        "_brush_tool", "_brush_target_shape"
+    )
+    _brush_original_shape = _tool_property(
+        "_brush_tool", "_brush_original_shape"
+    )
+    _prev_brush_pos = _tool_property(
+        "_brush_tool", "_prev_brush_pos"
+    )
+    _brush_overlay_cache = _tool_property(
+        "_brush_tool", "_brush_overlay_cache"
+    )
+    _brush_modified = _tool_property("_brush_tool", "_brush_modified")
+    _brush_undo_stack = _tool_property(
+        "_brush_tool", "_brush_undo_stack"
+    )
+    _brush_redo_stack = _tool_property(
+        "_brush_tool", "_brush_redo_stack"
+    )
+    _brush_baseline_mask = _tool_property(
+        "_brush_tool", "_brush_baseline_mask"
+    )
+    _brush_stroke_dirty = _tool_property(
+        "_brush_tool", "_brush_stroke_dirty"
+    )
+    _brush_press_pos = _tool_property(
+        "_brush_tool", "_brush_press_pos"
+    )
+    _brush_press_view = _tool_property(
+        "_brush_tool", "_brush_press_view"
+    )
+    _brush_dragging = _tool_property(
+        "_brush_tool", "_brush_dragging"
+    )
+    _brush_punch_mask = _tool_property(
+        "_brush_tool", "_brush_punch_mask"
+    )
+    _brush_punch_path = _tool_property(
+        "_brush_tool", "_brush_punch_path"
+    )
+    _brush_punch_active = _tool_property(
+        "_brush_tool", "_brush_punch_active"
+    )
+    _brush_punch_tolerance = _tool_property(
+        "_brush_tool", "_brush_punch_tolerance"
+    )
+    _brush_hole_ring = _tool_property(
+        "_brush_tool", "_brush_hole_ring"
+    )
+    _brush_hole_label = _tool_property(
+        "_brush_tool", "_brush_hole_label"
+    )
+    _brush_hole_point = _tool_property(
+        "_brush_tool", "_brush_hole_point"
+    )
+    _brush_swallow_press = _tool_property(
+        "_brush_tool", "_brush_swallow_press"
+    )
+    _brush_max_undo_steps = _tool_property(
+        "_brush_tool", "_brush_max_undo_steps"
+    )
+    _brush_max_undo_bytes = _tool_property(
+        "_brush_tool", "_brush_max_undo_bytes"
+    )
 
     # ------------------------------------------------------------------ #
     # Brush edit mode
@@ -859,25 +846,6 @@ class Canvas(
         """Simplify a contour with the Ramer-Douglas-Peucker algorithm."""
         return canvas_mask.simplify_contour(cnt, epsilon_px)
 
-    def _ensure_brush_mask(self, shape: Shape) -> None:
-        """Ensure ``shape`` owns an editable mask buffer.
-
-        If the shape has no mask yet, one is rasterized from its current
-        polygon points at the image resolution. The ``_brush_using_mask``
-        flag is always set so the canvas renders the mask in place of the
-        vector polygon.
-
-        Args:
-            shape: The shape being brush-edited.
-        """
-        if shape is None or self.pixmap is None:
-            return
-        if getattr(shape, "mask", None) is None:
-            h, w = int(self.pixmap.height()), int(self.pixmap.width())
-            shape.mask = self._shape_to_brush_mask(shape, h, w)
-            shape._brush_mask_version = 0
-        shape._brush_using_mask = True
-
     @staticmethod
     def _shape_to_brush_mask(shape: Shape, height: int, width: int):
         """Rasterize a supported shape's current geometry into a mask."""
@@ -908,292 +876,44 @@ class Canvas(
         self._bump_brush_version(shape)
         return True
 
+    def _ensure_brush_mask(self, shape: Shape) -> None:
+        return self._brush_tool._ensure_brush_mask(shape)
+
     def _commit_brush_geometry(self, shape: Shape) -> tuple[bool, list]:
-        """Convert the brush mask into one or more shapes.
-
-        A stroke that severs the object into disconnected components splits
-        it into several shapes: the original keeps the largest component and
-        every other component becomes a copy with a fresh ``shape_id``.  All
-        parts share a group id so the UI (and COCO export) still treats them
-        as one physical object.
-
-        Returns:
-            ``(has_geometry, parts)`` where ``parts`` starts with ``shape``.
-        """
-        if shape is None or getattr(shape, "mask", None) is None:
-            return False, []
-        components = self._mask_components(shape.mask)
-        if not components:
-            shape.points = []
-            shape.holes = []
-            return False, []
-        epsilon = self.brush_simplify_epsilon_px
-        self._apply_component_to_shape(shape, components[0], epsilon)
-        extras = []
-        for component in components[1:]:
-            extra = shape.copy()
-            extra.other_data.pop("shape_id", None)
-            extra._relation_identity = uuid4().hex
-            extra.mask = None
-            extra._brush_using_mask = False
-            extra.selected = False
-            extra.locked = False
-            self._apply_component_to_shape(extra, component, epsilon)
-            extras.append(extra)
-        parts = [shape] + extras
-        if extras:
-            group_id = shape.group_id
-            if group_id is None:
-                group_id = self.gen_new_group_id()
-            for part in parts:
-                part.group_id = group_id
-            self.shapes.extend(extras)
-        self._bump_brush_version(shape)
-        return True, parts
+        return self._brush_tool._commit_brush_geometry(shape)
 
     def _invalidate_brush_cache(self, shape: Shape) -> None:
-        """Drop the cached overlay image for ``shape``.
-
-        Args:
-            shape: The shape whose render cache is invalidated so the next
-                paint regenerates it.
-        """
-        if shape is None:
-            return
-        self._brush_overlay_cache.pop(shape, None)
+        return self._brush_tool._invalidate_brush_cache(shape)
 
     def _bump_brush_version(self, shape: Shape) -> None:
-        """Advance a shape's mask version and invalidate its cache.
+        return self._brush_tool._bump_brush_version(shape)
 
-        Args:
-            shape: The shape whose rendered overlay must be refreshed.
-        """
-        shape._brush_mask_version = (
-            int(getattr(shape, "_brush_mask_version", 0)) + 1
-        )
-        self._invalidate_brush_cache(shape)
-
-    def _get_brush_render_data(
-        self, shape: Shape
-    ) -> QtGui.QPainterPath | None:
-        """Build and cache the outline path for a mask.
-
-        Args:
-            shape: A shape currently rendered from its brush mask.
-
-        Returns:
-            A ``QPainterPath``, or ``None`` when the shape has no mask.
-            Results are cached by mask version so repeated repaints between
-            mask updates stay cheap.
-        """
-        if shape is None or getattr(shape, "mask", None) is None:
-            return None
-        version = int(getattr(shape, "_brush_mask_version", 0))
-        cached = self._brush_overlay_cache.get(shape)
-        if cached and cached[0] == version:
-            return cached[1]
-
-        mask = shape.mask
-        if mask.dtype != np.uint8:
-            mask = (mask > 0).astype(np.uint8) * 255
-        if mask.ndim != 2:
-            mask = mask.squeeze()
-
-        outline_path = self._polylines_to_painter_path(
-            self._mask_to_polylines(mask, include_holes=True)
-        )
-
-        self._brush_overlay_cache[shape] = (version, outline_path)
-        return outline_path
+    def _get_brush_render_data(self, shape: Shape) -> QtGui.QPainterPath | None:
+        return self._brush_tool._get_brush_render_data(shape)
 
     def _restore_brush_original_geometry(self, shape: Shape) -> None:
-        """Restore geometry captured when brush editing started."""
-        original = self._brush_original_shape
-        if shape is None or original is None:
-            return
-        shape.shape_type = original.shape_type
-        shape.points = [QtCore.QPointF(point) for point in original.points]
-        shape.holes = [
-            [QtCore.QPointF(point) for point in ring]
-            for ring in original.holes
-        ]
-        shape.direction = original.direction
-        shape.center = original.center
-        shape.other_data = copy.deepcopy(original.other_data)
+        return self._brush_tool._restore_brush_original_geometry(shape)
 
     def _brush_shape_allowed(self, shape) -> bool:
-        """Whether ``shape`` can become an editable brush target."""
-        return (
-            shape is not None
-            and shape.shape_type in self.BRUSH_SHAPE_TYPES
-            and not shape.locked
-            and getattr(shape, "visible", True)
-            and self.is_visible(shape)
-        )
+        return self._brush_tool._brush_shape_allowed(shape)
 
     def _begin_brush_target(self, shape: Shape) -> None:
-        """Capture a shape as the brush target and initialize its mask."""
-        self._brush_target_shape = shape
-        self._brush_original_shape = shape.copy()
-        self._prev_brush_pos = None
-        self._brush_modified = False
-        self._brush_stroke_dirty = False
-        self._brush_press_pos = None
-        self._brush_press_view = None
-        self._brush_dragging = False
-        self._brush_swallow_press = False
-        self._brush_hole_ring = None
-        self._brush_hole_label = ""
-        self._brush_hole_point = None
-        self._clear_brush_punch()
-        self._ensure_brush_mask(shape)
-        self._invalidate_brush_cache(shape)
-        mask = getattr(shape, "mask", None)
-        if mask is not None:
-            self._brush_baseline_mask = mask.copy()
-            self._brush_undo_stack = [self._brush_baseline_mask.copy()]
-            self._brush_redo_stack = []
-        else:
-            self._brush_baseline_mask = None
-            self._brush_undo_stack = []
-            self._brush_redo_stack = []
+        return self._brush_tool._begin_brush_target(shape)
 
     def _select_brush_target(self, shape: Shape) -> None:
-        """Make ``shape`` the only selected object and brush target."""
-        for selected in self.selected_shapes:
-            selected.selected = False
-        shape.selected = True
-        self.selected_shapes = [shape]
-        self._begin_brush_target(shape)
-        self.selection_changed.emit([shape])
+        return self._brush_tool._select_brush_target(shape)
 
     def _finalize_brush_target(self, target, cancel=False):
-        """Commit or discard one target's mask.
-
-        Returns ``(has_geometry, parts, modified)``.  ``parts[0]`` is the
-        original shape; extra parts are the newly split shapes.  The method
-        emits the same split/move/delete signals as the old exit path, but
-        does not change brush mode, so it can be used when switching targets
-        or creating a hole object without leaving the brush.
-        """
-        if target is None or getattr(target, "mask", None) is None:
-            return True, ([target] if target is not None else []), False
-        if self._brush_baseline_mask is not None and np.array_equal(
-            target.mask, self._brush_baseline_mask
-        ):
-            self._brush_modified = False
-        modified = self._brush_modified
-        has_geometry = True
-        parts = [target]
-        if cancel or not modified:
-            self._restore_brush_original_geometry(target)
-        else:
-            has_geometry, parts = self._commit_brush_geometry(target)
-        target._brush_using_mask = False
-        target.mask = None
-        self._invalidate_brush_cache(target)
-        for part in parts[1:]:
-            part.mask = None
-            part._brush_using_mask = False
-            self._invalidate_brush_cache(part)
-        if modified and not cancel:
-            if not has_geometry and target in self.shapes:
-                self.shapes.remove(target)
-                self.selected_shapes = [
-                    shape
-                    for shape in self.selected_shapes
-                    if shape is not target
-                ]
-                target.selected = False
-            self.store_shapes(label=self.tr("Edit brush"))
-            if has_geometry:
-                if len(parts) > 1:
-                    self.shapes_split.emit(parts)
-                self.shape_moved.emit()
-            else:
-                self.shapes_deleted.emit([target])
-        self._brush_modified = False
-        return has_geometry, parts, modified
+        return self._brush_tool._finalize_brush_target(target, cancel)
 
     def _flush_brush_target(self, keep_target=True) -> None:
-        """Commit the current target while staying in brush mode.
-
-        Used before switching to another object and before creating a new
-        object from a hole, so auto-save never captures an uncommitted mask.
-        """
-        target = self._brush_target_shape
-        if target is None:
-            return
-        has_geometry, _, _ = self._finalize_brush_target(target, cancel=False)
-        self._clear_brush_punch()
-        self._prev_brush_pos = None
-        self._brush_press_pos = None
-        self._brush_press_view = None
-        self._brush_dragging = False
-        self._brush_swallow_press = False
-        self._brush_hole_ring = None
-        self._brush_hole_label = ""
-        self._brush_hole_point = None
-        if (
-            keep_target
-            and has_geometry
-            and target in self.shapes
-            and self._brush_shape_allowed(target)
-        ):
-            self._select_brush_target(target)
-        else:
-            self._brush_target_shape = None
-            self._brush_original_shape = None
-            self._brush_baseline_mask = None
-            self._brush_undo_stack = []
-            self._brush_redo_stack = []
-        self.brush_history_changed.emit(False)
-        self.update()
+        return self._brush_tool._flush_brush_target(keep_target)
 
     def _leave_brush_mode(self, cancel: bool) -> None:
-        """Leave brush mode by committing or discarding mask changes."""
-        target = self._brush_target_shape
-        self.is_brush_mode = False
-        self._clear_brush_punch()
-        self.override_cursor(CURSOR_DEFAULT)
-        self._prev_brush_pos = None
-        self._brush_press_pos = None
-        self._brush_press_view = None
-        self._brush_dragging = False
-        self._brush_swallow_press = False
-        self._brush_hole_ring = None
-        self._brush_hole_label = ""
-        self._brush_hole_point = None
-        self._brush_target_shape = None
-        self.eraser_mode = False
-
-        if target is not None:
-            has_geometry, parts, modified = self._finalize_brush_target(
-                target, cancel=cancel
-            )
-            if modified and not cancel and has_geometry and len(parts) > 1:
-                # The label list needs one new row per extra part.
-                self.selected_shapes = list(parts)
-                for part in parts:
-                    part.selected = True
-                self.selection_changed.emit(list(parts))
-
-        self._brush_modified = False
-        self._brush_undo_stack = []
-        self._brush_redo_stack = []
-        self._brush_baseline_mask = None
-        self._brush_original_shape = None
-        self._brush_stroke_dirty = False
-        self.brush_mode_changed.emit(False)
-        self.brush_history_changed.emit(self.is_shape_restorable)
-        self.update()
+        return self._brush_tool._leave_brush_mode(cancel)
 
     def cancel_brush_mode(self) -> None:
-        """Discard brush changes and restore the original geometry."""
-        if self.is_brush_mode:
-            self._leave_brush_mode(cancel=True)
-        else:
-            self.brush_mode_changed.emit(False)
+        return self._brush_tool.cancel_brush_mode()
 
     def set_brush_radius(self, value: int) -> None:
         """Set the brush radius in image pixels and notify the top bar."""
@@ -1204,597 +924,69 @@ class Canvas(
         self.brush_radius_changed.emit(radius)
         self.update()
 
-    def set_brush_mode(self, enabled: bool, allow_pending: bool = False) -> None:
-        """Enter or leave brush-edit mode.
-
-        On enter the single selected supported shape (if any) is converted to
-        a mask, a blank cursor is shown so the preview circle reads as the
-        brush, and an undo baseline is captured.  With ``allow_pending=True``
-        the brush may be armed without a selection; the first press on an
-        unlocked supported shape then picks it as the target.  On exit the
-        mask is converted back into simplified geometry, the shape is
-        stored/saved when modified, and brush state is cleared.
-
-        Args:
-            enabled: ``True`` to enter brush mode, ``False`` to leave it.
-            allow_pending: Allow entering without a selected shape.
-        """
-        if enabled:
-            selected = self.selected_shapes
-            valid_target = (
-                len(selected) == 1
-                and selected[0].shape_type in self.BRUSH_SHAPE_TYPES
-                and not selected[0].locked
-            )
-            if not valid_target and not allow_pending:
-                self.brush_mode_changed.emit(False)
-                return
-            self.set_editing(True)
-            self.is_brush_mode = True
-            self._brush_modified = False
-            self._clear_brush_punch()
-            self._brush_press_pos = None
-            self._brush_press_view = None
-            self._brush_dragging = False
-            self._brush_swallow_press = False
-            self._brush_hole_ring = None
-            self._brush_hole_label = ""
-            self._brush_hole_point = None
-            self.override_cursor(QtCore.Qt.CursorShape.BlankCursor)
-            self._brush_target_shape = None
-            self._brush_original_shape = None
-            self._prev_brush_pos = None
-            self._brush_baseline_mask = None
-            self._brush_undo_stack = []
-            self._brush_redo_stack = []
-            if valid_target:
-                self._begin_brush_target(selected[0])
-            self.brush_mode_changed.emit(True)
-            self.brush_history_changed.emit(False)
-            self.update()
-            return
-
-        self._leave_brush_mode(cancel=False)
+    def set_brush_mode(self, enabled: bool, allow_pending: bool=False) -> None:
+        return self._brush_tool.set_brush_mode(enabled, allow_pending)
 
     @staticmethod
     def _point_in_ring(point: QtCore.QPointF, ring) -> bool:
-        """Whether ``point`` is inside a closed ring of QPointF vertices."""
-        if len(ring) < 3:
-            return False
-        path = QtGui.QPainterPath()
-        path.addPolygon(QtGui.QPolygonF(ring))
-        path.closeSubpath()
-        return path.contains(point)
+        return BrushEditTool._point_in_ring(point, ring)
 
     def _mask_hole_ring(self, mask: np.ndarray, pos: QtCore.QPointF):
-        """Return the current mask hole ring containing ``pos`` (pixel coords)."""
-        if mask is None:
-            return None
-        x = int(round(pos.x()))
-        y = int(round(pos.y()))
-        height, width = mask.shape[:2]
-        if not (0 <= x < width and 0 <= y < height) or mask[y, x] != 0:
-            return None
-        for outer, holes in self._mask_components(mask):
-            outer_ring = [
-                QtCore.QPointF(float(px), float(py))
-                for px, py in outer.reshape(-1, 2)
-            ]
-            if not self._point_in_ring(pos, outer_ring):
-                continue
-            for hole in holes:
-                ring = [
-                    QtCore.QPointF(float(px), float(py))
-                    for px, py in hole.reshape(-1, 2)
-                ]
-                if self._point_in_ring(pos, ring):
-                    return ring
-        return None
+        return self._brush_tool._mask_hole_ring(mask, pos)
 
     def _brush_material_at(self, pos: QtCore.QPointF):
-        """Topmost editable shape whose current material contains ``pos``."""
-        target = self._brush_target_shape
-        for shape in reversed(self.shapes):
-            if shape is target:
-                if getattr(target, "mask", None) is not None:
-                    x = int(round(pos.x()))
-                    y = int(round(pos.y()))
-                    height, width = target.mask.shape[:2]
-                    if (
-                        0 <= x < width
-                        and 0 <= y < height
-                        and target.mask[y, x] > 0
-                    ):
-                        return target
-                    continue
-                if self._brush_shape_allowed(shape) and shape.contains_point(
-                    pos
-                ):
-                    return target
-                continue
-            if not self._brush_shape_allowed(shape):
-                continue
-            if shape.contains_point(pos):
-                return shape
-        return None
+        return self._brush_tool._brush_material_at(pos)
 
     def _brush_hole_at(self, pos: QtCore.QPointF):
-        """Return ``(owner, ring)`` for an annotation hole containing ``pos``."""
-        target = self._brush_target_shape
-        for shape in reversed(self.shapes):
-            if shape is target:
-                if getattr(target, "mask", None) is not None:
-                    ring = self._mask_hole_ring(target.mask, pos)
-                    if ring is not None:
-                        return target, ring
-                continue
-            if not self._brush_shape_allowed(shape):
-                continue
-            if shape.shape_type != "polygon":
-                continue
-            for ring in shape.holes:
-                if self._point_in_ring(pos, ring):
-                    return shape, [QtCore.QPointF(point) for point in ring]
-        return None
+        return self._brush_tool._brush_hole_at(pos)
 
     def _find_hole_ring(self, shape, point: QtCore.QPointF):
-        """Find the shape hole containing ``point`` after a commit."""
-        if shape is None or shape.shape_type != "polygon":
-            return None
-        for ring in shape.holes:
-            if self._point_in_ring(point, ring):
-                return [QtCore.QPointF(p) for p in ring]
-        return None
+        return self._brush_tool._find_hole_ring(shape, point)
 
     def _push_brush_undo_state(self) -> None:
-        """Snapshot the current mask onto the brush undo stack.
-
-        Called once per completed stroke. Consecutive duplicate states are
-        skipped, the redo stack is cleared, and the stack is trimmed to
-        ``_brush_max_undo_steps`` while preserving the baseline at index 0.
-        """
-        shape = self._brush_target_shape
-        if shape is None or getattr(shape, "mask", None) is None:
-            return
-        mask = shape.mask
-        if not self._brush_undo_stack:
-            self._brush_undo_stack = [mask.copy()]
-            self._brush_redo_stack = []
-            return
-        last = self._brush_undo_stack[-1]
-        if last.shape == mask.shape and np.array_equal(last, mask):
-            return
-        self._brush_undo_stack.append(mask.copy())
-        self._brush_redo_stack.clear()
-        while len(self._brush_undo_stack) > self._brush_max_undo_steps + 1:
-            del self._brush_undo_stack[1]
-        while (
-            len(self._brush_undo_stack) > 2
-            and sum(state.nbytes for state in self._brush_undo_stack)
-            > self._brush_max_undo_bytes
-        ):
-            del self._brush_undo_stack[1]
-        self.brush_history_changed.emit(self.brush_can_undo())
+        return self._brush_tool._push_brush_undo_state()
 
     def brush_can_undo(self) -> bool:
-        """Return whether a brush stroke is available to undo."""
-        return self.is_brush_mode and len(self._brush_undo_stack) > 1
+        return self._brush_tool.brush_can_undo()
 
     def brush_can_redo(self) -> bool:
-        """Return whether a brush stroke is available to redo."""
-        return self.is_brush_mode and len(self._brush_redo_stack) > 0
+        return self._brush_tool.brush_can_redo()
 
     def _restore_brush_mask(self, mask: np.ndarray) -> None:
-        """Apply a mask snapshot to the target shape and refresh it.
-
-        Args:
-            mask: The mask snapshot to restore onto the target shape.
-        """
-        shape = self._brush_target_shape
-        shape.mask = mask.copy()
-        self._bump_brush_version(shape)
-        self._update_shape_points_from_mask(shape)
-        if self._brush_baseline_mask is not None:
-            self._brush_modified = not np.array_equal(
-                shape.mask, self._brush_baseline_mask
-            )
-        self.update()
+        return self._brush_tool._restore_brush_mask(mask)
 
     def brush_undo(self) -> None:
-        """Revert the target shape's mask to the previous stroke."""
-        if not self.brush_can_undo():
-            return
-        shape = self._brush_target_shape
-        if shape is None or getattr(shape, "mask", None) is None:
-            return
-        current = self._brush_undo_stack.pop()
-        self._brush_redo_stack.append(current)
-        self._restore_brush_mask(self._brush_undo_stack[-1])
-        self.brush_history_changed.emit(self.brush_can_undo())
-        self.brush_status.emit(self.tr("Undid: brush stroke"))
+        return self._brush_tool.brush_undo()
 
     def brush_redo(self) -> None:
-        """Re-apply the next stroke on the brush redo stack."""
-        if not self.brush_can_redo():
-            return
-        shape = self._brush_target_shape
-        if shape is None or getattr(shape, "mask", None) is None:
-            return
-        nxt = self._brush_redo_stack.pop()
-        self._brush_undo_stack.append(nxt.copy())
-        self._restore_brush_mask(nxt)
-        self.brush_history_changed.emit(self.brush_can_undo())
-        self.brush_status.emit(self.tr("Redid: brush stroke"))
+        return self._brush_tool.brush_redo()
 
     def _clear_brush_punch(self) -> None:
-        """Drop the pending click-to-punch preview."""
-        self._brush_punch_mask = None
-        self._brush_punch_path = None
-        self._brush_punch_active = False
+        return self._brush_tool._clear_brush_punch()
 
     def _start_brush_punch(self, pos: QtCore.QPointF) -> bool:
-        """Preview the region a click at ``pos`` would subtract.
-
-        The flood-selected color region is intersected with the current brush
-        mask.  The click itself must land on the target's material: a click
-        inside an existing hole is NOT a punch, because the hole's image color
-        may connect to material elsewhere in the picture and would otherwise
-        erase an unrelated part of the ring.
-        """
-        target = self._brush_target_shape
-        if (
-            target is None
-            or getattr(target, "mask", None) is None
-            or self.pixmap is None
-        ):
-            return False
-        height, width = target.mask.shape
-        x = int(round(pos.x()))
-        y = int(round(pos.y()))
-        if not (0 <= x < width and 0 <= y < height):
-            return False
-        if target.mask[y, x] == 0:
-            return False
-        try:
-            region = self._compute_magic_wand_mask(
-                self._magic_wand_image(),
-                (x, y),
-                self.magic_wand_default_threshold,
-                self.magic_wand_luminance_weight,
-            )
-        except Exception:  # noqa: BLE001 - colour conversion can fail on odd pixmaps
-            return False
-        punch = np.where(
-            (region > 0) & (target.mask > 0), 255, 0
-        ).astype(np.uint8)
-        if not punch.any():
-            return False
-        self._brush_punch_mask = punch
-        self._brush_punch_path = self._polylines_to_painter_path(
-            self._mask_to_polylines(punch, include_holes=True)
-        )
-        self._brush_punch_active = True
-        return True
+        return self._brush_tool._start_brush_punch(pos)
 
     def _commit_brush_punch(self) -> bool:
-        """Subtract the previewed region from the mask and the geometry."""
-        target = self._brush_target_shape
-        punch = self._brush_punch_mask
-        if target is None or punch is None or target.mask is None:
-            self._clear_brush_punch()
-            return False
-        target.mask[punch > 0] = 0
-        self._clear_brush_punch()
-        self._brush_modified = True
-        self._brush_stroke_dirty = True
-        self._update_shape_points_from_mask(target, prune_mask=False)
-        self._bump_brush_version(target)
-        self._push_brush_undo_state()
-        self.update()
-        return True
+        return self._brush_tool._commit_brush_punch()
 
     def _begin_hole_click(self, owner, ring, pos, ev) -> None:
-        """Remember a click inside an annotation hole for release handling."""
-        self._brush_hole_ring = [QtCore.QPointF(p) for p in ring]
-        self._brush_hole_label = owner.label or ""
-        self._brush_hole_point = QtCore.QPointF(pos)
-        self._brush_press_pos = QtCore.QPointF(pos)
-        self._brush_press_view = QtCore.QPointF(ev.position())
-        self._brush_dragging = False
-        self._brush_swallow_press = False
-        self.eraser_mode = False
-        self._clear_brush_punch()
-        self.update()
+        return self._brush_tool._begin_hole_click(owner, ring, pos, ev)
 
     def _clear_brush_hole_click(self) -> None:
-        """Forget a pending hole-click creation."""
-        self._brush_hole_ring = None
-        self._brush_hole_label = ""
-        self._brush_hole_point = None
+        return self._brush_tool._clear_brush_hole_click()
 
     def _brush_mouse_press(self, ev, pos: QtCore.QPointF) -> bool:
-        """Handle a mouse press while brush mode is active.
-
-        The press first resolves what is under the cursor on the annotation
-        layer: another object switches the target (the switching click itself
-        does not edit); a click in the target's hole arms "create a new object
-        from this hole"; a click on material starts a punch preview or a
-        Ctrl dab.  A click on empty space does nothing but still allows a
-        drag to add material to the current target.
-
-        Args:
-            ev: The Qt mouse event.
-            pos: Cursor position in image coordinates.
-
-        Returns:
-            ``True`` if the event was consumed by brush mode.
-        """
-        if ev.button() == QtCore.Qt.MouseButton.RightButton:
-            return True
-        if not (
-            ev.button() == QtCore.Qt.MouseButton.LeftButton
-            and self.editing()
-        ):
-            return False
-        self._brush_swallow_press = False
-        ctrl = bool(
-            ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
-        )
-        target = self._brush_target_shape
-        material = self._brush_material_at(pos)
-        if material is not None and material is not target:
-            if target is not None:
-                self._flush_brush_target(keep_target=False)
-                self._select_brush_target(material)
-                self._brush_swallow_press = True
-                return True
-            self._select_brush_target(material)
-            target = material
-        elif material is None:
-            hole = self._brush_hole_at(pos)
-            if hole is not None:
-                owner, ring = hole
-                if target is not None and owner is not target:
-                    self._flush_brush_target(keep_target=False)
-                    self._select_brush_target(owner)
-                    self._brush_swallow_press = True
-                    return True
-                if not ctrl:
-                    self._begin_hole_click(owner, ring, pos, ev)
-                    return True
-                if target is None:
-                    self.brush_status.emit(
-                        self.tr(
-                            "Ctrl+click or Ctrl+drag erases an object; "
-                            "click a hole to create a new object"
-                        )
-                    )
-                    return True
-            elif target is None:
-                if not ctrl:
-                    self.brush_status.emit(
-                        self.tr(
-                            "Click an unlocked object to edit with the brush"
-                        )
-                    )
-                return True
-        if target is None:
-            target = self._brush_target_shape
-        if target is None:
-            return True
-        self._ensure_brush_mask(target)
-        self.eraser_mode = ctrl
-        self._brush_press_pos = QtCore.QPointF(pos)
-        self._brush_press_view = QtCore.QPointF(ev.position())
-        self._brush_dragging = False
-        self._clear_brush_punch()
-        self._clear_brush_hole_click()
-        if ctrl:
-            # Ctrl+click keeps the historic single-dab erase.
-            self._apply_brush_to_mask(
-                target.mask,
-                pos.x(),
-                pos.y(),
-                radius=max(1, int(round(self.brush_radius))),
-                add=False,
-            )
-            self._prev_brush_pos = QtCore.QPointF(pos)
-            self._brush_dragging = True
-            self._brush_stroke_dirty = True
-            self._brush_modified = True
-            self._bump_brush_version(target)
-        elif material is target:
-            self._start_brush_punch(pos)
-        self.update()
-        return True
+        return self._brush_tool._brush_mouse_press(ev, pos)
 
     def _brush_mouse_move(self, ev, pos: QtCore.QPointF) -> bool:
-        """Handle mouse movement while brush mode is active.
-
-        With the left button held, brush stamps are interpolated between
-        the previous and current positions so fast drags leave no gaps.
-        A press that stays within a few view pixels remains a click; moving
-        turns a hole click into a normal add/erase stroke.
-
-        Args:
-            ev: The Qt mouse event.
-            pos: Cursor position in image coordinates.
-
-        Returns:
-            ``True`` (brush mode always consumes movement events).
-        """
-        self.prev_move_point = pos
-        self.eraser_mode = bool(
-            ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier
-        )
-        target = self._brush_target_shape
-        if self._brush_swallow_press:
-            self.update()
-            return True
-        if (
-            QtCore.Qt.MouseButton.LeftButton & ev.buttons()
-        ) and (target is not None or self._brush_hole_ring is not None):
-            if not self._brush_dragging:
-                moved = (
-                    QtCore.QPointF(ev.position())
-                    - (self._brush_press_view or QtCore.QPointF(ev.position()))
-                ).manhattanLength()
-                if moved <= self._brush_punch_tolerance:
-                    self.update()
-                    return True
-                self._clear_brush_punch()
-                had_hole_click = self._brush_hole_ring is not None
-                self._clear_brush_hole_click()
-                self._brush_dragging = True
-                if target is None:
-                    self.update()
-                    return True
-                self._prev_brush_pos = (
-                    QtCore.QPointF(self._brush_press_pos)
-                    if self._brush_press_pos is not None
-                    else QtCore.QPointF(pos)
-                )
-                self._apply_brush_to_mask(
-                    target.mask,
-                    self._prev_brush_pos.x(),
-                    self._prev_brush_pos.y(),
-                    radius=max(1, int(round(self.brush_radius))),
-                    add=not self.eraser_mode,
-                )
-                if had_hole_click:
-                    self.eraser_mode = False
-            if target is None:
-                self.update()
-                return True
-            self._ensure_brush_mask(target)
-            add = not self.eraser_mode
-            radius = max(1, int(round(self.brush_radius)))
-            prev = self._prev_brush_pos
-            if prev is None:
-                self._apply_brush_to_mask(
-                    target.mask, pos.x(), pos.y(), radius=radius, add=add
-                )
-            else:
-                dx = pos.x() - prev.x()
-                dy = pos.y() - prev.y()
-                dist = float((dx * dx + dy * dy) ** 0.5)
-                step = max(1.0, radius * 0.5)
-                steps = int(dist // step) if dist > 0 else 0
-                for i in range(steps + 1):
-                    t = (i / steps) if steps > 0 else 1.0
-                    x = prev.x() * (1 - t) + pos.x() * t
-                    y = prev.y() * (1 - t) + pos.y() * t
-                    self._apply_brush_to_mask(
-                        target.mask, x, y, radius=radius, add=add
-                    )
-            self._prev_brush_pos = QtCore.QPointF(pos)
-            self._brush_stroke_dirty = True
-            self._brush_modified = True
-            self._bump_brush_version(target)
-        self.update()
-        return True
+        return self._brush_tool._brush_mouse_move(ev, pos)
 
     def _brush_mouse_release(self, ev) -> bool:
-        """Finish a brush stroke, commit a punch, or exit the brush.
-
-        A right release leaves brush mode.  A left release creates a new
-        object from a clicked annotation hole, or commits a pending punch, or
-        converts the mask to polygon points and snapshots an undo step for a
-        drag stroke.
-
-        Args:
-            ev: The Qt mouse event.
-
-        Returns:
-            ``True`` if the event was consumed by brush mode.
-        """
-        if ev.button() == QtCore.Qt.MouseButton.RightButton:
-            self.set_brush_mode(False)
-            return True
-        if ev.button() != QtCore.Qt.MouseButton.LeftButton:
-            return False
-        if self._brush_swallow_press:
-            self._brush_swallow_press = False
-            self._brush_press_pos = None
-            self._brush_press_view = None
-            self._brush_dragging = False
-            return True
-        if self._brush_hole_ring is not None:
-            ring = [QtCore.QPointF(p) for p in self._brush_hole_ring]
-            label = self._brush_hole_label
-            point = self._brush_hole_point
-            was_dragging = self._brush_dragging
-            target = self._brush_target_shape
-            self._clear_brush_hole_click()
-            self._brush_press_pos = None
-            self._brush_press_view = None
-            self._brush_dragging = False
-            self._prev_brush_pos = None
-            if not was_dragging:
-                if target is not None:
-                    self._flush_brush_target(keep_target=True)
-                    target = self._brush_target_shape
-                    if target is not None and point is not None:
-                        committed = self._find_hole_ring(target, point)
-                        if committed is not None:
-                            ring = committed
-                self.brush_new_object_requested.emit(ring, label)
-                self.update()
-                return True
-        target = self._brush_target_shape
-        if target is None:
-            return True
-        if self._brush_punch_active:
-            self._commit_brush_punch()
-            self._brush_press_pos = None
-            self._brush_press_view = None
-            self._brush_dragging = False
-            self._prev_brush_pos = None
-            return True
-        if getattr(target, "mask", None) is not None:
-            self._update_shape_points_from_mask(target, prune_mask=False)
-            if self._brush_stroke_dirty:
-                self._push_brush_undo_state()
-            self._brush_stroke_dirty = False
-            self._prev_brush_pos = None
-            self._brush_press_pos = None
-            self._brush_press_view = None
-            self._brush_dragging = False
-            self.update()
-            return True
-        return False
+        return self._brush_tool._brush_mouse_release(ev)
 
     def _brush_key_press(self, ev) -> bool:
-        """Handle brush-specific undo/redo shortcuts.
-
-        ``Ctrl+Z`` undoes a stroke; ``Ctrl+Shift+Z`` and ``Ctrl+Y`` redo.
-
-        Args:
-            ev: The Qt key event.
-
-        Returns:
-            ``True`` if the shortcut was consumed by brush mode.
-        """
-        modifiers = ev.modifiers()
-        key = ev.key()
-        if key == QtCore.Qt.Key.Key_Escape:
-            self.cancel_brush_mode()
-            ev.accept()
-            return True
-        ctrl = bool(modifiers & QtCore.Qt.KeyboardModifier.ControlModifier)
-        shift = bool(modifiers & QtCore.Qt.KeyboardModifier.ShiftModifier)
-        if ctrl and key == QtCore.Qt.Key.Key_Z:
-            if shift:
-                self.brush_redo()
-            else:
-                self.brush_undo()
-            ev.accept()
-            return True
-        if ctrl and key == QtCore.Qt.Key.Key_Y:
-            self.brush_redo()
-            ev.accept()
-            return True
-        return False
+        return self._brush_tool._brush_key_press(ev)
 
     def _brush_drawing_can_close(self, pos: QtCore.QPointF) -> bool:
         """Return whether a freehand polygon stroke reaches its start."""
@@ -1807,79 +999,14 @@ class Canvas(
         )
 
     def _paint_brush_overlays(self, p: QtGui.QPainter) -> None:
-        """Paint live mask overlays for shapes being brush-edited.
-
-        Args:
-            p: The active painter, already translated/scaled to image space.
-        """
-        for shape in self.shapes:
-            if not getattr(shape, "_brush_using_mask", False):
-                continue
-            if getattr(shape, "mask", None) is None or not shape.visible:
-                continue
-            outline_path = self._get_brush_render_data(shape)
-            if outline_path is not None:
-                outline_color = (
-                    shape.select_line_color
-                    if shape.selected
-                    else shape.line_color
-                )
-                pen = QtGui.QPen(outline_color)
-                pen.setWidthF(float(shape.line_width))
-                pen.setCosmetic(True)
-                if getattr(shape, "difficult", False):
-                    pen.setStyle(Qt.PenStyle.DashLine)
-                p.setPen(pen)
-                fill_color = QtGui.QColor(outline_color)
-                fill_color.setAlpha(
-                    round(self.mask_opacity * self.shape_opacity)
-                )
-                p.setBrush(fill_color)
-                p.drawPath(outline_path)
-        if self._brush_punch_active and self._brush_punch_path is not None:
-            pen = QtGui.QPen(QtGui.QColor(255, 84, 84, 230))
-            pen.setWidthF(float(self._brush_target_shape.line_width))
-            pen.setCosmetic(True)
-            p.setPen(pen)
-            p.setBrush(QtGui.QColor(255, 84, 84, 90))
-            p.drawPath(self._brush_punch_path)
+        return self._brush_tool._paint_brush_overlays(p)
 
     def _paint_brush_cursor(self, p: QtGui.QPainter) -> None:
-        """Draw the circular brush-size preview at the cursor.
-
-        The circle is white while adding and red while erasing so the
-        active modifier is obvious at a glance.
-
-        Args:
-            p: The active painter, already translated/scaled to image space.
-        """
-        if not self.is_brush_mode:
-            return
-        r = max(1.0, float(self.brush_radius))
-        p.setOpacity(1.0)
-        if self.eraser_mode:
-            pen_color = QtGui.QColor(255, 100, 100, 255)
-            fill_color = QtGui.QColor(255, 100, 100, 50)
-        else:
-            pen_color = QtGui.QColor(255, 255, 255, 255)
-            fill_color = QtGui.QColor(255, 255, 255, 50)
-        p.setPen(QtGui.QPen(pen_color, 2))
-        p.setBrush(fill_color)
-        p.drawEllipse(QtCore.QPointF(self.prev_move_point), r, r)
+        return self._brush_tool._paint_brush_cursor(p)
 
     def _paint_magic_wand_overlay(self, p: QtGui.QPainter) -> None:
         """Draw the live magic wand selection above the image."""
-        if self._magic_wand_path is None or self._magic_wand_path.isEmpty():
-            return
-        p.save()
-        color = QtGui.QColor(
-            0, 180, 255, int(round(self.magic_wand_opacity * 255))
-        )
-        outline = QtGui.QColor(255, 255, 255, 230)
-        p.setPen(QtGui.QPen(outline, 2.0 / max(self.scale, 1e-6)))
-        p.setBrush(color)
-        p.drawPath(self._magic_wand_path)
-        p.restore()
+        self._magic_wand_tool.paint_overlay(p)
 
     def _paint_rotation_handles(self, p):
         for shape in self._rotation_handle_shapes():
@@ -4350,59 +3477,7 @@ class Canvas(
         return QtGui.QColor.fromHsvF((color_id * 0.61803398875) % 1, 0.7, 1.0)
 
     def _paint_bitmap(self, painter):
-        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, False)
-        painter.setRenderHint(
-            QtGui.QPainter.RenderHint.SmoothPixmapTransform, False
-        )
-        painter.setOpacity(1.0)
-        painter.setClipRect(self.pixmap.rect())
-        painter.fillRect(self.pixmap.rect(), Qt.GlobalColor.black)
-        shapes = self.shapes + ([self.current] if self.current else [])
-        for shape in shapes:
-            if not shape.visible or not self.is_visible(shape):
-                continue
-            if shape._brush_using_mask and shape.mask is not None:
-                mask = np.ascontiguousarray(shape.mask != 0, dtype=np.uint8)
-                height, width = mask.shape
-                image = QtGui.QImage(
-                    mask.data,
-                    width,
-                    height,
-                    mask.strides[0],
-                    QtGui.QImage.Format.Format_Indexed8,
-                )
-                image.setColorTable([0, QtGui.qRgb(255, 255, 255)])
-                painter.drawImage(0, 0, image)
-                continue
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(Qt.GlobalColor.white)
-            if shape.shape_type == "point" and shape.points:
-                radius = shape.point_size / 2
-                painter.drawEllipse(shape.points[0], radius, radius)
-            elif shape.shape_type in ("line", "linestrip"):
-                painter.setPen(
-                    QtGui.QPen(Qt.GlobalColor.white, shape.line_width)
-                )
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawPolyline(QtGui.QPolygonF(shape.points))
-            elif (
-                shape.shape_type in ("rectangle", "rotation")
-                and len(shape.points) == 2
-            ):
-                painter.drawRect(shape.get_rect_from_line(*shape.points))
-            elif shape.shape_type == "cuboid" and len(shape.points) >= 8:
-                points = np.array(
-                    [(point.x(), point.y()) for point in shape.points[:8]],
-                    dtype=np.float32,
-                )
-                hull = cv2.convexHull(points).reshape(-1, 2)
-                painter.drawPolygon(
-                    QtGui.QPolygonF(
-                        [QtCore.QPointF(float(x), float(y)) for x, y in hull]
-                    )
-                )
-            else:
-                painter.drawPath(shape.make_path())
+        return self._renderer._paint_bitmap(painter)
 
     def paintEvent(self, event):
         if self.display_mode not in ("instance", "group"):
@@ -4439,790 +3514,7 @@ class Canvas(
         ):
             super().paintEvent(event)
             return
-
-        p = self._painter
-        p.begin(self)
-        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
-
-        p.scale(self.scale, self.scale)
-        p.translate(self.offset_to_center())
-
-        if self.display_mode == "bitmap":
-            self._paint_bitmap(p)
-            p.end()
-            return
-
-        p.drawPixmap(0, 0, self.pixmap)
-
-        # Draw compare view: left side shows compare image, right side shows original
-        # split_position: 0 = all original, 1 = all compare
-        if (
-            self.compare_pixmap is not None
-            and not self.compare_pixmap.isNull()
-        ):
-            split_x = int(self.split_position * self.pixmap.width())
-            if split_x > 0:
-                p.drawPixmap(
-                    0,
-                    0,
-                    self.compare_pixmap,
-                    0,
-                    0,
-                    split_x,
-                    self.pixmap.height(),
-                )
-
-        Shape.scale = self.scale
-
-        # Draw loading/waiting screen
-        if self.is_loading:
-            # Draw a semi-transparent rectangle
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QtGui.QColor(0, 0, 0, 20))
-            p.drawRect(self.pixmap.rect())
-
-            # Draw a spinning wheel
-            p.setPen(QtGui.QColor(255, 255, 255))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.save()
-            p.translate(self.pixmap.width() / 2, self.pixmap.height() / 2 - 50)
-            p.rotate(self.loading_angle)
-            p.drawEllipse(-20, -20, 40, 40)
-            p.drawLine(0, 0, 0, -20)
-            p.restore()
-            self.loading_angle += 30
-            if self.loading_angle >= 360:
-                self.loading_angle = 0
-
-            # Draw the loading text
-            p.setPen(QtGui.QColor(255, 255, 255))
-            p.setFont(QtGui.QFont("Arial", 20))
-            p.drawText(
-                self.pixmap.rect(),
-                Qt.AlignmentFlag.AlignCenter,
-                self.loading_text,
-            )
-            p.end()
-            self.update()
-            return
-
-        # Draw KIE linking
-        if self.show_linking:
-            pen = QtGui.QPen(QtGui.QColor("#AAAAAA"), 2, Qt.PenStyle.SolidLine)
-            p.setPen(pen)
-            gid2point = {}
-            linking_pairs = []
-            group_color = (255, 128, 0)
-            for shape in self.shapes:
-                if not shape.visible:
-                    continue
-
-                try:
-                    linking_pairs += shape.kie_linking
-                except Exception:
-                    pass
-
-                if shape.group_id is None or shape.shape_type not in [
-                    "rectangle",
-                    "polygon",
-                    "rotation",
-                    "quadrilateral",
-                    "cuboid",
-                ]:
-                    continue
-                rect = shape.bounding_rect()
-                cx = rect.x() + (rect.width() / 2.0)
-                cy = rect.y() + (rect.height() / 2.0)
-                gid2point[shape.group_id] = (cx, cy)
-
-            for linking in linking_pairs:
-                pen.setStyle(Qt.PenStyle.SolidLine)
-                pen.setWidth(max(1, int(round(4.0 / Shape.scale))))
-                pen.setColor(QtGui.QColor(*group_color))
-                p.setPen(pen)
-                key, value = linking
-                # Adapt to the 'ungroup_selected_shapes' operation
-                if key not in gid2point or value not in gid2point:
-                    continue
-                kp, vp = gid2point[key], gid2point[value]
-                # Draw a link from key point to value point
-                p.drawLine(QtCore.QPointF(*kp), QtCore.QPointF(*vp))
-                # Draw the triangle arrowhead
-                arrow_size = max(
-                    1, int(round(10.0 / Shape.scale))
-                )  # Size of the arrowhead
-                angle = math.atan2(
-                    vp[1] - kp[1], vp[0] - kp[0]
-                )  # Angle towards the value point
-                arrow_points = [
-                    QtCore.QPointF(vp[0], vp[1]),
-                    QtCore.QPointF(
-                        vp[0] - arrow_size * math.cos(angle - math.pi / 6),
-                        vp[1] - arrow_size * math.sin(angle - math.pi / 6),
-                    ),
-                    QtCore.QPointF(
-                        vp[0] - arrow_size * math.cos(angle + math.pi / 6),
-                        vp[1] - arrow_size * math.sin(angle + math.pi / 6),
-                    ),
-                ]
-                p.drawPolygon(arrow_points)
-
-        # Draw shape masks
-        if self.show_masks:
-            for shape in self.shapes:
-                if not shape.visible:
-                    continue
-                # Shapes under live brush editing render their own overlay.
-                if getattr(shape, "_brush_using_mask", False):
-                    continue
-                if shape.shape_type not in [
-                    "polygon",
-                    "rectangle",
-                    "rotation",
-                    "quadrilateral",
-                    "circle",
-                ]:
-                    continue
-                if shape.shape_type == "polygon" and len(shape.points) < 3:
-                    continue
-                if shape.shape_type == "rectangle" and len(shape.points) < 2:
-                    continue
-                if shape.shape_type == "rotation" and len(shape.points) < 2:
-                    continue
-                if (
-                    shape.shape_type == "quadrilateral"
-                    and len(shape.points) < 4
-                ):
-                    continue
-                if shape.shape_type == "circle" and len(shape.points) < 2:
-                    continue
-                if not (
-                    (shape.selected or not self._hide_backround)
-                    and self.is_visible(shape)
-                ):
-                    continue
-
-                mask_path = QtGui.QPainterPath()
-                if shape.shape_type == "polygon":
-                    mask_path.addPolygon(QtGui.QPolygonF(shape.points))
-                    if shape.is_closed() or len(shape.points) >= 3:
-                        mask_path.closeSubpath()
-                    if shape.holes:
-                        mask_path.setFillRule(
-                            QtCore.Qt.FillRule.OddEvenFill
-                        )
-                        for ring in shape.holes:
-                            if len(ring) < 3:
-                                continue
-                            mask_path.addPolygon(QtGui.QPolygonF(ring))
-                            mask_path.closeSubpath()
-                elif shape.shape_type == "rectangle":
-                    if len(shape.points) == 2:
-                        rectangle = shape.get_rect_from_line(*shape.points)
-                        mask_path.addRect(rectangle)
-                    elif len(shape.points) == 4:
-                        mask_path.moveTo(shape.points[0])
-                        for point in shape.points[1:]:
-                            mask_path.lineTo(point)
-                        mask_path.closeSubpath()
-                elif shape.shape_type == "rotation":
-                    if len(shape.points) == 2:
-                        rectangle = shape.get_rect_from_line(*shape.points)
-                        mask_path.addRect(rectangle)
-                    elif len(shape.points) == 4:
-                        mask_path.moveTo(shape.points[0])
-                        for point in shape.points[1:]:
-                            mask_path.lineTo(point)
-                        mask_path.closeSubpath()
-                elif shape.shape_type == "quadrilateral":
-                    if len(shape.points) == 4:
-                        mask_path.moveTo(shape.points[0])
-                        for point in shape.points[1:]:
-                            mask_path.lineTo(point)
-                        mask_path.closeSubpath()
-                elif shape.shape_type == "circle":
-                    if len(shape.points) == 2:
-                        rectangle = shape.get_circle_rect_from_line(
-                            shape.points
-                        )
-                        mask_path.addEllipse(rectangle)
-
-                fill_color = (
-                    shape.select_line_color
-                    if shape.selected
-                    else shape.line_color
-                )
-                fill_color_alpha = QtGui.QColor(
-                    fill_color.red(),
-                    fill_color.green(),
-                    fill_color.blue(),
-                    round(self.mask_opacity * self.shape_opacity),
-                )
-                if not (self.moving_shape and shape.selected):
-                    p.setPen(Qt.PenStyle.NoPen)
-                    p.setBrush(fill_color_alpha)
-                    p.drawPath(mask_path)
-
-                outline_color = (
-                    shape.select_line_color
-                    if shape.selected
-                    else shape.line_color
-                )
-                pen = QtGui.QPen(outline_color)
-                pen.setWidthF(float(shape.line_width))
-                pen.setCosmetic(True)
-                model_source = shape.other_data.get("source") in (
-                    "auto",
-                    "evaluation",
-                )
-                if shape.difficult:
-                    pen.setStyle(
-                        Qt.PenStyle.DashDotLine
-                        if model_source
-                        else Qt.PenStyle.DotLine
-                    )
-                elif model_source:
-                    pen.setStyle(Qt.PenStyle.DashLine)
-                p.setPen(pen)
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawPath(mask_path)
-
-        if self.grid_enabled:
-            p.save()
-            color = QtGui.QColor(self.grid_color)
-            color.setAlphaF(self.grid_opacity / 100)
-            pen = QtGui.QPen(color)
-            pen.setWidthF(2.0 / self.scale)
-            p.setPen(pen)
-            size = self.grid_size
-            width = math.ceil(self.pixmap.width() / size) * size
-            height = math.ceil(self.pixmap.height() / size) * size
-            visible = (
-                p.transform()
-                .inverted()[0]
-                .mapRect(QtCore.QRectF(event.rect()))
-                .intersected(QtCore.QRectF(0, 0, width + 1, height + 1))
-            )
-            for x in range(
-                max(0, int(visible.left() // size)) * size,
-                min(width, int(visible.right())) + 1,
-                size,
-            ):
-                p.drawLine(x, 0, x, height)
-            for y in range(
-                max(0, int(visible.top() // size)) * size,
-                min(height, int(visible.bottom())) + 1,
-                size,
-            ):
-                p.drawLine(0, y, width, y)
-            if self.grid_labels and size * self.scale >= 24:
-                font = QtGui.QFont(p.font())
-                font.setPixelSize(max(1, round(12 / self.scale)))
-                p.setFont(font)
-                margin = 4 / self.scale
-                for row in range(
-                    max(0, int(visible.top() // size)),
-                    min(height // size, int(visible.bottom() // size) + 1),
-                ):
-                    for col in range(
-                        max(0, int(visible.left() // size)),
-                        min(width // size, int(visible.right() // size) + 1),
-                    ):
-                        index = col + 1
-                        letters = ""
-                        while index:
-                            index, remainder = divmod(index - 1, 26)
-                            letters = chr(65 + remainder) + letters
-                        rect = QtCore.QRectF(
-                            col * size + margin,
-                            row * size + margin,
-                            size - margin,
-                            size - margin,
-                        )
-                        p.drawText(
-                            rect,
-                            Qt.AlignmentFlag.AlignTop
-                            | Qt.AlignmentFlag.AlignLeft,
-                            f"{letters}{row + 1}",
-                        )
-            p.restore()
-
-        # Draw degrees
-        for shape in self.shapes:
-            if (
-                shape.selected or not self._hide_backround
-            ) and self.is_visible(shape):
-                shape.hovered = shape == self.h_shape
-                shape.fill = (
-                    self._fill_drawing
-                    and (shape.selected or shape == self.h_shape)
-                    and not (self.moving_shape and shape.selected)
-                )
-                # Brush-edited shapes are drawn from their mask instead.
-                if not getattr(shape, "_brush_using_mask", False):
-                    shape.paint(p, self.shape_opacity)
-
-            if (
-                shape.shape_type == "rotation"
-                and len(shape.points) == 4
-                and self.is_visible(shape)
-            ):
-                d = shape.point_size / shape.scale
-                center = QtCore.QPointF(
-                    (shape.points[0].x() + shape.points[2].x()) / 2,
-                    (shape.points[0].y() + shape.points[2].y()) / 2,
-                )
-                if not (
-                    self.show_degrees
-                    or shape is self._rotation_drag_shape
-                    or (self.rotating_shape and shape in self.selected_shapes)
-                ):
-                    cp = QtGui.QPainterPath()
-                    cp.addRect(
-                        int(center.x() - d / 2),
-                        int(center.y() - d / 2),
-                        int(d),
-                        int(d),
-                    )
-                    p.drawPath(cp)
-                    p.fillPath(cp, QtGui.QColor(255, 153, 0, 255))
-
-        self._paint_relations(p)
-        self._paint_rotation_handles(p)
-
-        self._paint_groups(p)
-
-        self._paint_evaluation_shapes(p)
-
-        # Draw live brush-edit overlays on top of the regular shapes.
-        self._paint_brush_overlays(p)
-        self._paint_magic_wand_overlay(p)
-
-        if self.current:
-            self.current.paint(p, self.shape_opacity)
-            self.line.paint(p, self.shape_opacity)
-
-            if (
-                self.create_mode == "quadrilateral"
-                and len(self.current.points) == 3
-                and len(self.line.points) >= 2
-            ):
-                color = (
-                    self.current.select_line_color
-                    if self.current.selected
-                    else self.current.line_color
-                )
-                pen = QtGui.QPen(color)
-                pen.setWidthF(float(self.current.line_width))
-                pen.setCosmetic(True)
-                p.setPen(pen)
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawLine(QtCore.QLineF(self.line[1], self.current.points[0]))
-        if self.selected_shapes_copy:
-            for s in self.selected_shapes_copy:
-                s.paint(p, self.shape_opacity)
-
-        if (
-            self.fill_drawing()
-            and self.create_mode == "polygon"
-            and self.current is not None
-            and len(self.current.points) >= 2
-        ):
-            drawing_shape = copy.copy(self.current)
-            drawing_shape.points = self.current.points + [self.line[1]]
-            drawing_shape.fill = True
-            drawing_shape.paint(p, self.shape_opacity)
-        if (
-            self.fill_drawing()
-            and self.create_mode == "quadrilateral"
-            and self.current is not None
-            and len(self.current.points) == 3
-            and len(self.line.points) >= 2
-        ):
-            drawing_shape = copy.copy(self.current)
-            drawing_shape.points = list(self.current.points) + [
-                QtCore.QPointF(self.line[1].x(), self.line[1].y())
-            ]
-            drawing_shape.fill = True
-            drawing_shape._closed = True
-            drawing_shape.paint(p, self.shape_opacity)
-
-        # Draw texts
-        # Draw labels
-        if (
-            self.show_labels
-            or self.show_texts
-            or self.show_degrees
-            or self._rotation_drag_shape is not None
-            or self.rotating_shape
-        ):
-            label_transform = p.transform()
-            p.save()
-            p.resetTransform()
-            p.setFont(QtGui.QFont("Arial", self.label_font_size))
-            labels = []
-            leaders = []
-            label_bounds = self.visibleRegion().boundingRect()
-            if label_bounds.isEmpty():
-                label_bounds = self.rect()
-            for shape in self.shapes:
-                if not shape.visible:
-                    continue
-                if shape.label in [
-                    "AUTOLABEL_OBJECT",
-                    "AUTOLABEL_ADD",
-                    "AUTOLABEL_REMOVE",
-                ]:
-                    continue
-                fields = []
-                if self.show_labels:
-                    label = shape.label or ""
-                    if shape.group_id is not None:
-                        label = f"{label} ({shape.group_id})".strip()
-                    if label:
-                        fields.append(label)
-                    if shape.score is not None and self.show_scores:
-                        fields.append(f"{float(shape.score):.2f}")
-                if (
-                    shape.shape_type == "rotation"
-                    and len(shape.points) == 4
-                    and (
-                        self.show_degrees
-                        or shape is self._rotation_drag_shape
-                        or (
-                            self.rotating_shape
-                            and shape in self.selected_shapes
-                        )
-                    )
-                ):
-                    degrees = math.degrees(shape.direction)
-                    if abs(degrees - 360.0) < 0.1:
-                        degrees = 0.0
-                    fields.append(f"{degrees:.2f}°")
-                if self.show_texts and shape.description:
-                    fields.append(shape.description)
-                label_text = " · ".join(fields)
-                if not label_text:
-                    continue
-                fm = QtGui.QFontMetrics(p.font())
-                text_rect = fm.tightBoundingRect(label_text)
-                padding_x = 4
-                padding_y = 2
-                rect_width = text_rect.width() + 2 * padding_x
-                rect_height = fm.height() + 2 * padding_y
-                label_rotation = None
-
-                if shape.shape_type in [
-                    "rectangle",
-                    "rotation",
-                ]:
-                    try:
-                        bbox = shape.bounding_rect()
-                    except IndexError:
-                        continue
-                    if (
-                        shape.shape_type == "rotation"
-                        and len(shape.points) == 4
-                    ):
-                        start = label_transform.map(shape.points[0])
-                        end = label_transform.map(shape.points[1])
-                        label_rotation = (
-                            start,
-                            math.degrees(
-                                math.atan2(
-                                    end.y() - start.y(), end.x() - start.x()
-                                )
-                            ),
-                        )
-                        point = QtCore.QPointF()
-                    else:
-                        point = label_transform.map(bbox.topLeft())
-                    half_line_width = shape.line_width / 2
-                    point.setX(point.x() - half_line_width)
-                    point.setY(point.y() - rect_height + half_line_width)
-                    rect = QtCore.QRect(
-                        int(point.x()),
-                        int(point.y()),
-                        rect_width,
-                        rect_height,
-                    )
-                    text_pos = QtCore.QPoint(
-                        int(point.x() + padding_x),
-                        int(
-                            point.y() + rect_height - padding_y - fm.descent()
-                        ),
-                    )
-                elif shape.shape_type in [
-                    "polygon",
-                    "quadrilateral",
-                    "cuboid",
-                    "circle",
-                    "line",
-                    "linestrip",
-                    "point",
-                ]:
-                    if not shape.points:
-                        continue
-                    anchor = min(shape.points, key=lambda pt: (pt.y(), pt.x()))
-                    if shape.shape_type == "circle":
-                        if len(shape.points) < 2:
-                            continue
-                        center = shape.points[0]
-                        radius = QtCore.QLineF(
-                            center, shape.points[1]
-                        ).length()
-                        anchor = QtCore.QPointF(
-                            center.x(), center.y() - radius
-                        )
-                    point = label_transform.map(anchor)
-                    gap = 24
-                    left = point.x() + gap
-                    if left + rect_width > label_bounds.right():
-                        left = point.x() - gap - rect_width
-                    top = point.y() - gap - rect_height
-                    if top < label_bounds.top():
-                        top = point.y() + gap
-                    left = max(
-                        label_bounds.left(),
-                        min(left, label_bounds.right() - rect_width + 1),
-                    )
-                    top = max(
-                        label_bounds.top(),
-                        min(top, label_bounds.bottom() - rect_height + 1),
-                    )
-                    rect = QtCore.QRect(
-                        int(left), int(top), rect_width, rect_height
-                    )
-                    text_pos = QtCore.QPoint(
-                        rect.left() + padding_x,
-                        rect.bottom() + 1 - padding_y - fm.descent(),
-                    )
-                    end_x = (
-                        rect.left()
-                        if point.x() <= rect.center().x()
-                        else rect.right()
-                    )
-                    end = QtCore.QPointF(end_x, rect.center().y())
-                    elbow = QtCore.QPointF(
-                        end.x() - 8 if end_x == rect.left() else end.x() + 8,
-                        end.y(),
-                    )
-                    leaders.append((shape, point, elbow, end))
-                else:
-                    continue
-                labels.append(
-                    (shape, rect, text_pos, label_text, label_rotation)
-                )
-
-            for shape, start, elbow, end in leaders:
-                color = QtGui.QColor(shape.line_color)
-                color.setAlphaF(0.5)
-                pen = QtGui.QPen(color, 1, Qt.PenStyle.DashLine)
-                pen.setCosmetic(True)
-                p.setPen(pen)
-                p.drawPolyline(QtGui.QPolygonF([start, elbow, end]))
-
-            p.setPen(Qt.PenStyle.NoPen)
-            for shape, rect, _, _, label_rotation in labels:
-                if not shape.visible:
-                    continue
-                p.save()
-                if label_rotation is not None:
-                    p.translate(label_rotation[0])
-                    p.rotate(label_rotation[1])
-                p.setBrush(shape.line_color)
-                p.drawRoundedRect(QtCore.QRectF(rect), 4.0, 4.0)
-                if shape.shape_type in ("rectangle", "rotation"):
-                    p.fillRect(
-                        QtCore.QRect(
-                            rect.left(), rect.bottom() - 3, rect.width(), 4
-                        ),
-                        shape.line_color,
-                    )
-                p.restore()
-
-            pen = QtGui.QPen(QtGui.QColor("#000000"), 8, Qt.PenStyle.SolidLine)
-            p.setPen(pen)
-            for shape, _, text_pos, label_text, label_rotation in labels:
-                if not shape.visible:
-                    continue
-                p.save()
-                if label_rotation is not None:
-                    p.translate(label_rotation[0])
-                    p.rotate(label_rotation[1])
-                p.drawText(text_pos, label_text)
-                p.restore()
-            p.restore()
-
-        # Draw mouse coordinates
-        if self.cross_line_show:
-            cross_pos = self.prev_move_point
-            if (
-                self.drawing()
-                and self.create_mode == "rectangle"
-                and self.current
-            ):
-                cross_pos = self.line[1]
-            pen = self._cross_line_pen()
-            rect = self._cross_line_rect()
-            p.setPen(pen)
-            p.setOpacity(self.cross_line_opacity)
-            p.drawLine(
-                QtCore.QPointF(cross_pos.x(), rect.top()),
-                QtCore.QPointF(cross_pos.x(), rect.bottom()),
-            )
-            p.drawLine(
-                QtCore.QPointF(rect.left(), cross_pos.y()),
-                QtCore.QPointF(rect.right(), cross_pos.y()),
-            )
-
-        # Draw attributes
-        if self.show_attributes:
-            attribute_transform = p.transform()
-            p.save()
-            p.resetTransform()
-            p.setFont(QtGui.QFont("Arial", self.attr_font_size))
-            fm = QtGui.QFontMetrics(p.font())
-            bounds = self.visibleRegion().boundingRect()
-            if bounds.isEmpty():
-                bounds = self.rect()
-
-            for shape in self.shapes:
-                if (
-                    not shape.visible
-                    or not shape.attributes
-                    or not shape.points
-                ):
-                    continue
-                if shape.label in [
-                    "AUTOLABEL_OBJECT",
-                    "AUTOLABEL_ADD",
-                    "AUTOLABEL_REMOVE",
-                ]:
-                    continue
-                if shape.shape_type not in [
-                    "rectangle",
-                    "polygon",
-                    "rotation",
-                    "quadrilateral",
-                    "cuboid",
-                    "circle",
-                    "line",
-                    "linestrip",
-                    "point",
-                ]:
-                    continue
-
-                lines = [
-                    f"{key}: {value}"
-                    for key, value in shape.attributes.items()
-                ]
-                padding_x = 4
-                padding_y = 2
-                width = (
-                    max(fm.horizontalAdvance(line) for line in lines)
-                    + 2 * padding_x
-                )
-                height = len(lines) * fm.height() + 2 * padding_y
-                bbox = attribute_transform.mapRect(shape.bounding_rect())
-                left = bbox.right() + 6
-                if left + width > bounds.right() + 1:
-                    left = bbox.left() - 6 - width
-                left = max(
-                    bounds.left(), min(left, bounds.right() - width + 1)
-                )
-                top = max(
-                    bounds.top(), min(bbox.top(), bounds.bottom() - height + 1)
-                )
-                rect = QtCore.QRectF(left, top, width, height)
-
-                pen = QtGui.QPen(QtGui.QColor(*self.attr_border_color), 1)
-                p.setPen(pen)
-                p.setBrush(QtGui.QColor(*self.attr_background_color))
-                p.drawRoundedRect(rect, 4.0, 4.0)
-                p.setPen(QtGui.QColor(*self.attr_text_color))
-                for i, line in enumerate(lines):
-                    p.drawText(
-                        QtCore.QPointF(
-                            left + padding_x,
-                            top + padding_y + fm.ascent() + i * fm.height(),
-                        ),
-                        line,
-                    )
-            p.restore()
-
-        # Draw compare view split line
-        if (
-            self.compare_pixmap is not None
-            and not self.compare_pixmap.isNull()
-        ):
-            split_x = int(self.split_position * self.pixmap.width())
-            img_h = self.pixmap.height()
-            if 0 < split_x < self.pixmap.width():
-                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                line_pen = QtGui.QPen(QtGui.QColor(255, 255, 255, 180), 1.5)
-                line_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-                p.setPen(line_pen)
-                p.drawLine(split_x, 0, split_x, img_h)
-                handle_radius = 16
-                handle_y = img_h // 2
-                gradient = QtGui.QRadialGradient(
-                    split_x, handle_y, handle_radius
-                )
-                gradient.setColorAt(0, QtGui.QColor(255, 255, 255, 200))
-                gradient.setColorAt(1, QtGui.QColor(255, 255, 255, 0))
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(gradient)
-                p.drawEllipse(
-                    split_x - handle_radius,
-                    handle_y - handle_radius,
-                    handle_radius * 2,
-                    handle_radius * 2,
-                )
-                p.setBrush(QtGui.QColor(255, 255, 255, 200))
-                p.drawEllipse(split_x - 8, handle_y - 8, 16, 16)
-                arrow_pen = QtGui.QPen(QtGui.QColor(100, 100, 100, 180), 1.5)
-                arrow_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-                arrow_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-                p.setPen(arrow_pen)
-                arrow_size = 4
-                p.drawLine(
-                    split_x - arrow_size, handle_y, split_x - 1, handle_y
-                )
-                p.drawLine(
-                    split_x - arrow_size,
-                    handle_y,
-                    split_x - arrow_size + 2,
-                    handle_y - 2,
-                )
-                p.drawLine(
-                    split_x - arrow_size,
-                    handle_y,
-                    split_x - arrow_size + 2,
-                    handle_y + 2,
-                )
-                p.drawLine(
-                    split_x + 1, handle_y, split_x + arrow_size, handle_y
-                )
-                p.drawLine(
-                    split_x + arrow_size,
-                    handle_y,
-                    split_x + arrow_size - 2,
-                    handle_y - 2,
-                )
-                p.drawLine(
-                    split_x + arrow_size,
-                    handle_y,
-                    split_x + arrow_size - 2,
-                    handle_y + 2,
-                )
-                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, False)
-
-        # Brush-size preview circle follows the cursor in brush mode.
-        self._paint_brush_cursor(p)
-
-        p.end()
+        self._renderer.paint_canvas(event)
 
     def render_visualization(
         self,

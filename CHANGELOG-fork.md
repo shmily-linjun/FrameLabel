@@ -8,7 +8,7 @@
 
 ## 4.3.2+fork.112 — 2026-12-25
 
-单一职责 / MVC 重构批次（后端严格 Qt-free、共享推理后端、后台导入、格式适配器、Canvas 拆分阶段 1/2、评估控制器）。不改数据库 schema、不改变既有 UI 文案与快捷键、不改变 CLI 任务名与输出格式；`services/` 与 `core/` 不再 import PyQt6/PySide6 或 `views.*`（新增架构守卫测试）。
+单一职责 / MVC 重构批次（后端严格 Qt-free、共享推理后端、后台导入、格式适配器、Canvas 拆分阶段 1–4、评估控制器）。不改数据库 schema、不改变既有 UI 文案与快捷键、不改变 CLI 任务名与输出格式；`services/` 与 `core/` 不再 import PyQt6/PySide6 或 `views.*`（新增架构守卫测试）。
 
 ### 后端基础层与严格 Qt-free
 
@@ -45,11 +45,12 @@
 - `YoloAdapter.read(dataset)`/`write` 已实现并有测试，但生产路径目前走 `read_label` 与 `encode_lines`；数据集导入循环与 view 导出布局尚未改走高层 `read`/`write`。
 - 其余格式、DB/JSON Source/Sink、CLI 任务迁移未做，属后续批次。
 
-### Canvas 拆分（阶段 1/2）
+### Canvas 拆分（阶段 1–4）
 
-- `Canvas` 7059 → 6117 行（保留全部原 242 个方法签名与 30 个信号；新增 4 个 property 访问器共 246 方法）：抽出 `canvas_geometry.py`（裁剪/线段/邻点/命中，381 行）、`canvas_cuboid.py`（28 个 cuboid 几何方法，467 行）、`canvas_mask.py`（掩码/轮廓/魔术棒算法，260 行）、`canvas_evaluation.py`（`EvaluationOverlay`，59 行）、`canvas_relations.py`（关系布局/绘制，290 行）。
-- 关系 `relations`/`selected_relation`/`preview_relation` 身份不变；评估层仍独立于 `shapes`、隐藏不清空；掩码版本 bump/缓存清理保留在 Canvas 包装；新增类级 `_read_only=False` 修复 `Canvas.__new__` 测试夹具，5 个 cuboid 基线失败消失。新模块不 import `canvas`（`tests/test_canvas/test_canvas_helpers.py` 守护）。
-- 阶段 3（笔刷/魔术棒状态机）、阶段 4（渲染器）、阶段 5（历史/输入/视口）尚未开始；`Canvas` 仍是视图层最大类。
+- `Canvas` 7059 → **4409 行**（保留全部原 242 个方法签名与 30 个信号；现 246 方法含 4 个 property；新增 30 个工具状态兼容 property）：阶段 1/2 抽出 `canvas_geometry.py`（裁剪/线段/邻点/命中，381 行）、`canvas_cuboid.py`（28 个 cuboid 几何方法，467 行）、`canvas_mask.py`（掩码/轮廓/魔术棒算法，260 行）、`canvas_evaluation.py`（`EvaluationOverlay`，59 行）、`canvas_relations.py`（关系布局/绘制，290 行）；阶段 3 抽出 `canvas_brush.py`（`BrushEditTool`，1035 行/38 方法：target/基线/undo-redo/punch/hole/overlay）与 `canvas_magic_wand.py`（`MagicWandTool`，160 行/10 方法）；阶段 4 抽出 `canvas_renderer.py`（`CanvasRenderer`，894 行/12 方法：`paint_canvas` 346 行编排 + compare-left/loading/KIE/masks/grid/crosshair/attributes/compare-split 8 pass）。
+- 关系 `relations`/`selected_relation`/`preview_relation` 身份不变；评估层仍独立于 `shapes`、隐藏不清空；掩码版本 bump/缓存清理保留在 Canvas 包装；事件分发仍在 Canvas，`_brush_mouse_release` 等实例 monkeypatch 语义保持；工具/renderer 经 host 适配器访问 Canvas 并绕回兼容包装；翻译改为显式 `QCoreApplication.translate("Canvas", ...)`；新增类级 `_read_only=False` 修复 `Canvas.__new__` 测试夹具，5 个 cuboid 基线失败消失。新模块不 import `canvas`（`tests/test_canvas/test_canvas_helpers.py` 10 例守护）。
+- `tests/test_canvas` 346 passed / 1 failed（既有分组字体像素 `181 != 141`；基线 331/6）；Canvas+评估+相关 labeling/settings/widgets 组合 443 passed / 1 skipped / 1 failed / 92 subtests。
+- 阶段 5（历史/输入分发/视口对象化）与 `paintEvent`/labels/shapes/degrees 主流程、`_paint_groups`/`_paint_rotation_handles`/`render_visualization` 尚未继续拆；`Canvas` 仍是视图层最大类。
 
 ### 版本与文档
 
@@ -61,7 +62,7 @@
 
 - `tests/test_formats` **56 passed**；`tests/test_dataset_db` **110 passed**；`tests/test_evaluation` **23 passed**（含控制器 store 异常兜底 2 例）；`tests/test_architecture` **6 passed**（含运行期 import 不加载 views 断言）；`tests/test_i18n` **18 passed**；`tests/test_config` 18 passed；上述后端/格式/数据集合计 **231 passed**。
 - `tests/test_utils` **263 passed**；`tests/test_utils` 格式相关（label_converter/upload/export/yolo_import/formats_yolo/formats）**170 passed / 7 subtests**。
-- `tests/test_canvas` **343 passed / 1 failed**（既有分组字体像素断言 `181 != 141`；基线为 331 passed / 6 failed，5 个 cuboid 失败已修复）；Canvas+评估+相关 labeling/settings/widgets 组合 **440 passed / 1 skipped / 1 failed / 92 subtests**（唯一失败同上）。
+- `tests/test_canvas` **346 passed / 1 failed**（既有分组字体像素断言 `181 != 141`；基线为 331 passed / 6 failed，5 个 cuboid 失败已修复）；Canvas+评估+相关 labeling/settings/widgets 组合 **443 passed / 1 skipped / 1 failed / 92 subtests**（唯一失败同上）。
 - `tests/test_auto_labeling` **102 passed / 3 failed**（1 个符号链接权限、2 个 Windows `NamedTemporaryFile` 句柄权限，均为环境基线）；`tests/test_models` **173 passed / 1 failed**（符号链接权限环境基线）；`tests/test_auto_training` **207 passed / 3 failed**（既有环境 `~` 展开、静默进程停止时序、训练窗口 `export_hint` 可见性基线）。
 - `tests/test_labeling/test_file_table.py` 导入相关 + `test_import_job_runner.py` **10 passed**；`test_import_job*` **18 passed**；`python anylabeling/app.py version` 输出 `4.3.2+fork.112`；`import anylabeling` 后 `anylabeling.views*` 为 0（架构测试含子进程断言）；`compileall` 与 `git diff --check` 通过。
 - **未执行**：真实桌面交互、真实模型推理/训练/导出、打包、`black`/`flake8`（环境未安装）；完整 `test_labeling` 全量仍有既有失败与部分测试环境限制（见结构报告 §16）。

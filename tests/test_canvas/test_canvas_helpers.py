@@ -12,10 +12,13 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.widgets import (
+    canvas_brush,
     canvas_cuboid,
     canvas_evaluation,
     canvas_geometry,
+    canvas_magic_wand,
     canvas_mask,
+    canvas_renderer,
 )
 from anylabeling.views.labeling.widgets.canvas import Canvas
 
@@ -251,6 +254,9 @@ def test_canvas_helper_modules_do_not_import_canvas():
         / "widgets"
     )
     for filename in (
+        "canvas_brush.py",
+        "canvas_magic_wand.py",
+        "canvas_renderer.py",
         "canvas_geometry.py",
         "canvas_cuboid.py",
         "canvas_mask.py",
@@ -273,3 +279,71 @@ def test_canvas_helper_modules_do_not_import_canvas():
                     alias.name == "canvas" for alias in node.names
                 ):
                     raise AssertionError(filename)
+
+
+def test_tool_fields_forward_through_compatibility_properties(canvas):
+    target = make_rect("target", 20, 20, 40, 40)
+    canvas._brush_target_shape = target
+    canvas._brush_modified = True
+    canvas._brush_punch_active = True
+    canvas._brush_overlay_cache[target] = (3, object())
+
+    tool = canvas._brush_tool
+    assert canvas._brush_target_shape is target
+    assert tool._brush_target_shape is target
+    assert tool._brush_modified is True
+    assert tool._brush_punch_active is True
+    assert canvas._brush_overlay_cache is tool._brush_overlay_cache
+
+    canvas._magic_wand_threshold = 77
+    canvas._magic_wand_distance = None
+    canvas._magic_wand_active = True
+    wand = canvas._magic_wand_tool
+    assert wand._magic_wand_threshold == 77
+    assert wand._magic_wand_distance is None
+    assert wand._magic_wand_active is True
+    assert canvas_brush.BrushEditTool is not None
+    assert canvas_magic_wand.MagicWandTool is not None
+
+
+def test_renderer_dispatches_overlays_through_canvas_wrappers(canvas):
+    calls = []
+    original = canvas._paint_groups
+    canvas._paint_groups = lambda painter: calls.append("groups")
+    try:
+        image = QtGui.QImage(
+            canvas.size(), QtGui.QImage.Format.Format_RGB32
+        )
+        image.fill(QtGui.QColor("white"))
+        canvas.render(image)
+    finally:
+        canvas._paint_groups = original
+
+    assert calls == ["groups"]
+    assert canvas._renderer is not None
+    assert canvas_renderer.CanvasRenderer is not None
+
+
+def test_tool_internal_calls_still_honour_canvas_monkeypatches(canvas):
+    brush_calls = []
+    original_clear_punch = canvas._clear_brush_punch
+    canvas._clear_brush_punch = lambda: brush_calls.append("clear")
+    try:
+        canvas._begin_brush_target(make_rect("target", 20, 20, 40, 40))
+    finally:
+        canvas._clear_brush_punch = original_clear_punch
+    assert brush_calls == ["clear"]
+
+    wand_calls = []
+    original_update = canvas._update_magic_wand_preview
+    canvas._update_magic_wand_preview = (
+        lambda threshold: wand_calls.append(threshold)
+    )
+    try:
+        assert canvas._start_magic_wand(
+            QtCore.QPointF(10, 10), QtCore.QPointF(10, 10)
+        )
+    finally:
+        canvas._update_magic_wand_preview = original_update
+        canvas._clear_magic_wand_preview()
+    assert wand_calls == [canvas.magic_wand_default_threshold]
