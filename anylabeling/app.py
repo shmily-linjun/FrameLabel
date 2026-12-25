@@ -29,6 +29,7 @@ from anylabeling.app_info import (
     __url__,
     CLI_HELP_MSG,
 )
+from anylabeling.core.i18n import set_translator
 from anylabeling.config import (
     get_config,
     set_work_directory,
@@ -441,6 +442,8 @@ def main():
             f"Failed to load translation for {language}. "
             "Using default language.",
         )
+    # Backend services are Qt-free; they translate through this bridge.
+    set_translator(QtCore.QCoreApplication.translate)
     if reset_config:
         settings = QtCore.QSettings("anylabeling", "anylabeling")
         logger.info(f"Resetting Qt config: {settings.fileName()}")

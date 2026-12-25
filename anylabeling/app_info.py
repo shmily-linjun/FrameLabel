@@ -1,6 +1,6 @@
 __appname__ = "X-AnySuite"
 __appdescription__ = "A lightweight, efficient, and unified cross-platform desktop application for AI-assisted annotation of text, image, video, and multimodal data."
-__version__ = "4.3.2+fork.111"
+__version__ = "4.3.2+fork.112"
 __url__ = "https://xanylabeling.com"
 
 CLI_HELP_MSG = """
@@ -58,7 +58,7 @@ CLI_HELP_MSG = """
 
 def __getattr__(name):
     if name == "__preferred_device__":
-        from anylabeling.views.common.device_manager import (
+        from anylabeling.core.device_manager import (
             get_preferred_device,
         )
 

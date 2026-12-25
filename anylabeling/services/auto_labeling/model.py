@@ -1,6 +1,7 @@
 import json
 import os
 import pathlib
+import base64
 import yaml
 import urllib.request
 import time
@@ -14,7 +15,8 @@ socket.setdefaulttimeout(240)  # Prevent timeout when downloading models
 
 from abc import abstractmethod
 
-from PyQt6.QtCore import QCoreApplication, QFile, QObject
+from anylabeling.core.i18n import translate
+from anylabeling.core.image import img_data_to_arr, to_rgb_array
 from .types import AutoLabelingResult, DownloadCancelledError
 from ..models.artifacts import (
     IncompleteDownloadError,
@@ -34,9 +36,7 @@ from ..models.artifacts import (
 )
 from .model_storage import default_model_directory, resolve_model_directory
 from anylabeling.config import get_config, get_work_directory
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.label_file import LabelFile, LabelFileError
-from anylabeling.views.labeling import utils
+from anylabeling.core.logging import logger
 
 
 class _ModelConfigLoader(yaml.SafeLoader):
@@ -129,7 +129,7 @@ def safe_check_model(model_path, timeout=60, use_cache=True):
 
 
 
-class Model(QObject):
+class Model:
     BASE_DOWNLOAD_URL = (
         "https://github.com/CVHub520/X-AnyLabeling/releases/tag"
     )
@@ -139,21 +139,20 @@ class Model(QObject):
     DOWNLOAD_CHUNK_SIZE = 64 * 1024  # 64KB
     DOWNLOAD_TIMEOUT = 30  # seconds per connection/read
 
-    class Meta(QObject):
+    class Meta:
         required_config_names = []
         widgets = ["button_run"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
     def __init__(self, model_config, on_message) -> None:
-        super().__init__()
         self.on_message = on_message
         if isinstance(model_config, str):
             if not os.path.isfile(model_config):
                 raise FileNotFoundError(
-                    QCoreApplication.translate(
+                    translate(
                         "Model", "Config file not found: {model_config}"
                     ).format(model_config=model_config)
                 )
@@ -163,7 +162,7 @@ class Model(QObject):
             self.config = model_config
         else:
             raise ValueError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Unknown config type: {type}"
                 ).format(type=type(model_config))
             )
@@ -299,7 +298,7 @@ class Model(QObject):
                 return model_abs_path
 
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Model path not found: {model_path}"
                 ).format(model_path=model_path)
             )
@@ -380,20 +379,20 @@ class Model(QObject):
             self._quarantine_corrupt_file(model_abs_path)
             if not is_remote:
                 raise RuntimeError(
-                    QCoreApplication.translate(
+                    translate(
                         "Model", "Model file is not valid: {model_path}"
                     ).format(model_path=model_abs_path)
                 )
 
         if not is_remote:
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Model path not found: {model_path}"
                 ).format(model_path=model_path)
             )
 
         self.on_message(
-            QCoreApplication.translate(
+            translate(
                 "Model", "Downloading model from registry..."
             )
         )
@@ -405,7 +404,7 @@ class Model(QObject):
         def _progress(downloaded, total_size):
             percent = int(downloaded * 100 / total_size) if total_size else 0
             self.on_message(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Downloading {download_url}: {percent}%"
                 ).format(download_url=ellipsis_url, percent=percent)
             )
@@ -452,21 +451,35 @@ class Model(QObject):
 
     @staticmethod
     def load_image_from_filename(filename):
-        """Load image from labeling file and return image data and image path."""
+        """Load the image from its label file (embedded data) or image file.
+
+        Returns a uint8 RGB numpy array, which is the backend image contract;
+        this avoids depending on a Qt image type in model adapters.
+        """
+
         label_file = os.path.splitext(filename)[0] + ".json"
-        if QFile.exists(label_file) and LabelFile.is_label_file(label_file):
+        image_data = None
+        if os.path.exists(label_file):
             try:
-                label_file = LabelFile(label_file)
-            except LabelFileError as e:
+                with open(label_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("imageData") is not None:
+                    image_data = base64.b64decode(data["imageData"])
+            except Exception as e:  # noqa: BLE001
                 logger.error("Error reading {}: {}".format(label_file, e))
-                return None, None
-            image_data = label_file.image_data
-        else:
-            image_data = LabelFile.load_image_file(filename)
-        image = utils.img_data_to_qimage(image_data, filename)
-        if image.isNull():
-            logger.error("Error reading {}".format(filename))
-        return image
+                return None
+        if image_data is None:
+            try:
+                with open(filename, "rb") as f:
+                    image_data = f.read()
+            except OSError:
+                logger.error("Error reading {}".format(filename))
+                return None
+        try:
+            return to_rgb_array(img_data_to_arr(image_data))
+        except Exception as e:  # noqa: BLE001
+            logger.error("Error reading {}: {}".format(filename, e))
+            return None
 
     def on_next_files_changed(self, next_files):
         """

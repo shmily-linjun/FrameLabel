@@ -1851,6 +1851,13 @@ class LabelingWidget(LabelDialog):
             except (RuntimeError, AttributeError):
                 pass
 
+        evaluation_panel = getattr(self, "evaluation_panel", None)
+        if evaluation_panel is not None:
+            try:
+                evaluation_panel.shutdown()
+            except (RuntimeError, AttributeError):
+                pass
+
         # Close the dataset connection on a clean exit so SQLite can
         # checkpoint/truncate the WAL and release its -shm handle.
         try:

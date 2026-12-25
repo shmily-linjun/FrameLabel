@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 from tokenizers import Tokenizer
 
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.logging import logger
 from ..utils.general import Args
 
 

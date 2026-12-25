@@ -93,6 +93,7 @@ class FileSession:
 
     def __init__(self, host):
         self.host = host
+        self._import_runner = None
 
     def _register_dataset(self, directory):
         """Record an opened/created dataset in platform.db (best effort).
@@ -1765,12 +1766,9 @@ class FileSession:
     def _import_images_into_dataset(
         self, source_paths, offer_batch_tags=False
     ):
-        from ...services.dataset.image_import import (
-            ImageImportCancelled,
-            ImageImportError,
-            ImageImportOptions,
-            import_image_plan,
-            plan_image_import,
+        from ...services.dataset.image_import import ImageImportOptions
+        from ...services.dataset.import_job import (
+            create_image_import_scan_job,
         )
 
         repository = getattr(self.host, "dataset_repository", None)
@@ -1789,37 +1787,110 @@ class FileSession:
             self.host.tr("Scanning source images…"),
             self.host.tr("Import Images"),
         )
+        job = create_image_import_scan_job(
+            str(repository.db.path),
+            source_paths,
+            options=options,
+        )
+        self._start_import_job(
+            job,
+            progress,
+            on_finished=lambda plan: (
+                self._continue_image_import_after_scan(
+                    plan, options, offer_batch_tags
+                )
+            ),
+            on_failed=self._on_image_import_scan_failed,
+            on_cancelled=self._on_image_import_scan_cancelled,
+        )
 
-        def plan_progress(done, total):
+    def _start_import_job(
+        self,
+        job,
+        progress,
+        *,
+        on_finished=None,
+        on_failed=None,
+        on_cancelled=None,
+    ):
+        """Run ``job`` on a worker thread and poll it from the GUI thread.
+
+        The progress dialog's Cancel button forwards to
+        :meth:`ImportJobRunner.cancel`; terminal signals close the dialog,
+        deliver the outcome on the GUI thread, and release the runner.
+        """
+
+        from .import_job_runner import ImportJobRunner
+
+        runner = ImportJobRunner(self.host)
+        self._import_runner = runner
+        cancel_slot = runner.cancel
+        progress.canceled.connect(cancel_slot)
+
+        def close_progress():
+            try:
+                progress.canceled.disconnect(cancel_slot)
+            except (TypeError, RuntimeError):
+                pass
+            try:
+                progress.close()
+            except RuntimeError:
+                pass
+            if self._import_runner is runner:
+                self._import_runner = None
+
+        def deliver(callback, payload):
+            if callback is None:
+                return
+            try:
+                callback(payload)
+            except Exception as error:  # noqa: BLE001 - never raise in a slot
+                logger.error(
+                    "Image import continuation failed", exc_info=error
+                )
+                self.host.error_message(
+                    self.host.tr("Import Images"), str(error)
+                )
+
+        def finish(callback, payload):
+            try:
+                close_progress()
+                deliver(callback, payload)
+            finally:
+                runner.deleteLater()
+
+        def handle_progress(done, total):
+            # The Cancel button (and Escape/close) emits ``canceled``; guard
+            # programmatic ``cancel()`` calls as well, like the old polling.
+            if progress.wasCanceled():
+                runner.cancel()
+                return
             self._set_import_progress(progress, done, total)
 
+        runner.progress_changed.connect(handle_progress)
+        runner.finished.connect(
+            lambda result: finish(on_finished, result)
+        )
+        runner.failed.connect(lambda error: finish(on_failed, error))
+        runner.cancelled.connect(
+            lambda payload: finish(on_cancelled, payload)
+        )
         try:
-            plan = plan_image_import(
-                str(repository.db.path),
-                source_paths,
-                options=options,
-                progress=plan_progress,
-                cancel_check=progress.wasCanceled,
-            )
-        except ImageImportCancelled:
-            progress.close()
-            self.host.status(self.host.tr("Import cancelled."))
-            return
-        except ImageImportError as error:
-            progress.close()
-            self.host.error_message(
-                self.host.tr("Import Images"),
-                self._image_import_error_text(error),
-            )
-            return
-        except Exception as error:  # noqa: BLE001 - surfaced to the operator
-            progress.close()
-            logger.exception("Image import scan failed")
-            self.host.error_message(
-                self.host.tr("Import Images"), str(error)
-            )
-            return
-        progress.close()
+            runner.start(job)
+        except Exception:
+            close_progress()
+            runner.deleteLater()
+            raise
+        return runner
+
+    def _continue_image_import_after_scan(
+        self, plan, options, offer_batch_tags
+    ):
+        """Confirm, review duplicates and start the background execution."""
+
+        from ...services.dataset.import_job import (
+            create_image_import_execute_job,
+        )
 
         for warning in plan.warnings:
             logger.warning("Image import: %s", warning)
@@ -1861,27 +1932,20 @@ class FileSession:
             self.host.tr("Import Images"),
             maximum=plan.image_count,
         )
+        job = create_image_import_execute_job(plan, options=options)
+        self._start_import_job(
+            job,
+            progress,
+            on_finished=lambda report: self._finish_image_import(
+                report, offer_batch_tags
+            ),
+            on_cancelled=lambda report: self._finish_image_import(
+                report, offer_batch_tags
+            ),
+            on_failed=self._on_image_import_execute_failed,
+        )
 
-        def execute_progress(done, total):
-            self._set_import_progress(progress, done, total)
-
-        try:
-            report = import_image_plan(
-                plan,
-                options=options,
-                progress=execute_progress,
-                cancel_check=progress.wasCanceled,
-            )
-        except Exception as error:  # noqa: BLE001 - surfaced to the operator
-            progress.close()
-            logger.exception("Image import failed")
-            self.host.error_message(
-                self.host.tr("Import Images"),
-                self._image_import_error_text(error),
-            )
-            return
-        progress.close()
-
+    def _finish_image_import(self, report, offer_batch_tags=False):
         for error in report.errors:
             logger.warning("Image import failed: %s", error)
         if report.backup_path:
@@ -1909,6 +1973,30 @@ class FileSession:
             self.host.status(self.host.tr("Import cancelled."))
         elif offer_batch_tags and report.imported_images:
             self._offer_batch_tags_after_import(report)
+
+    def _on_image_import_scan_cancelled(self, _payload):
+        self.host.status(self.host.tr("Import cancelled."))
+
+    def _on_image_import_scan_failed(self, error):
+        from ...services.dataset.image_import import ImageImportError
+
+        if isinstance(error, ImageImportError):
+            self.host.error_message(
+                self.host.tr("Import Images"),
+                self._image_import_error_text(error),
+            )
+            return
+        logger.error("Image import scan failed", exc_info=error)
+        self.host.error_message(
+            self.host.tr("Import Images"), str(error)
+        )
+
+    def _on_image_import_execute_failed(self, error):
+        logger.error("Image import failed", exc_info=error)
+        self.host.error_message(
+            self.host.tr("Import Images"),
+            self._image_import_error_text(error),
+        )
 
     def _offer_batch_tags_after_import(self, report):
         """Open the batch tag dialog for the images just imported."""
@@ -1953,10 +2041,11 @@ class FileSession:
         return progress
 
     def _set_import_progress(self, progress, done, total):
+        # Called by ImportJobRunner's QTimer on the GUI thread; the event loop
+        # already repaints the dialog, so do not re-enter processEvents().
         if total > 0:
             progress.setMaximum(total)
             progress.setValue(done)
-        QtWidgets.QApplication.processEvents()
 
     def _confirm_image_import(self, plan):
         box = QtWidgets.QMessageBox(self.host)

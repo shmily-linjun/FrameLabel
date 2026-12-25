@@ -24,6 +24,7 @@ import datetime
 import os
 import random
 import shutil
+from ...formats.adapters.yolo import remap_yolo_lines
 from ...formats.yaml_io import save_yaml_config
 from .contract import (
     ClassMappingPlan,
@@ -552,24 +553,11 @@ def _map_lines(
 ) -> list[str]:
     """Map the class column of YOLO lines to the training classes."""
 
-    output = []
-    for line in lines:
-        parts = line.split()
-        if not parts:
-            continue
-        try:
-            class_id = int(float(parts[0]))
-        except ValueError:
-            stats["skipped_objects"] += 1
-            continue
-        target = plan.index_to_target.get(class_id)
-        if target is None:
-            stats["skipped_objects"] += 1
-            continue
-        if target != class_id:
-            stats["remapped_objects"] += 1
-        parts[0] = str(target)
-        output.append(" ".join(parts))
+    output, remapped, skipped = remap_yolo_lines(
+        lines, plan.index_to_target
+    )
+    stats["remapped_objects"] += remapped
+    stats["skipped_objects"] += skipped
     return output
 
 

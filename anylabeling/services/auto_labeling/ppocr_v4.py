@@ -3,17 +3,16 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .utils.ppocr_utils.text_system import TextSystem
-from ...views.labeling.utils.general import is_possible_rectangle
+from anylabeling.core.geometry import Point, is_possible_rectangle
 
 
 class Args:
@@ -36,7 +35,7 @@ class PPOCRv4(Model):
         ]
         widgets = ["button_run", "button_skip_detection"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -47,7 +46,7 @@ class PPOCRv4(Model):
         )[0]
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {model_task} model.",
                 )
@@ -208,7 +207,7 @@ class PPOCRv4(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
             image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
@@ -294,18 +293,18 @@ class PPOCRv4(Model):
                 pt1, pt2, pt3, pt4 = points
                 pt2 = [pt3[0], pt1[1]]
                 pt4 = [pt1[0], pt3[1]]
-                shape.add_point(QtCore.QPointF(*pt1))
-                shape.add_point(QtCore.QPointF(*pt2))
-                shape.add_point(QtCore.QPointF(*pt3))
-                shape.add_point(QtCore.QPointF(*pt4))
+                shape.add_point(Point(*pt1))
+                shape.add_point(Point(*pt2))
+                shape.add_point(Point(*pt3))
+                shape.add_point(Point(*pt4))
             elif shape_type == "quadrilateral":
                 for point in points:
-                    shape.add_point(QtCore.QPointF(*point))
+                    shape.add_point(Point(*point))
                 shape.close()
             elif shape_type == "polygon":
                 for point in points:
-                    shape.add_point(QtCore.QPointF(*point))
-                shape.add_point(QtCore.QPointF(*points[0]))
+                    shape.add_point(Point(*point))
+                shape.add_point(Point(*points[0]))
             shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=True)

@@ -6,6 +6,66 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.112 — 2026-12-25
+
+单一职责 / MVC 重构批次（后端严格 Qt-free、共享推理后端、后台导入、格式适配器、Canvas 拆分阶段 1/2、评估控制器）。不改数据库 schema、不改变既有 UI 文案与快捷键、不改变 CLI 任务名与输出格式；`services/` 与 `core/` 不再 import PyQt6/PySide6 或 `views.*`（新增架构守卫测试）。
+
+### 后端基础层与严格 Qt-free
+
+- 新增 `anylabeling/core/`：`logging.py`（日志单例/彩色格式器，原 `views/labeling/logger.py` 实现）、`i18n.py`（`translate()`/`set_translator()` 翻译桥，`app.py` 安装 QTranslator 后桥接 `QCoreApplication.translate`）、`geometry.py`（纯 Py 点/距离/矩形）、`image.py`（PIL/OpenCV 图像读取与 RGB 转换）、`schema.py`、`shapes.py`（纯数据 `Shape`，供后端/格式/评估使用）。旧 `views/labeling/{logger,schema,label_converter}.py` 保留兼容 shim（`label_converter` shim 额外导出 `logger`）。
+- `services/formats/label_converter.py`：由 `views/labeling/label_converter.py` 迁入并改为 Qt-free（`core.*` 依赖），旧视图路径成为 25 行 shim；`services/dataset/yolo_dataset.py` 不再反向引用它。
+- 自动标注适配器：61 个 service 文件日志改 `core.logging`；57 个适配器文件把 `QtCore.QPointF`→`core.geometry.Point`、`QCoreApplication.translate`→`core.i18n.translate`、视图 `Shape`→`core.Shape`、`views.labeling.utils.opencv.qt_img_to_rgb_cv_img`→`core.image.to_rgb_array`；SAM 预加载的 QThread/GenericWorker 改为普通 `threading.Thread`；`model.py` 去掉 QObject/QFile/LabelFile，`load_image_from_filename()` 返回 uint8 RGB numpy 数组。
+- `services/auto_labeling/remote_server.py`：去掉 `QApplication`/`self.tr` 与对 UI 控件的直接访问，新增 Qt-free `RemoteServerContext`（图片列表、批量范围、取消探针、进度/结果回调），由 `views/labeling/utils/batch.py` 注入；结果保存通过回调回视图。
+- `views/training/{redirectors,rfdetr_manager}.py`：`Training/Export Event/LogRedirector`、`RFDETRTrainingManager` 移入视图层；`services/auto_training/ultralytics/{trainer,exporter}.py` 与 `services/auto_training/rfdetr/trainer.py`（仅保留 Qt-free 命令构造）不再依赖 Qt。
+- 新增 `tests/test_architecture/test_backend_is_qt_free.py`：AST 扫描 `core/` 与 `services/`，禁止 PyQt6/PySide6 与 `anylabeling.views` import。`anylabeling/__init__.py` 改为延迟导出 `checks`/`convert`/`SUPPORTED_TASKS`/`list_supported_tasks`，`import anylabeling` 不再加载视图包。
+
+### 共享推理与 MVC 控制器
+
+- `ModelManager`/`GenericWorker` 从 `services/auto_labeling/` 迁入 `views/labeling/model_manager.py`（1009 行/42 方法）与 `worker.py`；原 376 行 `_get_model_class` if 链替换为 `services/inference/registry.py`（AST 抽取的 93 个模型类型映射，懒加载、支持扩展注册/注销）；测试 import 路径同步更新。旧 Qt 服务路径不保留会重新引入 Qt 的兼容别名（纯模块 shim 除外）。
+- 新增 `services/inference/session.py`（`InferenceSession`：配置解析、模型构造、参数、预测、输入尺寸、卸载、加载耗时）；`ModelManager` 与评估引擎共用它。`ModelManager.predict_shapes()` 在视图边界完成 `QImage`→numpy 与 `core.Shape`→视图 `Shape` 转换，适配器输出不再泄漏到画布/交接层。
+- `services/evaluation/runner.py` 重写为 Qt-free `EvaluationEngine`（`InferenceSession` + `core.image`）；QThread 适配移至 `views/labeling/evaluation_worker.py`；新增 `views/labeling/evaluation_controller.py` 管理 worker 生命周期与 `EvaluationStore` 写入；`EvaluationPanel` 只连信号更新摘要/刷新（保留 `_worker`/`_pending_run_id` 只读兼容属性）。
+- `tests/test_evaluation/test_evaluation_panel.py` 的模型注入改为 patch `services.inference.session.get_model_class`。
+
+### 文件导入后台任务
+
+- 新增 `services/dataset/import_job.py`（384 行，标准库 `threading`+`queue`，严格 Qt-free）：`ImportJob` 线程执行扫描/执行任务，事件队列发布进度与唯一终态，协作式取消；`create_image_import_scan_job()`/`create_image_import_execute_job()`。
+- 新增 `views/labeling/import_job_runner.py`（97 行，QTimer 30ms 轮询、主线程发信号）；`FileSession._import_images_into_dataset()` 异步化并保留确认、同名冲突、重复预览、进度/取消、刷新与批量标签流程；新增 `tests/test_dataset_db/test_import_job.py`（13 例）与 `tests/test_labeling/test_import_job_runner.py`（5 例），`test_file_table.py` 增加扫描取消/源重叠/执行失败 UI 用例。
+
+### 格式适配器（进程内静态协议 + 注册表）
+
+- 新增 `services/formats/contract.py`（`ImageRef`/`FormatRecord`/`FormatSpec`/`CodecConfig`/`ImportInput`/`ExportTarget`/`FormatIssue`/`ImportResult`/`ExportResult`/`FormatAdapter` 协议，以及 `AnnotationSource`/`AnnotationSink` 协议）、`errors.py`（`FormatError` 层级）、`registry.py`（静态内建表 + 懒加载；`get_adapter/get_spec/format_ids/format_specs/supports`；不做 entry-point/热插拔）、`adapters/yolo.py`（YOLO hbb/seg/obb/pose 行编解码、布局读写、训练宽松计数与类重映射）。
+- 真实生产入口接入：`services/dataset/yolo_dataset.py` 经 `formats.registry.get_adapter("yolo").read_label()` 导入；训练 DB→YOLO 物化 `render_yolo_lines()` → `encode_lines(profile="training")`、`_count_label_file()` → `count_label_rows()`、`_map_lines()` → `remap_yolo_lines()`。上传/导出/CLI 的 YOLO 仍经 `LabelConverter` 外观，但其 YOLO 方法已委托同一套共享原语（行为与既有 golden 保持）。
+- `services/formats/yolo.py::label_path_for()` 增加 `root=` 数据集根规则；`LabelConverter` 的 YOLO 错误类型继续包装为 `YoloAnnotationError`/`PoseGroupError`/`PoseClassError`，非 YOLO 格式保持旧实现。
+- 新增 `tests/test_formats/` 4 个文件 56 例（协议/注册表/懒加载/Qt-free、YOLO 编解码/适配器/消费者接入、既有语义 profile 记录）。
+
+### YOLO 既有语义决策记录（本批不改 golden）
+
+- 保留两类输出语义并显式命名：`profile="export"`（raw float、接受 rectangle/quadrilateral→seg、不跳零宽高）与 `profile="training"`（6 位小数、仅 polygon→seg、跳零宽高）；未在本批擅自统一，后续若统一需同步 `test_label_converter.py`/`test_db_dataset.py`/`test_export.py` 的 golden。
+- `label_path_for(root=)` 的“非 images 布局→`labels/<rel>`”供导入器使用；训练读取器保持无 root 历史规则；图片扩展名 `.gif` 差异仍存在。
+- `YoloAdapter.read(dataset)`/`write` 已实现并有测试，但生产路径目前走 `read_label` 与 `encode_lines`；数据集导入循环与 view 导出布局尚未改走高层 `read`/`write`。
+- 其余格式、DB/JSON Source/Sink、CLI 任务迁移未做，属后续批次。
+
+### Canvas 拆分（阶段 1/2）
+
+- `Canvas` 7059 → 6117 行（保留全部原 242 个方法签名与 30 个信号；新增 4 个 property 访问器共 246 方法）：抽出 `canvas_geometry.py`（裁剪/线段/邻点/命中，381 行）、`canvas_cuboid.py`（28 个 cuboid 几何方法，467 行）、`canvas_mask.py`（掩码/轮廓/魔术棒算法，260 行）、`canvas_evaluation.py`（`EvaluationOverlay`，59 行）、`canvas_relations.py`（关系布局/绘制，290 行）。
+- 关系 `relations`/`selected_relation`/`preview_relation` 身份不变；评估层仍独立于 `shapes`、隐藏不清空；掩码版本 bump/缓存清理保留在 Canvas 包装；新增类级 `_read_only=False` 修复 `Canvas.__new__` 测试夹具，5 个 cuboid 基线失败消失。新模块不 import `canvas`（`tests/test_canvas/test_canvas_helpers.py` 守护）。
+- 阶段 3（笔刷/魔术棒状态机）、阶段 4（渲染器）、阶段 5（历史/输入/视口）尚未开始；`Canvas` 仍是视图层最大类。
+
+### 版本与文档
+
+- 版本升至 `4.3.2+fork.112`；`docs/dev/CODE_STRUCTURE_REPORT.md` 更新顶部结构摘要、§1.1 统计、§4 模块表、§6.1 依赖图、§8 类表、§10.1–§10.5、§16 验证与新增 §17；未修改用户未提交的 `docs/dev/Windows-CPU打包与安装包教程.md` 与 `docs/dev/工业机器视觉数据平台-设计书.md`。
+- 不新增翻译条目；`tests/test_i18n` 保持通过（远程服务文案恢复 `RemoteServer` 上下文）。
+- 审查后追加的安全/边界修复：`ModelManager` 图片转换移入模型检查后的 `try` 内、线程路径不再 GUI 线程重复解码、非 RGB32 QImage 先转 RGB32、`core.image.to_rgb_array` 增加 HEIC→PIL 回退；`core.Shape`→视图 `Shape` 显式复制 `cache_label/cache_description/selected/_closed` 等瞬时字段、视图→后端 `existing_shapes` 同样转 `core.Shape`；远程批量结束清理 `RemoteServerContext`、进度回调恢复 `processEvents`；评估关闭窗口时 `shutdown()`、运行中禁止重复启动与数据集刷新、store 异常兜底、超时 worker 安全脱离；`views/common/device_manager.py` 迁到 `core/device_manager.py`、`config.py` 用 `core.logging`；`views/labeling/widgets/__init__.py` 改惰性再导出、`config.py` 改 `import anylabeling.configs`，最终 SCC 从 fork.111 的 137 文件（最大 120）降至 **12 文件（最大 3）**；`shape.py` 改用 `core.geometry` 并新增 `distance_to_line`（修复 NumPy 2D cross 告警/异常）。
+
+### 验证
+
+- `tests/test_formats` **56 passed**；`tests/test_dataset_db` **110 passed**；`tests/test_evaluation` **23 passed**（含控制器 store 异常兜底 2 例）；`tests/test_architecture` **6 passed**（含运行期 import 不加载 views 断言）；`tests/test_i18n` **18 passed**；`tests/test_config` 18 passed；上述后端/格式/数据集合计 **231 passed**。
+- `tests/test_utils` **263 passed**；`tests/test_utils` 格式相关（label_converter/upload/export/yolo_import/formats_yolo/formats）**170 passed / 7 subtests**。
+- `tests/test_canvas` **343 passed / 1 failed**（既有分组字体像素断言 `181 != 141`；基线为 331 passed / 6 failed，5 个 cuboid 失败已修复）；Canvas+评估+相关 labeling/settings/widgets 组合 **440 passed / 1 skipped / 1 failed / 92 subtests**（唯一失败同上）。
+- `tests/test_auto_labeling` **102 passed / 3 failed**（1 个符号链接权限、2 个 Windows `NamedTemporaryFile` 句柄权限，均为环境基线）；`tests/test_models` **173 passed / 1 failed**（符号链接权限环境基线）；`tests/test_auto_training` **207 passed / 3 failed**（既有环境 `~` 展开、静默进程停止时序、训练窗口 `export_hint` 可见性基线）。
+- `tests/test_labeling/test_file_table.py` 导入相关 + `test_import_job_runner.py` **10 passed**；`test_import_job*` **18 passed**；`python anylabeling/app.py version` 输出 `4.3.2+fork.112`；`import anylabeling` 后 `anylabeling.views*` 为 0（架构测试含子进程断言）；`compileall` 与 `git diff --check` 通过。
+- **未执行**：真实桌面交互、真实模型推理/训练/导出、打包、`black`/`flake8`（环境未安装）；完整 `test_labeling` 全量仍有既有失败与部分测试环境限制（见结构报告 §16）。
+
 ## 4.3.2+fork.111 — 2026-12-23
 
 补齐 `docs/dev/自动标注与模型评估-讨论稿.md` §4.5.2 已约定但此前未落地的

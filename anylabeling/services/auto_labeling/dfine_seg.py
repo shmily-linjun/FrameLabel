@@ -3,18 +3,18 @@ import os
 import cv2
 import numpy as np
 from PIL import Image
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.shape import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.shapes import Shape
 
 from .engines.build_onnx_engine import OnnxBaseModel
 from .model import Model
 from .types import AutoLabelingResult
 from .utils.box import numpy_nms
 from .utils.points_conversion import masks2segments
+from anylabeling.core.geometry import Point
 
 
 class DFINESeg(Model):
@@ -40,8 +40,8 @@ class DFINESeg(Model):
             "mask_fineness_value_label",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "polygon"
 
@@ -50,7 +50,7 @@ class DFINESeg(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -205,7 +205,7 @@ class DFINESeg(Model):
                     shape_type="polygon",
                 )
                 for x, y in segment:
-                    shape.add_point(QtCore.QPointF(float(x), float(y)))
+                    shape.add_point(Point(float(x), float(y)))
                 shape.closed = True
             else:
                 x1, y1, x2, y2 = box
@@ -214,10 +214,10 @@ class DFINESeg(Model):
                     score=float(score),
                     shape_type="rectangle",
                 )
-                shape.add_point(QtCore.QPointF(float(x1), float(y1)))
-                shape.add_point(QtCore.QPointF(float(x2), float(y1)))
-                shape.add_point(QtCore.QPointF(float(x2), float(y2)))
-                shape.add_point(QtCore.QPointF(float(x1), float(y2)))
+                shape.add_point(Point(float(x1), float(y1)))
+                shape.add_point(Point(float(x2), float(y1)))
+                shape.add_point(Point(float(x2), float(y2)))
+                shape.add_point(Point(float(x1), float(y2)))
             shapes.append(shape)
 
         return AutoLabelingResult(shapes, replace=self.replace)

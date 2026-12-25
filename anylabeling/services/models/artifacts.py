@@ -29,7 +29,7 @@ import time
 import urllib.error
 import urllib.request
 
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.logging import logger
 
 #: Canonical cancellation exception: the auto-labeling download manager and the
 #: model classes already share this class (``services/auto_labeling/types.py``

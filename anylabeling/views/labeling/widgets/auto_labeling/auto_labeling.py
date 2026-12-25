@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from anylabeling.services.auto_labeling.model_manager import ModelManager
+from ...model_manager import ModelManager
 from anylabeling.services.auto_labeling.onnx_import import (
     TYPE_TASKS,
     build_model_config,

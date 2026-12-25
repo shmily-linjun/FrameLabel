@@ -1,16 +1,16 @@
 import os
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .types import AutoLabelingResult
 from .__base__.yolo import YOLO
 from .__base__.ram import RecognizeAnything
 from .engines.build_onnx_engine import OnnxBaseModel
+from anylabeling.core.geometry import Point
 
 
 class YOLOW_RAM(YOLO, RecognizeAnything):
@@ -25,7 +25,7 @@ class YOLOW_RAM(YOLO, RecognizeAnything):
         )
         if not tag_model_abs_path or not os.path.isfile(tag_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -58,7 +58,7 @@ class YOLOW_RAM(YOLO, RecognizeAnything):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -84,10 +84,10 @@ class YOLOW_RAM(YOLO, RecognizeAnything):
                 description=description,
                 shape_type="rectangle",
             )
-            shape.add_point(QtCore.QPointF(xmin, ymin))
-            shape.add_point(QtCore.QPointF(xmax, ymin))
-            shape.add_point(QtCore.QPointF(xmax, ymax))
-            shape.add_point(QtCore.QPointF(xmin, ymax))
+            shape.add_point(Point(xmin, ymin))
+            shape.add_point(Point(xmax, ymin))
+            shape.add_point(Point(xmax, ymax))
+            shape.add_point(Point(xmin, ymax))
             shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=True)

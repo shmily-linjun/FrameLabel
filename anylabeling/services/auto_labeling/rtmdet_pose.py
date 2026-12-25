@@ -1,16 +1,16 @@
 import os
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .__base__.rtmdet import RTMDet
 from .pose.rtmo_onnx import RTMO
+from anylabeling.core.geometry import Point
 
 
 class RTMDet_Pose(Model):
@@ -25,8 +25,8 @@ class RTMDet_Pose(Model):
         ]
         widgets = ["button_run"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "point": QCoreApplication.translate("Model", "Point"),
+            "rectangle": translate("Model", "Rectangle"),
+            "point": translate("Model", "Point"),
         }
         default_output_mode = "rectangle"
 
@@ -39,7 +39,7 @@ class RTMDet_Pose(Model):
         )
         if not det_model_abs_path or not os.path.isfile(det_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Could not download or initialize RTMDet model."
                 )
             )
@@ -48,7 +48,7 @@ class RTMDet_Pose(Model):
         )
         if not pose_model_abs_path or not os.path.isfile(pose_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Could not download or initialize Pose model."
                 )
             )
@@ -75,7 +75,7 @@ class RTMDet_Pose(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -91,10 +91,10 @@ class RTMDet_Pose(Model):
                 rectangle_shape = Shape(
                     label="person", shape_type="rectangle", group_id=int(i)
                 )
-                rectangle_shape.add_point(QtCore.QPointF(x1, y1))
-                rectangle_shape.add_point(QtCore.QPointF(x2, y1))
-                rectangle_shape.add_point(QtCore.QPointF(x2, y2))
-                rectangle_shape.add_point(QtCore.QPointF(x1, y2))
+                rectangle_shape.add_point(Point(x1, y1))
+                rectangle_shape.add_point(Point(x2, y1))
+                rectangle_shape.add_point(Point(x2, y2))
+                rectangle_shape.add_point(Point(x1, y2))
                 shapes.append(rectangle_shape)
 
             img = image[y1:y2, x1:x2]
@@ -115,7 +115,7 @@ class RTMDet_Pose(Model):
                 )
                 x = int(kpt_point[0]) + x1
                 y = int(kpt_point[1]) + y1
-                point_shape.add_point(QtCore.QPointF(x, y))
+                point_shape.add_point(Point(x, y))
                 shapes.append(point_shape)
 
         result = AutoLabelingResult(shapes, replace=True)

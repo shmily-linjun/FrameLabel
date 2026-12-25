@@ -2,16 +2,16 @@ import os
 import cv2
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .engines.build_onnx_engine import OnnxBaseModel
+from anylabeling.core.geometry import Point
 
 YOLO_NAS_DEFAULT_PROCESSING_STEPS = [
     {"DetLongMaxRescale": None},
@@ -242,7 +242,7 @@ class YOLO_NAS(Model):
             "button_classes_filter",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -253,7 +253,7 @@ class YOLO_NAS(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {model_name} model.",
                 )
@@ -304,7 +304,7 @@ class YOLO_NAS(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -332,10 +332,10 @@ class YOLO_NAS(Model):
             shape = Shape(
                 label=label, score=score, shape_type="rectangle", flags={}
             )
-            shape.add_point(QtCore.QPointF(xmin, ymin))
-            shape.add_point(QtCore.QPointF(xmax, ymin))
-            shape.add_point(QtCore.QPointF(xmax, ymax))
-            shape.add_point(QtCore.QPointF(xmin, ymax))
+            shape.add_point(Point(xmin, ymin))
+            shape.add_point(Point(xmax, ymin))
+            shape.add_point(Point(xmax, ymax))
+            shape.add_point(Point(xmin, ymax))
             shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=self.replace)

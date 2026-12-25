@@ -5,22 +5,20 @@ import traceback
 import numpy as np
 from collections import Counter
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import (
-    get_bounding_boxes,
-    qt_img_to_rgb_cv_img,
-)
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.geometry import get_bounding_boxes
+from anylabeling.core.image import to_rgb_array
 from anylabeling.services.auto_labeling.utils import calculate_rotation_theta
 
 from .model import Model
 from .lru_cache import LRUCache
 from .types import AutoLabelingResult
 from .__base__.sam3 import SegmentAnything3ONNX
+from anylabeling.core.geometry import Point
 
 
 class SegmentAnything3(Model):
@@ -57,9 +55,9 @@ class SegmentAnything3(Model):
             "mask_fineness_value_label",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "rotation": QCoreApplication.translate("Model", "Rotation"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
+            "rotation": translate("Model", "Rotation"),
         }
         default_output_mode = "polygon"
 
@@ -77,7 +75,7 @@ class SegmentAnything3(Model):
             encoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder of "
                     "Segment Anything 3.",
@@ -91,7 +89,7 @@ class SegmentAnything3(Model):
             decoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize decoder of "
                     "Segment Anything 3.",
@@ -105,7 +103,7 @@ class SegmentAnything3(Model):
             language_encoder_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize language encoder of "
                     "Segment Anything 3.",
@@ -187,21 +185,21 @@ class SegmentAnything3(Model):
                 points.append(points[0])
                 for point in points:
                     shape.add_point(
-                        QtCore.QPointF(int(point[0]), int(point[1]))
+                        Point(int(point[0]), int(point[1]))
                     )
                 shape.shape_type = "polygon"
             elif self.output_mode == "rectangle":
                 x, y, w, h = cv2.boundingRect(approx)
-                shape.add_point(QtCore.QPointF(x, y))
-                shape.add_point(QtCore.QPointF(x + w, y))
-                shape.add_point(QtCore.QPointF(x + w, y + h))
-                shape.add_point(QtCore.QPointF(x, y + h))
+                shape.add_point(Point(x, y))
+                shape.add_point(Point(x + w, y))
+                shape.add_point(Point(x + w, y + h))
+                shape.add_point(Point(x, y + h))
                 shape.shape_type = "rectangle"
             elif self.output_mode == "rotation":
                 rotation_box = get_bounding_boxes(approx)[1]
                 for point in rotation_box:
                     shape.add_point(
-                        QtCore.QPointF(int(point[0]), int(point[1]))
+                        Point(int(point[0]), int(point[1]))
                     )
                 shape.direction = calculate_rotation_theta(rotation_box)
                 shape.shape_type = "rotation"
@@ -228,7 +226,7 @@ class SegmentAnything3(Model):
         text_prompts = self.split_text_prompts((text_prompt or "").strip())
         if not text_prompts:
             self.on_message(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "SAM3 requires a text prompt.",
                 )
@@ -238,7 +236,7 @@ class SegmentAnything3(Model):
         try:
             total_start = time.perf_counter()
             preprocess_start = time.perf_counter()
-            cv_image = qt_img_to_rgb_cv_img(image, filename)
+            cv_image = to_rgb_array(image, filename)
             preprocess_time = time.perf_counter() - preprocess_start
 
             image_encoder_start = time.perf_counter()

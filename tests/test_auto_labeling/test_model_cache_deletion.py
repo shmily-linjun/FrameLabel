@@ -11,7 +11,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import anylabeling.resources.resources  # noqa: F401
-from anylabeling.services.auto_labeling import model_manager
+from anylabeling.views.labeling import model_manager
 from anylabeling.views.labeling.widgets.auto_labeling.auto_labeling import (
     AutoLabelingWidget,
 )

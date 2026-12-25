@@ -40,7 +40,7 @@ from ...services.auto_training.rfdetr.export_auto_labeling import (
     create_rfdetr_auto_labeling_config,
     trained_class_names,
 )
-from ...services.auto_training.rfdetr.trainer import RFDETRTrainingManager
+from .rfdetr_manager import RFDETRTrainingManager
 from .framework import TrainingFrameworkController
 from .training_window import TrainingWindow
 

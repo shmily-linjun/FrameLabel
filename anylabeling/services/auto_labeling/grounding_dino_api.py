@@ -6,14 +6,14 @@ import re
 import requests
 import time
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 
 class Grounding_DINO_API(Model):
@@ -39,7 +39,7 @@ class Grounding_DINO_API(Model):
             "button_set_api_token",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -116,7 +116,7 @@ class Grounding_DINO_API(Model):
                 f"It should be English words separated by '.' (e.g., 'cat.dog')."
             )
 
-        cv_image = qt_img_to_rgb_cv_img(image, image_path)
+        cv_image = to_rgb_array(image, image_path)
         if cv_image is None:
             raise ValueError("Failed to convert input image to OpenCV format.")
 
@@ -235,10 +235,10 @@ class Grounding_DINO_API(Model):
                                 score=float(score),
                                 shape_type="rectangle",
                             )
-                            shape.add_point(QtCore.QPointF(x1, y1))
-                            shape.add_point(QtCore.QPointF(x2, y1))
-                            shape.add_point(QtCore.QPointF(x2, y2))
-                            shape.add_point(QtCore.QPointF(x1, y2))
+                            shape.add_point(Point(x1, y1))
+                            shape.add_point(Point(x2, y1))
+                            shape.add_point(Point(x2, y2))
+                            shape.add_point(Point(x1, y2))
                             shapes.append(shape)
                         except (ValueError, TypeError) as coord_err:
                             logger.warning(

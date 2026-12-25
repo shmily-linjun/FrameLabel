@@ -1,12 +1,12 @@
-import builtins
 from threading import Event, Lock
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from anylabeling.services.auto_labeling import model_manager
-from anylabeling.services.auto_labeling.worker import GenericWorker
+from anylabeling.views.labeling import model_manager
+from anylabeling.views.labeling.worker import GenericWorker
+from anylabeling.services.inference import registry as model_registry
 
 
 @pytest.fixture
@@ -168,13 +168,16 @@ def test_resolver_only_imports_selected_model(
     model_cls = Mock()
     imports = []
 
-    def import_model(name, globals=None, locals=None, fromlist=(), level=0):
-        imports.append((name, fromlist, level))
+    def import_model(name):
+        imports.append(name)
         return SimpleNamespace(**{class_name: model_cls})
 
     with monkeypatch.context() as context:
-        context.setattr(builtins, "__import__", import_model)
-        result = model_manager._get_model_class(model_type)
+        context.setattr(model_registry, "import_module", import_model)
+        try:
+            result = model_registry.get_model_class(model_type)
+        finally:
+            model_registry.unregister_model_class(model_type)
 
     assert result is model_cls
-    assert imports == [(model_type, (class_name,), 1)]
+    assert imports == [f"anylabeling.services.auto_labeling.{model_type}"]

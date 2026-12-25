@@ -27,8 +27,10 @@ from pathlib import Path
 import yaml
 from PIL import Image
 
+from ..formats.registry import get_adapter
 from ..formats.yolo import (
     find_dataset_yaml,
+    label_path_for,
     names_from_data,
     resolve_root,
     split_dirs,
@@ -200,14 +202,7 @@ def _image_files(directory: Path):
 
 
 def _label_file(root: Path, image: Path) -> Path:
-    relative = image.relative_to(root)
-    parts = list(relative.parts)
-    if parts and parts[0] == "images":
-        parts[0] = "labels"
-    else:
-        parts = ["labels", *parts]
-    label = root.joinpath(*parts).with_suffix(".txt")
-    return label
+    return Path(label_path_for(str(image), root=str(root)))
 
 
 def _image_size(path: Path) -> tuple:
@@ -232,8 +227,6 @@ def import_yolo_dataset(
     ``progress`` is an optional callable ``(index, total) -> None`` used by the
     caller to update a progress dialog; it may return ``True`` to stop.
     """
-
-    from ...views.labeling.label_converter import LabelConverter
 
     if task not in TASK_MODES:
         raise ValueError(f"unsupported task: {task}")
@@ -262,9 +255,7 @@ def import_yolo_dataset(
         )
 
     mode = TASK_MODES[task]
-    converter = LabelConverter(
-        classes=list(info.names), classes_source=str(info.data_yaml)
-    )
+    adapter = get_adapter("yolo")
     repository = DatasetRepository(database)
     split_dirs = {
         name: str(value) for name, value in info.split_dirs.items()
@@ -310,7 +301,14 @@ def import_yolo_dataset(
                 annotation = ImageAnnotation(split=row_split)
                 if label.is_file():
                     try:
-                        payload = _convert(converter, mode, label, image)
+                        payload = _convert(
+                            adapter,
+                            mode,
+                            label,
+                            image,
+                            classes=info.names,
+                            classes_source=str(info.data_yaml),
+                        )
                         annotation = build_annotation(payload)
                         annotation.split = row_split
                         report.labeled_images += 1
@@ -342,20 +340,21 @@ def import_yolo_dataset(
     return report
 
 
-def _convert(converter, mode: str, label: Path, image: Path):
-    if mode == "obb":
-        return converter.yolo_obb_to_custom(
-            input_file=str(label),
-            output_file=None,
-            image_file=str(image),
-            write=False,
-        )
-    return converter.yolo_to_custom(
-        input_file=str(label),
-        output_file=None,
-        image_file=str(image),
-        mode=mode,
-        write=False,
+def _convert(
+    adapter,
+    mode: str,
+    label: Path,
+    image: Path,
+    *,
+    classes,
+    classes_source: str = "",
+):
+    return adapter.read_label(
+        str(label),
+        str(image),
+        task=mode,
+        classes=tuple(classes),
+        classes_source=classes_source,
     )
 
 

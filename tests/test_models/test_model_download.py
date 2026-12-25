@@ -3,9 +3,9 @@ import ssl
 import pytest
 
 from anylabeling.services.auto_labeling import model as auto_model
-from anylabeling.services.auto_labeling import model_manager as manager_module
+from anylabeling.views.labeling import model_manager as manager_module
 from anylabeling.services.auto_labeling.model import Model
-from anylabeling.services.auto_labeling.model_manager import ModelManager
+from anylabeling.views.labeling.model_manager import ModelManager
 
 
 class DummyModel(Model):

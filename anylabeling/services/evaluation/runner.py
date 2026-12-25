@@ -1,38 +1,30 @@
-"""Background evaluation runner for the GUI.
+"""Qt-free evaluation engine.
 
-The runner loads one model adapter, runs inference over the selected dataset
-images and emits per-image results.  It never writes annotations; the caller
-persists results through :class:`EvaluationStore`.
+The GUI wraps this engine in a QThread (``views.labeling.evaluation_worker``)
+and forwards its callbacks to Qt signals.  All model loading and prediction go
+through the shared :class:`InferenceSession`, so evaluation and auto-labeling
+no longer duplicate model construction.
 """
 
 from __future__ import annotations
 
-import copy
 import time
 
-from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtGui import QImage
-
-from anylabeling.services.auto_labeling.model_manager import _get_model_class
+from anylabeling.core.image import load_image_array
 from anylabeling.services.auto_labeling.onnx_import import task_for_type
 from anylabeling.services.auto_labeling.provenance import tag_shape_source
 from anylabeling.services.auto_labeling.types import AutoLabelingResult
+from anylabeling.services.inference.session import InferenceSession
 
 from .metrics import compute_metrics
 
 
 def _object_count(predictions, task):
     if task == "classify":
-        # Classification stores predicted positives in result.flags; this
-        # value is set by the caller from the flags payload.
         return 0
     count = 0
     for shape in predictions:
-        if shape.get("shape_type") in (
-            "point",
-            "line",
-            "linestrip",
-        ):
+        if shape.get("shape_type") in ("point", "line", "linestrip"):
             continue
         count += 1
     return count
@@ -48,14 +40,8 @@ def _positive_int(value):
     return number if number > 0 else None
 
 
-class EvaluationWorker(QThread):
-    """Run one model over a list of image tasks."""
-
-    progress = pyqtSignal(int, int)
-    status_message = pyqtSignal(str)
-    image_result = pyqtSignal(dict)
-    run_completed = pyqtSignal(dict)
-    run_failed = pyqtSignal(str)
+class EvaluationEngine:
+    """Run one model over a list of image tasks without any Qt dependency."""
 
     def __init__(
         self,
@@ -64,11 +50,12 @@ class EvaluationWorker(QThread):
         params,
         *,
         match_iou=0.5,
-        parent=None,
+        on_progress=None,
+        on_status=None,
+        on_image_result=None,
+        is_cancelled=None,
     ):
-        super().__init__(parent)
-        self.model_config = copy.deepcopy(model_config)
-        self.model_config.pop("model", None)
+        self.model_config = dict(model_config or {})
         self.tasks = list(tasks)
         self.params = dict(params or {})
         self.match_iou = float(match_iou)
@@ -78,49 +65,45 @@ class EvaluationWorker(QThread):
             or self.model_config.get("display_name")
             or ""
         )
+        self.on_progress = on_progress
+        self.on_status = on_status
+        self.on_image_result = on_image_result
+        self.is_cancelled = is_cancelled or (lambda: False)
 
-    def run(self):
-        model = None
+    def run(self) -> dict:
         started_at = time.perf_counter()
+        session = None
         try:
-            model_cls = _get_model_class(self.model_config["type"])
-            model = model_cls(
+            session = InferenceSession(
                 self.model_config,
-                on_message=lambda message: self.status_message.emit(
-                    str(message)
-                ),
+                on_message=lambda message: self.on_status
+                and self.on_status(str(message)),
             )
-            model_load_ms = (time.perf_counter() - started_at) * 1000.0
-            input_width = _positive_int(getattr(model, "input_width", None))
-            input_height = _positive_int(getattr(model, "input_height", None))
-            if input_width is None:
-                input_width = _positive_int(
+            model_load_ms = session.load_ms
+            image_size_width = _positive_int(session.input_width)
+            image_size_height = _positive_int(session.input_height)
+            if image_size_width is None:
+                image_size_width = _positive_int(
                     self.model_config.get("input_width")
                 )
-            if input_height is None:
-                input_height = _positive_int(
+            if image_size_height is None:
+                image_size_height = _positive_int(
                     self.model_config.get("input_height")
                 )
-            conf = self.params.get("conf")
-            iou = self.params.get("iou")
-            if conf is not None and hasattr(model, "set_auto_labeling_conf"):
-                model.set_auto_labeling_conf(float(conf))
-            if iou is not None and hasattr(model, "set_auto_labeling_iou"):
-                model.set_auto_labeling_iou(float(iou))
+            session.set_params(
+                conf=self.params.get("conf"),
+                iou=self.params.get("iou"),
+            )
             records = []
             total = len(self.tasks)
             for index, task in enumerate(self.tasks):
-                if self.isInterruptionRequested():
-                    self.run_completed.emit(
-                        {
-                            "status": "cancelled",
-                            "model_load_ms": model_load_ms,
-                            "duration_ms": (time.perf_counter() - started_at)
-                            * 1000.0,
-                            "metrics": {},
-                        }
-                    )
-                    return
+                if self.is_cancelled():
+                    return {
+                        "status": "cancelled",
+                        "model_load_ms": model_load_ms,
+                        "duration_ms": (time.perf_counter() - started_at) * 1000.0,
+                        "metrics": {},
+                    }
                 image_id = task["image_id"]
                 image_path = task["path"]
                 start = time.perf_counter()
@@ -131,19 +114,14 @@ class EvaluationWorker(QThread):
                 error = ""
                 status = "completed"
                 try:
-                    image = QImage(image_path)
-                    if image.isNull():
-                        raise ValueError(f"Cannot read image: {image_path}")
-                    image_width = image.width()
-                    image_height = image.height()
-                    result = model.predict_shapes(image, image_path)
+                    image_array = load_image_array(image_path)
+                    image_height, image_width = image_array.shape[:2]
+                    result = session.predict(image_array, image_path)
                     if not isinstance(result, AutoLabelingResult):
-                        raise ValueError(
-                            "Model returned no AutoLabelingResult"
-                        )
+                        raise ValueError("Model returned no AutoLabelingResult")
                     for shape in result.shapes or []:
                         tag_shape_source(shape, "evaluation", self.model_name)
-                        predictions.append(shape.to_dict())
+                        predictions.append(shape.to_dict() if hasattr(shape, "to_dict") else dict(shape))
                     result_payload = {
                         "flags": dict(result.flags or {}),
                         "tags": list(result.tags or []),
@@ -168,44 +146,40 @@ class EvaluationWorker(QThread):
                     "predictions": predictions,
                     "result": result_payload,
                     "ground_truth": task.get("ground_truth") or [],
-                    "ground_truth_flags": task.get("ground_truth_flags")
-                    or {},
+                    "ground_truth_flags": task.get("ground_truth_flags") or {},
                 }
                 records.append(record)
-                self.image_result.emit(
-                    {
-                        "image_id": image_id,
-                        "status": status,
-                        "error": error,
-                        "object_count": object_count,
-                        "duration_ms": duration_ms,
-                        "result": result_payload,
-                        "predictions": predictions,
-                    }
-                )
-                self.progress.emit(index + 1, total)
+                if self.on_image_result:
+                    self.on_image_result(
+                        {
+                            "image_id": image_id,
+                            "status": status,
+                            "error": error,
+                            "object_count": object_count,
+                            "duration_ms": duration_ms,
+                            "result": result_payload,
+                            "predictions": predictions,
+                        }
+                    )
+                if self.on_progress:
+                    self.on_progress(index + 1, total)
             metrics = compute_metrics(
                 records,
                 self.task,
                 model_load_ms=model_load_ms,
                 match_iou=self.match_iou,
-                input_width=input_width,
-                input_height=input_height,
+                input_width=image_size_width,
+                input_height=image_size_height,
             )
-            self.run_completed.emit(
-                {
-                    "status": "completed",
-                    "metrics": metrics,
-                    "model_load_ms": model_load_ms,
-                    "duration_ms": (time.perf_counter() - started_at)
-                    * 1000.0,
-                }
-            )
-        except Exception as exc:  # noqa: BLE001 - model load failure
-            self.run_failed.emit(str(exc))
+            return {
+                "status": "completed",
+                "metrics": metrics,
+                "model_load_ms": model_load_ms,
+                "duration_ms": (time.perf_counter() - started_at) * 1000.0,
+            }
         finally:
-            if model is not None:
-                try:
-                    model.unload()
-                except Exception:  # noqa: BLE001
-                    pass
+            if session is not None:
+                session.unload()
+
+
+__all__ = ["EvaluationEngine", "_object_count", "_positive_int"]

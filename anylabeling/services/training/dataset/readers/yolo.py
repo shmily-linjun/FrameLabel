@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 
+from ....formats.adapters.yolo import count_label_rows
 from ....formats.yaml_io import load_yaml_config
 from ....formats.yolo import (
     SPLITS,
@@ -124,23 +125,13 @@ def _iter_images(directory: str):
 
 
 def _count_label_file(label_path: str) -> tuple:
-    """Return ``(object_count, class_ids)``; ``-1`` means "no label file"."""
+    """Return ``(object_count, class_ids)``; ``-1`` means "no label file".
 
-    try:
-        with open(label_path, "r", encoding="utf-8") as handle:
-            lines = handle.read().splitlines()
-    except (OSError, UnicodeDecodeError):
-        return -1, ()
-    class_ids = []
-    for line in lines:
-        parts = line.split()
-        if not parts:
-            continue
-        try:
-            class_ids.append(int(float(parts[0])))
-        except ValueError:
-            continue
-    return len(class_ids), class_ids
+    Delegates to the shared YOLO row codec's lenient counter
+    (:func:`anylabeling.services.formats.adapters.yolo.count_label_rows`).
+    """
+
+    return count_label_rows(label_path)
 
 
 def _inspect_yaml(data_yaml: str) -> DatasetSnapshot:

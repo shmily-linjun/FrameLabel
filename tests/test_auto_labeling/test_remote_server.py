@@ -1,10 +1,10 @@
 import json
 import tempfile
 import unittest
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from anylabeling.services.auto_labeling.remote_server import RemoteServer
+from anylabeling.services.auto_labeling.remote_context import RemoteServerContext
 
 
 class TestRemoteServerClassFilter(unittest.TestCase):
@@ -73,12 +73,17 @@ class TestRemoteServerClassFilter(unittest.TestCase):
     def test_video_batch_range_limits_request_and_saved_frames(self):
         self.model.video_session_id = "session"
         self.model.video_prompt_frame = 0
-        self.model._widget = SimpleNamespace(
-            image_list=[f"/tmp/{index}.png" for index in range(5)],
-            _batch_processing_active=True,
-            _batch_start_index=1,
-            _batch_end_index=3,
-            cancel_processing=False,
+        saved = []
+        self.model.set_context(
+            RemoteServerContext(
+                image_list=[f"/tmp/{index}.png" for index in range(5)],
+                batch_processing_active=True,
+                batch_start_index=1,
+                batch_end_index=3,
+                save_result=lambda image_file, result: saved.append(
+                    (image_file, result)
+                ),
+            )
         )
         mask = {"points": [[0, 0], [2, 2]], "label": "car"}
         event = {
@@ -88,24 +93,16 @@ class TestRemoteServerClassFilter(unittest.TestCase):
         response = Mock()
         response.iter_lines.return_value = ["data: " + json.dumps(event)]
 
-        with (
-            patch(
-                "anylabeling.services.auto_labeling.remote_server.requests.post",
-                return_value=response,
-            ) as post,
-            patch(
-                "anylabeling.views.labeling.utils.batch.save_auto_labeling_result"
-            ) as save,
-        ):
+        with patch(
+            "anylabeling.services.auto_labeling.remote_server.requests.post",
+            return_value=response,
+        ) as post:
             self.model._handle_video_propagation()
 
         request = post.call_args.kwargs["json"]
         self.assertEqual(request["start_frame"], 1)
         self.assertEqual(request["end_frame"], 2)
-        self.assertEqual(
-            [call.args[1] for call in save.call_args_list],
-            ["/tmp/1.png", "/tmp/2.png"],
-        )
+        self.assertEqual([item[0] for item in saved], ["/tmp/1.png", "/tmp/2.png"])
 
 
 if __name__ == "__main__":

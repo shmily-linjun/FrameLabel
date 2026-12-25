@@ -1,9 +1,9 @@
 import numpy as np
 
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .__base__.yolo import YOLO
 from .types import AutoLabelingResult
 from .utils import softmax
@@ -21,7 +21,7 @@ class YOLOv5_CLS(YOLO):
             "button_run",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -52,7 +52,7 @@ class YOLOv5_CLS(YOLO):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)

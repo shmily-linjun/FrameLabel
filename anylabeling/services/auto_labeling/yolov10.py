@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from .__base__.yolo import YOLO
 
@@ -19,8 +19,8 @@ class YOLOv10(YOLO):
             "button_classes_filter",
         ]
         output_modes = {
-            "point": QCoreApplication.translate("Model", "Point"),
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "point": translate("Model", "Point"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"

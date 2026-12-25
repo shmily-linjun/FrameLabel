@@ -7,12 +7,9 @@ import tempfile
 import time
 import threading
 import traceback
-from io import StringIO
 from pathlib import Path
 from typing import Dict, Tuple
 from urllib.parse import urlparse
-
-from PyQt6.QtCore import QObject, pyqtSignal
 
 from ...models.artifacts import download_with_resume, ensure_asset_validated
 
@@ -35,36 +32,8 @@ from ...training.runtime.environment import (
 TRAINING_WORKER_EVENT_PREFIX = "__XANYLABELING_TRAIN_EVENT__="
 
 
-class TrainingEventRedirector(QObject):
-    """Thread-safe training event redirector"""
-
-    training_event_signal = pyqtSignal(str, dict)
-
-    def __init__(self):
-        super().__init__()
-
-    def emit_training_event(self, event_type, data):
-        """Safely emit training events from child thread to main thread"""
-        self.training_event_signal.emit(event_type, data)
 
 
-class TrainingLogRedirector(QObject):
-    """Thread-safe training log redirector"""
-
-    log_signal = pyqtSignal(str)
-
-    def __init__(self):
-        super().__init__()
-        self.log_stream = StringIO()
-
-    def write(self, text):
-        """Write text to log stream and emit signal if not empty"""
-        if text.strip():
-            self.log_signal.emit(text)
-
-    def flush(self):
-        """Flush the log stream"""
-        pass
 
 
 class TrainingManager:

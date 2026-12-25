@@ -5,8 +5,8 @@ dataset database.  This module
 
 * turns repository aggregates into the same :class:`DatasetSnapshot` the YAML
   path produces, so the dialog renders both sources with one code path;
-* renders YOLO label lines from ``annotation_object`` rows, mirroring the
-  rules of ``LabelConverter.custom_to_yolo`` (hbb / seg / obb);
+* renders YOLO label lines from ``annotation_object`` rows through the shared
+  YOLO row codec (``formats.adapters.yolo.encode_lines``, training profile);
 * lists the images that are missing on disk so materializing can fail loudly
   instead of silently training on fewer images.
 
@@ -20,7 +20,7 @@ import json
 import os
 
 from ..contract import CategoryRow, DatasetEntry, DatasetSnapshot, SplitRow
-from ....formats.geometry import holes_to_slit
+from ....formats.adapters.yolo import encode_lines
 
 #: Training task -> ``LabelConverter`` mode.
 TASK_MODES = {"Detect": "hbb", "Segment": "seg", "OBB": "obb"}
@@ -49,39 +49,6 @@ def locate_dataset_database(path):
     return None
 
 
-def clamp_points(points, width, height):
-    """Same clamping as ``LabelConverter.clamp_points``."""
-
-    return [
-        [
-            max(0, min(float(point[0]), width - 1)),
-            max(0, min(float(point[1]), height - 1)),
-        ]
-        for point in points
-    ]
-
-
-def _outer_points(shape):
-    """Outer points of a stored object."""
-
-    points = shape.get("points")
-    if isinstance(points, dict):
-        return points.get("outer") or []
-    return points or []
-
-
-def _shape_holes(shape):
-    """Interior rings of a stored object."""
-
-    holes = shape.get("holes")
-    if holes:
-        return holes
-    points = shape.get("points")
-    if isinstance(points, dict):
-        return points.get("holes") or []
-    return []
-
-
 def render_yolo_lines(
     objects, width, height, classes, mode="hbb"
 ):
@@ -90,80 +57,17 @@ def render_yolo_lines(
     Returns ``(lines, skipped)`` where ``skipped`` counts objects that the
     format cannot represent (unknown class, wrong point count, out-of-bounds
     rotation box, or a shape type the mode does not support).
+
+    The row codec lives in
+    :func:`anylabeling.services.formats.adapters.yolo.encode_lines`; this
+    wrapper keeps the training materializer on the ``training`` profile
+    (six decimals, polygon-only segment rows, degenerate boxes skipped) that
+    its golden tests pin.
     """
 
-    lines = []
-    skipped = 0
-    if not width or not height:
-        return lines, len(objects)
-    for shape in objects or ():
-        label = shape.get("label")
-        if label not in classes:
-            skipped += 1
-            continue
-        class_index = classes.index(label)
-        shape_type = shape.get("shape_type")
-        points = _outer_points(shape)
-        if mode == "hbb":
-            if shape_type != "rectangle" or len(points) not in (2, 4):
-                skipped += 1
-                continue
-            if len(points) == 2:
-                (x0, y0), (x1, y1) = points
-                points = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-            clamped = clamp_points(points, width, height)
-            x_center = (clamped[0][0] + clamped[2][0]) / (2 * width)
-            y_center = (clamped[0][1] + clamped[2][1]) / (2 * height)
-            box_width = abs(clamped[2][0] - clamped[0][0]) / width
-            box_height = abs(clamped[2][1] - clamped[0][1]) / height
-            if box_width <= 0 or box_height <= 0:
-                skipped += 1
-                continue
-            lines.append(
-                "%d %.6f %.6f %.6f %.6f"
-                % (class_index, x_center, y_center, box_width, box_height)
-            )
-        elif mode == "seg":
-            if shape_type != "polygon" or len(points) < 3:
-                skipped += 1
-                continue
-            clamped = clamp_points(points, width, height)
-            holes = _shape_holes(shape)
-            if holes:
-                clamped_holes = [
-                    clamp_points(ring, width, height)
-                    for ring in holes
-                    if isinstance(ring, (list, tuple)) and len(ring) >= 3
-                ]
-                if clamped_holes:
-                    clamped = holes_to_slit(clamped, clamped_holes)
-            coordinates = []
-            for point in clamped:
-                coordinates.append("%.6f" % (point[0] / width))
-                coordinates.append("%.6f" % (point[1] / height))
-            lines.append("%d %s" % (class_index, " ".join(coordinates)))
-        elif mode == "obb":
-            if shape_type != "rotation" or len(points) != 4:
-                skipped += 1
-                continue
-            if any(
-                point[0] < 0
-                or point[0] > width
-                or point[1] < 0
-                or point[1] > height
-                for point in points
-            ):
-                # OBB corners cannot be clamped without distorting the box.
-                skipped += 1
-                continue
-            coordinates = []
-            for point in points:
-                coordinates.append("%s" % (point[0] / width))
-                coordinates.append("%s" % (point[1] / height))
-            lines.append("%d %s" % (class_index, " ".join(coordinates)))
-        else:
-            skipped += 1
-    return lines, skipped
+    return encode_lines(
+        objects, width, height, classes, mode, profile="training"
+    )
 
 
 def split_overview(repository) -> dict:

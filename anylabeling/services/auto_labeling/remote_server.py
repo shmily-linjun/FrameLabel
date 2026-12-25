@@ -7,15 +7,15 @@ import requests
 import tempfile
 from pathlib import Path
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
-from PyQt6.QtWidgets import QApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from .remote_context import RemoteServerContext
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 
 class RemoteServer(Model):
@@ -27,7 +27,7 @@ class RemoteServer(Model):
         ]
         widgets = ["remote_server_select_combobox"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -71,6 +71,17 @@ class RemoteServer(Model):
         self.video_prompt_frame = None
         self.video_session_image_list = None
         self.video_prompt_type = None
+        self._context: RemoteServerContext | None = None
+
+    def set_context(self, context: RemoteServerContext | None) -> None:
+        """Set the plain batch context supplied by the view layer."""
+
+        self._context = context
+
+    def _context_image_list(self) -> list[str]:
+        if self._context is None:
+            return []
+        return list(self._context.image_list or [])
 
     def set_cache_auto_label(self, text, gid):
         """Set cache auto label"""
@@ -191,7 +202,7 @@ class RemoteServer(Model):
             img_data_uri = f"data:{mime_type};base64,{img_base64}"
         else:
             try:
-                cv_image = qt_img_to_rgb_cv_img(image, image_path)
+                cv_image = to_rgb_array(image, image_path)
             except Exception as e:
                 logger.warning(f"Could not process image: {e}")
                 return AutoLabelingResult([], replace=self.replace)
@@ -269,7 +280,7 @@ class RemoteServer(Model):
                 )
 
                 for point in shape_data["points"]:
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
 
                 if shape_data.get("shape_id"):
                     shape.other_data["shape_id"] = shape_data["shape_id"]
@@ -376,10 +387,7 @@ class RemoteServer(Model):
             return AutoLabelingResult([], replace=self.replace)
 
         try:
-            image_list = []
-            widget = getattr(self, "_widget", None)
-            if widget:
-                image_list = getattr(widget, "image_list", [])
+            image_list = self._context_image_list()
 
             if not image_list:
                 dir_path = Path(image_path).parent
@@ -451,7 +459,8 @@ class RemoteServer(Model):
                             f"data:{mime_type};base64,{frame_base64}"
                         )
 
-                message = self.tr(
+                message = translate(
+                    "RemoteServer",
                     "Packing completed, initializing video session... "
                     "(This may take some time, please wait patiently)"
                 )
@@ -512,7 +521,7 @@ class RemoteServer(Model):
                     group_id=shape_data.get("group_id", None),
                 )
                 for point in shape_data.get("points", []):
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shapes.append(shape)
 
             return AutoLabelingResult(
@@ -538,10 +547,7 @@ class RemoteServer(Model):
             return AutoLabelingResult([], replace=False)
 
         try:
-            image_list = []
-            widget = getattr(self, "_widget", None)
-            if widget:
-                image_list = getattr(widget, "image_list", [])
+            image_list = self._context_image_list()
 
             if not image_list:
                 dir_path = Path(image_path).parent
@@ -613,7 +619,8 @@ class RemoteServer(Model):
                             f"data:{mime_type};base64,{frame_base64}"
                         )
 
-                message = self.tr(
+                message = translate(
+                    "RemoteServer",
                     "Packing completed, initializing video session... "
                     "(This may take some time, please wait patiently)"
                 )
@@ -706,7 +713,7 @@ class RemoteServer(Model):
                     group_id=shape_data.get("group_id", None),
                 )
                 for point in shape_data.get("points", []):
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shapes.append(shape)
 
             return AutoLabelingResult(shapes, replace=False, description="")
@@ -723,16 +730,15 @@ class RemoteServer(Model):
             logger.warning("No video session initialized")
             return AutoLabelingResult([], replace=False)
 
-        widget = getattr(self, "_widget", None)
-        image_list = getattr(widget, "image_list", []) if widget else []
-        progress_dialog = (
-            getattr(widget, "_progress_dialog", None) if widget else None
-        )
+        context = self._context
+        image_list = self._context_image_list()
+        progress_begin = context.progress_begin if context else None
+        progress_update = context.progress_update if context else None
         range_start = self.video_prompt_frame
         range_end = None
-        if widget and getattr(widget, "_batch_processing_active", False):
-            range_start = widget._batch_start_index
-            range_end = widget._batch_end_index
+        if context is not None and context.batch_processing_active:
+            range_start = context.batch_start_index
+            range_end = context.batch_end_index
 
         try:
             stream_url = f"{self.server_url}/v1/video/propagate/stream"
@@ -764,7 +770,7 @@ class RemoteServer(Model):
 
             cancelled = False
             for line in response.iter_lines(decode_unicode=True):
-                if widget and getattr(widget, "cancel_processing", False):
+                if context is not None and context.cancel_requested():
                     logger.info("Propagation cancelled by user")
                     cancelled = True
                     response.close()
@@ -788,13 +794,14 @@ class RemoteServer(Model):
                     start_frame_index = event.get("start_frame_index", 0)
                     start_idx = range_start or start_frame_index
                     frames_to_process = (range_end or total_frames) - start_idx
-                    if progress_dialog and frames_to_process > 0:
-                        progress_dialog.setMaximum(frames_to_process)
-                        progress_dialog.setValue(0)
-                        progress_dialog.setLabelText(
-                            self.tr("Model warming up, please wait...")
+                    if progress_begin is not None and frames_to_process > 0:
+                        progress_begin(
+                            frames_to_process,
+                            translate(
+                                "RemoteServer",
+                                "Model warming up, please wait...",
+                            ),
                         )
-                        QApplication.processEvents()
                     logger.info(
                         f"Propagation started: total_frames={total_frames}, "
                         f"start_frame_index={start_frame_index}"
@@ -813,21 +820,23 @@ class RemoteServer(Model):
                     display_frame = relative_frame + 1
                     frames_to_process = (range_end or total_frames) - start_idx
 
-                    if progress_dialog:
+                    if progress_update is not None:
                         try:
                             if is_first_progress:
                                 is_first_progress = False
-                                QApplication.processEvents()
 
-                            if display_frame <= frames_to_process:
-                                progress_dialog.setValue(display_frame)
-                            template = self.tr("Processing frame %s/%s")
+                            template = translate(
+                                "RemoteServer", "Processing frame %s/%s"
+                            )
                             message_text = template % (
                                 display_frame,
                                 frames_to_process,
                             )
-                            progress_dialog.setLabelText(message_text)
-                            QApplication.processEvents()
+                            progress_update(
+                                min(display_frame, frames_to_process),
+                                frames_to_process,
+                                message_text,
+                            )
                         except Exception as e:
                             logger.warning(f"Error updating progress: {e}")
 
@@ -852,8 +861,8 @@ class RemoteServer(Model):
                 logger.warning("No results received from propagation")
                 return AutoLabelingResult([], replace=False)
 
-            if not widget or not image_list:
-                logger.warning("Widget or image list not available")
+            if not image_list:
+                logger.warning("Batch context or image list not available")
                 return AutoLabelingResult([], replace=False)
 
             saved_count = 0
@@ -891,29 +900,28 @@ class RemoteServer(Model):
                             )
                             for point in points:
                                 shape.add_point(
-                                    QtCore.QPointF(point[0], point[1])
+                                    Point(point[0], point[1])
                                 )
                             if shape.points:
                                 shapes.append(shape)
 
                         if shapes:
-                            from anylabeling.views.labeling.utils.batch import (
-                                save_auto_labeling_result,
-                            )
-
                             replace_value = (
                                 False
                                 if self.video_prompt_type == "point"
                                 else self.replace
                             )
-                            save_auto_labeling_result(
-                                widget,
-                                frame_file,
-                                AutoLabelingResult(
-                                    shapes, replace=replace_value
-                                ),
+                            result = AutoLabelingResult(
+                                shapes, replace=replace_value
                             )
-                            saved_count += 1
+                            saver = context.save_result if context else None
+                            if saver is not None:
+                                saver(frame_file, result)
+                                saved_count += 1
+                            else:
+                                logger.warning(
+                                    "No result saver configured; frame skipped"
+                                )
                 except (ValueError, KeyError) as e:
                     logger.warning(
                         f"Error processing frame {frame_idx_str}: {e}"

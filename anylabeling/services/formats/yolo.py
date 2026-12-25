@@ -151,10 +151,37 @@ def find_dataset_yaml(path, depth: int = 0) -> str | None:
     return None
 
 
-def label_path_for(image_path) -> str:
-    """Return the YOLO label path of an image (``images`` -> ``labels``)."""
+def label_path_for(image_path, root=None) -> str:
+    """Return the YOLO label path of an image (``images`` -> ``labels``).
+
+    ``root`` selects the dataset-root-relative rule used by the in-place
+    dataset importer: a path outside ``images/`` is placed under ``labels/``
+    at the same relative position (``train/a.jpg`` -> ``labels/train/a.txt``).
+    Without ``root`` the historical path-based rule is kept: an ``images``
+    directory component maps to ``labels`` and any other image keeps its
+    sidecar path.  Both rules live here so the importer and the training
+    reader agree on the layout; the difference for non-``images`` layouts is
+    recorded as a decision point in the task report.
+    """
 
     normalized = os.path.normpath(str(image_path))
+    if root is not None:
+        root_path = os.path.abspath(str(root))
+        image_abs = os.path.abspath(normalized)
+        try:
+            relative = os.path.relpath(image_abs, root_path)
+        except ValueError:
+            relative = ""
+        if relative and relative != os.pardir and not relative.startswith(
+            os.pardir + os.sep
+        ):
+            parts = relative.split(os.sep)
+            if parts and parts[0] == IMAGE_DIR_NAME:
+                parts[0] = LABEL_DIR_NAME
+            else:
+                parts = [LABEL_DIR_NAME, *parts]
+            stem, _ = os.path.splitext(parts[-1])
+            return os.path.join(root_path, *parts[:-1], stem + ".txt")
     marker = f"{os.sep}images{os.sep}"
     if marker in normalized:
         head, _, tail = normalized.rpartition(marker)

@@ -8,17 +8,24 @@ import importlib.resources as pkg_resources
 from threading import Lock, Event
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QImage
+import numpy as np
 
 import anylabeling.configs as auto_labeling_configs
-from anylabeling.services.auto_labeling.worker import GenericWorker
+from .worker import GenericWorker
 from anylabeling.services.auto_labeling.model import load_model_config
-from anylabeling.views.labeling.logger import logger
+from anylabeling.services.inference.registry import get_model_class as _get_model_class
+from anylabeling.services.inference.session import InferenceSession
+from anylabeling.core.logging import logger
+from anylabeling.core.shapes import Shape as CoreShape
 from anylabeling.config import get_config, get_work_directory, save_config
 from anylabeling.services.auto_labeling.types import (
     AutoLabelingResult,
     DownloadCancelledError,
 )
 from anylabeling.services.auto_labeling.utils import TimeoutContext
+from anylabeling.views.labeling.shape import Shape
+from anylabeling.views.labeling.image_bridge import qt_image_to_rgb_array
 from anylabeling.services.auto_labeling import (
     _CUSTOM_MODELS,
     _CACHED_AUTO_LABELING_MODELS,
@@ -50,382 +57,6 @@ _AUTO_SEGMENTATION_MODELS = {
     "sam_hq",
 }
 _TIMEOUT_MODELS = {"florence2", "geco"}
-
-
-def _get_model_class(model_type):  # noqa: C901
-    if model_type == "yolov5":
-        from .yolov5 import YOLOv5
-
-        return YOLOv5
-    elif model_type == "yolov6":
-        from .yolov6 import YOLOv6
-
-        return YOLOv6
-    elif model_type == "yolov7":
-        from .yolov7 import YOLOv7
-
-        return YOLOv7
-    elif model_type == "yolov5_sahi":
-        from .yolov5_sahi import YOLOv5_SAHI
-
-        return YOLOv5_SAHI
-    elif model_type == "yolov8_sahi":
-        from .yolov8_sahi import YOLOv8_SAHI
-
-        return YOLOv8_SAHI
-    elif model_type == "yolo26_sahi":
-        from .yolo26_sahi import YOLO26_SAHI
-
-        return YOLO26_SAHI
-    elif model_type == "yolo11_sahi":
-        from .yolo11_sahi import YOLO11_SAHI
-
-        return YOLO11_SAHI
-    elif model_type == "yolov8":
-        from .yolov8 import YOLOv8
-
-        return YOLOv8
-    elif model_type == "yolov9":
-        from .yolov9 import YOLOv9
-
-        return YOLOv9
-    elif model_type == "yolov10":
-        from .yolov10 import YOLOv10
-
-        return YOLOv10
-    elif model_type == "yolo11":
-        from .yolo11 import YOLO11
-
-        return YOLO11
-    elif model_type == "yolow":
-        from .yolow import YOLOW
-
-        return YOLOW
-    elif model_type == "yolov5_seg":
-        from .yolov5_seg import YOLOv5_Seg
-
-        return YOLOv5_Seg
-    elif model_type == "yolov5_ram":
-        from .yolov5_ram import YOLOv5_RAM
-
-        return YOLOv5_RAM
-    elif model_type == "yolow_ram":
-        from .yolow_ram import YOLOW_RAM
-
-        return YOLOW_RAM
-    elif model_type == "yolov8_seg":
-        from .yolov8_seg import YOLOv8_Seg
-
-        return YOLOv8_Seg
-    elif model_type == "yolo11_seg":
-        from .yolo11_seg import YOLO11_Seg
-
-        return YOLO11_Seg
-    elif model_type == "yolov8_obb":
-        from .yolov8_obb import YOLOv8_OBB
-
-        return YOLOv8_OBB
-    elif model_type == "yolo11_obb":
-        from .yolo11_obb import YOLO11_OBB
-
-        return YOLO11_OBB
-    elif model_type == "yolov8_pose":
-        from .yolov8_pose import YOLOv8_Pose
-
-        return YOLOv8_Pose
-    elif model_type == "yolo11_pose":
-        from .yolo11_pose import YOLO11_Pose
-
-        return YOLO11_Pose
-    elif model_type == "yolox":
-        from .yolox import YOLOX
-
-        return YOLOX
-    elif model_type == "yolo_nas":
-        from .yolo_nas import YOLO_NAS
-
-        return YOLO_NAS
-    elif model_type == "damo_yolo":
-        from .damo_yolo import DAMO_YOLO
-
-        return DAMO_YOLO
-    elif model_type == "gold_yolo":
-        from .gold_yolo import Gold_YOLO
-
-        return Gold_YOLO
-    elif model_type == "grounding_dino":
-        from .grounding_dino import Grounding_DINO
-
-        return Grounding_DINO
-    elif model_type == "grounding_dino_api":
-        from .grounding_dino_api import Grounding_DINO_API
-
-        return Grounding_DINO_API
-    elif model_type == "ram":
-        from .ram import RAM
-
-        return RAM
-    elif model_type == "internimage_cls":
-        from .internimage_cls import InternImage_CLS
-
-        return InternImage_CLS
-    elif model_type == "pulc_attribute":
-        from .pulc_attribute import PULC_Attribute
-
-        return PULC_Attribute
-    elif model_type == "yolov5_sam":
-        from .yolov5_sam import YOLOv5SegmentAnything
-
-        return YOLOv5SegmentAnything
-    elif model_type == "yolov8_sam2":
-        from .yolov8_sam2 import YOLOv8SegmentAnything2
-
-        return YOLOv8SegmentAnything2
-    elif model_type == "grounding_sam":
-        from .grounding_sam import GroundingSAM
-
-        return GroundingSAM
-    elif model_type == "grounding_sam2":
-        from .grounding_sam2 import GroundingSAM2
-
-        return GroundingSAM2
-    elif model_type == "open_vision":
-        from .open_vision import OpenVision
-
-        return OpenVision
-    elif model_type == "doclayout_yolo":
-        from .doclayout_yolo import DocLayoutYOLO
-
-        return DocLayoutYOLO
-    elif model_type == "yolov5_obb":
-        from .yolov5_obb import YOLOv5OBB
-
-        return YOLOv5OBB
-    elif model_type == "segment_anything":
-        from .segment_anything import SegmentAnything
-
-        return SegmentAnything
-    elif model_type == "segment_anything_2":
-        from .segment_anything_2 import SegmentAnything2
-
-        return SegmentAnything2
-    elif model_type == "segment_anything_3":
-        from .segment_anything_3 import SegmentAnything3
-
-        return SegmentAnything3
-    elif model_type == "segment_anything_2_video":
-        from .segment_anything_2_video import SegmentAnything2Video
-
-        return SegmentAnything2Video
-    elif model_type == "efficientvit_sam":
-        from .efficientvit_sam import EfficientViT_SAM
-
-        return EfficientViT_SAM
-    elif model_type == "sam_med2d":
-        from .sam_med2d import SAM_Med2D
-
-        return SAM_Med2D
-    elif model_type == "edge_sam":
-        from .edge_sam import EdgeSAM
-
-        return EdgeSAM
-    elif model_type == "sam_hq":
-        from .sam_hq import SAM_HQ
-
-        return SAM_HQ
-    elif model_type == "yolov5_resnet":
-        from .yolov5_resnet import YOLOv5_ResNet
-
-        return YOLOv5_ResNet
-    elif model_type == "rtdetr":
-        from .rtdetr import RTDETR
-
-        return RTDETR
-    elif model_type == "rtdetrv2":
-        from .rtdetrv2 import RTDETRv2
-
-        return RTDETRv2
-    elif model_type == "rio_detr":
-        from .rio_detr import RiODETR
-
-        return RiODETR
-    elif model_type == "deimv2":
-        from .deimv2 import DEIMv2
-
-        return DEIMv2
-    elif model_type == "yolov6_face":
-        from .yolov6_face import YOLOv6Face
-
-        return YOLOv6Face
-    elif model_type == "scrfd":
-        from .scrfd import SCRFD
-
-        return SCRFD
-    elif model_type == "yolox_dwpose":
-        from .yolox_dwpose import YOLOX_DWPose
-
-        return YOLOX_DWPose
-    elif model_type == "rtmdet_pose":
-        from .rtmdet_pose import RTMDet_Pose
-
-        return RTMDet_Pose
-    elif model_type == "clrnet":
-        from .clrnet import CLRNet
-
-        return CLRNet
-    elif model_type == "ppocr_v4":
-        from .ppocr_v4 import PPOCRv4
-
-        return PPOCRv4
-    elif model_type == "ppocr_v5":
-        from .ppocr_v5 import PPOCRv5
-
-        return PPOCRv5
-    elif model_type == "ppocr_v6":
-        from .ppocr_v6 import PPOCRv6
-
-        return PPOCRv6
-    elif model_type == "yolov5_cls":
-        from .yolov5_cls import YOLOv5_CLS
-
-        return YOLOv5_CLS
-    elif model_type == "yolov5_car_plate":
-        from .yolov5_car_plate import YOLOv5CarPlateDetRec
-
-        return YOLOv5CarPlateDetRec
-    elif model_type == "yolov8_cls":
-        from .yolov8_cls import YOLOv8_CLS
-
-        return YOLOv8_CLS
-    elif model_type == "yolo11_cls":
-        from .yolo11_cls import YOLO11_CLS
-
-        return YOLO11_CLS
-    elif model_type == "yolov5_det_track":
-        from .yolov5_det_track import YOLOv5_Det_Tracker
-
-        return YOLOv5_Det_Tracker
-    elif model_type == "yolov8_det_track":
-        from .yolov8_det_track import YOLOv8_Det_Tracker
-
-        return YOLOv8_Det_Tracker
-    elif model_type == "yolo11_det_track":
-        from .yolo11_det_track import YOLO11_Det_Tracker
-
-        return YOLO11_Det_Tracker
-    elif model_type == "yolov8_seg_track":
-        from .yolov8_seg_track import YOLOv8_Seg_Tracker
-
-        return YOLOv8_Seg_Tracker
-    elif model_type == "yolo11_seg_track":
-        from .yolo11_seg_track import YOLO11_Seg_Tracker
-
-        return YOLO11_Seg_Tracker
-    elif model_type == "yolov8_obb_track":
-        from .yolov8_obb_track import YOLOv8_Obb_Tracker
-
-        return YOLOv8_Obb_Tracker
-    elif model_type == "yolo11_obb_track":
-        from .yolo11_obb_track import YOLO11_Obb_Tracker
-
-        return YOLO11_Obb_Tracker
-    elif model_type == "yolov8_pose_track":
-        from .yolov8_pose_track import YOLOv8_Pose_Tracker
-
-        return YOLOv8_Pose_Tracker
-    elif model_type == "yolo11_pose_track":
-        from .yolo11_pose_track import YOLO11_Pose_Tracker
-
-        return YOLO11_Pose_Tracker
-    elif model_type == "yolo26_det_track":
-        from .yolo26_det_track import YOLO26_Det_Tracker
-
-        return YOLO26_Det_Tracker
-    elif model_type == "yolo26_seg_track":
-        from .yolo26_seg_track import YOLO26_Seg_Tracker
-
-        return YOLO26_Seg_Tracker
-    elif model_type == "yolo26_obb_track":
-        from .yolo26_obb_track import YOLO26_Obb_Tracker
-
-        return YOLO26_Obb_Tracker
-    elif model_type == "yolo26_pose_track":
-        from .yolo26_pose_track import YOLO26_Pose_Tracker
-
-        return YOLO26_Pose_Tracker
-    elif model_type == "rmbg":
-        from .rmbg import RMBG
-
-        return RMBG
-    elif model_type == "depth_anything":
-        from .depth_anything import DepthAnything
-
-        return DepthAnything
-    elif model_type == "depth_anything_v2":
-        from .depth_anything_v2 import DepthAnythingV2
-
-        return DepthAnythingV2
-    elif model_type == "upn":
-        from .upn import UPN
-
-        return UPN
-    elif model_type == "remote_server":
-        from .remote_server import RemoteServer
-
-        return RemoteServer
-    elif model_type == "florence2":
-        from .florence2 import Florence2
-
-        return Florence2
-    elif model_type == "geco":
-        from .geco import GeCo
-
-        return GeCo
-    elif model_type == "rfdetr":
-        from .rfdetr import RFDETR
-
-        return RFDETR
-    elif model_type == "rfdetr_seg":
-        from .rfdetr_seg import RFDETR_Seg
-
-        return RFDETR_Seg
-    elif model_type == "dfine":
-        from .dfine import DFINE
-
-        return DFINE
-    elif model_type == "dfine_seg":
-        from .dfine_seg import DFINESeg
-
-        return DFINESeg
-    elif model_type == "yolo12":
-        from .yolo12 import YOLO12
-
-        return YOLO12
-    elif model_type == "yolo26":
-        from .yolo26 import YOLO26
-
-        return YOLO26
-    elif model_type == "yolo26_seg":
-        from .yolo26_seg import YOLO26_Seg
-
-        return YOLO26_Seg
-    elif model_type == "yolo26_obb":
-        from .yolo26_obb import YOLO26_OBB
-
-        return YOLO26_OBB
-    elif model_type == "yolo26_pose":
-        from .yolo26_pose import YOLO26_Pose
-
-        return YOLO26_Pose
-    elif model_type == "yoloe":
-        from .yoloe import YOLOE
-
-        return YOLOE
-    elif model_type == "u_rtdetr":
-        from .u_rtdetr import U_RTDETR
-
-        return U_RTDETR
-    raise ValueError(f"Unknown model type: {model_type}")
 
 
 class ModelManager(QObject):
@@ -955,9 +586,13 @@ class ModelManager(QObject):
         def _construct():
             if model_type in _TIMEOUT_MODELS or model_type == "remote_server":
                 logger.info(f"⌛ Loading model: {model_type}")
-            model_config["model"] = model_cls(
-                model_config, on_message=self.new_model_status.emit
+            session = InferenceSession(
+                model_config,
+                on_message=self.new_model_status.emit,
+                model_class=model_cls,
+                copy_config=False,
             )
+            model_config["model"] = session.model
             if model_type in _AUTO_SEGMENTATION_MODELS:
                 self.auto_segmentation_model_selected.emit()
             else:
@@ -1127,6 +762,9 @@ class ModelManager(QObject):
             return
 
         try:
+            # Keep the potentially failing conversion inside the handler and
+            # after the model check; Qt slots must never propagate it.
+            image = self._image_for_backend(image, filename)
             if text_prompt is not None:
                 auto_labeling_result = model_config["model"].predict_shapes(
                     image, filename, text_prompt=text_prompt
@@ -1136,6 +774,10 @@ class ModelManager(QObject):
                     image, filename, run_tracker=run_tracker
                 )
             elif existing_shapes is not None:
+                existing_shapes = [
+                    self._shape_for_backend(shape)
+                    for shape in existing_shapes
+                ]
                 auto_labeling_result = model_config["model"].predict_shapes(
                     image, filename, existing_shapes=existing_shapes
                 )
@@ -1146,6 +788,10 @@ class ModelManager(QObject):
 
             if isinstance(auto_labeling_result, AutoLabelingResult):
                 auto_labeling_result.image_path = filename
+                auto_labeling_result.shapes = [
+                    self._shape_for_view(shape)
+                    for shape in (auto_labeling_result.shapes or [])
+                ]
 
             if batch:
                 return auto_labeling_result
@@ -1251,6 +897,95 @@ class ModelManager(QObject):
                 self.model_execution_worker.run
             )
             self.model_execution_thread.start()
+
+    @staticmethod
+    def _image_for_backend(image, filename=None):
+        """Convert Qt image input to the backend's uint8 RGB array."""
+
+        if isinstance(image, QImage):
+            # When a real file exists, model adapters load it themselves on
+            # the worker thread via ``to_rgb_array(image, image_path)``.
+            # Returning the QImage here avoids a redundant GUI-thread decode
+            # (and lets the backend apply its HEIC/PIL fallback).
+            if filename and os.path.exists(str(filename)):
+                return image
+            if image.format() != QImage.Format.Format_RGB32:
+                image = image.convertToFormat(QImage.Format.Format_RGB32)
+            return qt_image_to_rgb_array(image)
+        if isinstance(image, np.ndarray):
+            return image
+        return image
+
+    @staticmethod
+    def _shape_for_view(shape):
+        """Convert a backend ``core.Shape`` to the view shape.
+
+        ``to_dict()`` carries the persisted contract only; transient fields
+        such as ``cache_label``/``cache_description``/``_closed`` are copied
+        explicitly so "finish auto-labeling object" still pre-fills the
+        adapter's label and description.
+        """
+
+        if isinstance(shape, Shape):
+            return shape
+        data = shape.to_dict() if hasattr(shape, "to_dict") else dict(shape)
+        view_shape = Shape()
+        view_shape.load_from_dict(
+            data, close=False if hasattr(shape, "__dict__") else True
+        )
+        source_dict = getattr(shape, "__dict__", {})
+        for attr in (
+            "cache_label",
+            "cache_description",
+            "selected",
+            "fill",
+            "hovered",
+            "visible",
+            "locked",
+            "mask",
+            "_brush_using_mask",
+            "_brush_mask_version",
+            "center",
+            "show_degrees",
+            "_closed",
+            "_highlight_index",
+            "_highlight_mode",
+            "_highlight_settings",
+            "_vertex_fill_color",
+            "_relation_identity",
+        ):
+            if attr in source_dict:
+                setattr(view_shape, attr, source_dict[attr])
+        if "line_color" in source_dict:
+            view_shape.line_color = source_dict["line_color"]
+        return view_shape
+
+    @staticmethod
+    def _shape_for_backend(shape):
+        """Convert a view ``Shape`` (or dict) into the backend data shape."""
+
+        if isinstance(shape, CoreShape):
+            return shape
+        data = shape.to_dict() if hasattr(shape, "to_dict") else dict(shape)
+        core_shape = CoreShape()
+        core_shape.load_from_dict(
+            data, close=False if hasattr(shape, "__dict__") else True
+        )
+        source_dict = getattr(shape, "__dict__", {})
+        for attr in (
+            "selected",
+            "fill",
+            "hovered",
+            "visible",
+            "locked",
+            "cache_label",
+            "cache_description",
+            "_closed",
+            "_relation_identity",
+        ):
+            if attr in source_dict:
+                setattr(core_shape, attr, source_dict[attr])
+        return core_shape
 
     @pyqtSlot()
     def on_model_execution_finished(self):

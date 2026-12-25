@@ -1,20 +1,17 @@
 import os
 import cv2
 import traceback
+import threading
+
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QThread
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.services.auto_labeling.worker import GenericWorker
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import (
-    get_bounding_boxes,
-    qt_img_to_rgb_cv_img,
-)
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.geometry import get_bounding_boxes
+from anylabeling.core.image import to_rgb_array
 from anylabeling.services.auto_labeling.utils import calculate_rotation_theta
 
 from .lru_cache import LRUCache
@@ -25,6 +22,7 @@ from .__base__.sam2 import (
     AutomaticMaskGeneration,
     SegmentAnything2ONNX,
 )
+from anylabeling.core.geometry import Point
 
 
 class SegmentAnything2(Model):
@@ -53,10 +51,10 @@ class SegmentAnything2(Model):
             "button_segment_everything",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "rotation": QCoreApplication.translate("Model", "Rotation"),
-            "contour": QCoreApplication.translate("Model", "Contour"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
+            "rotation": translate("Model", "Rotation"),
+            "contour": translate("Model", "Contour"),
         }
         default_output_mode = "polygon"
 
@@ -72,7 +70,7 @@ class SegmentAnything2(Model):
             encoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder of Segment Anything 2.",
                 )
@@ -84,7 +82,7 @@ class SegmentAnything2(Model):
             decoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize decoder of Segment Anything 2.",
                 )
@@ -224,7 +222,7 @@ class SegmentAnything2(Model):
                 for point in points:
                     point[0] = int(point[0])
                     point[1] = int(point[1])
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shape.shape_type = "polygon"
                 shape.closed = True
                 shape.fill_color = "#000000"
@@ -252,10 +250,10 @@ class SegmentAnything2(Model):
                     y_max = max(y_max, point[1])
 
             shape = Shape(flags={})
-            shape.add_point(QtCore.QPointF(x_min, y_min))
-            shape.add_point(QtCore.QPointF(x_max, y_min))
-            shape.add_point(QtCore.QPointF(x_max, y_max))
-            shape.add_point(QtCore.QPointF(x_min, y_max))
+            shape.add_point(Point(x_min, y_min))
+            shape.add_point(Point(x_max, y_min))
+            shape.add_point(Point(x_max, y_max))
+            shape.add_point(Point(x_min, y_max))
             shape.shape_type = "rectangle"
             shape.closed = True
             shape.fill_color = "#000000"
@@ -271,7 +269,7 @@ class SegmentAnything2(Model):
             shape = Shape(flags={})
             rotation_box = get_bounding_boxes(approx_contours[0])[1]
             for point in rotation_box:
-                shape.add_point(QtCore.QPointF(int(point[0]), int(point[1])))
+                shape.add_point(Point(int(point[0]), int(point[1])))
             shape.direction = calculate_rotation_theta(rotation_box)
             shape.shape_type = self.output_mode
             shape.closed = True
@@ -288,7 +286,7 @@ class SegmentAnything2(Model):
                 shape = Shape(flags={})
                 for point in points:
                     shape.add_point(
-                        QtCore.QPointF(int(point[0]), int(point[1]))
+                        Point(int(point[0]), int(point[1]))
                     )
                 shape.shape_type = "linestrip"
                 shape.closed = False
@@ -302,7 +300,7 @@ class SegmentAnything2(Model):
 
     def _predict_auto_grid(self, image, filename=None) -> AutoLabelingResult:
         """Prompt-free 'segment everything' via AutomaticMaskGenerator."""
-        cv_image = qt_img_to_rgb_cv_img(image, filename)
+        cv_image = to_rgb_array(image, filename)
         original_height, original_width = cv_image.shape[:2]
 
         try:
@@ -348,7 +346,7 @@ class SegmentAnything2(Model):
             return self._predict_auto_grid(image, filename)
 
         shapes = []
-        cv_image = qt_img_to_rgb_cv_img(image, filename)
+        cv_image = to_rgb_array(image, filename)
         original_height, original_width = cv_image.shape[:2]
 
         try:
@@ -502,7 +500,7 @@ class SegmentAnything2(Model):
     def unload(self):
         self.stop_inference = True
         if self.pre_inference_thread:
-            self.pre_inference_thread.quit()
+            self.pre_inference_thread = None
 
     def preload_worker(self, files):
         """
@@ -517,7 +515,7 @@ class SegmentAnything2(Model):
                 continue
             if self.stop_inference:
                 return
-            cv_image = qt_img_to_rgb_cv_img(image)
+            cv_image = to_rgb_array(image)
             image_embedding = self.model.encode(cv_image)
             self.image_embedding_cache.put(
                 filename,

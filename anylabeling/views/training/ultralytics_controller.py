@@ -46,20 +46,22 @@ from ...services.auto_training.ultralytics.export_auto_labeling import (
     create_auto_labeling_config,
 )
 from ...services.auto_training.ultralytics.exporter import (
-    ExportEventRedirector,
-    ExportLogRedirector,
     get_export_manager,
 )
 from ...services.auto_training.ultralytics.general import (
     resolve_prepared_dataset,
 )
 from ...services.auto_training.ultralytics.trainer import (
-    TrainingEventRedirector,
-    TrainingLogRedirector,
     get_training_manager,
 )
 from ...services.auto_training.ultralytics.validators import (
     validate_basic_config,
+)
+from .redirectors import (
+    ExportEventRedirector,
+    ExportLogRedirector,
+    TrainingEventRedirector,
+    TrainingLogRedirector,
 )
 from .framework import TrainingFrameworkController
 from .training_window import TrainingWindow

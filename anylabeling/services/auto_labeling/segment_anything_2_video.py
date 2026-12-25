@@ -7,19 +7,17 @@ import cv2
 import traceback
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import (
-    get_bounding_boxes,
-    qt_img_to_rgb_cv_img,
-)
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.geometry import get_bounding_boxes
+from anylabeling.core.image import to_rgb_array
 from anylabeling.services.auto_labeling.utils import calculate_rotation_theta
 
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 try:
     import torch
@@ -64,9 +62,9 @@ class SegmentAnything2Video(Model):
             "mask_fineness_value_label",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "rotation": QCoreApplication.translate("Model", "Rotation"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
+            "rotation": translate("Model", "Rotation"),
         }
         default_output_mode = "polygon"
 
@@ -128,7 +126,7 @@ class SegmentAnything2Video(Model):
         )
         if not self.model_abs_path or not os.path.isfile(self.model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize model of Segment Anything 2.",
                 )
@@ -293,7 +291,7 @@ class SegmentAnything2Video(Model):
                 for point in points:
                     point[0] = int(point[0])
                     point[1] = int(point[1])
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 # Create Polygon shape
                 shape.shape_type = "polygon"
                 shape.group_id = (
@@ -325,10 +323,10 @@ class SegmentAnything2Video(Model):
                     y_max = max(y_max, point[1])
 
             shape = Shape(flags={})
-            shape.add_point(QtCore.QPointF(x_min, y_min))
-            shape.add_point(QtCore.QPointF(x_max, y_min))
-            shape.add_point(QtCore.QPointF(x_max, y_max))
-            shape.add_point(QtCore.QPointF(x_min, y_max))
+            shape.add_point(Point(x_min, y_min))
+            shape.add_point(Point(x_max, y_min))
+            shape.add_point(Point(x_max, y_max))
+            shape.add_point(Point(x_min, y_max))
             shape.shape_type = "rectangle"
             shape.closed = True
             shape.group_id = (
@@ -345,7 +343,7 @@ class SegmentAnything2Video(Model):
             shape = Shape(flags={})
             rotation_box = get_bounding_boxes(approx_contours[0])[1]
             for point in rotation_box:
-                shape.add_point(QtCore.QPointF(int(point[0]), int(point[1])))
+                shape.add_point(Point(int(point[0]), int(point[1])))
             shape.direction = calculate_rotation_theta(rotation_box)
             shape.shape_type = self.output_mode
             shape.closed = True
@@ -472,7 +470,7 @@ class SegmentAnything2Video(Model):
             return AutoLabelingResult([], replace=False)
 
         shapes = []
-        cv_image = qt_img_to_rgb_cv_img(image, filename)
+        cv_image = to_rgb_array(image, filename)
         try:
             if run_tracker is True:
                 shapes, replace = self.video_process(cv_image, filename)

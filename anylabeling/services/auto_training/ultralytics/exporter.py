@@ -2,10 +2,8 @@ import os
 import subprocess
 import sys
 import threading
-from io import StringIO
+import io
 from typing import Tuple
-
-from PyQt6.QtCore import QObject, pyqtSignal
 
 
 from .utils import check_package_installed
@@ -22,36 +20,8 @@ from .environment import (
 )
 
 
-class ExportEventRedirector(QObject):
-    """Thread-safe export event redirector"""
-
-    export_event_signal = pyqtSignal(str, dict)
-
-    def __init__(self):
-        super().__init__()
-
-    def emit_export_event(self, event_type, data):
-        """Safely emit export events from child thread to main thread"""
-        self.export_event_signal.emit(event_type, data)
 
 
-class ExportLogRedirector(QObject):
-    """Thread-safe export log redirector"""
-
-    log_signal = pyqtSignal(str)
-
-    def __init__(self):
-        super().__init__()
-        self.log_stream = StringIO()
-
-    def write(self, text):
-        """Write text to log stream and emit signal if not empty"""
-        if text.strip():
-            self.log_signal.emit(text)
-
-    def flush(self):
-        """Flush the log stream"""
-        pass
 
 
 def validate_onnx_export_environment():
@@ -394,7 +364,7 @@ class ExportManager:
             original_stdout = sys.stdout
             original_stderr = sys.stderr
 
-            log_redirector = ExportLogRedirector()
+            log_redirector = io.StringIO()
             sys.stdout = log_redirector
             sys.stderr = log_redirector
 

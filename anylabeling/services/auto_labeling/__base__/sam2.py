@@ -5,6 +5,7 @@ import numpy as np
 import onnxruntime as ort
 from numpy import ndarray
 from PIL import Image
+from anylabeling.core.geometry import Point
 
 
 def iter_point_batches(points, points_per_batch):
@@ -291,9 +292,8 @@ class AutomaticMaskGeneration:
         label="AUTOLABEL_OBJECT",
     ):
         """Convert every external mask contour to an AnyLabeling shape."""
-        from PyQt6 import QtCore
 
-        from anylabeling.views.labeling.shape import Shape
+        from anylabeling.core.shapes import Shape
 
         binary = np.asarray(mask, dtype=np.uint8)
         contours, _ = cv2.findContours(
@@ -318,7 +318,7 @@ class AutomaticMaskGeneration:
 
             shape = Shape(flags={})
             for x, y in points:
-                shape.add_point(QtCore.QPointF(int(x), int(y)))
+                shape.add_point(Point(int(x), int(y)))
             if output_mode == "contour":
                 shape.shape_type = "linestrip"
                 shape.closed = False

@@ -1,22 +1,20 @@
 import os
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import (
-    get_bounding_boxes,
-    qt_img_to_rgb_cv_img,
-)
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.geometry import get_bounding_boxes
+from anylabeling.core.image import to_rgb_array
 
 
 from .types import AutoLabelingResult
 from .__base__.yolo import YOLO
 from .__base__.sam import SegmentAnythingONNX
 from .engines.build_onnx_engine import OnnxBaseModel
+from anylabeling.core.geometry import Point
 
 
 class YOLOv5SegmentAnything(YOLO):
@@ -47,8 +45,8 @@ class YOLOv5SegmentAnything(YOLO):
             "mask_fineness_value_label",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "polygon"
 
@@ -60,7 +58,7 @@ class YOLOv5SegmentAnything(YOLO):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Could not download or initialize YOLOv5 model."
                 )
             )
@@ -111,7 +109,7 @@ class YOLOv5SegmentAnything(YOLO):
             encoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder of Segment Anything.",
                 )
@@ -124,7 +122,7 @@ class YOLOv5SegmentAnything(YOLO):
             decoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize decoder of Segment Anything.",
                 )
@@ -181,7 +179,7 @@ class YOLOv5SegmentAnything(YOLO):
                 for point in points:
                     point[0] = int(point[0])
                     point[1] = int(point[1])
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shape.shape_type = "polygon"
                 shape.closed = True
                 shape.fill_color = "#000000"
@@ -193,10 +191,10 @@ class YOLOv5SegmentAnything(YOLO):
             shape = Shape(flags={})
             rectangle_box, _ = get_bounding_boxes(approx_contours[0])
             xmin, ymin, xmax, ymax = rectangle_box
-            shape.add_point(QtCore.QPointF(int(xmin), int(ymin)))
-            shape.add_point(QtCore.QPointF(int(xmax), int(ymin)))
-            shape.add_point(QtCore.QPointF(int(xmax), int(ymax)))
-            shape.add_point(QtCore.QPointF(int(xmin), int(ymax)))
+            shape.add_point(Point(int(xmin), int(ymin)))
+            shape.add_point(Point(int(xmax), int(ymin)))
+            shape.add_point(Point(int(xmax), int(ymax)))
+            shape.add_point(Point(int(xmin), int(ymax)))
             shape.shape_type = self.output_mode
             shape.closed = True
             shape.fill_color = "#000000"
@@ -215,7 +213,7 @@ class YOLOv5SegmentAnything(YOLO):
             return []
 
         try:
-            cv_image = qt_img_to_rgb_cv_img(image, filename)
+            cv_image = to_rgb_array(image, filename)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)

@@ -1,14 +1,14 @@
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .__base__.yolo import YOLO
 from .types import AutoLabelingResult
 from .utils import numpy_nms, xywh2xyxy, rescale_box_and_landmark
+from anylabeling.core.geometry import Point
 
 
 class YOLOv6Face(YOLO):
@@ -25,8 +25,8 @@ class YOLOv6Face(YOLO):
             "edit_conf",
         ]
         output_modes = {
-            "point": QCoreApplication.translate("Model", "Point"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "point": translate("Model", "Point"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -144,7 +144,7 @@ class YOLOv6Face(YOLO):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -174,10 +174,10 @@ class YOLOv6Face(YOLO):
                 group_id=int(i),
                 score=float(score),
             )
-            rectangle_shape.add_point(QtCore.QPointF(x1, y1))
-            rectangle_shape.add_point(QtCore.QPointF(x2, y1))
-            rectangle_shape.add_point(QtCore.QPointF(x2, y2))
-            rectangle_shape.add_point(QtCore.QPointF(x1, y2))
+            rectangle_shape.add_point(Point(x1, y1))
+            rectangle_shape.add_point(Point(x2, y1))
+            rectangle_shape.add_point(Point(x2, y2))
+            rectangle_shape.add_point(Point(x1, y2))
             shapes.append(rectangle_shape)
             kpt_names = self.keypoint_name[label]
             for j in range(0, len(lmdks), 2):
@@ -187,7 +187,7 @@ class YOLOv6Face(YOLO):
                     shape_type="point",
                     group_id=int(i),
                 )
-                point_shape.add_point(QtCore.QPointF(x, y))
+                point_shape.add_point(Point(x, y))
                 shapes.append(point_shape)
         result = AutoLabelingResult(shapes, replace=True)
 

@@ -51,7 +51,7 @@ Additionally, it is highly recommended to import the exported `*.onnx` file usin
 
 After preparing the ONNX file, find and copy the corresponding configuration from the [Model Zoo](./model_zoo.md).
 
-Taking [yolov5s.yaml](../../anylabeling/configs/auto_labeling/yolov5s.yaml) as an example, let's look at its content:
+Taking [yolov5s.yaml](../../../anylabeling/configs/auto_labeling/yolov5s.yaml) as an example, let's look at its content:
 
 ```YAML
 type: yolov5
@@ -83,7 +83,7 @@ classes:
 
 Note that not all fields apply to every model. Refer to the definition of the specific model.
 
-For example, looking at the implementation of the [YOLO](../../anylabeling/services/auto_labeling/__base__/yolo.py) base model, it offers additional optional configuration items:
+For example, looking at the implementation of the [YOLO](../../../anylabeling/services/auto_labeling/__base__/yolo.py) base model, it offers additional optional configuration items:
 
 | Field           | Description                   |
 |-----------------|-------------------------------|
@@ -160,7 +160,7 @@ The exported `.engine` file may include a JSON metadata header written by Ultral
 
 - **Configure the model**
 
-Refer to [yolo26s_trt.yaml](../../anylabeling/configs/auto_labeling/yolo26s_trt.yaml), point `model_path` to the `.engine` file, and explicitly set `engine: trt`:
+Refer to [yolo26s_trt.yaml](../../../anylabeling/configs/auto_labeling/yolo26s_trt.yaml), point `model_path` to the `.engine` file, and explicitly set `engine: trt`:
 
 ```YAML
 type: yolo26
@@ -188,11 +188,11 @@ Here, we use a multi-class semantic segmentation model, `U-Net`, as an example. 
 
 Export the `ONNX` model, ensuring the output node dimension is `[1, C, H, W]`, where `C` is the total number of classes (including the background class).
 
-> ONNX is not the only supported format; an adapter may use PyTorch, OpenVINO, or TensorRT instead. For a SAM 2 video-tracking example, see the [installation guide](../../examples/interactive_video_object_segmentation/sam2/README.md), [configuration](../../anylabeling/configs/auto_labeling/sam2_hiera_base_video.yaml), and [implementation](../../anylabeling/services/auto_labeling/segment_anything_2_video.py).
+> ONNX is not the only supported format; an adapter may use PyTorch, OpenVINO, or TensorRT instead. For a SAM 2 video-tracking example, see the [installation guide](../../../examples/interactive_video_object_segmentation/sam2/README.md), [configuration](../../../anylabeling/configs/auto_labeling/sam2_hiera_base_video.yaml), and [implementation](../../../anylabeling/services/auto_labeling/segment_anything_2_video.py).
 
 **b. Define Configuration File**
 
-First, create a new configuration file, e.g., `unet.yaml`, in the [configuration directory](../../anylabeling/configs/auto_labeling):
+First, create a new configuration file, e.g., `unet.yaml`, in the [configuration directory](../../../anylabeling/configs/auto_labeling):
 
 ```YAML
 type: unet
@@ -219,7 +219,7 @@ These three fields are mandatory. Add other fields as needed, such as provider, 
 
 **c. Add Configuration File**
 
-Next, add the above configuration file to the [model management file](../../anylabeling/configs/models.yaml):
+Next, add the above configuration file to the [model management file](../../../anylabeling/configs/models.yaml):
 
 ```yaml
 ...
@@ -231,13 +231,13 @@ Next, add the above configuration file to the [model management file](../../anyl
 
 **d. Configure UI Components**
 
-This step can add UI components as needed. Simply add the `model_type` to the corresponding list in the [file](../../anylabeling/services/auto_labeling/__init__.py).
+This step can add UI components as needed. Simply add the `model_type` to the corresponding list in the [file](../../../anylabeling/services/auto_labeling/__init__.py).
 
 **e. Define Inference Service**
 
-A key step in defining the inference service is inheriting the [Model](../../anylabeling/services/auto_labeling/model.py) base class, which allows you to implement model-specific forward inference logic.
+A key step in defining the inference service is inheriting the [Model](../../../anylabeling/services/auto_labeling/model.py) base class, which allows you to implement model-specific forward inference logic.
 
-Specifically, create a new file `unet.py` in the [model inference service directory](../../anylabeling/services/auto_labeling/). Here's an example:
+Specifically, create a new file `unet.py` in the [model inference service directory](../../../anylabeling/services/auto_labeling/). Here's an example:
 
 ```python
 import logging
@@ -361,72 +361,55 @@ Here:
 
 -   In the `Meta` class:
     -   `required_config_names`: Specifies mandatory fields in the model config file for proper initialization.
-    -   `widgets`: Specifies controls (buttons, dropdowns, etc.) to display for this service. See [this file](../../anylabeling/services/auto_labeling/__init__.py) for definitions.
+    -   `widgets`: Specifies controls (buttons, dropdowns, etc.) to display for this service. See [this file](../../../anylabeling/services/auto_labeling/__init__.py) for definitions.
     -   `output_modes`: Specifies the output shape types supported (e.g., polygon, rectangle, rotated box).
     -   `default_output_mode`: Specifies the default output shape type.
 -   `predict_shapes` and `unload` are abstract methods that **must** be implemented. They define the inference process and resource release logic, respectively.
 
 **f. Add to Model Management**
 
-After the above steps, open the [model configuration file](../../anylabeling/services/auto_labeling/__init__.py). Add the corresponding model type field (e.g., `unet`) to the `_CUSTOM_MODELS` list and, if necessary, add the model name to relevant configuration sections.
+After the above steps, open the [model configuration file](../../../anylabeling/services/auto_labeling/__init__.py). Add the corresponding model type field (e.g., `unet`) to the `_CUSTOM_MODELS` list and, if necessary, add the model name to relevant configuration sections.
 
 > **Tip**: If you don't know how to implement specific widgets, use the search panel, enter relevant keywords, and examine the implementation logic of available widgets.
 
-Finally, go to the [Model Manager class file](../../anylabeling/services/auto_labeling/model_manager.py). In the `_load_model` method, initialize your instance as follows:
+Finally, register your model type (since fork.112 you no longer edit an if-chain in `_load_model`):
+
+1. Add the model type (e.g. `unet`) to `_CUSTOM_MODELS` in [auto_labeling/__init__.py](../../../anylabeling/services/auto_labeling/__init__.py), and add any required UI widget lists.
+2. Add `"unet": ("unet", "UNet")` to `_BUILTIN_MODELS` in [services/inference/registry.py](../../../anylabeling/services/inference/registry.py) (the module is expected at `anylabeling/services/auto_labeling/unet.py` with class `UNet`), or call `register_model_class("unet", UNet)` at startup.
+
+`ModelManager` and the evaluation engine share `InferenceSession`, which lazily resolves the class from the configured `type` and constructs it as `(model_config, on_message=...)`. Your class only needs the `Model` contract (`predict_shapes`/`unload`). For example:
 
 ```python
-...
+# anylabeling/services/auto_labeling/unet.py
+from .model import Model
 
-class ModelManager(QObject):
-    """Model manager"""
+class UNet(Model):
+    class Meta:
+        required_config_names = ["type", "display_name", "model_path"]
+        widgets = ["button_run"]
+        output_modes = {"polygon": "Polygon"}
 
-    def __init__(self):
+    def predict_shapes(self, image, image_path=None):
         ...
-    ...
-    def _load_model(self, model_id):
-        """Load and return model info"""
-        if self.loaded_model_config is not None:
-            self.loaded_model_config["model"].unload()
-            self.loaded_model_config = None
-            self.auto_segmentation_model_unselected.emit()
+        return AutoLabelingResult(shapes, replace=False)
 
-        model_config = copy.deepcopy(self.model_configs[model_id])
-        if model_config["type"] == "yolov5":
-            ...
-        elif model_config["type"] == "unet":
-            from .unet import UNet
+    def unload(self):
+        ...
+```
 
-            try:
-                model_config["model"] = UNet(
-                    model_config, on_message=self.new_model_status.emit
-                )
-                self.auto_segmentation_model_unselected.emit()
-            except Exception as e:  # noqa
-                self.new_model_status.emit(
-                    self.tr(
-                        "Error in loading model: {error_message}".format(
-                            error_message=str(e)
-                        )
-                    )
-                )
-                print(
-                    "Error in loading model: {error_message}".format(
-                        error_message=str(e)
-                    )
-                )
-                return
-          ...
-    ...
+```python
+# anylabeling/services/inference/registry.py (append to _BUILTIN_MODELS)
+"unet": ("unet", "UNet"),
 ```
 
 > [!NOTE]
-> The model type must match the `type` field defined in **b. Define Configuration File**. For a model that uses SAM-style interaction, emit `self.auto_segmentation_model_selected` instead of `self.auto_segmentation_model_unselected`, or use a configuration flag as shown in the example.
+> The model type must match the `type` field defined in **b. Define Configuration File**. For a SAM-style interactive model, follow the existing adapter conventions for auto-segmentation mode (see `segment_anything` and friends). After adding a type, verify it resolves in `tests/test_architecture/test_inference_registry.py` or a model test.
 
 # Model Export
 
 > This section provides specific examples of converting custom models to the ONNX format for quick integration into X-AnyLabeling.
 
-For more model export examples, see the [`tools/onnx_exporter`](../../tools/onnx_exporter/) directory.
+For more model export examples, see the [`tools/onnx_exporter`](../../../tools/onnx_exporter/) directory.
 
 ## Classification
 
@@ -440,7 +423,7 @@ InternImage introduces a large-scale Convolutional Neural Network (CNN) model ut
 | Publishing Units  | Shanghai AI Laboratory, Tsinghua University, Nanjing University, etc.                 |
 | Publication Date  | CVPR'23                                                                                 |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_internimage_model_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_internimage_model_onnx.py).
 
 ### [PersonAttribute](https://github.com/PaddlePaddle/PaddleClas/blob/release/2.5/docs/zh_CN/models/PULC/PULC_person_attribute.md)
 
@@ -450,7 +433,7 @@ This tutorial provides users with a method to quickly build lightweight, high-pr
 |-------------------|-----------------------------------------------------------------------------------------|
 | Publishing Units  | PaddlePaddle Team (Baidu)                                                               |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_pulc_attribute_model_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_pulc_attribute_model_onnx.py).
 
 ### [VehicleAttribute](https://github.com/PaddlePaddle/PaddleClas/blob/release/2.5/docs/zh_CN/models/PULC/PULC_vehicle_attribute.md)
 
@@ -460,7 +443,7 @@ This tutorial provides users with a method to quickly build lightweight, high-pr
 |-------------------|-----------------------------------------------------------------------------------------|
 | Publishing Units  | PaddlePaddle Team (Baidu)                                                               |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_pulc_attribute_model_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_pulc_attribute_model_onnx.py).
 
 ## Object Detection
 
@@ -470,7 +453,7 @@ Please refer to this [tutorial](../../tools/onnx_exporter/export_pulc_attribute_
 
 > Organization: Roboflow
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_rfdetr_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_rfdetr_onnx.py).
 
 ### [YOLOv5_OBB](https://github.com/hukaixuan19970627/yolov5_obb)
 
@@ -594,7 +577,7 @@ python3 Hyper-YOLO/ultralytics/export.py
 | Publishing Units  | OUniversity of Science and Technology of China                                    |
 | Publication Date  | ICLR'25 Spotlight                                                                 |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_dfine_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_dfine_onnx.py).
 
 ### [D-FINE-seg](https://github.com/ArgoHA/D-FINE-seg)
 
@@ -618,7 +601,7 @@ Please refer to the [official export guide](https://github.com/ArgoHA/D-FINE-seg
 | Publishing Units | Intellindust AI Lab & Xiamen University  |
 | Publication Date | Arxiv'25                                 |
 
-请参考此[教程](../../tools/onnx_exporter/export_deimv2_onnx.py)。
+请参考此[教程](../../../tools/onnx_exporter/export_deimv2_onnx.py)。
 
 ## Segment Anything
 
@@ -694,7 +677,7 @@ Refer to the official repository's export script: [https://github.com/chongzhou9
 | Publishing Units  | IDEA-CVR, IDEA-Research                                                                   |
 | Publication Date  | Arxiv'23                                                                                  |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_grounding_dino_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_grounding_dino_onnx.py).
 
 ### [YOLO-World](https://github.com/AILab-CVC/YOLO-World)
 
@@ -726,7 +709,7 @@ yolo export model=yolov8s-worldv2.pt format=onnx opset=13 simplify
 | Publishing Units  | University of Ljubljana                                                                       |
 | Publication Date  | NeurIPS'24                                                                                    |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_geco_onnx.py).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_geco_onnx.py).
 
 ## Image Tagging
 
@@ -740,4 +723,4 @@ Please refer to this [tutorial](../../tools/onnx_exporter/export_geco_onnx.py).
 | Publishing Units  | OPPO Research Institute, IDEA-Research, AI Robotics                   |
 | Publication Date  | Arxiv'23                                                              |
 
-Please refer to this [tutorial](../../tools/onnx_exporter/export_recognize_anything_model_onnx.py). (Note: Original linked repo `Tag2Text` seems related but RAM is often associated with `recognize-anything`).
+Please refer to this [tutorial](../../../tools/onnx_exporter/export_recognize_anything_model_onnx.py). (Note: Original linked repo `Tag2Text` seems related but RAM is often associated with `recognize-anything`).

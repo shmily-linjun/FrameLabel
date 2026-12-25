@@ -2,16 +2,16 @@ import os
 import cv2
 import numpy as np
 import onnxruntime as ort
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .pose.dwpose_onnx import inference_pose
+from anylabeling.core.geometry import Point
 
 
 class YOLOX_DWPose(Model):
@@ -38,8 +38,8 @@ class YOLOX_DWPose(Model):
         ]
         widgets = ["button_run"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "point": QCoreApplication.translate("Model", "Point"),
+            "rectangle": translate("Model", "Rectangle"),
+            "point": translate("Model", "Point"),
         }
         default_output_mode = "rectangle"
 
@@ -52,7 +52,7 @@ class YOLOX_DWPose(Model):
         )
         if not det_model_abs_path or not os.path.isfile(det_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Could not download or initialize YOLOX-L model."
                 )
             )
@@ -61,7 +61,7 @@ class YOLOX_DWPose(Model):
         )
         if not pose_model_abs_path or not os.path.isfile(pose_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Could not download or initialize DWPose model."
                 )
             )
@@ -175,7 +175,7 @@ class YOLOX_DWPose(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -217,10 +217,10 @@ class YOLOX_DWPose(Model):
                     label=str(self.det_classes[int(cls_inds)]),
                     shape_type="rectangle",
                 )
-                rectangle_shape.add_point(QtCore.QPointF(x1, y1))
-                rectangle_shape.add_point(QtCore.QPointF(x2, y1))
-                rectangle_shape.add_point(QtCore.QPointF(x2, y2))
-                rectangle_shape.add_point(QtCore.QPointF(x1, y2))
+                rectangle_shape.add_point(Point(x1, y1))
+                rectangle_shape.add_point(Point(x2, y1))
+                rectangle_shape.add_point(Point(x2, y2))
+                rectangle_shape.add_point(Point(x1, y2))
                 shapes.append(rectangle_shape)
 
             num_kpts = len(kpt_scores)
@@ -230,7 +230,7 @@ class YOLOX_DWPose(Model):
                     continue
                 point_shape = Shape(label=str(i), shape_type="point", flags={})
                 point_shape.add_point(
-                    QtCore.QPointF(kpt_point[0], kpt_point[1])
+                    Point(kpt_point[0], kpt_point[1])
                 )
                 shapes.append(point_shape)
 

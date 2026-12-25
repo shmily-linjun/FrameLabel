@@ -162,7 +162,7 @@ def test_amg_shapes_receive_incrementing_object_labels():
     module_path = "anylabeling.services.auto_labeling.segment_anything_2"
     with (
         patch(
-            f"{module_path}.qt_img_to_rgb_cv_img",
+            f"{module_path}.to_rgb_array",
             return_value=np.zeros((32, 32, 3), dtype=np.uint8),
         ),
         patch.object(

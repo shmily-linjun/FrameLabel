@@ -2,17 +2,17 @@ import os
 import cv2
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .engines.build_onnx_engine import OnnxBaseModel
 from .utils import xywh2xyxy
+from anylabeling.core.geometry import Point
 
 
 class YOLOv5CarPlateDetRec(Model):
@@ -28,8 +28,8 @@ class YOLOv5CarPlateDetRec(Model):
         ]
         widgets = ["button_run"]
         output_modes = {
-            "point": QCoreApplication.translate("Model", "Point"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "point": translate("Model", "Point"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -42,7 +42,7 @@ class YOLOv5CarPlateDetRec(Model):
         )
         if not det_model_abs_path or not os.path.isfile(det_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize YOLOv5CarPlate Detection model.",
                 )
@@ -53,7 +53,7 @@ class YOLOv5CarPlateDetRec(Model):
         )
         if not rec_model_abs_path or not os.path.isfile(rec_model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize YOLOv5CarPlate Recognition model.",
                 )
@@ -150,7 +150,7 @@ class YOLOv5CarPlateDetRec(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -166,17 +166,17 @@ class YOLOv5CarPlateDetRec(Model):
             landmarks = result["landmarks"]
             x1, y1, x2, y2 = list(map(int, result["rect"]))
             shape = Shape(label=label, shape_type="rectangle", group_id=int(i))
-            shape.add_point(QtCore.QPointF(x1, y1))
-            shape.add_point(QtCore.QPointF(x2, y1))
-            shape.add_point(QtCore.QPointF(x2, y2))
-            shape.add_point(QtCore.QPointF(x1, y2))
+            shape.add_point(Point(x1, y1))
+            shape.add_point(Point(x2, y1))
+            shape.add_point(Point(x2, y2))
+            shape.add_point(Point(x1, y2))
             shape.description = result["plate_no"]
             shapes.append(shape)
             labels = ["tl", "tr", "bl", "br"]
             for j, label in enumerate(labels):
                 point = landmarks[j]
                 shape = Shape(label=label, shape_type="point", group_id=int(i))
-                shape.add_point(QtCore.QPointF(point[0], point[1]))
+                shape.add_point(Point(point[0], point[1]))
                 shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=True)

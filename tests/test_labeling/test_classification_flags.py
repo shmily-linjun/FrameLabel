@@ -62,7 +62,7 @@ class ClassificationFlagsTest(unittest.TestCase):
                     else "yolov5_cls"
                 )
                 with mock.patch(
-                    f"anylabeling.services.auto_labeling.{module}.qt_img_to_rgb_cv_img"
+                    f"anylabeling.services.auto_labeling.{module}.to_rgb_array"
                 ):
                     result = model.predict_shapes(object())
 

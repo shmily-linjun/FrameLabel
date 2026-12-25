@@ -35,6 +35,9 @@ from anylabeling.services.auto_labeling import (
     _BATCH_PROCESSING_VIDEO_MODELS,
     _SKIP_DET_MODELS,
 )
+from anylabeling.services.auto_labeling.remote_context import (
+    RemoteServerContext,
+)
 from anylabeling.services.auto_labeling.provenance import tag_auto_shapes
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.schema import IMAGE_TAGS_FIELD
@@ -448,6 +451,14 @@ def _start_batch_processing(self):
 
 def _reset_batch_processing_state(self):
     self._batch_processing_active = False
+    try:
+        model_manager = self.auto_labeling_widget.model_manager
+        loaded = getattr(model_manager, "loaded_model_config", None) or {}
+        model = loaded.get("model")
+        if model is not None and hasattr(model, "set_context"):
+            model.set_context(None)
+    except Exception:  # noqa: BLE001
+        pass
     for attribute in (
         "text_prompt",
         "run_tracker",
@@ -744,7 +755,38 @@ def process_next_image(self, progress_dialog, batch=True):
             if model_type == "remote_server":
                 batch_processing_mode = model.get_batch_processing_mode()
                 if batch_processing_mode == "video":
-                    model._widget = self
+                    def _remote_progress_begin(total, text):
+                        if progress_dialog is not None:
+                            progress_dialog.setMaximum(max(1, int(total)))
+                            progress_dialog.setValue(0)
+                            progress_dialog.setLabelText(text)
+                            QApplication.processEvents()
+
+                    def _remote_progress_update(value, total, text):
+                        if progress_dialog is not None:
+                            progress_dialog.setMaximum(max(1, int(total)))
+                            progress_dialog.setValue(int(value))
+                            progress_dialog.setLabelText(text)
+                            QApplication.processEvents()
+
+                    model.set_context(
+                        RemoteServerContext(
+                            image_list=list(self.image_list),
+                            batch_processing_active=True,
+                            batch_start_index=self._batch_start_index,
+                            batch_end_index=self._batch_end_index,
+                            cancel_requested=lambda: bool(
+                                self.cancel_processing
+                            ),
+                            progress_begin=_remote_progress_begin,
+                            progress_update=_remote_progress_update,
+                            save_result=lambda image_file, result: (
+                                save_auto_labeling_result(
+                                    self, image_file, result
+                                )
+                            ),
+                        )
+                    )
                     self.filename = image_file
                     self.load_file(self.filename)
                     batch = False

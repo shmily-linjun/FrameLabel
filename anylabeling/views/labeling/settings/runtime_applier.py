@@ -11,7 +11,7 @@ from anylabeling.services.auto_labeling.model_storage import (
     migrate_model_directory,
     resolve_model_directory,
 )
-from anylabeling.views.common.device_manager import device_manager
+from anylabeling.core.device_manager import device_manager
 
 from .. import utils
 from ..logger import logger

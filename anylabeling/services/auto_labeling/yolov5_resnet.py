@@ -2,17 +2,17 @@ import os
 import cv2
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .types import AutoLabelingResult
 from .utils import softmax
 from .__base__.yolo import YOLO
 from .engines.build_onnx_engine import OnnxBaseModel
+from anylabeling.core.geometry import Point
 
 
 class YOLOv5_ResNet(YOLO):
@@ -24,7 +24,7 @@ class YOLOv5_ResNet(YOLO):
         ]
         widgets = ["button_run"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -36,7 +36,7 @@ class YOLOv5_ResNet(YOLO):
         model_abs_path = self.get_model_abs_path(self.config, "cls_model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -49,7 +49,7 @@ class YOLOv5_ResNet(YOLO):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -151,7 +151,7 @@ class YOLOv5_ResNet(YOLO):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -171,10 +171,10 @@ class YOLOv5_ResNet(YOLO):
             label = self.cls_postprocess(predictions)
 
             shape = Shape(label=label, shape_type="rectangle")
-            shape.add_point(QtCore.QPointF(x1, y1))
-            shape.add_point(QtCore.QPointF(x2, y1))
-            shape.add_point(QtCore.QPointF(x2, y2))
-            shape.add_point(QtCore.QPointF(x1, y2))
+            shape.add_point(Point(x1, y1))
+            shape.add_point(Point(x2, y1))
+            shape.add_point(Point(x2, y2))
+            shape.add_point(Point(x1, y2))
             shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=True)

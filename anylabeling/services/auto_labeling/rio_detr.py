@@ -2,18 +2,18 @@ import os
 
 import numpy as np
 from PIL import Image
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.shape import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.shapes import Shape
 
 from .engines.build_onnx_engine import OnnxBaseModel
 from .model import Model
 from .types import AutoLabelingResult
 from .utils.general import calculate_rotation_theta
 from .utils.points_conversion import xywhr2xyxyxyxy
+from anylabeling.core.geometry import Point
 
 
 class RiODETR(Model):
@@ -36,7 +36,7 @@ class RiODETR(Model):
             "button_classes_filter",
         ]
         output_modes = {
-            "rotation": QCoreApplication.translate("Model", "Rotation"),
+            "rotation": translate("Model", "Rotation"),
         }
         default_output_mode = "rotation"
 
@@ -46,7 +46,7 @@ class RiODETR(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {model_name} model.",
                 )
@@ -132,7 +132,7 @@ class RiODETR(Model):
                 direction=calculate_rotation_theta(points),
             )
             for x, y in points:
-                shape.add_point(QtCore.QPointF(float(x), float(y)))
+                shape.add_point(Point(float(x), float(y)))
             shape.closed = True
             shapes.append(shape)
 

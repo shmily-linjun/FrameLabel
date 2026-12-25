@@ -2,16 +2,16 @@ import os
 import cv2
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .engines.build_onnx_engine import OnnxBaseModel
+from anylabeling.core.geometry import Point
 
 
 class PULC_Attribute(Model):
@@ -28,7 +28,7 @@ class PULC_Attribute(Model):
         ]
         widgets = ["button_run"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -39,7 +39,7 @@ class PULC_Attribute(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {model_name} model.",
                 )
@@ -100,7 +100,7 @@ class PULC_Attribute(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -116,10 +116,10 @@ class PULC_Attribute(Model):
             shape_type="rectangle",
         )
         h, w = image.shape[:2]
-        shape.add_point(QtCore.QPointF(0, 0))
-        shape.add_point(QtCore.QPointF(w, 0))
-        shape.add_point(QtCore.QPointF(w, h))
-        shape.add_point(QtCore.QPointF(0, h))
+        shape.add_point(Point(0, 0))
+        shape.add_point(Point(w, 0))
+        shape.add_point(Point(w, h))
+        shape.add_point(Point(0, h))
         shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=True)

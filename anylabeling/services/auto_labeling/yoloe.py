@@ -2,13 +2,13 @@ import os
 import numpy as np
 from PIL import Image
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 try:
     import torch
@@ -73,8 +73,8 @@ class YOLOE(Model):
             "button_clear",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
+            "polygon": translate("Model", "Polygon"),
         }
         default_output_mode = "rectangle"
 
@@ -95,7 +95,7 @@ class YOLOE(Model):
             model_abs_path = self.get_model_abs_path(self.config, model_name)
             if not model_abs_path or not os.path.isfile(model_abs_path):
                 raise FileNotFoundError(
-                    QCoreApplication.translate(
+                    translate(
                         "Model",
                         f"Could not download or initialize {os.path.basename(self.config[model_name])} model.",
                     )
@@ -206,10 +206,10 @@ class YOLOE(Model):
             for xyxy, label, score in zip(bboxes, labels, scores):
                 shape = Shape(flags={})
                 xmin, ymin, xmax, ymax = xyxy
-                shape.add_point(QtCore.QPointF(float(xmin), float(ymin)))
-                shape.add_point(QtCore.QPointF(float(xmax), float(ymin)))
-                shape.add_point(QtCore.QPointF(float(xmax), float(ymax)))
-                shape.add_point(QtCore.QPointF(float(xmin), float(ymax)))
+                shape.add_point(Point(float(xmin), float(ymin)))
+                shape.add_point(Point(float(xmax), float(ymin)))
+                shape.add_point(Point(float(xmax), float(ymax)))
+                shape.add_point(Point(float(xmin), float(ymax)))
                 shape.shape_type = "rectangle"
                 shape.closed = True
                 shape.score = float(score)
@@ -226,7 +226,7 @@ class YOLOE(Model):
 
                 shape = Shape(flags={})
                 for point in points:
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shape.shape_type = "polygon"
                 shape.closed = True
                 shape.label = label

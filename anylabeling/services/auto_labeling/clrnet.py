@@ -5,15 +5,15 @@ import onnxruntime as ort
 
 from scipy.interpolate import InterpolatedUnivariateSpline
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 
 class CLRNet(Model):
@@ -37,7 +37,7 @@ class CLRNet(Model):
         ]
         widgets = ["button_run", "toggle_preserve_existing_annotations"]
         output_modes = {
-            "line": QCoreApplication.translate("Model", "Line"),
+            "line": translate("Model", "Line"),
         }
         default_output_mode = "line"
 
@@ -48,7 +48,7 @@ class CLRNet(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model", "Could not download or initialize CLRNet model."
                 )
             )
@@ -177,7 +177,7 @@ class CLRNet(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -192,8 +192,8 @@ class CLRNet(Model):
             shape = Shape(label=label, shape_type="line", flags={})
             start_point, end_point = info["points"][0], info["points"][-1]
             shape = Shape(label=label, shape_type="line", flags={})
-            shape.add_point(QtCore.QPointF(start_point[0], start_point[1]))
-            shape.add_point(QtCore.QPointF(end_point[0], end_point[1]))
+            shape.add_point(Point(start_point[0], start_point[1]))
+            shape.add_point(Point(end_point[0], end_point[1]))
             shapes.append(shape)
         result = AutoLabelingResult(shapes, replace=self.replace)
 

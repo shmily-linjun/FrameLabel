@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from .rfdetr import RFDETR
 
@@ -23,7 +23,7 @@ class RFDETR_Seg(RFDETR):
             "mask_fineness_value_label",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "polygon"

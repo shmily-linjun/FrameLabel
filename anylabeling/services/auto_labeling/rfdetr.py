@@ -2,17 +2,17 @@ import os
 import numpy as np
 from PIL import Image
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
 from .model import Model
 from .types import AutoLabelingResult
 from .engines.build_onnx_engine import OnnxBaseModel
 from .utils.general import sigmoid
 from .utils.points_conversion import cxcywh2xyxy, masks2segments
+from anylabeling.core.geometry import Point
 
 
 class RFDETR(Model):
@@ -35,8 +35,8 @@ class RFDETR(Model):
             "button_classes_filter",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -47,7 +47,7 @@ class RFDETR(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.model_type} model.",
                 )
@@ -253,7 +253,7 @@ class RFDETR(Model):
                     shape_type="polygon",
                 )
                 for point in segment:
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shape.closed = True
                 shapes.append(shape)
 
@@ -263,10 +263,10 @@ class RFDETR(Model):
                         score=float(score),
                         shape_type="rectangle",
                     )
-                    box_shape.add_point(QtCore.QPointF(box[0], box[1]))
-                    box_shape.add_point(QtCore.QPointF(box[2], box[1]))
-                    box_shape.add_point(QtCore.QPointF(box[2], box[3]))
-                    box_shape.add_point(QtCore.QPointF(box[0], box[3]))
+                    box_shape.add_point(Point(box[0], box[1]))
+                    box_shape.add_point(Point(box[2], box[1]))
+                    box_shape.add_point(Point(box[2], box[3]))
+                    box_shape.add_point(Point(box[0], box[3]))
                     shapes.append(box_shape)
         else:
             for box, score, label in zip(boxes, scores, labels):
@@ -281,10 +281,10 @@ class RFDETR(Model):
                     score=float(score),
                     shape_type="rectangle",
                 )
-                shape.add_point(QtCore.QPointF(box[0], box[1]))
-                shape.add_point(QtCore.QPointF(box[2], box[1]))
-                shape.add_point(QtCore.QPointF(box[2], box[3]))
-                shape.add_point(QtCore.QPointF(box[0], box[3]))
+                shape.add_point(Point(box[0], box[1]))
+                shape.add_point(Point(box[2], box[1]))
+                shape.add_point(Point(box[2], box[3]))
+                shape.add_point(Point(box[0], box[3]))
                 shapes.append(shape)
 
         result = AutoLabelingResult(shapes, replace=self.replace)

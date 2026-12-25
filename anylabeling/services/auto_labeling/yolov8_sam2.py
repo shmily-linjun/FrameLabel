@@ -1,20 +1,17 @@
 import os
 import cv2
 import traceback
+import threading
+
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QThread
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.services.auto_labeling.worker import GenericWorker
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import (
-    get_bounding_boxes,
-    qt_img_to_rgb_cv_img,
-)
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.geometry import get_bounding_boxes
+from anylabeling.core.image import to_rgb_array
 
 
 from .engines.build_onnx_engine import OnnxBaseModel
@@ -22,6 +19,7 @@ from .lru_cache import LRUCache
 from .types import AutoLabelingResult
 from .__base__.sam2 import SegmentAnything2ONNX
 from .__base__.yolo import YOLO
+from anylabeling.core.geometry import Point
 
 
 class YOLOv8SegmentAnything2(YOLO):
@@ -47,9 +45,9 @@ class YOLOv8SegmentAnything2(YOLO):
             "output_select_combobox",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "rotation": QCoreApplication.translate("Model", "Rotation"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
+            "rotation": translate("Model", "Rotation"),
         }
         default_output_mode = "polygon"
 
@@ -61,7 +59,7 @@ class YOLOv8SegmentAnything2(YOLO):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -114,7 +112,7 @@ class YOLOv8SegmentAnything2(YOLO):
             encoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder of SAM2.",
                 )
@@ -126,7 +124,7 @@ class YOLOv8SegmentAnything2(YOLO):
             decoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize decoder of SAM2.",
                 )
@@ -217,7 +215,7 @@ class YOLOv8SegmentAnything2(YOLO):
                 for point in points:
                     point[0] = int(point[0])
                     point[1] = int(point[1])
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shape.shape_type = "polygon"
                 shape.closed = True
                 shape.fill_color = "#000000"
@@ -232,14 +230,14 @@ class YOLOv8SegmentAnything2(YOLO):
             )
             xmin, ymin, xmax, ymax = rectangle_box
             if self.output_mode == "rectangle":
-                shape.add_point(QtCore.QPointF(int(xmin), int(ymin)))
-                shape.add_point(QtCore.QPointF(int(xmax), int(ymin)))
-                shape.add_point(QtCore.QPointF(int(xmax), int(ymax)))
-                shape.add_point(QtCore.QPointF(int(xmin), int(ymax)))
+                shape.add_point(Point(int(xmin), int(ymin)))
+                shape.add_point(Point(int(xmax), int(ymin)))
+                shape.add_point(Point(int(xmax), int(ymax)))
+                shape.add_point(Point(int(xmin), int(ymax)))
             else:
                 for point in rotation_box:
                     shape.add_point(
-                        QtCore.QPointF(int(point[0]), int(point[1]))
+                        Point(int(point[0]), int(point[1]))
                     )
             shape.shape_type = self.output_mode
             shape.closed = True
@@ -259,7 +257,7 @@ class YOLOv8SegmentAnything2(YOLO):
             return []
 
         try:
-            cv_image = qt_img_to_rgb_cv_img(image, filename)
+            cv_image = to_rgb_array(image, filename)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -314,7 +312,7 @@ class YOLOv8SegmentAnything2(YOLO):
         del self.net
         self.stop_inference = True
         if self.pre_inference_thread:
-            self.pre_inference_thread.quit
+            self.pre_inference_thread = None
 
     def preload_worker(self, files):
         """
@@ -329,7 +327,7 @@ class YOLOv8SegmentAnything2(YOLO):
                 continue
             if self.stop_inference:
                 return
-            cv_image = qt_img_to_rgb_cv_img(image)
+            cv_image = to_rgb_array(image)
             image_embedding = self.model.encode(cv_image)
             self.image_embedding_cache.put(
                 filename,
@@ -343,17 +341,11 @@ class YOLOv8SegmentAnything2(YOLO):
         """
         if (
             self.pre_inference_thread is None
-            or not self.pre_inference_thread.isRunning()
+            or not self.pre_inference_thread.is_alive()
         ):
-            self.pre_inference_thread = QThread()
-            self.pre_inference_worker = GenericWorker(
-                self.preload_worker, next_files
-            )
-            self.pre_inference_worker.finished.connect(
-                self.pre_inference_thread.quit
-            )
-            self.pre_inference_worker.moveToThread(self.pre_inference_thread)
-            self.pre_inference_thread.started.connect(
-                self.pre_inference_worker.run
+            self.pre_inference_thread = threading.Thread(
+                target=self.preload_worker,
+                args=(next_files,),
+                daemon=True,
             )
             self.pre_inference_thread.start()

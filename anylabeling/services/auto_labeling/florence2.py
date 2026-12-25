@@ -6,14 +6,14 @@ import gc
 from PIL import Image
 from unittest.mock import patch
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult, AutoLabelingMode
+from anylabeling.core.geometry import Point
 
 try:
     import torch
@@ -55,7 +55,7 @@ class Florence2(Model):
         ]
         widgets = ["florence2_select_combobox"]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -216,7 +216,7 @@ class Florence2(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -282,10 +282,10 @@ class Florence2(Model):
                     label=label if label else "N/A",
                     shape_type="rectangle",
                 )
-                shape.add_point(QtCore.QPointF(x1, y1))
-                shape.add_point(QtCore.QPointF(x2, y1))
-                shape.add_point(QtCore.QPointF(x2, y2))
-                shape.add_point(QtCore.QPointF(x1, y2))
+                shape.add_point(Point(x1, y1))
+                shape.add_point(Point(x2, y1))
+                shape.add_point(Point(x2, y2))
+                shape.add_point(Point(x1, y2))
                 shapes.append(shape)
 
             # Handle polygons
@@ -298,7 +298,7 @@ class Florence2(Model):
                     shape_type="polygon",
                 )
                 for i in range(0, len(points), 2):
-                    shape.add_point(QtCore.QPointF(points[i], points[i + 1]))
+                    shape.add_point(Point(points[i], points[i + 1]))
                 shape.closed = True
                 shapes.append(shape)
 
@@ -350,8 +350,8 @@ class Florence2(Model):
                     ]
 
                 for x, y in points:
-                    shape.add_point(QtCore.QPointF(x, y))
-                shape.add_point(QtCore.QPointF(points[0][0], points[0][1]))
+                    shape.add_point(Point(x, y))
+                shape.add_point(Point(points[0][0], points[0][1]))
                 shape.closed = True
                 shapes.append(shape)
             result = AutoLabelingResult(shapes, replace=self.replace)
@@ -385,10 +385,10 @@ class Florence2(Model):
             shape.cache_description = (
                 label if task_token == "<REGION_TO_DESCRIPTION>" else None
             )
-            shape.add_point(QtCore.QPointF(coords[0], coords[1]))
-            shape.add_point(QtCore.QPointF(coords[2], coords[1]))
-            shape.add_point(QtCore.QPointF(coords[2], coords[3]))
-            shape.add_point(QtCore.QPointF(coords[0], coords[3]))
+            shape.add_point(Point(coords[0], coords[1]))
+            shape.add_point(Point(coords[2], coords[1]))
+            shape.add_point(Point(coords[2], coords[3]))
+            shape.add_point(Point(coords[0], coords[3]))
             shapes.append(shape)
             result = AutoLabelingResult(shapes, replace=self.replace)
         elif (
@@ -407,8 +407,8 @@ class Florence2(Model):
                     for i in range(0, len(polygon), 2)
                 ]
                 for x, y in points:
-                    shape.add_point(QtCore.QPointF(x, y))
-                shape.add_point(QtCore.QPointF(points[0][0], points[0][1]))
+                    shape.add_point(Point(x, y))
+                shape.add_point(Point(points[0][0], points[0][1]))
                 shape.closed = True
                 shapes.append(shape)
             result = AutoLabelingResult(shapes, replace=self.replace)
@@ -428,10 +428,10 @@ class Florence2(Model):
                     label=label if label else text_prompt,
                     shape_type="rectangle",
                 )
-                shape.add_point(QtCore.QPointF(bbox[0], bbox[1]))
-                shape.add_point(QtCore.QPointF(bbox[2], bbox[1]))
-                shape.add_point(QtCore.QPointF(bbox[2], bbox[3]))
-                shape.add_point(QtCore.QPointF(bbox[0], bbox[3]))
+                shape.add_point(Point(bbox[0], bbox[1]))
+                shape.add_point(Point(bbox[2], bbox[1]))
+                shape.add_point(Point(bbox[2], bbox[3]))
+                shape.add_point(Point(bbox[0], bbox[3]))
                 shapes.append(shape)
 
             for polygon, label in zip(polygons, polygon_labels):
@@ -441,8 +441,8 @@ class Florence2(Model):
                 )
                 points = polygon[0] if polygon else []
                 for i in range(0, len(points), 2):
-                    shape.add_point(QtCore.QPointF(points[i], points[i + 1]))
-                shape.add_point(QtCore.QPointF(points[0], points[1]))
+                    shape.add_point(Point(points[i], points[i + 1]))
+                shape.add_point(Point(points[0], points[1]))
                 shape.closed = True
                 shapes.append(shape)
             result = AutoLabelingResult(shapes, replace=self.replace)

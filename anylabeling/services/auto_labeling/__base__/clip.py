@@ -8,7 +8,7 @@ from typing import List
 from functools import lru_cache
 
 from ..engines import OnnxBaseModel
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.logging import logger
 
 _MODEL_INFO = {
     "ViT-B-16": {

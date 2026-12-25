@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 from PyQt6 import QtCore
 
-from anylabeling.services.auto_labeling.model_manager import ModelManager
+from anylabeling.views.labeling.model_manager import ModelManager
 from anylabeling.services.auto_labeling.provenance import tag_auto_shapes
 from anylabeling.services.auto_labeling.types import AutoLabelingResult
 from anylabeling.views.labeling.auto_labeling_handoff import AutoLabelingHandoff

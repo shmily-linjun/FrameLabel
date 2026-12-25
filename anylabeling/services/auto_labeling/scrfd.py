@@ -3,16 +3,16 @@ import os
 import cv2
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .engines import OnnxBaseModel
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 
 def distance2bbox(points, distance):
@@ -50,7 +50,7 @@ class SCRFD(Model):
             "toggle_preserve_existing_annotations",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -60,7 +60,7 @@ class SCRFD(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -103,7 +103,7 @@ class SCRFD(Model):
             self.use_kps = True
         elif output_count != 6:
             raise ValueError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Unsupported SCRFD output count: {output_count}",
                 ).format(output_count=output_count)
@@ -257,10 +257,10 @@ class SCRFD(Model):
                 group_id=int(i),
                 score=float(score),
             )
-            rectangle_shape.add_point(QtCore.QPointF(int(x1), int(y1)))
-            rectangle_shape.add_point(QtCore.QPointF(int(x2), int(y1)))
-            rectangle_shape.add_point(QtCore.QPointF(int(x2), int(y2)))
-            rectangle_shape.add_point(QtCore.QPointF(int(x1), int(y2)))
+            rectangle_shape.add_point(Point(int(x1), int(y1)))
+            rectangle_shape.add_point(Point(int(x2), int(y1)))
+            rectangle_shape.add_point(Point(int(x2), int(y2)))
+            rectangle_shape.add_point(Point(int(x1), int(y2)))
             shapes.append(rectangle_shape)
             if kpss is None:
                 continue
@@ -274,7 +274,7 @@ class SCRFD(Model):
                     group_id=int(i),
                 )
                 point_shape.add_point(
-                    QtCore.QPointF(int(point[0]), int(point[1]))
+                    Point(int(point[0]), int(point[1]))
                 )
                 shapes.append(point_shape)
         return shapes
@@ -284,7 +284,7 @@ class SCRFD(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:
             logger.warning("Could not inference model")
             logger.warning(e)

@@ -1,21 +1,21 @@
 import os
 import cv2
 import traceback
+import threading
+
 import numpy as np
 import onnxruntime as ort
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QThread
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.services.auto_labeling.worker import GenericWorker
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 
 from .lru_cache import LRUCache
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 
 class GeCoONNX:
@@ -194,7 +194,7 @@ class GeCo(Model):
             "button_finish_object",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -212,7 +212,7 @@ class GeCo(Model):
             encoder_data_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder data of GeCo.",
                 )
@@ -224,7 +224,7 @@ class GeCo(Model):
             encoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder of GeCo.",
                 )
@@ -236,7 +236,7 @@ class GeCo(Model):
             decoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize decoder of GeCo.",
                 )
@@ -275,7 +275,7 @@ class GeCo(Model):
             return AutoLabelingResult([], replace=False)
 
         shapes = []
-        cv_image = qt_img_to_rgb_cv_img(image, filename)
+        cv_image = to_rgb_array(image, filename)
         img_h, img_w = cv_image.shape[:2]
 
         try:
@@ -312,7 +312,7 @@ class GeCo(Model):
     def unload(self):
         self.stop_inference = True
         if self.pre_inference_thread:
-            self.pre_inference_thread.quit()
+            self.pre_inference_thread = None
 
     def preload_worker(self, files):
         """
@@ -327,7 +327,7 @@ class GeCo(Model):
                 continue
             if self.stop_inference:
                 return
-            cv_image = qt_img_to_rgb_cv_img(image)
+            cv_image = to_rgb_array(image)
             image_embedding = self.model.encode(cv_image)
             self.image_embedding_cache.put(
                 filename,
@@ -341,18 +341,12 @@ class GeCo(Model):
         """
         if (
             self.pre_inference_thread is None
-            or not self.pre_inference_thread.isRunning()
+            or not self.pre_inference_thread.is_alive()
         ):
-            self.pre_inference_thread = QThread()
-            self.pre_inference_worker = GenericWorker(
-                self.preload_worker, next_files
-            )
-            self.pre_inference_worker.finished.connect(
-                self.pre_inference_thread.quit
-            )
-            self.pre_inference_worker.moveToThread(self.pre_inference_thread)
-            self.pre_inference_thread.started.connect(
-                self.pre_inference_worker.run
+            self.pre_inference_thread = threading.Thread(
+                target=self.preload_worker,
+                args=(next_files,),
+                daemon=True,
             )
             self.pre_inference_thread.start()
 
@@ -367,10 +361,10 @@ class GeCo(Model):
 
         # Create shape
         shape = Shape(flags={})
-        shape.add_point(QtCore.QPointF(x_min, y_min))
-        shape.add_point(QtCore.QPointF(x_max, y_min))
-        shape.add_point(QtCore.QPointF(x_max, y_max))
-        shape.add_point(QtCore.QPointF(x_min, y_max))
+        shape.add_point(Point(x_min, y_min))
+        shape.add_point(Point(x_max, y_min))
+        shape.add_point(Point(x_max, y_max))
+        shape.add_point(Point(x_min, y_max))
         shape.shape_type = "rectangle"
         shape.closed = True
         shape.label = label

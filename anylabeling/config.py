@@ -6,8 +6,8 @@ import tempfile
 import yaml
 import importlib.resources as pkg_resources
 
-from anylabeling import configs as anylabeling_configs
-from anylabeling.views.labeling.logger import logger
+import anylabeling.configs as anylabeling_configs
+from anylabeling.core.logging import logger
 
 current_config_file = None
 _work_directory = None

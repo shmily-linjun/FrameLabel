@@ -2,6 +2,8 @@ import copy
 import json
 import os
 import shutil
+import threading
+import time
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -106,6 +108,23 @@ def _make_dataset(tmp_path):
         third.with_suffix(".json"), 1, split="val", checked="failed"
     )
     return images, first, second, third
+
+
+def _wait_until(predicate, timeout_ms=5000):
+    """Process Qt events until a background import predicate becomes true."""
+
+    app = QtWidgets.QApplication.instance()
+    elapsed = QtCore.QElapsedTimer()
+    elapsed.start()
+    while elapsed.elapsed() < timeout_ms:
+        if app is not None:
+            app.processEvents()
+        if predicate():
+            return True
+        QTest.qWait(5)
+    if app is not None:
+        app.processEvents()
+    return bool(predicate())
 
 
 def test_file_paths_survive_annotation_status_roles(window, tmp_path):
@@ -1598,10 +1617,12 @@ def test_image_import_menu_and_copy_flow(window, tmp_path, monkeypatch):
     )
     current = widget.filename
 
-    FileSession(widget).import_images_dialog()
-    app = QtWidgets.QApplication.instance()
-    if app is not None:
-        app.processEvents()
+    session = FileSession(widget)
+    session.import_images_dialog()
+    assert _wait_until(
+        lambda: widget.file_list_widget.count() == 2
+        and session._import_runner is None
+    )
 
     assert widget.filename == current
     assert widget.file_list_widget.count() == 2
@@ -1614,6 +1635,126 @@ def test_image_import_menu_and_copy_flow(window, tmp_path, monkeypatch):
         + "/new.png"
     ) is not None
     assert source.is_file()
+
+
+def test_image_import_cancel_during_scan_keeps_dataset_unchanged(
+    window, tmp_path, monkeypatch
+):
+    from anylabeling.services.dataset import (
+        image_import as image_import_module,
+    )
+    from anylabeling.services.dataset.image_import import ImageImportCancelled
+    from anylabeling.views.labeling import file_session as file_session_module
+    from anylabeling.views.labeling.file_session import FileSession
+
+    widget = window.labeling_widget.view
+    target = tmp_path / "target"
+    _write_image(target / "base.png")
+    widget.import_image_folder(str(target))
+    incoming = tmp_path / "incoming"
+    _write_image(incoming / "new.png", size=10)
+    plan_threads = []
+
+    def slow_plan(
+        target_db_path,
+        source_paths,
+        *,
+        options=None,
+        progress=None,
+        cancel_check=None,
+    ):
+        plan_threads.append(threading.get_ident())
+        if progress is not None:
+            progress(0, 1)
+        for _ in range(1000):
+            if cancel_check is not None and cancel_check():
+                raise ImageImportCancelled("scan cancelled")
+            time.sleep(0.005)
+        raise AssertionError("scan was not cancelled")
+
+    monkeypatch.setattr(image_import_module, "plan_image_import", slow_plan)
+    monkeypatch.setattr(
+        file_session_module,
+        "choose_directory",
+        lambda *args, **kwargs: str(incoming),
+    )
+    statuses = []
+    errors = []
+    monkeypatch.setattr(
+        widget,
+        "status",
+        lambda message, delay=5000: statuses.append(message),
+    )
+    monkeypatch.setattr(
+        widget,
+        "error_message",
+        lambda title, message: errors.append((title, message)),
+    )
+
+    session = FileSession(widget)
+    session.import_folder_to_dataset_dialog()
+    assert _wait_until(
+        lambda: bool(widget.findChildren(QtWidgets.QProgressDialog))
+    )
+    progress = widget.findChildren(QtWidgets.QProgressDialog)[0]
+    cancel_button = progress.findChild(QtWidgets.QPushButton)
+    assert cancel_button is not None
+    QTest.mouseClick(
+        cancel_button, QtCore.Qt.MouseButton.LeftButton
+    )
+    cancelled_text = QtCore.QCoreApplication.translate(
+        "LabelingWidget", "Import cancelled."
+    )
+    assert _wait_until(
+        lambda: session._import_runner is None
+        and cancelled_text in statuses
+    )
+    assert errors == []
+    assert plan_threads and plan_threads[0] != threading.get_ident()
+    assert widget.file_list_widget.count() == 1
+    assert not (target / "imported").exists()
+
+
+def test_image_import_scan_overlap_reports_error(
+    window, tmp_path, monkeypatch
+):
+    from anylabeling.views.labeling import file_session as file_session_module
+    from anylabeling.views.labeling.file_session import FileSession
+
+    widget = window.labeling_widget.view
+    target = tmp_path / "target"
+    _write_image(target / "base.png")
+    widget.import_image_folder(str(target))
+    errors = []
+    monkeypatch.setattr(
+        widget,
+        "error_message",
+        lambda title, message: errors.append((title, message)),
+    )
+    monkeypatch.setattr(
+        file_session_module,
+        "choose_directory",
+        lambda *args, **kwargs: str(target),
+    )
+
+    session = FileSession(widget)
+    session.import_folder_to_dataset_dialog()
+    assert _wait_until(
+        lambda: session._import_runner is None and bool(errors)
+    )
+    assert errors == [
+        (
+            QtCore.QCoreApplication.translate(
+                "LabelingWidget", "Import Images"
+            ),
+            QtCore.QCoreApplication.translate(
+                "LabelingWidget",
+                "The source folder is the current dataset or contains the "
+                "current dataset. Choose another folder or a subfolder.",
+            ),
+        )
+    ]
+    assert widget.file_list_widget.count() == 1
 
 
 def test_open_folder_without_images_creates_empty_dataset(window, tmp_path):
@@ -1692,10 +1833,16 @@ def test_folder_import_offers_batch_tags_for_only_new_images(
         lambda self, plan: True,
     )
 
-    FileSession(widget).import_folder_to_dataset_dialog()
-    app = QtWidgets.QApplication.instance()
-    if app is not None:
-        app.processEvents()
+    session = FileSession(widget)
+    session.import_folder_to_dataset_dialog()
+    expected_call = (
+        2,
+        "Apply tags to the newly imported images (2):",
+    )
+    assert _wait_until(
+        lambda: calls == [expected_call]
+        and session._import_runner is None
+    )
 
     assert calls == [
         (2, "Apply tags to the newly imported images (2):")
@@ -1716,6 +1863,71 @@ def test_folder_import_offers_batch_tags_for_only_new_images(
         assert repository.load_annotation(image["id"]).tags == [
             "batch-tag"
         ]
+
+
+def test_image_import_execute_failure_reports_error(
+    window, tmp_path, monkeypatch
+):
+    from anylabeling.services.dataset import (
+        image_import as image_import_module,
+    )
+    from anylabeling.services.dataset.image_import import ImageImportError
+    from anylabeling.views.labeling import file_session as file_session_module
+    from anylabeling.views.labeling.file_session import FileSession
+
+    widget = window.labeling_widget.view
+    target = tmp_path / "target"
+    _write_image(target / "base.png")
+    widget.import_image_folder(str(target))
+    incoming = tmp_path / "incoming"
+    _write_image(incoming / "new.png", size=10)
+    execute_threads = []
+
+    def failing_plan(plan, *, options=None, progress=None, cancel_check=None):
+        execute_threads.append(threading.get_ident())
+        if progress is not None:
+            progress(0, len(plan.items))
+        raise ImageImportError("disk full")
+
+    monkeypatch.setattr(
+        image_import_module, "import_image_plan", failing_plan
+    )
+    monkeypatch.setattr(
+        file_session_module,
+        "choose_directory",
+        lambda *args, **kwargs: str(incoming),
+    )
+    monkeypatch.setattr(
+        FileSession,
+        "_confirm_image_import",
+        lambda self, plan: True,
+    )
+    errors = []
+    monkeypatch.setattr(
+        widget,
+        "error_message",
+        lambda title, message: errors.append((title, message)),
+    )
+
+    session = FileSession(widget)
+    session.import_folder_to_dataset_dialog()
+    assert _wait_until(
+        lambda: session._import_runner is None and bool(errors)
+    )
+    assert errors == [
+        (
+            QtCore.QCoreApplication.translate(
+                "LabelingWidget", "Import Images"
+            ),
+            QtCore.QCoreApplication.translate(
+                "LabelingWidget", "Import failed: %s"
+            )
+            % "disk full",
+        )
+    ]
+    assert execute_threads and execute_threads[0] != threading.get_ident()
+    assert widget.file_list_widget.count() == 1
+    assert not (target / "imported").exists()
 
 
 def test_new_empty_dataset_dialog_creates_and_opens(window, tmp_path, monkeypatch):

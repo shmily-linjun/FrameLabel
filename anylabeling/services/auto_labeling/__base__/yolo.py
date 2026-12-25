@@ -5,13 +5,12 @@ import numpy as np
 from typing import Union, Tuple, List
 from argparse import Namespace
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from ..model import Model
 from ..engines import OnnxBaseModel
 from ..types import AutoLabelingResult
@@ -29,6 +28,7 @@ from ..utils import (
     non_max_suppression_end2end,
     calculate_rotation_theta,
 )
+from anylabeling.core.geometry import Point
 
 
 class YOLO(Model):
@@ -50,9 +50,9 @@ class YOLO(Model):
             "button_reset_tracker",
         ]
         output_modes = {
-            "point": QCoreApplication.translate("Model", "Point"),
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "point": translate("Model", "Point"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -63,7 +63,7 @@ class YOLO(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     f"Could not download or initialize {self.config['type']} model.",
                 )
@@ -584,7 +584,7 @@ class YOLO(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -694,10 +694,10 @@ class YOLO(Model):
         """
         x1, y1, x2, y2 = box.astype(float)
         shape = Shape(flags={})
-        shape.add_point(QtCore.QPointF(x1, y1))
-        shape.add_point(QtCore.QPointF(x2, y1))
-        shape.add_point(QtCore.QPointF(x2, y2))
-        shape.add_point(QtCore.QPointF(x1, y2))
+        shape.add_point(Point(x1, y1))
+        shape.add_point(Point(x2, y1))
+        shape.add_point(Point(x2, y2))
+        shape.add_point(Point(x1, y2))
         shape.shape_type = "rectangle"
         shape.closed = True
         shape.label = str(self.classes[int(class_id)])
@@ -730,7 +730,7 @@ class YOLO(Model):
         """
         shape = Shape(flags={})
         for p in point:
-            shape.add_point(QtCore.QPointF(int(p[0]), int(p[1])))
+            shape.add_point(Point(int(p[0]), int(p[1])))
         shape.shape_type = "polygon"
         shape.closed = True
         shape.label = str(self.classes[int(class_id)])
@@ -766,7 +766,7 @@ class YOLO(Model):
         """
         x, y = keypoint
         shape = Shape(flags={})
-        shape.add_point(QtCore.QPointF(int(x), int(y)))
+        shape.add_point(Point(int(x), int(y)))
         shape.shape_type = "point"
         shape.difficult = False
         if self.tracker and track_id:
@@ -806,10 +806,10 @@ class YOLO(Model):
         x3, y3 = poly[3]
         direction = calculate_rotation_theta(poly)
         shape = Shape(flags={})
-        shape.add_point(QtCore.QPointF(x0, y0))
-        shape.add_point(QtCore.QPointF(x1, y1))
-        shape.add_point(QtCore.QPointF(x2, y2))
-        shape.add_point(QtCore.QPointF(x3, y3))
+        shape.add_point(Point(x0, y0))
+        shape.add_point(Point(x1, y1))
+        shape.add_point(Point(x2, y2))
+        shape.add_point(Point(x3, y3))
         shape.shape_type = "rotation"
         shape.closed = True
         shape.direction = direction

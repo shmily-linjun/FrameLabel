@@ -14,7 +14,7 @@ from anylabeling.services.auto_labeling.types import AutoLabelingResult
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.repository import DatasetRepository
-from anylabeling.services.evaluation import runner as evaluation_runner
+from anylabeling.services.inference import session as inference_session
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.settings.schema import load_template_config
 from anylabeling.views.labeling.settings.runtime_applier import (
@@ -167,7 +167,7 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
         }
     )
     monkeypatch.setattr(
-        evaluation_runner, "_get_model_class", lambda model_type: _DummyModel
+        inference_session, "get_model_class", lambda model_type: _DummyModel
     )
     panel = view.evaluation_panel
     panel._refresh_models()

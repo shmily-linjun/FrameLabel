@@ -18,7 +18,7 @@ from anylabeling.services.auto_labeling.utils.sahi.utils.import_utils import (
 from anylabeling.services.auto_labeling.engines.build_onnx_engine import (
     OnnxBaseModel,
 )
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.logging import logger
 
 
 class Yolov8ONNX(object):

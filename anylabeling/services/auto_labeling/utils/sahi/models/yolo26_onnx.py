@@ -22,7 +22,7 @@ from anylabeling.services.auto_labeling.utils.sahi.utils.compatibility import (
 from anylabeling.services.auto_labeling.utils.sahi.utils.import_utils import (
     check_requirements,
 )
-from anylabeling.views.labeling.logger import logger
+from anylabeling.core.logging import logger
 
 
 class Yolo26ONNX(object):

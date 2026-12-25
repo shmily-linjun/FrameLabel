@@ -1,28 +1,26 @@
 import os
 import cv2
 import traceback
+import threading
+
 import numpy as np
 import onnxruntime as ort
 
 from copy import deepcopy
 from typing import Any, Union, Tuple
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QThread
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
-from anylabeling.services.auto_labeling.worker import GenericWorker
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import (
-    get_bounding_boxes,
-    qt_img_to_rgb_cv_img,
-)
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.geometry import get_bounding_boxes
+from anylabeling.core.image import to_rgb_array
 from anylabeling.services.auto_labeling.utils import calculate_rotation_theta
 
 from .lru_cache import LRUCache
 from .model import Model
 from .types import AutoLabelingResult
+from anylabeling.core.geometry import Point
 
 
 class SamEncoder:
@@ -222,9 +220,9 @@ class EfficientViT_SAM(Model):
             "mask_fineness_value_label",
         ]
         output_modes = {
-            "polygon": QCoreApplication.translate("Model", "Polygon"),
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
-            "rotation": QCoreApplication.translate("Model", "Rotation"),
+            "polygon": translate("Model", "Polygon"),
+            "rectangle": translate("Model", "Rectangle"),
+            "rotation": translate("Model", "Rotation"),
         }
         default_output_mode = "polygon"
 
@@ -240,7 +238,7 @@ class EfficientViT_SAM(Model):
             encoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize encoder of Segment Anything.",
                 )
@@ -252,7 +250,7 @@ class EfficientViT_SAM(Model):
             decoder_model_abs_path
         ):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize decoder of Segment Anything.",
                 )
@@ -349,7 +347,7 @@ class EfficientViT_SAM(Model):
                 for point in points:
                     point[0] = int(point[0])
                     point[1] = int(point[1])
-                    shape.add_point(QtCore.QPointF(point[0], point[1]))
+                    shape.add_point(Point(point[0], point[1]))
                 shape.shape_type = "polygon"
                 shape.closed = True
                 shape.fill_color = "#000000"
@@ -364,14 +362,14 @@ class EfficientViT_SAM(Model):
             )
             xmin, ymin, xmax, ymax = rectangle_box
             if self.output_mode == "rectangle":
-                shape.add_point(QtCore.QPointF(int(xmin), int(ymin)))
-                shape.add_point(QtCore.QPointF(int(xmax), int(ymin)))
-                shape.add_point(QtCore.QPointF(int(xmax), int(ymax)))
-                shape.add_point(QtCore.QPointF(int(xmin), int(ymax)))
+                shape.add_point(Point(int(xmin), int(ymin)))
+                shape.add_point(Point(int(xmax), int(ymin)))
+                shape.add_point(Point(int(xmax), int(ymax)))
+                shape.add_point(Point(int(xmin), int(ymax)))
             else:
                 for point in rotation_box:
                     shape.add_point(
-                        QtCore.QPointF(int(point[0]), int(point[1]))
+                        Point(int(point[0]), int(point[1]))
                     )
                 shape.direction = calculate_rotation_theta(rotation_box)
             shape.shape_type = self.output_mode
@@ -420,9 +418,9 @@ class EfficientViT_SAM(Model):
             cached_data = self.image_embedding_cache.get(filename)
             if cached_data is not None:
                 image_embedding = cached_data
-                cv_image = qt_img_to_rgb_cv_img(image, filename)
+                cv_image = to_rgb_array(image, filename)
             else:
-                cv_image = qt_img_to_rgb_cv_img(image, filename)
+                cv_image = to_rgb_array(image, filename)
                 if self.stop_inference:
                     return AutoLabelingResult([], replace=False)
                 image_embedding = self.encoder_model(cv_image)
@@ -455,7 +453,7 @@ class EfficientViT_SAM(Model):
     def unload(self):
         self.stop_inference = True
         if self.pre_inference_thread:
-            self.pre_inference_thread.quit()
+            self.pre_inference_thread = None
 
     def preload_worker(self, files):
         """
@@ -470,7 +468,7 @@ class EfficientViT_SAM(Model):
                 continue
             if self.stop_inference:
                 return
-            cv_image = qt_img_to_rgb_cv_img(image)
+            cv_image = to_rgb_array(image)
             image_embedding = self.encoder_model(cv_image)
             self.image_embedding_cache.put(
                 filename,
@@ -484,17 +482,11 @@ class EfficientViT_SAM(Model):
         """
         if (
             self.pre_inference_thread is None
-            or not self.pre_inference_thread.isRunning()
+            or not self.pre_inference_thread.is_alive()
         ):
-            self.pre_inference_thread = QThread()
-            self.pre_inference_worker = GenericWorker(
-                self.preload_worker, next_files
-            )
-            self.pre_inference_worker.finished.connect(
-                self.pre_inference_thread.quit
-            )
-            self.pre_inference_worker.moveToThread(self.pre_inference_thread)
-            self.pre_inference_thread.started.connect(
-                self.pre_inference_worker.run
+            self.pre_inference_thread = threading.Thread(
+                target=self.preload_worker,
+                args=(next_files,),
+                daemon=True,
             )
             self.pre_inference_thread.start()

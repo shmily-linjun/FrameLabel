@@ -19,7 +19,9 @@ from anylabeling.services.auto_labeling.onnx_import import (
     TYPE_TASKS,
     task_for_type,
 )
-from anylabeling.services.evaluation.runner import EvaluationWorker
+from anylabeling.views.labeling.evaluation_controller import (
+    EvaluationController,
+)
 from anylabeling.services.evaluation.store import EvaluationStore
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.utils.qt import new_icon
@@ -56,20 +58,37 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.store = None
         self._model_configs = {}
         self._active_run = None
-        self._worker = None
-        self._pending_run_id = None
+        self._controller = EvaluationController(self)
         self._path_to_id_cache = {}
         self._id_to_path = {}
         self._window = None
         self._model_manager = None
         self._model_refresh_pending = False
+        self._dataset_refresh_pending = False
         self._build_ui()
+        self._controller.progress_changed.connect(self._on_progress)
+        self._controller.status_message.connect(self.status_label.setText)
+        self._controller.save_failed.connect(self._on_save_failed)
+        self._controller.image_result_saved.connect(
+            self._on_image_result_saved
+        )
+        self._controller.run_completed.connect(self._on_run_completed)
+        self._controller.run_failed.connect(self._on_run_failed)
+        self._controller.worker_finished.connect(self._on_worker_finished)
         self.sync_overlay_visibility(self._initial_overlay_visibility())
         self._connect_model_library()
         signal = getattr(host, "dataset_changed", None)
         if signal is not None:
             signal.connect(self.on_dataset_changed)
         self._refresh_dataset()
+
+    @property
+    def _worker(self):
+        return self._controller.worker
+
+    @property
+    def _pending_run_id(self):
+        return self._controller.pending_run_id
 
     # -- UI ---------------------------------------------------------------
     def _build_ui(self):
@@ -317,9 +336,17 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.sync_overlay_visibility(bool(checked))
 
     def on_dataset_changed(self):
-        self._refresh_dataset()
+        self._on_dataset_event()
 
     def on_dataset_ready(self):
+        self._on_dataset_event()
+
+    def _on_dataset_event(self):
+        if self._worker is not None:
+            # Do not swap the store under a running worker; refresh once the
+            # worker releases it.
+            self._dataset_refresh_pending = True
+            return
         self._refresh_dataset()
 
     def _connect_model_library(self):
@@ -772,6 +799,9 @@ class EvaluationPanel(QtWidgets.QWidget):
     def run_evaluation(self):
         if self.store is None:
             return
+        if self._worker is not None:
+            self.status_label.setText(self.tr("Evaluating…"))
+            return
         repository = getattr(self.host, "dataset_repository", None)
         if repository is None:
             return
@@ -849,7 +879,7 @@ class EvaluationPanel(QtWidgets.QWidget):
                 self.tr("Could not start evaluation: %s") % exc
             )
             return
-        self._pending_run_id = int(run["id"])
+        run_id = int(run["id"])
         self.progress.setRange(0, len(tasks))
         self.progress.setValue(0)
         self.progress.setVisible(True)
@@ -858,21 +888,15 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.model_combo.setEnabled(False)
         self.use_button.setEnabled(False)
         self.status_label.setText(self.tr("Evaluating…"))
-        worker = EvaluationWorker(
-            config,
-            tasks,
-            params,
+        self._controller.start(
+            store=self.store,
+            run_id=run_id,
+            config=config,
+            tasks=tasks,
+            params=params,
+            id_to_path=path_to_id,
             match_iou=0.5,
-            parent=self,
         )
-        self._worker = worker
-        worker.status_message.connect(self.status_label.setText)
-        worker.progress.connect(self._on_progress)
-        worker.image_result.connect(self._on_image_result)
-        worker.run_completed.connect(self._on_run_completed)
-        worker.run_failed.connect(self._on_run_failed)
-        worker.finished.connect(self._on_worker_finished)
-        worker.start()
 
     @staticmethod
     def _app_version():
@@ -890,26 +914,13 @@ class EvaluationPanel(QtWidgets.QWidget):
             self.tr("Evaluating… %d/%d") % (int(done), int(total))
         )
 
-    def _on_image_result(self, result):
-        run_id = self._pending_run_id
+    def _on_image_result_saved(self, run_id):
         if self.store is None or run_id is None:
             return
         try:
-            self.store.add_image_result(
-                run_id,
-                image_id=int(result["image_id"]),
-                status=result.get("status", "completed"),
-                error=result.get("error", ""),
-                object_count=int(result.get("object_count", 0)),
-                duration_ms=float(result.get("duration_ms", 0.0)),
-                result=result.get("result") or {},
-                predictions=result.get("predictions") or [],
-            )
-        except Exception as exc:  # noqa: BLE001
-            self.status_label.setText(
-                self.tr("Could not save evaluation result: %s") % exc
-            )
-        counts = self.store.counts_for_run(run_id)
+            counts = self.store.counts_for_run(run_id)
+        except Exception:  # noqa: BLE001 - slot must not abort Qt
+            return
         id_to_path = self._id_to_path
         files = getattr(self.host, "files", None)
         if files is not None:
@@ -921,19 +932,13 @@ class EvaluationPanel(QtWidgets.QWidget):
                 }
             )
 
-    def _on_run_completed(self, payload):
-        run_id = self._pending_run_id
-        if self.store is None or run_id is None:
-            return
-        status = payload.get("status", "completed")
-        self.store.finish_run(
-            run_id,
-            status=status,
-            metrics=payload.get("metrics") or {},
-            duration_ms=float(payload.get("duration_ms", 0.0)),
-            model_load_ms=float(payload.get("model_load_ms", 0.0)),
+    def _on_save_failed(self, exc):
+        self.status_label.setText(
+            self.tr("Could not save evaluation result: %s") % exc
         )
-        self._pending_run_id = None
+
+    def _on_run_completed(self, payload):
+        status = payload.get("status", "completed")
         if status == "completed":
             self.status_label.setText(self.tr("Evaluation completed."))
         else:
@@ -941,12 +946,6 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._load_latest_run()
 
     def _on_run_failed(self, message):
-        run_id = self._pending_run_id
-        if self.store is not None and run_id is not None:
-            self.store.finish_run(
-                run_id, status="failed", error=str(message)
-            )
-        self._pending_run_id = None
         self.status_label.setText(
             self.tr("Evaluation failed: %s") % message
         )
@@ -958,17 +957,17 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.cancel_button.setEnabled(False)
         self.model_combo.setEnabled(True)
         self.use_button.setEnabled(self.store is not None)
+        if self._dataset_refresh_pending:
+            self._dataset_refresh_pending = False
+            self._refresh_dataset()
         if self._model_refresh_pending:
             self._model_refresh_pending = False
             if self.store is not None:
                 self._refresh_models()
-        if self._worker is not None:
-            self._worker.deleteLater()
-            self._worker = None
 
     def cancel_evaluation(self):
         if self._worker is not None:
-            self._worker.requestInterruption()
+            self._controller.cancel()
             self.status_label.setText(self.tr("Cancelling…"))
 
     def open_comparison_window(self):
@@ -980,8 +979,6 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._window.activateWindow()
 
     def shutdown(self):
-        if self._worker is not None:
-            self._worker.requestInterruption()
-            self._worker.wait(3000)
+        self._controller.shutdown()
         if self._window is not None:
             self._window.close()

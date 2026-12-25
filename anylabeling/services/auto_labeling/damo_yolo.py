@@ -2,16 +2,16 @@ import os
 import cv2
 import numpy as np
 
-from PyQt6 import QtCore
-from PyQt6.QtCore import QCoreApplication
+from anylabeling.core.i18n import translate
 
 from anylabeling.app_info import __preferred_device__
-from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.utils.opencv import qt_img_to_rgb_cv_img
+from anylabeling.core.shapes import Shape
+from anylabeling.core.logging import logger
+from anylabeling.core.image import to_rgb_array
 from .model import Model
 from .types import AutoLabelingResult
 from .engines.build_onnx_engine import OnnxBaseModel
+from anylabeling.core.geometry import Point
 
 
 class DAMO_YOLO(Model):
@@ -37,7 +37,7 @@ class DAMO_YOLO(Model):
             "button_classes_filter",
         ]
         output_modes = {
-            "rectangle": QCoreApplication.translate("Model", "Rectangle"),
+            "rectangle": translate("Model", "Rectangle"),
         }
         default_output_mode = "rectangle"
 
@@ -48,7 +48,7 @@ class DAMO_YOLO(Model):
         model_abs_path = self.get_model_abs_path(self.config, "model_path")
         if not model_abs_path or not os.path.isfile(model_abs_path):
             raise FileNotFoundError(
-                QCoreApplication.translate(
+                translate(
                     "Model",
                     "Could not download or initialize DAMO_YOLO model.",
                 )
@@ -152,7 +152,7 @@ class DAMO_YOLO(Model):
             return []
 
         try:
-            image = qt_img_to_rgb_cv_img(image, image_path)
+            image = to_rgb_array(image, image_path)
         except Exception as e:  # noqa
             logger.warning("Could not inference model")
             logger.warning(e)
@@ -173,10 +173,10 @@ class DAMO_YOLO(Model):
             ymin = result["ymin"]
             xmax = result["xmax"]
             ymax = result["ymax"]
-            pt1 = QtCore.QPointF(xmin, ymin)
-            pt2 = QtCore.QPointF(xmax, ymin)
-            pt3 = QtCore.QPointF(xmax, ymax)
-            pt4 = QtCore.QPointF(xmin, ymax)
+            pt1 = Point(xmin, ymin)
+            pt2 = Point(xmax, ymin)
+            pt3 = Point(xmax, ymax)
+            pt4 = Point(xmin, ymax)
             shape.add_point(pt1)
             shape.add_point(pt2)
             shape.add_point(pt3)

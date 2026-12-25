@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from PyQt6 import QtCore, QtGui
 
-from . import utils
 from ..labeling.logger import logger
+from anylabeling.core.geometry import distance, distance_to_line
 
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
@@ -796,7 +796,7 @@ class Shape:
             indices = range(min(4, len(self.points)))
         for i in indices:
             p = self.points[i]
-            dist = utils.distance(p - point)
+            dist = distance(p, point)
             if dist <= epsilon and dist < min_distance:
                 min_distance = dist
                 min_i = i
@@ -808,7 +808,7 @@ class Shape:
         post_i = None
         for i in range(len(self.points)):
             line = [self.points[i - 1], self.points[i]]
-            dist = utils.distance_to_line(point, line)
+            dist = distance_to_line(point, line)
             if dist <= epsilon and dist < min_distance:
                 min_distance = dist
                 post_i = i

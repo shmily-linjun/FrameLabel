@@ -18,6 +18,23 @@ from anylabeling.views.labeling.utils.theme import get_theme
 
 from .. import utils
 from ..shape import Shape
+from . import (
+    canvas_cuboid,
+    canvas_geometry,
+    canvas_mask,
+    canvas_relations,
+)
+from .canvas_evaluation import EvaluationOverlay
+from .canvas_cuboid import (
+    CUBOID_BACK_EDGE_CENTER_INDICES,
+    CUBOID_FACE_BACK,
+    CUBOID_FACE_BOTTOM,
+    CUBOID_FACE_FRONT,
+    CUBOID_FACE_LEFT,
+    CUBOID_FACE_RIGHT,
+    CUBOID_FACE_TOP,
+    CUBOID_FRONT_EDGE_CENTER_INDICES,
+)
 
 CURSOR_DEFAULT = QtCore.Qt.CursorShape.ArrowCursor
 CURSOR_POINT = QtCore.Qt.CursorShape.PointingHandCursor
@@ -34,23 +51,6 @@ SMALL_ROTATION_INCREMENT = math.radians(0.1)
 ROTATION_HANDLE_DISTANCE = 32.0
 ROTATION_HANDLE_HIT_RADIUS = 10.0
 ROTATION_HANDLE_SNAP_DEGREES = 15.0
-CUBOID_FRONT_EDGE_CENTER_INDICES = {
-    Shape.CUBOID_FRONT_LEFT_EDGE_CENTER,
-    Shape.CUBOID_FRONT_RIGHT_EDGE_CENTER,
-    Shape.CUBOID_FRONT_TOP_EDGE_CENTER,
-    Shape.CUBOID_FRONT_BOTTOM_EDGE_CENTER,
-}
-CUBOID_BACK_EDGE_CENTER_INDICES = {
-    Shape.CUBOID_BACK_LEFT_EDGE_CENTER,
-    Shape.CUBOID_BACK_RIGHT_EDGE_CENTER,
-}
-CUBOID_FACE_FRONT = "front"
-CUBOID_FACE_RIGHT = "right"
-CUBOID_FACE_LEFT = "left"
-CUBOID_FACE_TOP = "top"
-CUBOID_FACE_BOTTOM = "bottom"
-CUBOID_FACE_BACK = "back"
-
 LABEL_COLORMAP = label_colormap()
 
 
@@ -111,6 +111,10 @@ class Canvas(
 
     _fill_drawing = False
 
+    # Class-level default keeps ``Canvas.__new__(Canvas)`` test fixtures (and
+    # other late-initialised instances) safe before ``__init__`` has run.
+    _read_only = False
+
     def __init__(self, *args, **kwargs):
         self.label_font_size = kwargs.pop("label_font_size", 8)
         self.epsilon = kwargs.pop("epsilon", 10.0)
@@ -163,7 +167,7 @@ class Canvas(
         # Read-only model predictions shown as a dashed overlay.  These are
         # deliberately kept outside ``shapes`` so they never enter the object
         # list, undo history, saves, stats or exports.
-        self.evaluation_shapes = []
+        self._evaluation_overlay = EvaluationOverlay()
         self.relations = []
         self.selected_relation = None
         self.preview_relation = None
@@ -547,153 +551,35 @@ class Canvas(
 
     def clip_rectangle_to_pixmap(self, shape):
         """Clip rectangle shape to pixmap boundaries"""
-        if self.pixmap is None or shape.shape_type != "rectangle":
+        if self.pixmap is None:
             return True
-
-        w, h = self.pixmap.width(), self.pixmap.height()
-        points = shape.points
-
-        if len(points) != 4:
-            return True
-
-        x_coords = [p.x() for p in points]
-        y_coords = [p.y() for p in points]
-        min_x, max_x = min(x_coords), max(x_coords)
-        min_y, max_y = min(y_coords), max(y_coords)
-
-        clipped_min_x = max(0, min_x)
-        clipped_min_y = max(0, min_y)
-        clipped_max_x = min(w, max_x)
-        clipped_max_y = min(h, max_y)
-
-        if (
-            clipped_max_x - clipped_min_x < 1
-            or clipped_max_y - clipped_min_y < 1
-        ):
-            return False
-
-        shape.points = [
-            QtCore.QPointF(clipped_min_x, clipped_min_y),
-            QtCore.QPointF(clipped_max_x, clipped_min_y),
-            QtCore.QPointF(clipped_max_x, clipped_max_y),
-            QtCore.QPointF(clipped_min_x, clipped_max_y),
-        ]
-        return True
+        return canvas_geometry.clip_rectangle_to_pixmap(
+            shape, self.pixmap.width(), self.pixmap.height()
+        )
 
     def clip_rotation_to_pixmap(self, shape):
-        """Clip an axis-aligned rotation shape's bounding box to pixmap boundaries.
-
-        Only clamps shapes whose direction is zero, i.e. freshly drawn in
-        manual mode before any rotation has been applied.
-
-        Args:
-            shape (Shape): The rotation shape to clip.
-
-        Returns:
-            bool: True if the resulting shape is valid, False if it degenerates
-                to zero area and should be discarded.
-        """
-        if self.pixmap is None or shape.shape_type != "rotation":
+        """Clip an axis-aligned rotation shape's bounding box."""
+        if self.pixmap is None:
             return True
-        if shape.direction != 0:
-            return True
-        if len(shape.points) != 4:
-            return True
-
-        w, h = self.pixmap.width(), self.pixmap.height()
-        x_coords = [p.x() for p in shape.points]
-        y_coords = [p.y() for p in shape.points]
-        min_x, max_x = min(x_coords), max(x_coords)
-        min_y, max_y = min(y_coords), max(y_coords)
-
-        clipped_min_x = max(0, min_x)
-        clipped_min_y = max(0, min_y)
-        clipped_max_x = min(w, max_x)
-        clipped_max_y = min(h, max_y)
-
-        if (
-            clipped_max_x - clipped_min_x < 1
-            or clipped_max_y - clipped_min_y < 1
-        ):
-            return False
-
-        shape.points = [
-            QtCore.QPointF(clipped_min_x, clipped_min_y),
-            QtCore.QPointF(clipped_max_x, clipped_min_y),
-            QtCore.QPointF(clipped_max_x, clipped_max_y),
-            QtCore.QPointF(clipped_min_x, clipped_max_y),
-        ]
-        shape.center = QtCore.QPointF(
-            (clipped_min_x + clipped_max_x) / 2,
-            (clipped_min_y + clipped_max_y) / 2,
+        return canvas_geometry.clip_rotation_to_pixmap(
+            shape, self.pixmap.width(), self.pixmap.height()
         )
-        return True
 
     def clip_quadrilateral_to_pixmap(self, shape):
+        """Clamp quadrilateral vertices to image boundaries."""
         if self.pixmap is None:
             return True
-        width, height = self.pixmap.width(), self.pixmap.height()
-        points = [
-            QtCore.QPointF(
-                min(max(point.x(), 0), width),
-                min(max(point.y(), 0), height),
-            )
-            for point in shape.points
-        ]
-        bounds = QtGui.QPolygonF(points).boundingRect()
-        if bounds.width() < 1 or bounds.height() < 1:
-            return False
-        shape.points = points
-        return True
+        return canvas_geometry.clip_quadrilateral_to_pixmap(
+            shape, self.pixmap.width(), self.pixmap.height()
+        )
 
     def clip_polyshape_to_pixmap(self, shape):
+        """Clip a polygon / open polyline to image boundaries."""
         if self.pixmap is None:
             return True
-        if shape.shape_type == "quadrilateral":
-            return self.clip_quadrilateral_to_pixmap(shape)
-        closed = shape.shape_type == "polygon"
-        points = list(shape.points)
-        for horizontal, limit in (
-            (True, self.pixmap.width()),
-            (False, self.pixmap.height()),
-        ):
-            cropped = []
-            for index, point in enumerate(points):
-                start = point.x() if horizontal else point.y()
-                if 0 <= start <= limit:
-                    if not cropped or cropped[-1] != point:
-                        cropped.append(point)
-                if not closed and index == len(points) - 1:
-                    break
-                following = points[(index + 1) % len(points)]
-                end = following.x() if horizontal else following.y()
-                if start == end:
-                    continue
-                edges = (0, limit) if end > start else (limit, 0)
-                for edge in edges:
-                    ratio = (edge - start) / (end - start)
-                    if not 0 <= ratio <= 1:
-                        continue
-                    intersection = point + (following - point) * ratio
-                    if horizontal:
-                        intersection.setX(edge)
-                    else:
-                        intersection.setY(edge)
-                    if not cropped or cropped[-1] != intersection:
-                        cropped.append(intersection)
-            points = cropped
-        if closed and len(points) > 1 and points[0] == points[-1]:
-            points.pop()
-        if len(points) < (3 if closed else 2):
-            return False
-        bounds = QtGui.QPolygonF(points).boundingRect()
-        if closed:
-            if bounds.width() < 1 and bounds.height() <= 1:
-                return False
-        elif bounds.width() < 1 and bounds.height() < 1:
-            return False
-        shape.points = points
-        return True
+        return canvas_geometry.clip_polyshape_to_pixmap(
+            shape, self.pixmap.width(), self.pixmap.height()
+        )
 
     @property
     def is_shape_restorable(self):
@@ -769,79 +655,13 @@ class Canvas(
 
     def _shape_hit_candidates(self, point):
         """Return shapes under a point in interaction priority order."""
-        candidates = []
-        epsilon = self.epsilon / self.scale
-        for stack_index, shape in enumerate(self.shapes):
-            if not self.is_visible(shape):
-                continue
-
-            rect = shape.bounding_rect()
-            area = max(0.0, rect.width()) * max(0.0, rect.height())
-            vertex_distance = None
-            if not shape.locked:
-                if shape.shape_type == "cuboid" and len(shape.points) == 8:
-                    vertex_index = self.nearest_cuboid_control(
-                        shape, point, epsilon
-                    )
-                    vertex = (
-                        self.cuboid_control_point(shape, vertex_index)
-                        if vertex_index is not None
-                        else None
-                    )
-                else:
-                    vertex_index = shape.nearest_vertex(point, epsilon)
-                    vertex = (
-                        shape.points[vertex_index]
-                        if vertex_index is not None
-                        else None
-                    )
-                if vertex is not None:
-                    vertex_distance = utils.distance(vertex - point)
-
-            if vertex_distance is not None:
-                priority = (0, vertex_distance, area, -stack_index)
-                candidates.append((priority, shape))
-                continue
-
-            if (
-                not shape.locked
-                and len(shape.points) > 1
-                and shape.can_add_point()
-                and shape.shape_type != "quadrilateral"
-            ):
-                edge_index = shape.nearest_edge(point, epsilon)
-                if edge_index is not None:
-                    line = [
-                        shape.points[edge_index - 1],
-                        shape.points[edge_index],
-                    ]
-                    edge_distance = utils.distance_to_line(point, line)
-                    priority = (1, edge_distance, area, -stack_index)
-                    candidates.append((priority, shape))
-                    continue
-
-            if shape.shape_type in ["point", "line", "linestrip"]:
-                vertex_index = shape.nearest_vertex(point, epsilon * 3)
-                if vertex_index is None:
-                    continue
-                distance = utils.distance(shape.points[vertex_index] - point)
-                priority = (1, distance, area, -stack_index)
-                candidates.append((priority, shape))
-                continue
-
-            if shape.shape_type == "cuboid" and len(shape.points) == 8:
-                front_path = self.cuboid_face_path(shape, CUBOID_FACE_FRONT)
-                hit = (
-                    front_path is not None and front_path.contains(point)
-                ) or self.cuboid_face_hit_test(shape, point) is not None
-            else:
-                hit = len(shape.points) > 1 and shape.contains_point(point)
-            if hit:
-                priority = (2, area, 0.0, -stack_index)
-                candidates.append((priority, shape))
-
-        candidates.sort(key=lambda item: item[0])
-        return [shape for _, shape in candidates]
+        return canvas_geometry.shape_hit_candidates(
+            self.shapes,
+            point,
+            epsilon=self.epsilon,
+            scale=self.scale,
+            is_visible=self.is_visible,
+        )
 
     def drawing(self):
         """Check if user is drawing (mode==CREATE)"""
@@ -856,47 +676,18 @@ class Canvas(
         image: np.ndarray, seed: tuple, luminance_weight: float
     ) -> np.ndarray:
         """Return weighted perceptual color distances from a seed pixel."""
-        height, width = image.shape[:2]
-        x, y = seed
-        if not (0 <= x < width and 0 <= y < height):
-            return np.full((height, width), np.inf, dtype=np.float32)
-        lab = cv2.cvtColor(image, cv2.COLOR_RGB2LAB).astype(np.float32)
-        seed_color = lab[y, x].copy()
-        lab -= seed_color
-        weight = max(0.0, min(1.0, float(luminance_weight)))
-        lab[..., 0] *= (100.0 / 255.0) * weight
-        np.square(lab, out=lab)
-        distance = lab[..., 0] + lab[..., 1]
-        distance += lab[..., 2]
-        return np.sqrt(distance, out=distance)
+        return canvas_mask.compute_magic_wand_distance(
+            image, seed, luminance_weight
+        )
 
     @staticmethod
     def _connected_magic_wand_mask(
         distance: np.ndarray, seed: tuple, threshold: int
     ) -> np.ndarray:
         """Return the seed-connected component within a color distance."""
-        height, width = distance.shape
-        x, y = seed
-        if not (0 <= x < width and 0 <= y < height):
-            return np.zeros((height, width), dtype=np.uint8)
-        tolerance = max(0, min(255, int(threshold)))
-        flood_mask = np.zeros((height + 2, width + 2), dtype=np.uint8)
-        flags = (
-            4
-            | cv2.FLOODFILL_FIXED_RANGE
-            | cv2.FLOODFILL_MASK_ONLY
-            | (255 << 8)
+        return canvas_mask.connected_magic_wand_mask(
+            distance, seed, threshold
         )
-        cv2.floodFill(
-            distance,
-            flood_mask,
-            (x, y),
-            0,
-            0,
-            tolerance,
-            flags,
-        )
-        return flood_mask[1:-1, 1:-1]
 
     @classmethod
     def _compute_magic_wand_mask(
@@ -907,23 +698,14 @@ class Canvas(
         luminance_weight: float = 0.5,
     ) -> np.ndarray:
         """Return a perceptually similar connected region around a seed."""
-        distance = cls._compute_magic_wand_distance(
-            image, seed, luminance_weight
+        return canvas_mask.compute_magic_wand_mask(
+            image, seed, threshold, luminance_weight
         )
-        return cls._connected_magic_wand_mask(distance, seed, threshold)
 
     @staticmethod
     def _polylines_to_painter_path(polylines: list) -> QtGui.QPainterPath:
         """Convert mask contour polylines to a closed painter path."""
-        path = QtGui.QPainterPath()
-        for poly in polylines:
-            if len(poly) < 3:
-                continue
-            path.moveTo(float(poly[0][0]), float(poly[0][1]))
-            for x, y in poly[1:]:
-                path.lineTo(float(x), float(y))
-            path.closeSubpath()
-        return path
+        return canvas_mask.polylines_to_painter_path(polylines)
 
     def _magic_wand_image(self) -> np.ndarray:
         """Return a cached contiguous RGB view of the current pixmap."""
@@ -1046,108 +828,20 @@ class Canvas(
     def _polygon_to_mask(
         points_xy: list, shape_hw: tuple, holes_xy: list | None = None
     ) -> np.ndarray:
-        """Rasterize an outer ring and its interior rings into a mask.
-
-        The outer ring is filled first and every hole ring is then cleared,
-        which is the same order the design contract prescribes for
-        outer+holes rasterization.
-
-        Args:
-            points_xy: Outer polygon vertices as ``(x, y)`` integer pairs.
-            shape_hw: Target mask shape as ``(height, width)``.
-            holes_xy: Optional interior rings, each a list of ``(x, y)``.
-
-        Returns:
-            A ``(height, width)`` ``uint8`` array with filled pixels set
-            to ``255`` and the background set to ``0``.
-        """
-        h, w = shape_hw
-        mask = np.zeros((h, w), dtype=np.uint8)
-        if not points_xy:
-            return mask
-        pts = np.array(points_xy, dtype=np.int32).reshape((-1, 1, 2))
-        cv2.fillPoly(mask, [pts], 255)
-        for ring in holes_xy or []:
-            hole = np.array(ring, dtype=np.int32).reshape((-1, 1, 2))
-            if len(hole) >= 3:
-                cv2.fillPoly(mask, [hole], 0)
-        return mask
+        """Rasterize an outer ring and its interior rings into a mask."""
+        return canvas_mask.polygon_to_mask(points_xy, shape_hw, holes_xy)
 
     @staticmethod
     def _mask_components(mask: np.ndarray) -> list:
-        """Return foreground components with their hole contours.
-
-        Uses ``RETR_CCOMP`` so every exterior contour keeps its direct child
-        contours as interior rings (holes).  Components are sorted from the
-        largest area to the smallest so callers that keep a single component
-        retain the historic "largest wins" behaviour.
-
-        Args:
-            mask: A 2D ``uint8`` mask whose non-zero pixels are foreground.
-
-        Returns:
-            A list of ``(outer_contour, [hole_contours])`` tuples.
-        """
-        if mask is None:
-            return []
-        if mask.dtype != np.uint8:
-            mask = (mask > 0).astype(np.uint8) * 255
-        if mask.ndim != 2:
-            mask = mask.squeeze()
-        contours, hierarchy = cv2.findContours(
-            mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE
-        )
-        if hierarchy is None or not len(contours):
-            return []
-        hierarchy = hierarchy[0]
-        components = []
-        for index, contour in enumerate(contours):
-            if contour is None or len(contour) < 3:
-                continue
-            if hierarchy[index][3] != -1:
-                # Interior ring: attached to its exterior below.
-                continue
-            holes = []
-            child = hierarchy[index][2]
-            while child != -1:
-                hole = contours[child]
-                if hole is not None and len(hole) >= 3:
-                    holes.append(hole)
-                child = hierarchy[child][0]
-            components.append((contour, holes))
-        components.sort(
-            key=lambda item: float(cv2.contourArea(item[0])), reverse=True
-        )
-        return components
+        """Return foreground components with their hole contours."""
+        return canvas_mask.mask_components(mask)
 
     @staticmethod
-    def _mask_to_polylines(mask: np.ndarray, include_holes: bool = False) -> list:
-        """Extract a mask's contours as polylines.
-
-        Args:
-            mask: A 2D ``uint8`` mask whose non-zero pixels are foreground.
-            include_holes: When ``True`` interior rings are appended right
-                after their exterior contour, so a painter path filled with
-                the odd-even rule shows the holes.
-
-        Returns:
-            A list of polylines, each a list of ``(x, y)`` integer tuples.
-            Contours with fewer than three points are dropped.
-        """
-        if mask is None:
-            return []
-        components = Canvas._mask_components(mask)
-        polylines = []
-        for outer, holes in components:
-            pts = outer.reshape(-1, 2)
-            polylines.append([(int(x), int(y)) for x, y in pts])
-            if include_holes:
-                for hole in holes:
-                    hole_pts = hole.reshape(-1, 2)
-                    polylines.append(
-                        [(int(x), int(y)) for x, y in hole_pts]
-                    )
-        return polylines
+    def _mask_to_polylines(
+        mask: np.ndarray, include_holes: bool = False
+    ) -> list:
+        """Extract a mask's contours as polylines."""
+        return canvas_mask.mask_to_polylines(mask, include_holes)
 
     @staticmethod
     def _apply_brush_to_mask(
@@ -1157,55 +851,13 @@ class Canvas(
         radius: int,
         add: bool = True,
     ) -> np.ndarray:
-        """Stamp a filled circle onto a mask in place.
-
-        Args:
-            mask: The 2D ``uint8`` mask to modify.
-            x: Circle center x coordinate, in image pixels.
-            y: Circle center y coordinate, in image pixels.
-            radius: Brush radius in image pixels (clamped to ``>= 1``).
-            add: If ``True`` paint foreground (``255``); otherwise erase
-                to background (``0``).
-
-        Returns:
-            The same mask instance, modified in place.
-        """
-        if mask is None:
-            return mask
-        cv2.circle(
-            mask,
-            (int(round(x)), int(round(y))),
-            max(1, int(round(radius))),
-            255 if add else 0,
-            thickness=-1,
-            lineType=cv2.LINE_8,
-        )
-        return mask
+        """Stamp a filled circle onto a mask in place."""
+        return canvas_mask.apply_brush_to_mask(mask, x, y, radius, add)
 
     @staticmethod
     def _simplify_contour(cnt: np.ndarray, epsilon_px: float) -> list:
-        """Simplify a contour with the Ramer-Douglas-Peucker algorithm.
-
-        Args:
-            cnt: An OpenCV contour of shape ``(N, 1, 2)``.
-            epsilon_px: Approximation tolerance in image pixels. A value of
-                zero preserves the extracted contour.
-
-        Returns:
-            A list of simplified ``(x, y)`` integer vertices, or an empty
-            list when the result would have fewer than three points.
-        """
-        if cnt is None or len(cnt) < 3:
-            return []
-        eps = max(0.0, float(epsilon_px))
-        if eps == 0:
-            pts = cnt.reshape(-1, 2)
-            return [(int(x), int(y)) for x, y in pts]
-        approx = cv2.approxPolyDP(cnt, eps, True)
-        if approx is None or len(approx) < 3:
-            return []
-        pts = approx.reshape(-1, 2)
-        return [(int(x), int(y)) for x, y in pts]
+        """Simplify a contour with the Ramer-Douglas-Peucker algorithm."""
+        return canvas_mask.simplify_contour(cnt, epsilon_px)
 
     def _ensure_brush_mask(self, shape: Shape) -> None:
         """Ensure ``shape`` owns an editable mask buffer.
@@ -1229,73 +881,13 @@ class Canvas(
     @staticmethod
     def _shape_to_brush_mask(shape: Shape, height: int, width: int):
         """Rasterize a supported shape's current geometry into a mask."""
-        if shape.shape_type == "circle" and len(shape.points) >= 2:
-            mask = np.zeros((height, width), np.uint8)
-            center = shape.points[0]
-            dx = shape.points[1].x() - center.x()
-            dy = shape.points[1].y() - center.y()
-            radius = max(1, int(round(math.hypot(dx, dy))))
-            cv2.ellipse(
-                mask,
-                (int(round(center.x())), int(round(center.y()))),
-                (radius, radius),
-                0,
-                0,
-                360,
-                255,
-                -1,
-            )
-            return mask
-        points = [
-            (int(round(point.x())), int(round(point.y())))
-            for point in shape.points
-        ]
-        holes = [
-            [
-                (int(round(point.x())), int(round(point.y())))
-                for point in ring
-            ]
-            for ring in shape.holes
-        ]
-        return Canvas._polygon_to_mask(points, (height, width), holes)
+        return canvas_mask.shape_to_brush_mask(shape, height, width)
 
     def _apply_component_to_shape(self, shape, component, epsilon) -> None:
-        """Write one mask component (outer + holes) into ``shape``.
-
-        Args:
-            shape: Shape receiving the simplified geometry.
-            component: ``(outer_contour, [hole_contours])`` from
-                :meth:`_mask_components`.
-            epsilon: RDP simplification tolerance in image pixels.
-        """
-        outer_contour, hole_contours = component
-        outer = self._simplify_contour(outer_contour, epsilon)
-        if len(outer) < 3:
-            outer = [
-                (int(x), int(y))
-                for x, y in outer_contour.reshape(-1, 2)
-            ]
-        holes = []
-        for hole_contour in hole_contours:
-            ring = self._simplify_contour(hole_contour, epsilon)
-            if len(ring) < 3:
-                ring = [
-                    (int(x), int(y))
-                    for x, y in hole_contour.reshape(-1, 2)
-                ]
-            if len(ring) >= 3:
-                holes.append(
-                    [
-                        QtCore.QPointF(float(x), float(y))
-                        for x, y in ring
-                    ]
-                )
-        shape.shape_type = "polygon"
-        shape.points = [
-            QtCore.QPointF(float(x), float(y)) for x, y in outer
-        ]
-        shape.holes = holes
-        shape.close()
+        """Write one mask component (outer + holes) into ``shape``."""
+        return canvas_mask.apply_component_to_shape(
+            shape, component, epsilon
+        )
 
     def _update_shape_points_from_mask(
         self,
@@ -1303,44 +895,16 @@ class Canvas(
         simplify_epsilon_px: float | None = None,
         prune_mask: bool = True,
     ) -> bool:
-        """Rewrite ``shape.points``/``shape.holes`` from its mask.
-
-        The largest exterior contour becomes the outer ring and its direct
-        child contours become interior rings.  When ``prune_mask`` is true
-        (the magic-wand path) the mask is rewritten to just that component so
-        the stored mask matches the simplified geometry.  The brush keeps the
-        whole mask so later strokes still see every disconnected part; the
-        split happens when brush mode is left.
-
-        Args:
-            shape: The brush-edited shape whose mask is converted back
-                into polygon vertices.
-            simplify_epsilon_px: Optional contour simplification tolerance.
-            prune_mask: Whether to discard mask pixels outside the chosen
-                component.
-
-        Returns:
-            ``True`` when a valid polygon was produced.
-        """
-        if shape is None or getattr(shape, "mask", None) is None:
-            return False
-        components = self._mask_components(shape.mask)
-        if not components:
-            shape.points = []
-            shape.holes = []
-            return False
+        """Rewrite ``shape.points``/``shape.holes`` from its mask."""
         epsilon = (
             self.brush_simplify_epsilon_px
             if simplify_epsilon_px is None
             else max(0.0, float(simplify_epsilon_px))
         )
-        self._apply_component_to_shape(shape, components[0], epsilon)
-        if prune_mask:
-            outer_contour, hole_contours = components[0]
-            shape.mask.fill(0)
-            cv2.fillPoly(shape.mask, [outer_contour], 255)
-            for hole_contour in hole_contours:
-                cv2.fillPoly(shape.mask, [hole_contour], 0)
+        if not canvas_mask.update_shape_points_from_mask(
+            shape, epsilon, prune_mask=prune_mask
+        ):
+            return False
         self._bump_brush_version(shape)
         return True
 
@@ -2498,11 +2062,7 @@ class Canvas(
     @staticmethod
     def _snap_line_pos(anchor, pos):
         """Snap line endpoint to horizontal or vertical direction."""
-        dx = abs(pos.x() - anchor.x())
-        dy = abs(pos.y() - anchor.y())
-        if dx >= dy:
-            return QtCore.QPointF(pos.x(), anchor.y())
-        return QtCore.QPointF(anchor.x(), pos.y())
+        return canvas_geometry.snap_line_pos(anchor, pos)
 
     def _should_trigger_auto_decode(self, pos):
         """Check if mouse movement exceeds threshold to trigger auto decode"""
@@ -3922,199 +3482,61 @@ class Canvas(
         return self.drawing() and self.current and len(self.current) > 2
 
     def _relation_segments(self):
-        shapes = {
-            shape.other_data.get("shape_id"): shape
-            for shape in self.shapes
-            if shape.other_data.get("shape_id")
-            and shape.visible
-            and shape.points
-        }
-        pairs = {}
-        for index, relation in enumerate(self.relations):
-            subject = relation.get("subject_id")
-            obj = relation.get("object_id")
-            if subject not in shapes or obj not in shapes or subject == obj:
-                continue
-            pairs.setdefault(tuple(sorted((subject, obj))), []).append(index)
-        segments = []
-        for pair, indices in pairs.items():
-            a = shapes[pair[0]].bounding_rect().center()
-            b = shapes[pair[1]].bounding_rect().center()
-            dx, dy = b.x() - a.x(), b.y() - a.y()
-            length = math.hypot(dx, dy)
-            if not length:
-                continue
-            for order, index in enumerate(indices):
-                offset = (order - (len(indices) - 1) / 2) * 24.0
-                shift = QtCore.QPointF(
-                    -dy * offset / length, dx * offset / length
-                )
-                start, end = a + shift, b + shift
-                if self.relations[index]["subject_id"] != pair[0]:
-                    start, end = end, start
-                segments.append((index, start, end))
-        return segments
+        return canvas_relations.relation_segments(
+            self.shapes, self.relations
+        )
 
     def _paint_relations(self, painter):
-        if not self.show_linking:
-            return
-        painter.save()
-        focused = self._focused_relation()
-        opacity = painter.opacity()
-        if focused is not None:
-            self._paint_relation_endpoints(painter, focused)
-        segments = self._relation_segments()
-        layout = self._relation_layout()
-        if focused is not None:
-            segments.sort(key=lambda item: self.relations[item[0]] is focused)
-            layout.sort(key=lambda item: self.relations[item[0]] is focused)
-        for index, start, end in segments:
-            is_focused = self.relations[index] is focused
-            painter.setOpacity(
-                opacity if focused is None or is_focused else opacity * 0.25
-            )
-            pen = QtGui.QPen(QtGui.QColor("#00bcd4"))
-            pen.setWidthF((3.5 if is_focused else 2.0) / self.scale)
-            painter.setPen(pen)
-            painter.setBrush(QtGui.QColor("#00bcd4"))
-            painter.drawLine(start, end)
-            angle = math.atan2(end.y() - start.y(), end.x() - start.x())
-            size = 11.0 / self.scale
-            tip = end
-            painter.drawPolygon(
-                QtGui.QPolygonF(
-                    [
-                        tip,
-                        QtCore.QPointF(
-                            tip.x() - size * math.cos(angle - math.pi / 6),
-                            tip.y() - size * math.sin(angle - math.pi / 6),
-                        ),
-                        QtCore.QPointF(
-                            tip.x() - size * math.cos(angle + math.pi / 6),
-                            tip.y() - size * math.sin(angle + math.pi / 6),
-                        ),
-                    ]
-                )
-            )
-        label_transform = painter.transform()
-        painter.resetTransform()
-        painter.setFont(QtGui.QFont("Arial", self.label_font_size))
-        for index, start, end, text, bounds in layout:
-            is_focused = self.relations[index] is focused
-            painter.setOpacity(
-                opacity if focused is None or is_focused else opacity * 0.25
-            )
-            bounds = label_transform.mapRect(bounds)
-            painter.setPen(QtCore.Qt.PenStyle.NoPen)
-            painter.setBrush(QtGui.QColor(0, 0, 0))
-            painter.drawRoundedRect(bounds, 4, 4)
-            painter.setPen(QtGui.QColor("white"))
-            painter.drawText(bounds, QtCore.Qt.AlignmentFlag.AlignCenter, text)
-            if is_focused:
-                painter.setPen(QtGui.QPen(QtGui.QColor("#00bcd4"), 1))
-                painter.setBrush(QtGui.QColor("white"))
-                size = 6
-                for point in (
-                    bounds.topLeft(),
-                    bounds.topRight(),
-                    bounds.bottomLeft(),
-                    bounds.bottomRight(),
-                ):
-                    painter.drawRect(
-                        QtCore.QRectF(
-                            point.x() - size / 2,
-                            point.y() - size / 2,
-                            size,
-                            size,
-                        )
-                    )
-        painter.restore()
+        return canvas_relations.paint_relations(
+            painter,
+            self.shapes,
+            self.relations,
+            preview_relation=self.preview_relation,
+            selected_relation=self.selected_relation,
+            show_linking=self.show_linking,
+            show_labels=self.show_labels,
+            show_scores=self.show_scores,
+            scale=self.scale,
+            label_font_size=self.label_font_size,
+            is_visible=self.is_visible,
+        )
 
     def _focused_relation(self):
-        for candidate in (self.preview_relation, self.selected_relation):
-            if candidate is not None and any(
-                candidate is relation for relation in self.relations
-            ):
-                return candidate
-        return None
+        return canvas_relations.focused_relation(
+            self.relations, self.preview_relation, self.selected_relation
+        )
 
     def _paint_relation_endpoints(self, painter, relation):
-        endpoint_ids = {relation.get("subject_id"), relation.get("object_id")}
-        painter.save()
-        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        for shape in self.shapes:
-            if (
-                shape.other_data.get("shape_id") not in endpoint_ids
-                or not shape.visible
-                or not self.is_visible(shape)
-                or not shape.points
-            ):
-                continue
-            path = shape.make_path()
-            if shape.shape_type == "point":
-                path = QtGui.QPainterPath()
-                path.addEllipse(
-                    shape.points[0], 5.0 / self.scale, 5.0 / self.scale
-                )
-            elif shape.shape_type in (
-                "rectangle",
-                "rotation",
-                "polygon",
-                "quadrilateral",
-            ):
-                path.closeSubpath()
-            color = QtGui.QColor(shape.line_color)
-            color.setAlpha(255)
-            if color.hsvHue() >= 0:
-                color.setHsv(
-                    color.hsvHue(),
-                    max(color.hsvSaturation(), 160),
-                    min(color.value(), 230),
-                )
-            for line_color, width in (
-                ("#333333", 9.0),
-                ("white", 7.0),
-                (color, 4.0),
-            ):
-                pen = QtGui.QPen(QtGui.QColor(line_color))
-                pen.setWidthF(width)
-                pen.setCosmetic(True)
-                pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-                painter.setPen(pen)
-                painter.drawPath(path)
-        painter.restore()
+        return canvas_relations.paint_relation_endpoints(
+            painter,
+            relation,
+            self.shapes,
+            scale=self.scale,
+            is_visible=self.is_visible,
+        )
 
     def _relation_layout(self):
-        if not self.show_labels:
-            return []
-        font = QtGui.QFont("Arial", self.label_font_size)
-        metrics = QtGui.QFontMetrics(font)
-        layout = []
-        for index, start, end in self._relation_segments():
-            relation = self.relations[index]
-            text = relation.get("label", "")
-            if relation.get("score") is not None and self.show_scores:
-                text += f" · {relation['score']:.2f}"
-            bounds = QtCore.QRectF(
-                0,
-                0,
-                (metrics.tightBoundingRect(text).width() + 8) / self.scale,
-                (metrics.height() + 4) / self.scale,
-            )
-            bounds.moveCenter((start + end) / 2)
-            layout.append((index, start, end, text, QtCore.QRectF(bounds)))
-        return layout
+        return canvas_relations.relation_layout(
+            self.shapes,
+            self.relations,
+            scale=self.scale,
+            label_font_size=self.label_font_size,
+            show_labels=self.show_labels,
+            show_scores=self.show_scores,
+        )
 
     def _relation_label_at(self, pos):
-        margin = 5 / self.scale
-        layout = self._relation_layout()
-        focused = self._focused_relation()
-        if focused is not None:
-            layout.sort(key=lambda item: self.relations[item[0]] is focused)
-        for index, _, _, _, bounds in reversed(layout):
-            if bounds.adjusted(-margin, -margin, margin, margin).contains(pos):
-                return index
-        return None
+        return canvas_relations.relation_label_at(
+            self.shapes,
+            self.relations,
+            pos,
+            scale=self.scale,
+            label_font_size=self.label_font_size,
+            show_labels=self.show_labels,
+            show_scores=self.show_scores,
+            preview_relation=self.preview_relation,
+            selected_relation=self.selected_relation,
+        )
 
     # QT Overload
     def mouseDoubleClickEvent(self, ev):  # noqa: C901
@@ -4465,435 +3887,143 @@ class Canvas(
         self.offsets = QtCore.QPointF(x1, y1), QtCore.QPointF(x2, y2)
 
     def get_adjoint_points(self, theta, p3, p1, index):
-        a1 = math.tan(theta)
-        if a1 == 0:
-            if index % 2 == 0:
-                p2 = QtCore.QPointF(p3.x(), p1.y())
-                p4 = QtCore.QPointF(p1.x(), p3.y())
-            else:
-                p4 = QtCore.QPointF(p3.x(), p1.y())
-                p2 = QtCore.QPointF(p1.x(), p3.y())
-        else:
-            a3 = a1
-            a2 = -1 / a1
-            a4 = -1 / a1
-            b1 = p1.y() - a1 * p1.x()
-            b2 = p1.y() - a2 * p1.x()
-            b3 = p3.y() - a1 * p3.x()
-            b4 = p3.y() - a2 * p3.x()
-
-            if index % 2 == 0:
-                p2 = self.get_cross_point(a1, b1, a4, b4)
-                p4 = self.get_cross_point(a2, b2, a3, b3)
-            else:
-                p4 = self.get_cross_point(a1, b1, a4, b4)
-                p2 = self.get_cross_point(a2, b2, a3, b3)
-
-        return p2, p3, p4
+        return canvas_geometry.get_adjoint_points(theta, p3, p1, index)
 
     @staticmethod
     def get_cross_point(a1, b1, a2, b2):
-        x = (b2 - b1) / (a1 - a2)
-        y = (a1 * b2 - a2 * b1) / (a1 - a2)
-        return QtCore.QPointF(x, y)
+        return canvas_geometry.get_cross_point(a1, b1, a2, b2)
 
     @staticmethod
     def make_rectangle_points(pt1, pt2):
-        min_x = min(pt1.x(), pt2.x())
-        min_y = min(pt1.y(), pt2.y())
-        max_x = max(pt1.x(), pt2.x())
-        max_y = max(pt1.y(), pt2.y())
-        return [
-            QtCore.QPointF(min_x, min_y),
-            QtCore.QPointF(max_x, min_y),
-            QtCore.QPointF(max_x, max_y),
-            QtCore.QPointF(min_x, max_y),
-        ]
+        return canvas_geometry.make_rectangle_points(pt1, pt2)
 
     def get_cuboid_depth_vector(self, shape):
-        depth_vector = shape.get_cuboid_depth_vector()
-        return QtCore.QPointF(depth_vector[0], depth_vector[1])
+        return canvas_cuboid.get_cuboid_depth_vector(shape)
 
     def cuboid_constraint_margin(self):
-        return max(2.0, self.cuboid_min_depth * 0.2)
+        return canvas_cuboid.cuboid_constraint_margin(self.cuboid_min_depth)
 
     def normalize_cuboid_depth(self, depth_vector):
-        depth = math.hypot(depth_vector.x(), depth_vector.y())
-        if depth >= self.cuboid_min_depth:
-            return depth_vector
-        if depth <= 1e-6:
-            default_depth = QtCore.QPointF(
-                self.cuboid_default_depth_vector[0],
-                self.cuboid_default_depth_vector[1],
-            )
-            default_len = math.hypot(default_depth.x(), default_depth.y())
-            if default_len <= 1e-6:
-                return QtCore.QPointF(self.cuboid_min_depth, 0.0)
-            scale = self.cuboid_min_depth / default_len
-            return QtCore.QPointF(
-                default_depth.x() * scale,
-                default_depth.y() * scale,
-            )
-        scale = self.cuboid_min_depth / depth
-        return QtCore.QPointF(
-            depth_vector.x() * scale, depth_vector.y() * scale
+        return canvas_cuboid.normalize_cuboid_depth(
+            depth_vector,
+            self.cuboid_default_depth_vector,
+            self.cuboid_min_depth,
         )
 
     def make_cuboid_points(self, front_points, depth_vector):
-        depth_vector = self.normalize_cuboid_depth(depth_vector)
-        back_points = [p + depth_vector for p in front_points]
-        return list(front_points) + back_points
+        return canvas_cuboid.make_cuboid_points(
+            front_points,
+            depth_vector,
+            self.cuboid_default_depth_vector,
+            self.cuboid_min_depth,
+        )
 
     def set_cuboid_points(
         self, shape, front_points, depth_vector, source="manual"
     ):
-        shape.points = self.make_cuboid_points(front_points, depth_vector)
-        shape.set_cuboid_depth_vector(
-            [depth_vector.x(), depth_vector.y()],
-            mode="from_rectangle",
+        return canvas_cuboid.set_cuboid_points(
+            shape,
+            front_points,
+            depth_vector,
+            self.cuboid_default_depth_vector,
+            self.cuboid_min_depth,
             source=source,
         )
 
     def set_cuboid_raw_points(self, shape, points):
-        shape.points = [QtCore.QPointF(p) for p in points]
-        shape.sync_cuboid_depth_vector()
+        return canvas_cuboid.set_cuboid_raw_points(shape, points)
 
     @staticmethod
     def get_cuboid_back_offsets(shape):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return []
-        return [shape.points[i + 4] - shape.points[i] for i in range(4)]
+        return canvas_cuboid.get_cuboid_back_offsets(shape)
 
     def set_cuboid_front_with_offsets(self, shape, front_points, offsets):
-        if len(front_points) != 4 or len(offsets) != 4:
-            return
-        points = [QtCore.QPointF(p) for p in front_points]
-        points.extend([front_points[i] + offsets[i] for i in range(4)])
-        self.set_cuboid_raw_points(shape, points)
+        return canvas_cuboid.set_cuboid_front_with_offsets(
+            shape, front_points, offsets
+        )
 
     @staticmethod
     def _vector_dot(v1, v2):
-        return v1.x() * v2.x() + v1.y() * v2.y()
+        return canvas_cuboid.vector_dot(v1, v2)
 
     @staticmethod
     def _vector_length(v):
-        return math.hypot(v.x(), v.y())
+        return canvas_cuboid.vector_length(v)
 
     @staticmethod
     def _vector_scale(v, s):
-        return QtCore.QPointF(v.x() * s, v.y() * s)
+        return canvas_cuboid.vector_scale(v, s)
 
     @staticmethod
     def _solve_vector_basis(target, basis_u, basis_v):
-        det = basis_u.x() * basis_v.y() - basis_u.y() * basis_v.x()
-        if abs(det) <= 1e-6:
-            return None
-        coeff_u = (target.x() * basis_v.y() - target.y() * basis_v.x()) / det
-        coeff_v = (basis_u.x() * target.y() - basis_u.y() * target.x()) / det
-        return coeff_u, coeff_v
+        return canvas_cuboid.solve_vector_basis(target, basis_u, basis_v)
 
     @staticmethod
     def get_mid_point(p1, p2):
-        return QtCore.QPointF(
-            (p1.x() + p2.x()) / 2.0,
-            (p1.y() + p2.y()) / 2.0,
-        )
+        return canvas_cuboid.get_mid_point(p1, p2)
 
     def cuboid_control_point(self, shape, index):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return None
-        return shape.get_cuboid_control_point(index)
+        return canvas_cuboid.cuboid_control_point(shape, index)
 
     def cuboid_visible_control_indices(self, shape):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return []
-        return shape.get_cuboid_visible_control_indices()
+        return canvas_cuboid.cuboid_visible_control_indices(shape)
 
     def nearest_cuboid_control(self, shape, pos, epsilon):
-        min_distance = float("inf")
-        nearest_index = None
-        for index in self.cuboid_visible_control_indices(shape):
-            control_point = self.cuboid_control_point(shape, index)
-            if control_point is None:
-                continue
-            dist = utils.distance(control_point - pos)
-            if dist <= epsilon and dist < min_distance:
-                min_distance = dist
-                nearest_index = index
-        return nearest_index
+        return canvas_cuboid.nearest_cuboid_control(shape, pos, epsilon)
 
     @staticmethod
     def cuboid_face_vertex_indices(face_name):
-        mapping = {
-            CUBOID_FACE_FRONT: [0, 1, 2, 3],
-            CUBOID_FACE_RIGHT: [1, 2, 6, 5],
-            CUBOID_FACE_LEFT: [0, 4, 7, 3],
-            CUBOID_FACE_TOP: [0, 1, 5, 4],
-            CUBOID_FACE_BOTTOM: [3, 2, 6, 7],
-            CUBOID_FACE_BACK: [4, 5, 6, 7],
-        }
-        return mapping.get(face_name, [])
+        return canvas_cuboid.cuboid_face_vertex_indices(face_name)
 
     def cuboid_face_path(self, shape, face_name):
-        face_indices = self.cuboid_face_vertex_indices(face_name)
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return None
-        if len(face_indices) != 4:
-            return None
-        path = QtGui.QPainterPath()
-        points = [shape.points[i] for i in face_indices]
-        path.moveTo(points[0])
-        for point in points[1:]:
-            path.lineTo(point)
-        path.closeSubpath()
-        return path
+        return canvas_cuboid.cuboid_face_path(shape, face_name)
 
     def cuboid_face_hit_test(self, shape, pos):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return None
-        depth_vector = self.get_cuboid_depth_vector(shape)
-        horizontal_faces = [CUBOID_FACE_RIGHT, CUBOID_FACE_LEFT]
-        if depth_vector.x() < 0:
-            horizontal_faces = [CUBOID_FACE_LEFT, CUBOID_FACE_RIGHT]
-        face_order = horizontal_faces + [CUBOID_FACE_BACK]
-        for face_name in face_order:
-            face_path = self.cuboid_face_path(shape, face_name)
-            if face_path is not None and face_path.contains(pos):
-                return face_name
-        return None
+        return canvas_cuboid.cuboid_face_hit_test(shape, pos)
 
     def adjust_cuboid_visible_back_vertex(self, shape, index, pos):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return
-        visible_rear = shape.get_cuboid_visible_rear_edge_indices()
-        if len(visible_rear) != 2 or index not in visible_rear:
-            return
-        top_index, bottom_index = visible_rear
-        points = [QtCore.QPointF(p) for p in shape.points]
-        margin = self.cuboid_constraint_margin()
-        top_indices = [0, 1, 4, 5]
-        bottom_indices = [2, 3, 6, 7]
-        if index == top_index:
-            dy = pos.y() - points[top_index].y()
-            max_dy = min(
-                points[bottom_i].y() - margin - points[top_i].y()
-                for top_i, bottom_i in zip(top_indices, bottom_indices)
-            )
-            dy = min(dy, max_dy)
-            for top_i in top_indices:
-                points[top_i].setY(points[top_i].y() + dy)
-        else:
-            dy = pos.y() - points[bottom_index].y()
-            min_dy = max(
-                points[top_i].y() + margin - points[bottom_i].y()
-                for top_i, bottom_i in zip(top_indices, bottom_indices)
-            )
-            dy = max(dy, min_dy)
-            for bottom_i in bottom_indices:
-                points[bottom_i].setY(points[bottom_i].y() + dy)
-        self.set_cuboid_raw_points(shape, points)
+        return canvas_cuboid.adjust_cuboid_visible_back_vertex(
+            shape, index, pos, min_depth=self.cuboid_min_depth
+        )
 
     def adjust_cuboid_front_vertex(self, shape, index, pos):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return
-        if index not in [0, 1, 2, 3]:
-            return
-        front_points = [QtCore.QPointF(p) for p in shape.points[:4]]
-        offsets = self.get_cuboid_back_offsets(shape)
-        min_size = self.cuboid_constraint_margin()
-        order = [index, (index + 1) % 4, (index + 2) % 4, (index + 3) % 4]
-        p0 = QtCore.QPointF(front_points[order[0]])
-        p1 = QtCore.QPointF(front_points[order[1]])
-        p2 = QtCore.QPointF(front_points[order[2]])
-        p3 = QtCore.QPointF(front_points[order[3]])
-        basis_u = p1 - p0
-        basis_v = p3 - p0
-        len_u = self._vector_length(basis_u)
-        len_v = self._vector_length(basis_v)
-        if len_u <= 1e-6 or len_v <= 1e-6:
-            return
-        unit_u = self._vector_scale(basis_u, 1.0 / len_u)
-        unit_v = self._vector_scale(basis_v, 1.0 / len_v)
-        target = p2 - pos
-        solved = self._solve_vector_basis(target, unit_u, unit_v)
-        if solved is None:
-            return
-        coeff_u, coeff_v = solved
-        coeff_u = max(coeff_u, min_size)
-        coeff_v = max(coeff_v, min_size)
-        new_p0 = (
-            p2
-            - self._vector_scale(unit_u, coeff_u)
-            - self._vector_scale(unit_v, coeff_v)
+        return canvas_cuboid.adjust_cuboid_front_vertex(
+            shape,
+            index,
+            pos,
+            default_depth_vector=self.cuboid_default_depth_vector,
+            min_depth=self.cuboid_min_depth,
         )
-        new_p1 = p2 - self._vector_scale(unit_v, coeff_v)
-        new_p3 = p2 - self._vector_scale(unit_u, coeff_u)
-        front_points[order[0]] = new_p0
-        front_points[order[1]] = new_p1
-        front_points[order[3]] = new_p3
-        front_points[order[2]] = p2
-        self.set_cuboid_front_with_offsets(shape, front_points, offsets)
 
     def adjust_cuboid_front_edge(self, shape, index, pos):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return
-        front_points = [QtCore.QPointF(p) for p in shape.points[:4]]
-        offsets = self.get_cuboid_back_offsets(shape)
-        min_size = self.cuboid_constraint_margin()
-        edge_map = {
-            Shape.CUBOID_FRONT_LEFT_EDGE_CENTER: (0, 3, 1, 2),
-            Shape.CUBOID_FRONT_RIGHT_EDGE_CENTER: (1, 2, 0, 3),
-            Shape.CUBOID_FRONT_TOP_EDGE_CENTER: (0, 1, 3, 2),
-            Shape.CUBOID_FRONT_BOTTOM_EDGE_CENTER: (3, 2, 0, 1),
-        }
-        if index not in edge_map:
-            return
-        edge_a, edge_b, opposite_a, opposite_b = edge_map[index]
-        dragged_center = self.get_mid_point(
-            front_points[edge_a], front_points[edge_b]
+        return canvas_cuboid.adjust_cuboid_front_edge(
+            shape,
+            index,
+            pos,
+            default_depth_vector=self.cuboid_default_depth_vector,
+            min_depth=self.cuboid_min_depth,
         )
-        edge_vector = front_points[edge_b] - front_points[edge_a]
-        edge_length = self._vector_length(edge_vector)
-        if edge_length <= 1e-6:
-            return
-        normal = QtCore.QPointF(
-            -edge_vector.y() / edge_length,
-            edge_vector.x() / edge_length,
-        )
-        edge_distance = self._vector_dot(
-            front_points[opposite_a] - front_points[edge_a], normal
-        )
-        if edge_distance < 0:
-            normal = self._vector_scale(normal, -1.0)
-            edge_distance = -edge_distance
-        shift = self._vector_dot(pos - dragged_center, normal)
-        max_shift = edge_distance - min_size
-        if shift > max_shift:
-            shift = max_shift
-        shift_vector = self._vector_scale(normal, shift)
-        front_points[edge_a] = front_points[edge_a] + shift_vector
-        front_points[edge_b] = front_points[edge_b] + shift_vector
-        self.set_cuboid_front_with_offsets(shape, front_points, offsets)
 
     def adjust_cuboid_back_edge_center(self, shape, index, pos):
-        if shape.shape_type != "cuboid" or len(shape.points) != 8:
-            return
-        visible_center_index = shape.get_cuboid_visible_rear_center_index()
-        if index != visible_center_index:
-            return
-        points = [QtCore.QPointF(p) for p in shape.points]
-        center = shape.get_cuboid_control_point(index)
-        if center is None:
-            return
-        margin = self.cuboid_constraint_margin()
-        front_right = max(points[1].x(), points[2].x())
-        front_left = min(points[0].x(), points[3].x())
-        target_x = pos.x()
-        front_center_index = Shape.CUBOID_FRONT_RIGHT_EDGE_CENTER
-        if index == Shape.CUBOID_BACK_RIGHT_EDGE_CENTER:
-            target_x = max(target_x, front_right + margin)
-        else:
-            target_x = min(target_x, front_left - margin)
-            front_center_index = Shape.CUBOID_FRONT_LEFT_EDGE_CENTER
-        dx = target_x - center.x()
-        front_center = shape.get_cuboid_control_point(front_center_index)
-        dy = 0.0
-        if front_center is not None:
-            dir_x = center.x() - front_center.x()
-            if abs(dir_x) > 1e-6:
-                dir_y = center.y() - front_center.y()
-                dy = dx * dir_y / dir_x
-        for i in range(4, 8):
-            points[i].setX(points[i].x() + dx)
-            points[i].setY(points[i].y() + dy)
-        self.set_cuboid_raw_points(shape, points)
+        return canvas_cuboid.adjust_cuboid_back_edge_center(
+            shape, index, pos, min_depth=self.cuboid_min_depth
+        )
 
     def move_cuboid_control(self, shape, index, pos):
-        if (
-            shape.locked
-            or shape.shape_type != "cuboid"
-            or len(shape.points) != 8
-        ):
-            return
-        if index in [0, 1, 2, 3]:
-            self.adjust_cuboid_front_vertex(shape, index, pos)
-            return
-        if index in [4, 5, 6, 7]:
-            self.adjust_cuboid_visible_back_vertex(shape, index, pos)
-            return
-        if index in CUBOID_FRONT_EDGE_CENTER_INDICES:
-            self.adjust_cuboid_front_edge(shape, index, pos)
-            return
-        if index in CUBOID_BACK_EDGE_CENTER_INDICES:
-            self.adjust_cuboid_back_edge_center(shape, index, pos)
+        return canvas_cuboid.move_cuboid_control(
+            shape,
+            index,
+            pos,
+            default_depth_vector=self.cuboid_default_depth_vector,
+            min_depth=self.cuboid_min_depth,
+        )
 
     def move_cuboid_face_by(self, shape, face_name, offset):
         if self._read_only:
             return
-        if (
-            shape.locked
-            or shape.shape_type != "cuboid"
-            or len(shape.points) != 8
-        ):
-            return
-        min_size = self.cuboid_constraint_margin()
-        if face_name == CUBOID_FACE_LEFT:
-            points = [QtCore.QPointF(p) for p in shape.points]
-            front_right_mid = (points[1].x() + points[2].x()) / 2.0
-            back_right_mid = (points[5].x() + points[6].x()) / 2.0
-            right_top, right_bottom = (1, 2)
-            if back_right_mid > front_right_mid:
-                right_top, right_bottom = (5, 6)
-            right_candidates = [
-                points[right_top].x(),
-                (points[right_top].x() + points[right_bottom].x()) / 2.0,
-                points[right_bottom].x(),
-            ]
-            right_limit_x = min(right_candidates) - min_size
-            left_indices = [0, 3, 4, 7]
-            left_max_x = max(points[i].x() for i in left_indices)
-            dx = offset.x()
-            if dx > 0:
-                dx = min(dx, right_limit_x - left_max_x)
-            dy = offset.y()
-            for i in left_indices:
-                points[i].setX(points[i].x() + dx)
-                points[i].setY(points[i].y() + dy)
-            self.set_cuboid_raw_points(shape, points)
-        elif face_name == CUBOID_FACE_RIGHT:
-            points = [QtCore.QPointF(p) for p in shape.points]
-            front_left_mid = (points[0].x() + points[3].x()) / 2.0
-            back_left_mid = (points[4].x() + points[7].x()) / 2.0
-            left_top, left_bottom = (0, 3)
-            if back_left_mid < front_left_mid:
-                left_top, left_bottom = (4, 7)
-            left_candidates = [
-                points[left_top].x(),
-                (points[left_top].x() + points[left_bottom].x()) / 2.0,
-                points[left_bottom].x(),
-            ]
-            left_limit_x = max(left_candidates) + min_size
-            right_indices = [1, 2, 5, 6]
-            right_min_x = min(points[i].x() for i in right_indices)
-            dx = offset.x()
-            if dx < 0:
-                dx = max(dx, left_limit_x - right_min_x)
-            dy = offset.y()
-            for i in right_indices:
-                points[i].setX(points[i].x() + dx)
-                points[i].setY(points[i].y() + dy)
-            self.set_cuboid_raw_points(shape, points)
-        elif face_name == CUBOID_FACE_BACK:
-            points = [QtCore.QPointF(p) for p in shape.points]
-            next_back_points = [QtCore.QPointF(points[i]) for i in range(4, 8)]
-            for p in next_back_points:
-                p.setX(p.x() + offset.x())
-                p.setY(p.y() + offset.y())
-            for i, p in enumerate(next_back_points, start=4):
-                points[i] = p
-            self.set_cuboid_raw_points(shape, points)
-        else:
-            return
+        return canvas_cuboid.move_cuboid_face_by(
+            shape, face_name, offset, min_depth=self.cuboid_min_depth
+        )
 
     def bounded_move_vertex(self, pos):
         """Move a vertex. Adjust position to be bounded by pixmap border"""
@@ -4991,13 +4121,7 @@ class Canvas(
         return False
 
     def rotate_point(self, p, center, theta):
-        order = p - center
-        cosTheta = math.cos(theta)
-        sinTheta = math.sin(theta)
-        pResx = cosTheta * order.x() + sinTheta * order.y()
-        pResy = -sinTheta * order.x() + cosTheta * order.y()
-        pRes = QtCore.QPointF(center.x() + pResx, center.y() + pResy)
-        return pRes
+        return canvas_geometry.rotate_point(p, center, theta)
 
     def bounded_rotate_shapes(self, i, shape, theta):
         """Rotate shapes. Adjust position to be bounded by pixmap border"""
@@ -5112,44 +4236,11 @@ class Canvas(
 
     def _paint_evaluation_shapes(self, painter):
         """Paint read-only model predictions as a dashed overlay."""
-
-        if (
-            not self.evaluation_shapes
-            or not self.show_evaluation_predictions
-        ):
-            return
-        color = QtGui.QColor(0, 170, 255)
-        visible_shapes = []
-        for shape in self.evaluation_shapes:
-            if not getattr(shape, "visible", True):
-                continue
-            shape.line_color = QtGui.QColor(color)
-            shape.select_line_color = QtGui.QColor(color)
-            shape.selected = False
-            shape.hovered = False
-            shape.fill = False
-            shape.paint(painter, self.shape_opacity)
-            visible_shapes.append(shape)
-        if not visible_shapes:
-            return
-        painter.save()
-        font = QtGui.QFont(painter.font())
-        font.setPixelSize(max(1, round(11 / max(self.scale, 1e-6))))
-        painter.setFont(font)
-        painter.setPen(color)
-        for shape in visible_shapes:
-            text = str(shape.label or "")
-            if shape.score is not None:
-                text = f"{text} {float(shape.score):.2f}".strip()
-            if not text:
-                continue
-            try:
-                rect = shape.bounding_rect()
-            except Exception:  # noqa: BLE001 - malformed prediction
-                continue
-            offset = QtCore.QPointF(0, -3 / max(self.scale, 1e-6))
-            painter.drawText(rect.topLeft() + offset, text)
-        painter.restore()
+        self._evaluation_overlay.paint(
+            painter,
+            scale=self.scale,
+            shape_opacity=self.shape_opacity,
+        )
 
     def _paint_groups(self, painter):
         if not self.show_groups:
@@ -6319,70 +5410,21 @@ class Canvas(
 
     def close_enough(self, p1, p2):
         """Check if 2 points are close enough (by an threshold epsilon)"""
-        # d = distance(p1 - p2)
-        # m = (p1-p2).manhattanLength()
-        # print "d %.2f, m %d, %.2f" % (d, m, d - m)
-        # divide by scale to allow more precision when zoomed in
-        return utils.distance(p1 - p2) < (self.epsilon / self.scale)
+        return canvas_geometry.close_enough(
+            p1, p2, self.epsilon, self.scale
+        )
 
     def intersection_point(self, p1, p2):
-        """Cycle through each image edge in clockwise fashion,
-        and find the one intersecting the current line segment.
-        """
-        size = self.pixmap.size()
-        points = [
-            (0, 0),
-            (size.width() - 1, 0),
-            (size.width() - 1, size.height() - 1),
-            (0, size.height() - 1),
-        ]
-        # x1, y1 should be in the pixmap, x2, y2 should be out of the pixmap
-        x1 = min(max(p1.x(), 0), size.width() - 1)
-        y1 = min(max(p1.y(), 0), size.height() - 1)
-        x2, y2 = p2.x(), p2.y()
-        _, i, (x, y) = min(self.intersecting_edges((x1, y1), (x2, y2), points))
-        x3, y3 = points[i]
-        x4, y4 = points[(i + 1) % 4]
-        x1, y1 = int(x1), int(y1)
-        x2, y2 = int(x2), int(y2)
-        x3, y3 = int(x3), int(y3)
-        x4, y4 = int(x4), int(y4)
-        if (x, y) == (x1, y1):
-            # Handle cases where previous point is on one of the edges.
-            if x3 == x4:
-                return QtCore.QPointF(x3, min(max(0, y2), max(y3, y4)))
-            # y3 == y4
-            return QtCore.QPointF(min(max(0, x2), max(x3, x4)), y3)
-        return QtCore.QPointF(int(x), int(y))
+        """Find where a segment from inside the image exits its border."""
+        return canvas_geometry.intersection_point(
+            p1, p2, self.pixmap.width(), self.pixmap.height()
+        )
 
     def intersecting_edges(self, point1, point2, points):
-        """Find intersecting edges.
-
-        For each edge formed by `points', yield the intersection
-        with the line segment `(x1,y1) - (x2,y2)`, if it exists.
-        Also return the distance of `(x2,y2)' to the middle of the
-        edge along with its index, so that the one closest can be chosen.
-        """
-        x1, y1 = point1
-        x2, y2 = point2
-        for i in range(4):
-            x3, y3 = points[i]
-            x4, y4 = points[(i + 1) % 4]
-            denom = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1)
-            nua = (x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3)
-            nub = (x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3)
-            if denom == 0:
-                # This covers two cases:
-                #   nua == nub == 0: Coincident
-                #   otherwise: Parallel
-                continue
-            ua, ub = nua / denom, nub / denom
-            if 0 <= ua <= 1 and 0 <= ub <= 1:
-                x = x1 + ua * (x2 - x1)
-                y = y1 + ua * (y2 - y1)
-                m = QtCore.QPointF((x3 + x4) / 2, (y3 + y4) / 2)
-                d = utils.distance(m - QtCore.QPointF(x2, y2))
-                yield d, i, (x, y)
+        """Find intersecting edges for a line segment and a rectangle."""
+        return canvas_geometry.intersecting_edges(
+            point1, point2, points
+        )
 
     # These two, along with a call to adjustSize are required for the
     # scroll area.
@@ -6906,16 +5948,32 @@ class Canvas(
 
     def set_evaluation_shapes(self, shapes):
         """Show read-only model predictions on the canvas."""
-
-        self.evaluation_shapes = list(shapes or [])
+        self._evaluation_overlay.set_shapes(shapes)
         self.update()
 
     def clear_evaluation_shapes(self):
         """Remove the evaluation overlay."""
-
         if self.evaluation_shapes:
-            self.evaluation_shapes = []
+            self._evaluation_overlay.clear()
             self.update()
+
+    @property
+    def evaluation_shapes(self):
+        """Read-only model predictions (never part of ``shapes``)."""
+        return self._evaluation_overlay.shapes
+
+    @evaluation_shapes.setter
+    def evaluation_shapes(self, shapes):
+        self._evaluation_overlay.shapes = list(shapes or [])
+
+    @property
+    def show_evaluation_predictions(self):
+        """Whether the read-only evaluation overlay is painted."""
+        return self._evaluation_overlay.visible
+
+    @show_evaluation_predictions.setter
+    def show_evaluation_predictions(self, value):
+        self._evaluation_overlay.visible = bool(value)
 
     def current_cursor(self):
         """Current cursor"""
