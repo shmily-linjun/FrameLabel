@@ -12,8 +12,6 @@ from anylabeling.views.labeling.widgets.classifier_dialog import (
 
 
 def test_classifier_status_tracks_main_window():
-    from types import SimpleNamespace
-
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     parent = QtWidgets.QWidget()
     parent.image_list = []
@@ -24,18 +22,6 @@ def test_classifier_status_tracks_main_window():
     parent.image = QtGui.QImage(100, 100, QtGui.QImage.Format.Format_RGB32)
     parent.attributes = {}
     parent.attribute_widget_types = {}
-    parent.canvas_adjustment = SimpleNamespace(
-        status_buttons={
-            status: QtWidgets.QRadioButton(parent)
-            for status in (False, True, "failed")
-        }
-    )
-    parent._annotation_checked = Mock(return_value=False)
-    parent.set_annotation_checked = Mock(
-        side_effect=lambda status: parent.canvas_adjustment.status_buttons[
-            status
-        ].setChecked(True)
-    )
     dialog = ClassifierDialog(parent)
     parent.filename = "image.jpg"
     dialog.update_image_display()
@@ -46,15 +32,11 @@ def test_classifier_status_tracks_main_window():
     assert "❌" not in dialog.filename_label.text()
     dialog.switch_to_multiclass()
     assert "❌" in dialog.filename_label.text()
-    assert dialog.status_buttons[False].isChecked()
-    dialog.status_buttons[True].click()
-    parent.set_annotation_checked.assert_called_once_with(True)
-    assert parent.canvas_adjustment.status_buttons[True].isChecked()
-    parent.canvas_adjustment.status_buttons["failed"].setChecked(True)
-    assert dialog.status_buttons["failed"].isChecked()
-    parent._annotation_checked.return_value = False
-    dialog.update_image_display()
-    assert dialog.status_buttons[False].isChecked()
+    # The dataset database has no review ("checked") state: the classifier
+    # must not own Pending/Passed/Failed controls or call checked APIs.
+    assert not hasattr(dialog, "status_buttons")
+    assert not dialog.findChildren(QtWidgets.QRadioButton)
+    assert not hasattr(dialog, "set_annotation_checked")
     dialog.image_label.set_fit_mode("width")
     dialog.image_label.zoom_factor = 3.0
     dialog.image_label.pan_offset = QtCore.QPointF(50, 60)

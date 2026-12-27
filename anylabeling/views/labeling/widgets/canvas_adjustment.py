@@ -149,7 +149,6 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
     # (factor = value / 50).
     brightness_contrast_changed = QtCore.pyqtSignal(int, int)
     geometry_changed = QtCore.pyqtSignal()
-    status_changed = QtCore.pyqtSignal(object)
     grid_changed = QtCore.pyqtSignal(bool, int, str, int, bool)
 
     SLIDER_WIDTH = 90
@@ -326,30 +325,6 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         self.grid_opacity.valueChanged.connect(self._on_grid_changed)
         self.grid_labels.toggled.connect(self._on_grid_changed)
 
-        status_layout = QtWidgets.QHBoxLayout()
-        status_layout.setContentsMargins(0, 0, 0, 0)
-        status_layout.setSpacing(4)
-        status_label = QtWidgets.QLabel(self.tr("Status"))
-        status_label.setFixedWidth(64)
-        status_label.setStyleSheet(self._LABEL_CSS)
-        status_layout.addWidget(status_label)
-        self.status_buttons = {}
-        for status, text, name in (
-            (False, self.tr("Pending"), "pending"),
-            (True, self.tr("Passed"), "passed"),
-            ("failed", self.tr("Failed"), "failed"),
-        ):
-            button = QtWidgets.QRadioButton(text)
-            button.setObjectName(name)
-            button.clicked.connect(
-                lambda _checked, value=status: self.status_changed.emit(value)
-            )
-            if self.status_buttons:
-                status_layout.addStretch()
-            self.status_buttons[status] = button
-            status_layout.addWidget(button)
-        content_layout.addLayout(status_layout)
-        self.set_status(False)
         layout.addWidget(self.content_widget)
         layout.addLayout(header_layout)
 
@@ -449,32 +424,6 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         }}
         #canvas_adjustment[collapsed="true"] {{
             background: transparent;
-        }}
-        #canvas_adjustment QRadioButton {{
-            color: #333;
-            font-size: 11px;
-            background: transparent;
-            spacing: 3px;
-        }}
-        #canvas_adjustment QRadioButton::indicator {{
-            width: 12px;
-            height: 12px;
-            border: 1px solid #666;
-            border-radius: 7px;
-            background: white;
-        }}
-        #canvas_adjustment QRadioButton::indicator:checked {{
-            border: 4px solid {primary};
-            width: 6px;
-            height: 6px;
-            border-radius: 7px;
-            background: white;
-        }}
-        #canvas_adjustment QRadioButton#passed::indicator:checked {{
-            border-color: {theme["success"]};
-        }}
-        #canvas_adjustment QRadioButton#failed::indicator:checked {{
-            border-color: {theme["error"]};
         }}
         #canvas_adjustment QSlider::groove:horizontal {{
             height: 4px;
@@ -628,9 +577,6 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         self.layout().activate()
         self.adjustSize()
         self.geometry_changed.emit()
-
-    def set_status(self, status):
-        self.status_buttons[status].setChecked(True)
 
     def set_opacity(self, value):
         """Set the opacity slider without emitting ``opacity_changed``."""

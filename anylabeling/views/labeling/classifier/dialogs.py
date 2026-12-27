@@ -27,8 +27,7 @@ from anylabeling.views.labeling.classifier.style import (
     get_filename_label_style,
 )
 from anylabeling.views.labeling.classifier.utils import (
-    get_label_file_path,
-    load_flags_from_json,
+    read_flags_for_image,
 )
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.file_dialogs import choose_directory, choose_open_file
@@ -521,11 +520,27 @@ class EditLabelDialog(QDialog):
 
 
 class StatisticsViewDialog(QDialog):
-    def __init__(self, labels, image_files, output_dir, parent=None):
+    def __init__(
+        self,
+        labels,
+        image_files,
+        output_dir=None,
+        parent=None,
+        *,
+        repository=None,
+        dataset_root=None,
+    ):
         super().__init__(parent)
         self.labels = labels
         self.image_files = image_files
         self.output_dir = output_dir
+        if repository is None and parent is not None:
+            widget = getattr(parent, "label_widget", None)
+            if widget is not None:
+                repository = getattr(widget, "dataset_repository", None)
+                dataset_root = getattr(widget, "dataset_root", None)
+        self.repository = repository
+        self.dataset_root = dataset_root
         self.color_palette = [
             "#3b82f6",
             "#10b981",
@@ -573,9 +588,12 @@ class StatisticsViewDialog(QDialog):
         labeled_count = 0
         label_counts = Counter()
 
+        # Flags live in the dataset database (T29 Batch 3b); a legacy
+        # ``<image>.json`` sidecar is never read for statistics.
         for image_file in self.image_files:
-            label_path = get_label_file_path(image_file, self.output_dir)
-            flags = load_flags_from_json(label_path)
+            flags = read_flags_for_image(
+                self.repository, self.dataset_root, image_file
+            )
 
             if flags and any(flags.values()):
                 labeled_count += 1
@@ -587,6 +605,8 @@ class StatisticsViewDialog(QDialog):
             if label not in label_counts:
                 label_counts[label] = 0
 
+        self.labeled_count = labeled_count
+        self.label_counts = dict(label_counts)
         unlabeled_count = len(self.image_files) - labeled_count
         total_count = len(self.image_files)
 

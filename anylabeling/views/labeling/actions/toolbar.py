@@ -241,7 +241,6 @@ class ToolbarPolicy:
         ) = self.host._append_filter_submenus(
             self.host.canvas.menus[0],
             prepend=True,
-            after_filter_actions=(self.host.annotation_check_menu.menuAction(),),
         )
         self.host.menus.edit.clear()
         actions = (

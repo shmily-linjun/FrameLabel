@@ -1,15 +1,17 @@
-import json
-
 from PyQt6 import QtCore, QtGui, QtWidgets
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtWidgets import QDialog
 
 from anylabeling.views.labeling.logger import logger
+from anylabeling.views.labeling.utils.dataset_tools import (
+    dataset_image_entries,
+    image_path_for_row,
+)
 from anylabeling.views.labeling.utils.qt import new_icon, new_icon_path
 from anylabeling.views.labeling.utils.shape import (
     CONVERSION_MODE_MAP,
     CONVERSION_TARGETS,
-    _apply_shape_conversion,
+    convert_dataset_annotations,
     get_conversion_params,
 )
 from anylabeling.views.labeling.utils.style import (
@@ -24,6 +26,13 @@ from anylabeling.views.labeling.widgets.popup import Popup
 
 
 class ShapeConverterDialog(QDialog):
+    """Batch-convert shapes of the current dataset through the database.
+
+    T29 Batch 3c replaced the legacy ``<image>.json`` loop: annotations are
+    loaded/saved with the dataset repository and legacy sidecars are never
+    read or written.
+    """
+
     def __init__(self, parent):
         super().__init__(parent)
         self.parent_widget = parent
@@ -149,15 +158,16 @@ class ShapeConverterDialog(QDialog):
         self._set_progress(0, self._get_initial_total())
 
     def _get_initial_total(self):
-        label_total = len(self.parent_widget.get_label_file_list())
-        if label_total > 0:
-            return label_total
-        image_list = getattr(self.parent_widget, "image_list", None)
-        if image_list:
-            return len(image_list)
-        if getattr(self.parent_widget, "filename", None):
-            return 1
-        return 0
+        repository = getattr(self.parent_widget, "dataset_repository", None)
+        if repository is None:
+            return 0
+        return len(
+            dataset_image_entries(
+                self.parent_widget,
+                repository=repository,
+                use_file_list=False,
+            )
+        )
 
     def _update_target_options(self, source_type):
         self.target_combo.clear()
@@ -240,8 +250,24 @@ class ShapeConverterDialog(QDialog):
         if mode is None:
             return
 
-        label_file_list = self.parent_widget.get_label_file_list()
-        if len(label_file_list) == 0:
+        repository = getattr(self.parent_widget, "dataset_repository", None)
+        if repository is None:
+            QtWidgets.QMessageBox.information(
+                self,
+                self.tr("Shape Converter"),
+                QCoreApplication.translate(
+                    "LabelingWidget",
+                    "Open a dataset before opening images.",
+                ),
+            )
+            return
+
+        entries = dataset_image_entries(
+            self.parent_widget,
+            repository=repository,
+            use_file_list=False,
+        )
+        if len(entries) == 0:
             return
 
         if not self._confirm_conversion():
@@ -252,7 +278,7 @@ class ShapeConverterDialog(QDialog):
             return
 
         self.log_terminal.clear()
-        total_files = len(label_file_list)
+        total_files = len(entries)
         self._set_progress(0, total_files)
         self.cancel_requested = False
         self.is_processing = True
@@ -261,31 +287,34 @@ class ShapeConverterDialog(QDialog):
         processed_count = 0
         error_count = 0
 
-        for index, label_file in enumerate(label_file_list, start=1):
-            QtWidgets.QApplication.processEvents()
-            if self.cancel_requested:
-                break
-            try:
-                with open(label_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                _apply_shape_conversion(data, mode, params)
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
-                self._append_success_log(label_file)
-            except Exception as e:
+        def _on_image(row, _changed, error):
+            nonlocal processed_count, error_count
+            image_path = image_path_for_row(self.parent_widget, row)
+            if error is not None:
                 error_count += 1
-                logger.error(
-                    f"Error occurred while converting {label_file}: {e}"
-                )
-                self._append_error_log(label_file, e)
-            processed_count = index
+                self._append_error_log(image_path, error)
+            else:
+                self._append_success_log(image_path)
+            processed_count += 1
             self._set_progress(processed_count, total_files)
             QtWidgets.QApplication.processEvents()
 
-        was_canceled = self.cancel_requested
-        self.is_processing = False
-        self.cancel_requested = False
-        self._set_controls_enabled(True)
+        try:
+            convert_dataset_annotations(
+                repository,
+                mode,
+                params,
+                on_image=_on_image,
+                should_cancel=lambda: self.cancel_requested,
+            )
+        except Exception as e:  # noqa: BLE001 - surface via the popup below
+            error_count += 1
+            logger.error(f"Error occurred while converting shapes: {e}")
+        finally:
+            was_canceled = self.cancel_requested
+            self.is_processing = False
+            self.cancel_requested = False
+            self._set_controls_enabled(True)
 
         if processed_count > 0 and self.parent_widget.filename:
             self.parent_widget.load_file(self.parent_widget.filename)

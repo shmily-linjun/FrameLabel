@@ -1,9 +1,7 @@
-import json
-import os
-import shutil
+from dataclasses import replace
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtWidgets import (
     QDialog,
     QVBoxLayout,
@@ -18,6 +16,10 @@ from PyQt6.QtGui import QImage
 
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
+from anylabeling.views.labeling.utils.dataset_tools import (
+    apply_row_shape_count,
+    dataset_image_entries,
+)
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import (
     get_dialog_style,
@@ -28,6 +30,15 @@ from anylabeling.views.labeling.widgets.popup import Popup
 
 
 class ShapeModifyDialog(QDialog):
+    """Batch operations on dataset annotations (T29 Batch 3c).
+
+    The operations used to read, rewrite and delete ``<image>.json`` sidecars.
+    In database mode they load/save annotations through the dataset
+    repository, and "Delete All Images" routes through the host's recycle-bin
+    entry point instead of moving files into ``_delete_``.  Legacy sidecars
+    are never read or written.
+    """
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.parent = parent
@@ -35,7 +46,11 @@ class ShapeModifyDialog(QDialog):
         self.setModal(True)
         self.setFixedSize(480, 240)
 
-        self.image_file_list = self.get_image_file_list()
+        self.repository = getattr(parent, "dataset_repository", None)
+        self.entries = dataset_image_entries(
+            parent, repository=self.repository
+        )
+        self.image_file_list = [path for path, _row in self.entries]
         self.need_reload = True
 
         current_index = 1
@@ -56,17 +71,12 @@ class ShapeModifyDialog(QDialog):
 
     def get_image_file_list(self):
         """
-        Retrieves the list of image files from the parent widget.
+        Retrieves the image files of the current list (dataset order).
 
         Returns:
             list: List of image file paths.
         """
-        image_file_list = []
-        count = self.parent.file_list_widget.count()
-        for c in range(count):
-            image_file = self.parent.file_list_widget.item(c).text()
-            image_file_list.append(image_file)
-        return image_file_list
+        return list(self.image_file_list)
 
     def init_ui(self):
         """
@@ -252,46 +262,50 @@ class ShapeModifyDialog(QDialog):
 
     def delete_annotations_in_range(self, start_idx, end_idx):
         """
-        Deletes annotation files in the specified frame range.
+        Clears the annotations of the images in the selected frame range.
+
+        Only annotation objects and their relations are removed; image-level
+        metadata (tags, flags, description, split, attribution) is kept so the
+        image rows stay intact in the dataset database.
 
         Args:
             start_idx (int): Starting frame index (inclusive).
             end_idx (int): Ending frame index (inclusive).
         """
-        deleted_count = 0
-
-        for i in range(start_idx - 1, end_idx):
-            if i >= len(self.image_file_list):
-                break
-
-            image_file = self.image_file_list[i]
-            label_dir = os.path.dirname(image_file)
-            if self.parent.output_dir:
-                label_dir = self.parent.output_dir
-
-            filename = os.path.basename(image_file)
-            label_file = os.path.join(
-                label_dir, os.path.splitext(filename)[0] + ".json"
+        repository = self.repository
+        if repository is None:
+            logger.error(
+                "Cannot clear annotations: no dataset is open."
             )
+            return
+        cleared_count = 0
+        removed_shapes = 0
 
-            if os.path.exists(label_file):
-                try:
-                    os.remove(label_file)
-                    deleted_count += 1
-
-                    item = self.parent.file_list_widget.item(i)
-                    if item:
-                        item.setCheckState(Qt.CheckState.Unchecked)
-                except Exception as e:
-                    logger.error(f"Error deleting {label_file}: {e}")
+        for image_file, row in self.entries[start_idx - 1 : end_idx]:
+            try:
+                annotation = repository.load_annotation(int(row["id"]))
+                if not annotation.shapes:
+                    continue
+                removed_shapes += len(annotation.shapes)
+                updated = replace(
+                    annotation, shapes=[], relations=[]
+                )
+                repository.save_annotation(int(row["id"]), updated)
+                cleared_count += 1
+                apply_row_shape_count(self.parent, image_file, 0)
+            except Exception as e:
+                logger.error(
+                    f"Error clearing annotations for {image_file}: {e}"
+                )
 
         logger.info(
-            f"Deleted {deleted_count} annotation files in range {start_idx}-{end_idx}"
+            f"Cleared annotations in {cleared_count} images "
+            f"({removed_shapes} shapes) in range {start_idx}-{end_idx}"
         )
 
-        template = self.tr("Deleted %s annotation files")
+        template = self.tr("Removed %s shapes")
         popup = Popup(
-            template % deleted_count,
+            template % removed_shapes,
             self.parent,
             icon=new_icon_path("copy-green", "svg"),
         )
@@ -299,60 +313,52 @@ class ShapeModifyDialog(QDialog):
 
     def delete_images_in_range(self, start_idx, end_idx):
         """
-        Deletes image files and their annotations in the specified frame range.
+        Moves the images in the selected frame range to the recycle bin.
+
+        Database-mode deletion goes through the host recycle-bin entry point
+        (the image file is moved under ``.trash`` and the row is soft-deleted),
+        so the operation stays recoverable and no ``<image>.json`` sidecar is
+        removed.
 
         Args:
             start_idx (int): Starting frame index (inclusive).
             end_idx (int): Ending frame index (inclusive).
         """
-        deleted_count = 0
-        current_dir = os.path.dirname(self.image_file_list[0])
-        save_path = os.path.join(current_dir, "..", "_delete_")
-        os.makedirs(save_path, exist_ok=True)
-
-        for i in range(start_idx - 1, end_idx):
-            if i >= len(self.image_file_list):
-                break
-
-            image_file = self.image_file_list[i]
-
-            if os.path.exists(image_file):
-                try:
-                    image_name = os.path.basename(image_file)
-                    save_file = os.path.join(save_path, image_name)
-                    shutil.move(image_file, save_file)
-
-                    label_dir = os.path.dirname(image_file)
-                    if self.parent.output_dir:
-                        label_dir = self.parent.output_dir
-                    label_file = os.path.join(
-                        label_dir, os.path.splitext(image_name)[0] + ".json"
-                    )
-
-                    if os.path.exists(label_file):
-                        os.remove(label_file)
-
-                    deleted_count += 1
-                except Exception as e:
-                    logger.error(f"Error deleting {image_file}: {e}")
-
-        if deleted_count > 0:
-            self.parent.reset_state()
-            self.parent.import_image_folder(current_dir)
-
-            if len(self.parent.image_list) > 0:
-                filename = self.parent.image_list[0]
-                self.parent.filename = filename
-                if filename:
-                    self.parent.load_file(filename)
+        if self.repository is None:
+            logger.error("Cannot delete images: no dataset is open.")
+            return
+        paths = [
+            image_file
+            for image_file, _row in self.entries[start_idx - 1 : end_idx]
+        ]
+        if not paths:
+            return
+        move_to_trash = getattr(
+            self.parent, "move_images_to_trash", None
+        )
+        if not callable(move_to_trash):
+            logger.error(
+                "Cannot delete images: the host has no recycle-bin entry."
+            )
+            return
+        try:
+            moved_count, errors = move_to_trash(paths)
+        except Exception as e:
+            logger.error(f"Error deleting images: {e}")
+            return
+        for error in errors or ():
+            logger.error(f"Error moving image to the recycle bin: {error}")
 
         logger.info(
-            f"Deleted {deleted_count} image files in range {start_idx}-{end_idx}"
+            f"Moved {moved_count} image files to the recycle bin "
+            f"in range {start_idx}-{end_idx}"
         )
 
-        template = self.tr("Deleted %s image files")
+        template = QCoreApplication.translate(
+            "LabelingWidget", "Moved %d image(s) to the recycle bin."
+        )
         popup = Popup(
-            template % deleted_count,
+            template % moved_count,
             self.parent,
             icon=new_icon_path("copy-green", "svg"),
         )
@@ -416,14 +422,15 @@ class ShapeModifyDialog(QDialog):
 
     def remove_selected_shapes_in_range(self, start_idx, end_idx):
         """
-        Removes selected shapes from frames in the specified range.
+        Removes shapes matching the canvas selection from the database.
 
         Args:
             start_idx (int): Starting frame index (inclusive).
             end_idx (int): Ending frame index (inclusive).
         """
         selected_shapes = self.parent.canvas.selected_shapes
-        if not selected_shapes:
+        repository = self.repository
+        if not selected_shapes or repository is None:
             return
 
         progress_dialog = QProgressDialog(
@@ -438,65 +445,46 @@ class ShapeModifyDialog(QDialog):
         progress_dialog.setMinimumWidth(400)
 
         removed_count = 0
-        deleted_files_count = 0
         processed = 0
 
-        for i in range(start_idx - 1, end_idx):
+        for image_file, row in self.entries[start_idx - 1 : end_idx]:
             if progress_dialog.wasCanceled():
                 break
-            if i >= len(self.image_file_list):
-                break
 
-            image_file = self.image_file_list[i]
-            label_dir = os.path.dirname(image_file)
-            if self.parent.output_dir:
-                label_dir = self.parent.output_dir
+            try:
+                annotation = repository.load_annotation(int(row["id"]))
+                all_shapes = annotation.shapes
+                if not all_shapes:
+                    processed += 1
+                    progress_dialog.setValue(processed)
+                    continue
 
-            filename = os.path.basename(image_file)
-            label_file = os.path.join(
-                label_dir, os.path.splitext(filename)[0] + ".json"
-            )
-
-            if os.path.exists(label_file):
-                try:
-                    with open(label_file, "r", encoding="utf-8") as f:
-                        data = json.load(f)
-
-                    all_shapes = data.get("shapes", [])
-                    if not all_shapes:
-                        processed += 1
-                        progress_dialog.setValue(processed)
+                remove_indices = set()
+                for index, shape_data in enumerate(all_shapes):
+                    shape = Shape().load_from_dict(shape_data, close=False)
+                    if shape.locked:
                         continue
+                    for selected_shape in selected_shapes:
+                        if self.shapes_are_identical(
+                            shape, selected_shape
+                        ):
+                            remove_indices.add(index)
+                            break
 
-                    shapes_to_remove = []
-                    for shape_data in all_shapes:
-                        shape = Shape().load_from_dict(shape_data, close=False)
-                        if shape.locked:
-                            continue
-                        for selected_shape in selected_shapes:
-                            if self.shapes_are_identical(
-                                shape, selected_shape
-                            ):
-                                shapes_to_remove.append(shape_data)
-                                break
-
-                    if len(shapes_to_remove) == len(all_shapes):
-                        os.remove(label_file)
-                        removed_count += len(shapes_to_remove)
-                        deleted_files_count += 1
-                    elif shapes_to_remove:
-                        filtered_shapes = [
-                            shape
-                            for shape in all_shapes
-                            if shape not in shapes_to_remove
-                        ]
-                        removed_count += len(shapes_to_remove)
-                        data["shapes"] = filtered_shapes
-                        with open(label_file, "w", encoding="utf-8") as f:
-                            json.dump(data, f, indent=2, ensure_ascii=False)
-
-                except Exception as e:
-                    logger.error(f"Error processing {label_file}: {e}")
+                if remove_indices:
+                    remaining = [
+                        shape
+                        for index, shape in enumerate(all_shapes)
+                        if index not in remove_indices
+                    ]
+                    updated = replace(annotation, shapes=remaining)
+                    repository.save_annotation(int(row["id"]), updated)
+                    removed_count += len(remove_indices)
+                    apply_row_shape_count(
+                        self.parent, image_file, len(remaining)
+                    )
+            except Exception as e:
+                logger.error(f"Error processing {image_file}: {e}")
 
             processed += 1
             progress_dialog.setValue(processed)
@@ -519,14 +507,20 @@ class ShapeModifyDialog(QDialog):
 
     def add_selected_shapes_to_range(self, start_idx, end_idx):
         """
-        Adds selected shapes to frames in the specified range.
+        Adds the canvas selection to the database annotations in the range.
+
+        Database-loaded shapes carry a ``shape_id``; copied shapes drop it so
+        the repository assigns a fresh uuid per target image instead of
+        reusing another image's object id.  Existing objects and image-level
+        metadata are preserved.
 
         Args:
             start_idx (int): Starting frame index (inclusive).
             end_idx (int): Ending frame index (inclusive).
         """
         selected_shapes = self.parent.canvas.selected_shapes
-        if not selected_shapes:
+        repository = self.repository
+        if not selected_shapes or repository is None:
             return
 
         progress_dialog = QProgressDialog(
@@ -541,64 +535,32 @@ class ShapeModifyDialog(QDialog):
         progress_dialog.setMinimumWidth(400)
 
         added_count = 0
-        created_files_count = 0
         skipped_count = 0
         processed = 0
 
-        for i in range(start_idx - 1, end_idx):
+        for image_file, row in self.entries[start_idx - 1 : end_idx]:
             if progress_dialog.wasCanceled():
                 break
-            if i >= len(self.image_file_list):
-                break
 
-            image_file = self.image_file_list[i]
-            label_dir = os.path.dirname(image_file)
-            if self.parent.output_dir:
-                label_dir = self.parent.output_dir
-
-            filename = os.path.basename(image_file)
-            label_file = os.path.join(
-                label_dir, os.path.splitext(filename)[0] + ".json"
-            )
-
-            if not os.path.exists(image_file):
-                processed += 1
-                progress_dialog.setValue(processed)
-                continue
-
-            image = QImage(image_file)
-            if image.isNull():
-                processed += 1
-                progress_dialog.setValue(processed)
-                continue
-
-            image_width = image.width()
-            image_height = image.height()
-
-            if os.path.exists(label_file):
-                try:
-                    with open(label_file, "r", encoding="utf-8") as f:
-                        data = json.load(f)
-                except Exception as e:
-                    logger.error(f"Error reading {label_file}: {e}")
+            image_width = int(row.get("width") or 0)
+            image_height = int(row.get("height") or 0)
+            if image_width <= 0 or image_height <= 0:
+                image = QImage(image_file)
+                if image.isNull():
                     processed += 1
                     progress_dialog.setValue(processed)
                     continue
-            else:
-                data = {
-                    "version": "5.5.0",
-                    "flags": {},
-                    "shapes": [],
-                    "imagePath": filename,
-                    "imageData": None,
-                    "imageHeight": image_height,
-                    "imageWidth": image_width,
-                }
-                created_files_count += 1
+                image_width = image.width()
+                image_height = image.height()
 
             try:
-                if "shapes" not in data:
-                    data["shapes"] = []
+                annotation = repository.load_annotation(int(row["id"]))
+                existing_shapes = list(annotation.shapes)
+                known_shapes = [
+                    Shape().load_from_dict(shape_data, close=False)
+                    for shape_data in existing_shapes
+                ]
+                additions = []
 
                 for selected_shape in selected_shapes:
                     if not self.is_shape_within_bounds(
@@ -608,25 +570,32 @@ class ShapeModifyDialog(QDialog):
                         continue
 
                     already_exists = False
-                    for shape_data in data["shapes"]:
-                        shape = Shape().load_from_dict(shape_data, close=False)
+                    for shape in known_shapes:
                         if self.shapes_are_identical(shape, selected_shape):
                             already_exists = True
                             break
 
                     if not already_exists:
-                        data["shapes"].append(selected_shape.to_dict())
+                        payload = selected_shape.to_dict()
+                        payload.pop("shape_id", None)
+                        additions.append(payload)
+                        known_shapes.append(selected_shape)
                         added_count += 1
 
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
-
-                item = self.parent.file_list_widget.item(i)
-                if item:
-                    item.setCheckState(Qt.CheckState.Checked)
+                if additions:
+                    updated = replace(
+                        annotation,
+                        shapes=existing_shapes + additions,
+                    )
+                    repository.save_annotation(int(row["id"]), updated)
+                    apply_row_shape_count(
+                        self.parent,
+                        image_file,
+                        len(existing_shapes) + len(additions),
+                    )
 
             except Exception as e:
-                logger.error(f"Error processing {label_file}: {e}")
+                logger.error(f"Error processing {image_file}: {e}")
 
             processed += 1
             progress_dialog.setValue(processed)

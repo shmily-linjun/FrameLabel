@@ -1,9 +1,13 @@
-"""Document status, window title, dirty flag and review state.
+"""Document status, window title and dirty flag.
 
-The status bar text, the window title, the auto-save trigger and the
-``checked`` review state all describe *the document currently open*.  They are
-tightly coupled (saving updates all of them) and were previously mixed into
-the editing methods.
+The status bar text, the window title and the auto-save trigger all describe
+*the document currently open*.  They are tightly coupled (saving updates all
+of them) and were previously mixed into the editing methods.
+
+The legacy image-level ``checked`` review state was removed in T29 Batch 3c:
+there is no review state, review action or review tooltip here any more.  The
+image-level review workflow will be reintroduced by T32 as ``asset.state``;
+object-level ``review_status`` is unaffected.
 
 The host (``LabelingWidget``) owns the canvas/file labels and the QSettings
 state; this class is stateless and only reads/mutates the host.
@@ -12,12 +16,9 @@ state; this class is stateless and only reads/mutates the host.
 import os.path as osp
 
 from PyQt6 import QtCore
-from PyQt6.QtCore import Qt
 
 from ...app_info import __appname__
 from . import utils
-from .file_list.constants import FILE_COL_NAME
-from .schema import CHECKED_FIELD, CHECKED_FIELD_PATTERN
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
@@ -28,7 +29,7 @@ TR_CONTEXT = "LabelingWidget"
 
 
 class DocumentStatus:
-    """Status bar/title/dirty/review-state handling."""
+    """Status bar/title/dirty handling."""
 
     def __init__(self, host):
         self.host = host
@@ -188,111 +189,11 @@ class DocumentStatus:
     def status(self, message, delay=5000):
         self.host.statusBar().showMessage(message, delay)
 
-    def _label_file_checked(self, label_file):
-        if not QtCore.QFile.exists(label_file):
-            return False
-        try:
-            buffer = ""
-            with open(label_file, "r", encoding="utf-8") as f:
-                while True:
-                    chunk = f.read(8192)
-                    if not chunk:
-                        break
-                    buffer = buffer[-32:] + chunk
-                    match = CHECKED_FIELD_PATTERN.search(buffer)
-                    if match:
-                        return (
-                            "failed"
-                            if match.group(1) == '"failed"'
-                            else match.group(1) == "true"
-                        )
-        except Exception:
-            return False
-        return False
-
-    def _set_file_item_checked(self, item, checked, shape_count=None):
-        if item is None:
-            return
-        if (
-            item.data(Qt.ItemDataRole.UserRole) == checked
-            and shape_count is None
-        ):
-            return
-        item.setData(Qt.ItemDataRole.UserRole, checked)
-        item.setToolTip(
-            f"{item.text()}\n{self.host._annotation_checked_text(checked)}"
-        )
-        row = self.host.files.row_of(item.text())
-        if row is not None:
-            self.host.files.apply_row_state(row, shape_count)
-
-    def _file_item_annotation_checked(self, item):
-        return item.data(Qt.ItemDataRole.UserRole) in (True, "failed")
-
-    def _create_file_list_item(self, file, label_file=None):
-        if label_file is None:
-            label_file = self.host.files.label_file_for(file)
-        return self.host.files.build_row_cells(file, label_file)[FILE_COL_NAME]
-
-    def _current_file_item(self):
-        if str(self.host.filename) not in self.host.fn_to_index:
-            return None
-        return self.host.file_list_widget.item(self.host.fn_to_index[str(self.host.filename)])
-
-    def _annotation_checked(self):
-        checked = self.host.other_data.get(CHECKED_FIELD, False)
-        return "failed" if checked == "failed" else checked is True
-
-    def _annotation_checked_text(self, checked=None):
-        if checked is None:
-            checked = self.host._annotation_checked()
-        return {
-            False: self.host.tr("Unchecked"),
-            True: self.host.tr("Check Passed"),
-            "failed": self.host.tr("Check Failed"),
-        }[checked]
-
-    def _update_annotation_checked_action(self):
-        if not hasattr(self.host, "actions"):
-            return
-        checked = self.host._annotation_checked()
-        for action, status in (
-            (self.host.actions.clear_annotation_checked, False),
-            (self.host.actions.toggle_annotation_checked, True),
-            (self.host.actions.fail_annotation_checked, "failed"),
-        ):
-            action.setChecked(checked == status)
-
     def _update_file_row_after_save(self, shape_count):
+        """Refresh the saved row's object count and tooltip from the DB."""
+
         path = str(self.host.image_path)
-        item = self.host.files.item_by_path(path)
-        if item is None:
+        row = self.host.files.row_of(path)
+        if row is None:
             return
-        item.setCheckState(Qt.CheckState.Checked)
-        self.host._set_file_item_checked(
-            item, self.host._annotation_checked(), shape_count
-        )
-
-    def _update_current_file_checked_item(self):
-        item = self.host._current_file_item()
-        if item is not None:
-            self.host._set_file_item_checked(
-                item, self.host._annotation_checked(), len(self.host.canvas.shapes)
-            )
-
-    def _sync_annotation_checked_state(self):
-        self.host.canvas_adjustment.set_status(self.host._annotation_checked())
-        self.host._update_annotation_checked_action()
-        self.host._update_current_file_checked_item()
-        self.host.update_progress_title()
-
-    def set_annotation_checked(self, checked):
-        if self.host.filename is None or self.host.image.isNull():
-            return
-        self.host.other_data[CHECKED_FIELD] = (
-            "failed" if checked == "failed" else bool(checked)
-        )
-        self.host._sync_annotation_checked_state()
-        label_file = self.host.get_label_file()
-        if self.host.save_labels(label_file):
-            self.host.set_clean()
+        self.host.files.refresh_row(row, shape_count=shape_count)

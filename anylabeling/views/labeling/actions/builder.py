@@ -144,22 +144,6 @@ def build_actions(host):  # noqa: C901
         % host._config["image_jump_step"],
         enabled=False,
     )
-    open_next_unchecked_image = action(
-        host.tr("Next Unchecked Image"),
-        host.open_next_unchecked_image,
-        shortcuts["open_next_unchecked"],
-        "next",
-        host.tr("Open next unchecked image"),
-        enabled=False,
-    )
-    open_prev_unchecked_image = action(
-        host.tr("Prev Unchecked Image"),
-        host.open_prev_unchecked_image,
-        shortcuts["open_prev_unchecked"],
-        "prev",
-        host.tr("Open previous unchecked image"),
-        enabled=False,
-    )
     save = action(
         host.tr("Save"),
         host.save_file,
@@ -205,40 +189,6 @@ def build_actions(host):  # noqa: C901
         host.open_settings_dialog,
         icon="settings",
     )
-    toggle_annotation_checked = action(
-        host.tr("Check Passed"),
-        lambda: host.set_annotation_checked(True),
-        shortcuts.get("toggle_annotation_checked"),
-        checkable=True,
-        enabled=False,
-    )
-    clear_annotation_checked = action(
-        host.tr("Unchecked"),
-        lambda: host.set_annotation_checked(False),
-        shortcuts.get("clear_annotation_checked"),
-        checkable=True,
-        enabled=False,
-    )
-    fail_annotation_checked = action(
-        host.tr("Check Failed"),
-        lambda: host.set_annotation_checked("failed"),
-        shortcuts.get("fail_annotation_checked"),
-        checkable=True,
-        enabled=False,
-    )
-    host.annotation_check_menu = QtWidgets.QMenu(
-        host.tr("Check Status"), host
-    )
-    host.annotation_check_group = QtGui.QActionGroup(host)
-    for check_action in (
-        clear_annotation_checked,
-        toggle_annotation_checked,
-        fail_annotation_checked,
-    ):
-        host.annotation_check_group.addAction(check_action)
-        host.annotation_check_menu.addAction(check_action)
-        host.addAction(check_action)
-
     toggle_compare_view = action(
         host.tr("Compare View"),
         host.toggle_compare_view,
@@ -1523,9 +1473,6 @@ def build_actions(host):  # noqa: C901
         toggle_compare_view=toggle_compare_view,
         delete_file=delete_file,
         delete_image_file=delete_image_file,
-        toggle_annotation_checked=toggle_annotation_checked,
-        clear_annotation_checked=clear_annotation_checked,
-        fail_annotation_checked=fail_annotation_checked,
         keep_prev_mode=keep_prev_mode,
         auto_use_last_label_mode=auto_use_last_label_mode,
         auto_use_last_gid_mode=auto_use_last_gid_mode,
@@ -1640,8 +1587,6 @@ def build_actions(host):  # noqa: C901
         jump_prev_images=jump_prev_images,
         open_next_image=open_next_image,
         open_prev_image=open_prev_image,
-        open_next_unchecked_image=open_next_unchecked_image,
-        open_prev_unchecked_image=open_prev_unchecked_image,
         open_chatbot=open_chatbot,
         open_vqa=open_vqa,
         open_pointcloud=open_pointcloud,
@@ -1735,9 +1680,6 @@ def build_actions(host):  # noqa: C901
             digit_shortcut_8,
             digit_shortcut_9,
             edit_mode,
-            toggle_annotation_checked,
-            clear_annotation_checked,
-            fail_annotation_checked,
             shape_manager,
             loop_thru_labels,
             loop_select_labels,

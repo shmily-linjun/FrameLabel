@@ -118,53 +118,55 @@ class TestLabelWidgetMetrics(unittest.TestCase):
         self.assertIn("color: #f5f5f7", dark_style)
         init_theme("light")
 
-    def test_window_title_includes_annotation_checked_status(self):
+    def test_window_title_includes_document_status(self):
+        from anylabeling.app_info import __appname__
         from anylabeling.views.labeling.label_widget import LabelingWidget
 
+        filename = "/tmp/image.jpg"
         widget = SimpleNamespace(
-            filename="/tmp/image.jpg",
-            dirty=False,
-            image=SimpleNamespace(
-                isNull=lambda: False,
-                width=lambda: 640,
-                height=lambda: 480,
-            ),
-            get_image_progress_info=lambda: (2, 10),
-            tr=lambda text: text,
+            filename=filename,
+            _cursor_position=(12, 34),
+        )
+        widget._document_status_text = lambda: (
+            LabelingWidget._document_status_text(widget)
         )
 
-        widget._annotation_checked_text = lambda: (
-            LabelingWidget._annotation_checked_text(widget)
+        self.assertEqual(
+            LabelingWidget._window_title(widget),
+            f"{__appname__} - [12,34|{os.path.abspath(filename)}]",
         )
-        for checked, status in (
-            (True, "Check Passed"),
-            (False, "Unchecked"),
-            ("failed", "Check Failed"),
-        ):
-            widget._annotation_checked = lambda value=checked: value
-            title = LabelingWidget._window_title(widget)
-            self.assertEqual(
-                title,
-                f"X-AnyLabeling - /tmp/image.jpg [{status}] [640x480] [2/10]",
-            )
 
-    def test_checked_state_sync_refreshes_window_title(self):
+    def test_window_title_without_image_is_plain_app_name(self):
+        from anylabeling.app_info import __appname__
         from anylabeling.views.labeling.label_widget import LabelingWidget
 
-        calls = []
-        widget = SimpleNamespace(
-            canvas_adjustment=SimpleNamespace(
-                set_status=lambda status: calls.append(status)
-            ),
-            _annotation_checked=lambda: "failed",
-            _update_annotation_checked_action=lambda: calls.append("action"),
-            _update_current_file_checked_item=lambda: calls.append("item"),
-            update_progress_title=lambda: calls.append("title"),
+        widget = SimpleNamespace(filename=None)
+
+        self.assertEqual(LabelingWidget._window_title(widget), __appname__)
+        self.assertEqual(LabelingWidget._document_status_text(widget), "")
+
+    def test_checked_review_api_is_removed(self):
+        """T29 Batch 3c: no checked state/action helpers remain on the widget."""
+
+        from anylabeling.views.labeling.label_widget import LabelingWidget
+        from anylabeling.views.labeling.status import DocumentStatus
+
+        removed = (
+            "_annotation_checked",
+            "_annotation_checked_text",
+            "_update_annotation_checked_action",
+            "_update_current_file_checked_item",
+            "_file_item_annotation_checked",
+            "_label_file_checked",
+            "_set_file_item_checked",
+            "_sync_annotation_checked_state",
+            "set_annotation_checked",
+            "open_next_unchecked_image",
+            "open_prev_unchecked_image",
         )
-
-        LabelingWidget._sync_annotation_checked_state(widget)
-
-        self.assertEqual(calls, ["failed", "action", "item", "title"])
+        for name in removed:
+            self.assertFalse(hasattr(LabelingWidget, name), name)
+            self.assertFalse(hasattr(DocumentStatus, name), name)
 
     def test_right_double_click_does_not_emit_item_double_clicked(self):
         from anylabeling.views.labeling.widgets import (

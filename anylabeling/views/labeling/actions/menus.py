@@ -46,8 +46,6 @@ def build_menus(host):
             host.actions.open,
             host.actions.open_next_image,
             host.actions.open_prev_image,
-            host.actions.open_next_unchecked_image,
-            host.actions.open_prev_unchecked_image,
             host.actions.open_dir,
             host.actions.import_files,
             host.actions.open_inbox,

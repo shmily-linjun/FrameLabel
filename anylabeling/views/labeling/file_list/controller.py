@@ -1,7 +1,7 @@
 """Controller for the labeling file list.
 
 The controller owns the five-column file table, its row index, sorting and
-column layout, thumbnails, the per-row split/checked decorations and the
+column layout, thumbnails, the per-row split decorations and the
 multi-row commands.  It is deliberately separate from
 :class:`anylabeling.views.labeling.label_widget.LabelingWidget` so the
 file-list rules can be read, tested and changed without touching the
@@ -13,14 +13,13 @@ The host object passed to the constructor must provide this small surface
 * ``_config`` -- application configuration dict;
 * ``tr()`` -- translation helper;
 * ``output_dir`` -- legacy annotation directory; only kept for the read-only
-  ``label_file_for()`` compatibility helper (checked UI / legacy sidecar
-  moves), never used to read or write annotations;
+  ``label_file_for()`` compatibility helper (moving legacy sidecars alongside
+  images), never used to read or write annotations;
 * ``filename`` -- currently opened image path (read and written);
 * ``actions`` -- action struct (unused here, kept for future row actions);
 * ``load_file()`` / ``status()`` / ``copy_file_path()``;
 * ``import_images_dialog()`` / ``import_folder_to_dataset_dialog()`` /
   ``new_empty_dataset_dialog()`` / ``open_folder_dialog()``;
-* ``_annotation_checked_text()`` -- localized review status;
 * ``_refresh_statistics_if_visible()`` / ``update_browse_actions()``;
 * ``_ensure_operator()`` / ``operator_service`` -- batch image-tag writes need
   a logged-in operator (tags are content under the attribution contract);
@@ -213,8 +212,8 @@ class FileListController:
 
         T29 Batch 3a removed every annotation read/write through this path:
         file-list metadata, split and tags go through the dataset database.
-        It is kept as a pure path helper for the checked UI
-        (``status.py``) and for moving legacy sidecars alongside images.
+        It is kept as a pure path helper for moving legacy sidecars alongside
+        images (and for the standalone ``read_file_meta`` transition helper).
         """
 
         label_file = osp.splitext(file)[0] + ".json"
@@ -285,7 +284,6 @@ class FileListController:
         if image is None:
             return FileMeta(
                 False,
-                False,
                 0,
                 SPLIT_NONE,
                 0.0 if import_time is None else import_time,
@@ -298,7 +296,6 @@ class FileListController:
             split = SPLIT_NONE
         return FileMeta(
             True,
-            False,
             len(annotation.shapes),
             split,
             import_time or 0.0,
@@ -318,7 +315,6 @@ class FileListController:
         if meta is not None:
             return meta
         return FileMeta(
-            False,
             False,
             0,
             SPLIT_NONE,
@@ -344,11 +340,6 @@ class FileListController:
             name_item is not None
             and name_item.checkState() == QtCore.Qt.CheckState.Checked
         )
-        checked = (
-            name_item.data(QtCore.Qt.ItemDataRole.UserRole)
-            if name_item is not None
-            else False
-        )
         shapes_item = self.table.item(row, FILE_COL_SHAPES)
         shape_count = 0
         if shapes_item is not None:
@@ -361,7 +352,6 @@ class FileListController:
             split = SPLIT_NONE
         return FileMeta(
             exists,
-            checked,
             shape_count,
             split,
             self._import_times.get(path, 0.0),
@@ -438,17 +428,14 @@ class FileListController:
             if meta.exists
             else QtCore.Qt.CheckState.Unchecked
         )
-        name_item.setData(
-            QtCore.Qt.ItemDataRole.UserRole, meta.checked
-        )
-        name_item.setToolTip(
-            f"{file}\n{self.host._annotation_checked_text(meta.checked)}"
-            + (
-                "\n" + self.host.tr("Editor: %s") % meta.editor
-                if meta.editor
-                else ""
-            )
-        )
+        # T29 Batch 3c removed the legacy image-level ``checked`` state: the
+        # name cell carries only the path (``FILE_PATH_ROLE``) and the
+        # "exists" check state, never a review status in ``UserRole`` or the
+        # tooltip.  Image-level review arrives later as T32 ``asset.state``.
+        tooltip = file
+        if meta.editor:
+            tooltip += "\n" + self.host.tr("Editor: %s") % meta.editor
+        name_item.setToolTip(tooltip)
 
         shapes_item = FileTableItem(
             str(meta.shape_count), sort_key=meta.shape_count
@@ -556,7 +543,7 @@ class FileListController:
     def clear_inference_counts(self):
         self.apply_inference_counts({})
 
-    def refresh_row(self, row, checked=None, shape_count=None):
+    def refresh_row(self, row, shape_count=None):
         path = self.path_at(row)
         if not path:
             return
@@ -568,19 +555,13 @@ class FileListController:
                 if meta.exists
                 else QtCore.Qt.CheckState.Unchecked
             )
-        effective_checked = meta.checked if checked is None else checked
+            tooltip = path
+            if meta.editor:
+                tooltip += "\n" + self.host.tr("Editor: %s") % meta.editor
+            name_item.setToolTip(tooltip)
         effective_count = (
             meta.shape_count if shape_count is None else shape_count
         )
-        name_item = self.table.item(row, FILE_COL_NAME)
-        if name_item is not None:
-            name_item.setData(
-                QtCore.Qt.ItemDataRole.UserRole, effective_checked
-            )
-            name_item.setToolTip(
-                f"{path}\n"
-                f"{self.host._annotation_checked_text(effective_checked)}"
-            )
         self.apply_row_state(row, effective_count)
         split_item = self.table.item(row, FILE_COL_SPLIT)
         if split_item is not None:
@@ -1509,12 +1490,9 @@ class FileListController:
         host = self.host
         item = self.table.item(row, FILE_COL_NAME)
         if item is not None:
-            checked = item.data(QtCore.Qt.ItemDataRole.UserRole)
             item.setText(new_path)
             item.setData(FILE_PATH_ROLE, new_path)
-            item.setToolTip(
-                f"{new_path}\n{host._annotation_checked_text(checked)}"
-            )
+            item.setToolTip(new_path)
         if self.fn_to_index.get(old_path) == row:
             self.fn_to_index.pop(old_path, None)
             self.fn_to_index[new_path] = row

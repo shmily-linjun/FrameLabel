@@ -326,7 +326,6 @@ class LabelingWidget(LabelDialog):
         ) = self._append_filter_submenus(
             self.canvas.menus[0],
             prepend=True,
-            after_filter_actions=(self.annotation_check_menu.menuAction(),),
         )
         self.canvas.menus[0].aboutToShow.connect(self.refresh_filter_menus)
         self.canvas.menus[0].aboutToShow.connect(
@@ -1102,41 +1101,8 @@ class LabelingWidget(LabelDialog):
         )
         popup.show_popup(self, copy_msg=file_path, position="default")
 
-    def _label_file_checked(self, label_file):
-        return DocumentStatus(self)._label_file_checked(label_file)
-
-    def _set_file_item_checked(self, item, checked, shape_count=None):
-        return DocumentStatus(self)._set_file_item_checked(item, checked, shape_count)
-
-    def _file_item_annotation_checked(self, item):
-        return DocumentStatus(self)._file_item_annotation_checked(item)
-
-    def _create_file_list_item(self, file, label_file=None):
-        return DocumentStatus(self)._create_file_list_item(file, label_file)
-
-    def _current_file_item(self):
-        return DocumentStatus(self)._current_file_item()
-
-    def _annotation_checked(self):
-        return DocumentStatus(self)._annotation_checked()
-
-    def _annotation_checked_text(self, checked=None):
-        return DocumentStatus(self)._annotation_checked_text(checked)
-
-    def _update_annotation_checked_action(self):
-        return DocumentStatus(self)._update_annotation_checked_action()
-
     def _update_file_row_after_save(self, shape_count):
         return DocumentStatus(self)._update_file_row_after_save(shape_count)
-
-    def _update_current_file_checked_item(self):
-        return DocumentStatus(self)._update_current_file_checked_item()
-
-    def _sync_annotation_checked_state(self):
-        return DocumentStatus(self)._sync_annotation_checked_state()
-
-    def set_annotation_checked(self, checked):
-        return DocumentStatus(self).set_annotation_checked(checked)
 
     def _append_filter_submenus(self, parent_menu, prepend=False, after_filter_actions=None):
         return LabelFilterController(self)._append_filter_submenus(parent_menu, prepend, after_filter_actions)
@@ -1870,12 +1836,6 @@ class LabelingWidget(LabelDialog):
 
     def load_recent_dir(self, dirpath):
         return FileSession(self).load_recent_dir(dirpath)
-
-    def open_prev_unchecked_image(self):
-        return FileSession(self).open_prev_unchecked_image()
-
-    def open_next_unchecked_image(self, _value=False):
-        return FileSession(self).open_next_unchecked_image(_value)
 
     def open_prev_image(self, _value=False):
         return FileSession(self).open_prev_image(_value)

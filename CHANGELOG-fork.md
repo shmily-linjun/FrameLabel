@@ -6,6 +6,55 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.118 — 2026-12-27
+
+T29 Batch 3b（原 3b/3c 合并）：批处理、批量裁剪、VQA/Chatbot/图像分类共享工作区、核心 Tools 全部 DB 化；JSON-only `checked` 从文件表/动作/快捷键/画布审核 UI/写入移除。旧 JSON 仅输入兼容、不写回；仍以 SQLite 为唯一存储。剩余导出 sidecar、导出 checked skip、`LabelFile`/`file_meta` 收尾归 Batch 4。
+
+### 批处理与批量裁剪
+
+- **`utils/batch.py`**：删除 `save_auto_labeling_result` 全部 JSON 分支（JSON 读取、XLABEL 模板、`output_dir`、`checked`、`store_data`/base64）；无 repository/host 无库明确 `RuntimeError`，不静默成功、不写 JSON；DB 分支与独立 worker SQLite 连接、tags/flags/description/relations/source/归属保留。`BatchRangeDialog` 删除 Pending/Passed/Failed 跳过状态；`run_all_images` 不再按 checked 跳过，所选范围全部处理；保留范围/替换确认/进度/取消/失败上报。
+- **`utils/crop.py`**：删除 `<image>.json`/`output_dir` 读取；`save_crop` 从当前数据集 repository 读 shapes，GUI 线程取数后以纯 dict 传入 worker（不跨线程传 repository/Qt）；保留单图/批量、shape_type 过滤、最小宽高、越界、输出安全、命名序号、进度/取消；无库明确提示、不读 sidecar；裁剪图是导出产物，不写标注 JSON/checked。
+
+### 共享工作区 DB 化
+
+- **图像分类**：`classifier/utils.py` 删除 `get_label_file_path`/`load_flags_from_json`/`save_flags_to_json`/模板等 JSON 生产依赖，新增 DB helpers（`find_dataset_image`、`read_flags_for_image/current_image`、`save_flags_to_image`、`annotation_fingerprint`）；flags 进 `flags_json`，对象属性进 `annotation_object`，保留 shapes/tags/description/split/relations/extra/归属；`MultiTaskBatch`/`ClassificationBatch` 从 DB 读并带指纹校验写回；分类对话框读取/保存/标签改名增删/导出图片/统计均走 DB；删除 Pending/Passed/Failed 审核单选与 `set_annotation_checked` 调用；无库明确提示，不读/写 sidecar。`auto_save=false` 时分类 flags 显式落库并保留 dirty 语义；批量当前图属性保持既有 `set_value → set_dirty` DB 路径。
+- **VQA**：新增 `vqa/vqa_store.py`；组件/标题/选项增删改、重置、应用全部改为 `image_summaries → load_annotation → extra["vqaData"] → save_annotation`，保留其它字段/extra 与每图归属；删除 `apply_to_all_label_files`/`*_in_json` 与 sidecar 读取；导出前把当前页 `vqaData` 刷入 DB，再从 DB 生成 JSONL；`AIWorkerThread.get_label_data()` 用独立只读连接读 DB；旧 `vqaData` 由既有 `import_xlabel_folder` 输入兼容进 extra。
+- **Chatbot**：新增 `chatbot/chat_store.py`；批量聊天结果改为逐图写 `extra["chat_history"]`（不再写 `<image>.json`/生成模板；未注册/写失败计失败，其余继续）；ShareGPT 导出从 DB 生成 ZIP/JSON（`mkdtemp` + 清理，导出前刷当前页），导入外部 ShareGPT JSON 映射到当前数据集已注册图片并写 DB（不复制/注册图片、不建 sidecar）；无库明确失败。provider 配置 JSON 保留为应用配置。
+- **归属**：VQA/Chatbot 批量跨图写入保留每图原 `editor`/`modified_at`（`vqaData`/`chat_history` 不在 `content_signature` 内）；当前页首次保存仍走既有 operator gate；分类/批处理/工具按现有归属语义；批量改写暂不统一盖章（记录遗留）。
+
+### 核心 Tools（DB 迁移，无禁用分支）
+
+- 新增 `utils/dataset_tools.py`（文件列表顺序/过滤映射、按图取行、刷新对象计数）。
+- **Overview**：概览/统计/范围/切换/双击/导出改读 DB；无库/无当前图提示；不读 sidecar。**Shape Converter**：`utils/shape.py` 新增 `convert_annotation_shapes`/`convert_dataset_annotations`，批量转换逐图 load→convert→仅变化 save，保留 `shape_id`/其它字段/归属，过滤失效关系；无库提示。**Shape Manager**：删除全部标注（DB shapes+relations，保留图片级字段）、删除全部图像（移回收站，不再 `_delete_`）、移除/添加选定对象均走 DB；目标帧无记录时创建。**Group ID**：改写/清点经 repository；`special_workspaces` 入口无库提示。
+
+### JSON-only checked 移除
+
+- 删除 5 个 checked 动作/菜单/快捷键（`Ctrl+Shift+A/D`、`Ctrl+Alt+U/J/K`）及 `annotation_check_menu` 注入；settings schema/runtime/dialog 与默认 YAML 清理；快捷键总数 141→136、可编辑 83→78、分类 24→22。
+- 删除 `status.py` 的 checked 状态/图标/文字/同步/设置方法；画布左下角 Pending/Passed/Failed 单选与 `status_changed`、`workspace` 注入、分类对话框审核单选删除；文件表 `checked`/tooltip/checkState 语义、`FileMeta.checked`/`_normalize_checked`、`_apply_dataset_ui_state`、unchecked 跳转删除。
+- `annotation_editor`/`attributes_panel`/`relations`/`auto_labeling_handoff` 不再写 `CHECKED_FIELD`/调用 `_sync_annotation_checked_state`；旧 JSON `checked` 导入忽略；DB schema v4 不变、无 checked 列；对象 `review_status` 保留；T32 `asset.state` 未实现。
+- 保留：`export.py` 的 checked skip/only_checked 与 `label_file.py` 的旧 checked 编解码（Batch 4 统一清）；`.ts`/`.qm` 旧 checked 文案保留。
+
+### 测试、i18n 与文档
+
+- 新增：`test_batch3b_batch.py`（AST 无 JSON 边界）、`test_classifier_db.py`、`test_shared_workspaces_db.py`（15 条）、`test_tools_db.py`（17 条）、`test_checked_removed.py`（6 条）；迁移/扩展 `test_batch_range`、`test_batch_db_auto_labeling`、`test_image_tags`、`test_general`、`test_classification_flags`、`test_classifier_multitask`、`test_multitask_batch_ai`、`test_check_status`、`test_file_table`、`test_file_meta`、`test_label_widget_metrics`、`test_label_widget_attributes`、`test_ui_adapter`、`test_batch3a_boundaries`、`test_canvas_adjustment`、`test_schema`、`test_upload`、`test_auto_labeling_policy` 等。
+- i18n：新增 1 条 `Open a dataset before saving cropped images.`（LabelingWidget 上下文；en/zh 已译，ja/ko 未翻译回退），四语言各 **3512** 条，ja/ko 各 **1003** 条 unfinished；重编 `.qm`；translation scan 0 未解析。
+- 文档：设计书 v2.03；`开始.md` T29 下一步 Batch 4；结构报告更新为 601 文件/237 测试/934 类/851 唯一类名/47 核心类行/475 链接；用户手册移除 checked 审核操作/快捷键、更新共享工作区/批处理/裁剪/工具 DB-only 说明；本 CHANGELOG。
+- 验证（`D:\soft\miniconda3\envs\x-anylabeling-cpu\python.exe`，`QT_QPA_PLATFORM=offscreen`）：
+  - 新增/迁移针对性合并：**219 passed**，另有 1 条 `test_canvas_adjustment` 节流计时失败（单跑通过，属机器时序）；`test_i18n + test_architecture` **24 passed**。
+  - `tests/test_dataset_db + tests/test_auto_labeling`：**270 passed / 3 failed**（3 条既有环境基线：`test_cache_symlinks_are_not_followed` WinError 1314、`test_remote_server` 2 条 NamedTemporaryFile PermissionError）。
+  - `tests/test_utils + test_settings + test_widgets + test_canvas + test_architecture + test_i18n + tests/test_app_info.py`：**833 passed / 1 skipped / 3 failed**（`test_canvas_adjustment` 节流时序、`test_font_tokens` 棘轮 139>136、`test_canvas/test_groups` 缩放字号 182≠142；后两项在干净 fork.117 工作树复现：140>136、181≠141，均为既有环境/基线）。
+  - `tests/test_config + tests/test_identity + tests/test_formats`：**96 passed**。
+  - `tests/test_evaluation`：**106 passed**（T30 不回归）。
+  - `tests/test_labeling` 全量：**463 passed / 51 subtests / 4 failed**（4 条既有基线：`test_optional_qtmultimedia` 1 条、`test_upload_shape_attributes` 3 条 Windows 权限/属性基线）。
+  - 合计已完整取得结果的套件：**1768 passed / 10 failed（均为既有基线或环境）/ 1 skipped**。未跑全仓单进程 pytest；`tests/test_pointcloud + tests/test_ppocr + tests/test_updates` 组合运行在 26% 处进程退出未取得 summary（与本次改动无直接关联）；`test_models + test_auto_training` 同进程有同名 `test_rfdetr` 收集冲突；真实桌面、打包、`black`/`flake8` 未执行。
+- 已知测试环境：offscreen Qt 在同一进程跑全量 label/evaluation/inbox 时仍有末尾 `QThreadStorage`/`QPaintDevice` 崩溃或卡顿风险；`test_canvas_adjustment` 节流计时在当前机器会偶发失败（单跑通过）；`test_font_tokens` 与 `test_canvas/test_groups` 缩放断言在干净 fork.117 工作树同样失败（既有基线）；`test_rfdetr` 在 `test_models + test_auto_training` 同进程收集时同名模块冲突（分套运行）。全仓单进程 pytest、真实桌面鼠标、打包、`black`/`flake8` 未执行。
+
+### 已知遗留（Batch 4 / 后续）
+
+- `utils/export.py`：VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM 导出仍读旧 sidecar；`_skip_export_status`/`only_checked_images` 导出 checked skip 保留；YOLO 4 格式与 tlabel 已读 DB。
+- `label_file.py` 旧 `LabelFile.load/save` 仍含 checked 编解码（旧 JSON 输入兼容；导出/Writers 仍引用）；`core/schema.py`/`views/labeling/schema.py` 的 `CHECKED_FIELD` 作为 XLABEL 格式兼容保留；`file_meta.read_file_meta` 已无生产调用但仍保留只读过渡；`store_data` 旧配置保留。
+- 非 YOLO 上传格式的 DB 导入（T10/T29）；点云/PPOCR/视频分类独立 sidecar 不纳入；T32 `asset.state`、T33 血缘后续。
+
 ## 4.3.2+fork.117 — 2026-12-27
 
 T29 Batch 3a：数据管理层 JSON 写路径/回退退出。文件表元数据、Split、import-time、批量标签、类别重命名/删除、标签库、搜索、统计与上传不再读写 `<image>.json`/`.xanylabeling_import_time.json`；仍以 SQLite 为唯一存储。共享工作区、`batch.py`、批量裁剪、核心 Tools、checked 与导出留 Batch 3b/4。

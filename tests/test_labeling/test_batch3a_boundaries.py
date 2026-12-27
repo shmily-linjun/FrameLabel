@@ -452,8 +452,6 @@ def _make_upload_host(image_file, repository, root):
     widget.may_continue = mock.Mock(return_value=True)
     widget.load_file = mock.Mock()
     widget._refresh_statistics_if_visible = mock.Mock()
-    widget._label_file_checked = mock.Mock(return_value=False)
-    widget._set_file_item_checked = mock.Mock()
     widget.unique_label_list = mock.Mock()
     widget.unique_label_list.find_items_by_label.return_value = [mock.Mock()]
     widget.file_list_widget = QtWidgets.QListWidget()

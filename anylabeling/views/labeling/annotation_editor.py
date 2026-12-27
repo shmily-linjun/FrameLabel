@@ -17,7 +17,7 @@ from ...services.auto_labeling.types import AutoLabelingMode
 from ...services.dataset.codec import ImageAnnotation, KNOWN_TOP_LEVEL_KEYS
 from . import utils
 from .constants import LABEL_COLORMAP, LABEL_OPACITY
-from .schema import CHECKED_FIELD, IMAGE_TAGS_FIELD
+from .schema import IMAGE_TAGS_FIELD
 from .settings.schema import load_template_config
 from .shape import Shape
 from .utils.label_text import format_label_list_text
@@ -319,7 +319,6 @@ class AnnotationEditor:
             key = item.text()
             flag = item.checkState() == Qt.CheckState.Checked
             flags[key] = flag
-        self.host.other_data[CHECKED_FIELD] = self.host._annotation_checked()
         signature, allowed = self.host._prepare_attribution(shapes, flags)
         if not allowed:
             return False

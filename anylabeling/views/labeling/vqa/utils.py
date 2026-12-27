@@ -13,6 +13,7 @@ from anylabeling.views.labeling.chatbot.config import (
 )
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.vqa.config import REQUEST_TIMEOUT
+from anylabeling.views.labeling.vqa.vqa_store import label_payload_for_path
 
 
 class AIWorkerThread(QThread):
@@ -176,12 +177,16 @@ class AIWorkerThread(QThread):
         if not self.parent or not self.image_path:
             return None
 
-        output_dir = getattr(self.parent, "output_dir", None)
-        label_file_path = get_label_file_path(self.image_path, output_dir)
-
-        if os.path.exists(label_file_path):
-            with open(label_file_path, "r", encoding="utf-8") as f:
-                return json.load(f)
+        # The dataset database is the only source.  This runs in the AI
+        # worker thread, so it opens its own read-only connection instead of
+        # touching the GUI thread's SQLite connection; the legacy sidecar is
+        # never read.
+        return label_payload_for_path(
+            getattr(self.parent, "dataset_repository", None),
+            getattr(self.parent, "dataset_root", None),
+            self.image_path,
+            fresh=True,
+        )
 
     def cancel(self):
         """Cancel the operation"""
@@ -278,56 +283,6 @@ class AIWorkerThread(QThread):
 
         result = response.json()
         return result["choices"][0]["message"]["content"].strip()
-
-
-def apply_option_mapping(value, mapping):
-    """Map options to their corresponding values."""
-    if isinstance(value, str):
-        return mapping.get(value, value)
-    elif isinstance(value, list):
-        return [mapping.get(v, v) for v in value]
-    return value
-
-
-def value_contains_deleted_options(value, deleted_options):
-    """Check if the value includes any deleted options."""
-    if isinstance(value, str):
-        return value in deleted_options
-    elif isinstance(value, list):
-        return any(v in deleted_options for v in value)
-    return False
-
-
-def get_default_value(comp_type, options):
-    """Return the default value based on component type."""
-    if comp_type == "QRadioButton" and options:
-        return options[0]
-    elif comp_type == "QCheckBox":
-        return []
-    elif comp_type == "QComboBox":
-        return None
-    return ""
-
-
-def get_label_file_path(image_file, output_dir=None):
-    """
-    Get the corresponding label file path for an image file.
-
-    Args:
-        image_file (str): Path to the image file
-        output_dir (str, optional): Output directory path. Defaults to None.
-
-    Returns:
-        str: Path to the corresponding JSON label file
-    """
-    base_name = os.path.splitext(os.path.basename(image_file))[0]
-    label_filename = base_name + ".json"
-
-    if output_dir:
-        return os.path.join(output_dir, label_filename)
-    else:
-        image_dir = os.path.dirname(image_file)
-        return os.path.join(image_dir, label_filename)
 
 
 def get_real_modified_options(old_options, new_options, common_options):

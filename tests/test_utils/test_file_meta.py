@@ -3,11 +3,15 @@
 T29 Batch 3a removed every JSON write path from ``file_meta``:
 ``write_split``, ``write_tags``, ``read_split`` and the import-time sidecar
 helpers are gone, and the module never writes to disk.  ``read_file_meta`` is
-kept as a read-only transition for ``utils/batch.py`` until Batch 3b, so the
-remaining tests only assert reading legacy sidecars (and malformed input
-tolerance); nothing here expects a sidecar to be created or modified.
+kept as a read-only transition helper, so the remaining tests only assert
+reading legacy sidecars (and malformed input tolerance); nothing here expects
+a sidecar to be created or modified.
+
+T29 Batch 3c removed the legacy image-level ``checked`` field from
+``FileMeta``: a ``checked`` value in an old sidecar is ignored.
 """
 
+import dataclasses
 import datetime
 import json
 import os
@@ -83,7 +87,6 @@ def test_read_file_meta_missing_label_file(work_dir):
 
     assert isinstance(meta, FileMeta)
     assert meta.exists is False
-    assert meta.checked is False
     assert meta.shape_count == 0
     assert meta.split == SPLIT_NONE
     assert meta.import_time == pytest.approx(os.stat(image_path).st_mtime)
@@ -100,7 +103,6 @@ def test_read_file_meta_derives_default_label_file(work_dir):
     meta = read_file_meta(image_path)
 
     assert meta.exists is True
-    assert meta.checked is True
     assert meta.shape_count == 1
     assert meta.split == SPLIT_TRAIN
 
@@ -126,31 +128,51 @@ def test_read_file_meta_reads_all_fields(work_dir):
     meta = read_file_meta(image_path, str(label_path))
 
     assert meta.exists is True
-    assert meta.checked == "failed"
     assert meta.shape_count == 2
     assert meta.split == SPLIT_VAL
     assert meta.import_time == pytest.approx(os.stat(image_path).st_mtime)
 
 
-def test_read_file_meta_checked_values(work_dir):
+def test_read_file_meta_ignores_legacy_checked(work_dir):
+    """Old ``checked`` values are not surfaced by the read-only helper."""
+
     image_path = _make_image(work_dir)
     label_path = work_dir / "image.json"
-    _write_json(label_path, {"shapes": [], "checked": True, "split": SPLIT_TRAIN})
-
-    meta = read_file_meta(image_path, str(label_path))
-    assert meta.checked is True
-    assert meta.shape_count == 0
-    assert meta.split == SPLIT_TRAIN
+    for checked in (True, False, "failed"):
+        _write_json(
+            label_path,
+            {"shapes": [], "checked": checked, "split": SPLIT_TRAIN},
+        )
+        meta = read_file_meta(image_path, str(label_path))
+        assert not hasattr(meta, "checked")
+        assert meta.exists is True
+        assert meta.shape_count == 0
+        assert meta.split == SPLIT_TRAIN
 
     _write_json(label_path, {"shapes": []})
     meta = read_file_meta(image_path, str(label_path))
-    assert meta.checked is False
+    assert not hasattr(meta, "checked")
     assert meta.split == SPLIT_NONE
 
     _write_json(label_path, {"shapes": None, "checked": False})
     meta = read_file_meta(image_path, str(label_path))
-    assert meta.checked is False
+    assert not hasattr(meta, "checked")
     assert meta.shape_count == 0
+
+
+def test_file_meta_has_no_checked_field():
+    """T29 Batch 3c removed ``FileMeta.checked`` and its normalizer."""
+
+    names = [field.name for field in dataclasses.fields(FileMeta)]
+    assert names == [
+        "exists",
+        "shape_count",
+        "split",
+        "import_time",
+        "tags",
+        "editor",
+    ]
+    assert not hasattr(file_meta_module, "_normalize_checked")
 
 
 def test_read_file_meta_tolerates_invalid_json(work_dir):
@@ -161,7 +183,6 @@ def test_read_file_meta_tolerates_invalid_json(work_dir):
     meta = read_file_meta(image_path, str(label_path))
 
     assert meta.exists is False
-    assert meta.checked is False
     assert meta.shape_count == 0
     assert meta.split == SPLIT_NONE
 
@@ -174,7 +195,6 @@ def test_read_file_meta_tolerates_non_dict_json(work_dir):
     meta = read_file_meta(image_path, str(label_path))
 
     assert meta.exists is False
-    assert meta.checked is False
     assert meta.shape_count == 0
     assert meta.split == SPLIT_NONE
 

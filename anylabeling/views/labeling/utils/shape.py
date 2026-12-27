@@ -1,6 +1,7 @@
-import json
+import copy
 import math
 import uuid
+from dataclasses import replace
 
 import numpy as np
 import PIL.Image
@@ -313,11 +314,75 @@ def _apply_shape_conversion(data, mode, params):
             shape.pop("direction", None)
 
 
+def convert_annotation_shapes(annotation, mode, params):
+    """Convert one database annotation in memory.
+
+    Returns a copy with only shapes of the source type rewritten, or ``None``
+    when nothing changed.  Shape ids, attributes, image-level fields and
+    ownership are copied unchanged so ``DatasetRepository.save_annotation``
+    preserves every unrelated object and field.
+    """
+
+    shapes = [copy.deepcopy(shape) for shape in annotation.shapes]
+    _apply_shape_conversion({"shapes": shapes}, mode, params)
+    if shapes == list(annotation.shapes):
+        return None
+    return replace(annotation, shapes=shapes)
+
+
+def convert_dataset_annotations(
+    repository, mode, params, *, on_image=None, should_cancel=None
+):
+    """Convert every active dataset image's annotation in the database.
+
+    This replaces the legacy ``<image>.json`` batch loop: annotations are
+    loaded with ``DatasetRepository.load_annotation`` and written back with
+    ``save_annotation`` only when at least one shape changed.  A failure on
+    one image is reported through ``on_image`` and does not stop the rest.
+    """
+
+    rows = list(repository.image_summaries())
+    result = {"total": len(rows), "processed": 0, "converted": 0, "failed": 0}
+    for row in rows:
+        if should_cancel is not None and should_cancel():
+            break
+        image_id = int(row["id"])
+        changed = False
+        error = None
+        try:
+            annotation = repository.load_annotation(image_id)
+            updated = convert_annotation_shapes(annotation, mode, params)
+            if updated is not None:
+                repository.save_annotation(image_id, updated)
+                changed = True
+        except Exception as exc:  # noqa: BLE001 - reported per image
+            error = exc
+            logger.error(
+                "Error occurred while converting %s: %s",
+                row.get("rel_path", image_id),
+                exc,
+            )
+        result["processed"] += 1
+        if changed:
+            result["converted"] += 1
+        if error is not None:
+            result["failed"] += 1
+        if on_image is not None:
+            on_image(row, changed, error)
+    return result
+
+
 def open_shape_converter(self):
     from anylabeling.views.labeling.widgets.shape_converter_dialog import (
         ShapeConverterDialog,
     )
 
+    if getattr(self, "dataset_repository", None) is None:
+        self.error_message(
+            self.tr("Shape Converter"),
+            self.tr("Open a dataset before opening images."),
+        )
+        return
     dialog = ShapeConverterDialog(self)
     dialog.exec()
 
@@ -342,8 +407,16 @@ def get_conversion_params(self, mode: str):
 
 
 def shape_conversion(self, mode):
-    label_file_list = self.get_label_file_list()
-    if len(label_file_list) == 0:
+    repository = getattr(self, "dataset_repository", None)
+    if repository is None:
+        self.error_message(
+            self.tr("Shape Converter"),
+            self.tr("Open a dataset before opening images."),
+        )
+        return
+
+    rows = list(repository.image_summaries())
+    if len(rows) == 0:
         return
 
     params = get_conversion_params(self, mode)
@@ -367,7 +440,7 @@ def shape_conversion(self, mode):
         return
 
     progress_dialog = QProgressDialog(
-        self.tr("Converting..."), self.tr("Cancel"), 0, 0, self
+        self.tr("Converting..."), self.tr("Cancel"), 0, len(rows), self
     )
     progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
     progress_dialog.setWindowTitle(self.tr("Progress"))
@@ -376,31 +449,41 @@ def shape_conversion(self, mode):
     progress_dialog.setStyleSheet(get_progress_dialog_style())
     progress_dialog.show()
 
+    def _on_image(_row, _changed, _error):
+        progress_dialog.setValue(progress_dialog.value() + 1)
+        QtWidgets.QApplication.processEvents()
+
     try:
-        for i, label_file in enumerate(label_file_list):
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            _apply_shape_conversion(data, mode, params)
-
-            with open(label_file, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        progress_dialog.close()
-        popup = Popup(
-            self.tr("Conversion completed successfully!"),
-            self,
-            msec=1000,
-            icon=new_icon_path("copy-green", "svg"),
+        result = convert_dataset_annotations(
+            repository,
+            mode,
+            params,
+            on_image=_on_image,
+            should_cancel=progress_dialog.wasCanceled,
         )
-        popup.show_popup(self, popup_height=65, position="center")
+        progress_dialog.close()
+        if result["failed"] > 0:
+            popup = Popup(
+                self.tr("Error occurred while converting shapes!"),
+                self,
+                msec=1000,
+                icon=new_icon_path("error", "svg"),
+            )
+            popup.show_popup(self, position="center")
+        else:
+            popup = Popup(
+                self.tr("Conversion completed successfully!"),
+                self,
+                msec=1000,
+                icon=new_icon_path("copy-green", "svg"),
+            )
+            popup.show_popup(self, popup_height=65, position="center")
 
-        self.load_file(self.filename)
+        if result["processed"] > 0 and getattr(self, "filename", None):
+            self.load_file(self.filename)
 
     except Exception as e:
+        progress_dialog.close()
         logger.error(f"Error occurred while converting shapes: {e}")
         popup = Popup(
             self.tr("Error occurred while converting shapes!"),

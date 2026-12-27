@@ -24,13 +24,13 @@ except Exception:
 class TestSettingsSchema(unittest.TestCase):
 
     def test_field_count(self):
-        self.assertEqual(len(SETTING_FIELDS), 141)
+        self.assertEqual(len(SETTING_FIELDS), 136)
 
     def test_shortcut_and_non_shortcut_count(self):
         shortcut_fields = [
             field for field in SETTING_FIELDS if field.primary == "Shortcuts"
         ]
-        self.assertEqual(len(shortcut_fields), 83)
+        self.assertEqual(len(shortcut_fields), 78)
         self.assertEqual(len(SETTING_FIELDS) - len(shortcut_fields), 58)
 
     def test_defaults_cover_all_keys(self):
@@ -86,7 +86,7 @@ class TestSettingsSchema(unittest.TestCase):
         )
         self.assertEqual(len(SETTINGS_GENERAL_KEYS), 10)
         self.assertEqual(len(SETTINGS_SHAPE_KEYS), 9)
-        self.assertEqual(len(SETTINGS_SHORTCUT_KEYS_CORE), 24)
+        self.assertEqual(len(SETTINGS_SHORTCUT_KEYS_CORE), 22)
         for key in SETTINGS_GENERAL_KEYS:
             self.assertIn(key, SETTINGS_KEYS)
         for key in SETTINGS_SHAPE_KEYS:
@@ -112,7 +112,7 @@ class TestSettingsSchema(unittest.TestCase):
         self.assertIn("shape.line_width", shape_keys)
         self.assertEqual(
             len(shortcut_fields),
-            83,
+            78,
         )
         for key in SETTINGS_SHORTCUT_KEYS_CORE:
             self.assertIn(key, [field.key for field in shortcut_fields])

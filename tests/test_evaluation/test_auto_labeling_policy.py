@@ -76,7 +76,6 @@ def test_handoff_appends_model_shapes_with_provenance_by_default():
         ),
         load_shapes=Mock(side_effect=lambda shapes, replace=False: loaded.extend(shapes)),
         set_dirty=Mock(),
-        _sync_annotation_checked_state=Mock(),
     )
     model_shape = _rect(20)
     AutoLabelingHandoff(host).new_shapes_from_auto_labeling(

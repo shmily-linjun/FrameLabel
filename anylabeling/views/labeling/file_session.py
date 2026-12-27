@@ -25,7 +25,7 @@ from ...app_info import __appname__, __version__
 from . import utils
 from .label_file import LabelFile
 from .logger import logger
-from .schema import CHECKED_FIELD, IMAGE_TAGS_FIELD
+from .schema import IMAGE_TAGS_FIELD
 from .shape import Shape
 from .utils.file_meta import FileMeta, SPLIT_KEYS
 from .utils.file_search import (
@@ -1578,20 +1578,6 @@ class FileSession:
             return 0.0
         return moment.timestamp()
 
-    def _apply_dataset_ui_state(self, dataset_mode):
-        """Disable JSON-only review actions while a dataset is open."""
-
-        for name in (
-            "toggle_annotation_checked",
-            "clear_annotation_checked",
-            "fail_annotation_checked",
-            "open_next_unchecked_image",
-            "open_prev_unchecked_image",
-        ):
-            action = getattr(self.host.actions, name, None)
-            if action is not None:
-                action.setEnabled(not dataset_mode)
-
     @staticmethod
     def _simple_database_filters(pattern):
         """Return SQL-friendly filters or ``None``.
@@ -1695,7 +1681,6 @@ class FileSession:
                             "shapes": annotation.shapes,
                             "flags": annotation.flags,
                             "split": annotation.split,
-                            "checked": False,
                             "description": annotation.description,
                             "tags": annotation.tags,
                             "author": annotation.editor or "",
@@ -1707,7 +1692,6 @@ class FileSession:
             file_path = str(root / row["rel_path"])
             meta = FileMeta(
                 True,
-                False,
                 int(row["object_count"]),
                 row["split"],
                 self._import_timestamp(row["imported_at"]),
@@ -1727,10 +1711,7 @@ class FileSession:
 
         self.host.actions.open_next_image.setEnabled(True)
         self.host.actions.open_prev_image.setEnabled(True)
-        self.host.actions.open_next_unchecked_image.setEnabled(True)
-        self.host.actions.open_prev_unchecked_image.setEnabled(True)
         self.host.toggle_actions(select_first)
-        self._apply_dataset_ui_state(True)
         sync_categories = getattr(
             self.host, "refresh_label_dialog_categories", None
         )
@@ -1797,7 +1778,6 @@ class FileSession:
                 "description": annotation.description,
                 "split": annotation.split,
                 "relations": annotation.relations,
-                CHECKED_FIELD: False,
             }
         )
         if annotation.editor:
@@ -2111,7 +2091,6 @@ class FileSession:
         self.host.add_recent_file(self.host.filename)
         self.host.toggle_actions(True)
         self._focus_canvas_after_load()
-        self.host._sync_annotation_checked_state()
         self.host.update_thumbnail_display()
 
         # Reveal the adjustment panel now that an image is loaded.
@@ -2121,9 +2100,6 @@ class FileSession:
         if self.host.compare_view_manager.is_active():
             self.host.compare_view_manager.load_compare_for_file(self.host.filename)
 
-        self._apply_dataset_ui_state(
-            getattr(self.host, "dataset_repository", None) is not None
-        )
         return True
 
     def load_recent(self, filename):
@@ -2135,42 +2111,6 @@ class FileSession:
 
     def load_recent_dir(self, dirpath):
         self.host.import_image_folder(dirpath)
-
-    def open_prev_unchecked_image(self):
-        if (
-            not self.host.may_continue()
-            or len(self.host.image_list) <= 0
-            or self.host.filename is None
-        ):
-            return
-
-        current_index = self.host.fn_to_index[str(self.host.filename)]
-        for i in range(current_index - 1, -1, -1):
-            if not self.host._file_item_annotation_checked(
-                self.host.file_list_widget.item(i)
-            ):
-                filename = self.host.image_list[i]
-                if filename:
-                    self.host.load_file(filename)
-                break
-
-    def open_next_unchecked_image(self, _value=False):
-        if (
-            not self.host.may_continue()
-            or len(self.host.image_list) <= 0
-            or self.host.filename is None
-        ):
-            return
-
-        current_index = self.host.fn_to_index[str(self.host.filename)]
-        for i in range(current_index + 1, len(self.host.image_list)):
-            if not self.host._file_item_annotation_checked(
-                self.host.file_list_widget.item(i)
-            ):
-                filename = self.host.image_list[i]
-                if filename:
-                    self.host.load_file(filename)
-                break
 
     def open_prev_image(self, _value=False):
         if not self.host.may_continue():

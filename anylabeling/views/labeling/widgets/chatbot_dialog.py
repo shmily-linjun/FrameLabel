@@ -4,10 +4,10 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import threading
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from PIL import Image
 
 from PyQt6.QtCore import QTimer, Qt, QSize, QPoint, QEvent
 from PyQt6.QtWidgets import (
@@ -42,13 +42,15 @@ from PyQt6.QtGui import (
     QTextCharFormat,
 )
 
-from anylabeling.app_info import __version__
-from anylabeling.config import get_work_directory
 from anylabeling.views.labeling.chatbot import *
+from anylabeling.views.labeling.chatbot.chat_store import (
+    export_chat_records,
+    import_chat_records,
+    save_batch_chat_results,
+    save_chat_history,
+)
 from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.schema import create_xlabel_template
 from anylabeling.views.labeling.utils.general import open_url
-from anylabeling.views.labeling.utils.image import get_pil_img_dim
 from anylabeling.views.labeling.utils.qt import new_icon, new_icon_path
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.labeling.widgets.model_dropdown_widget import (
@@ -60,6 +62,10 @@ HELP_ICON_SIZE = 14
 HELP_ICON_RENDER_SCALE = 2
 VISIBILITY_ICON_SIZE = 16
 VISIBILITY_ICON_RENDER_SCALE = 2
+
+# ``self.parent().tr(...)`` is looked up in the LabelingWidget translation
+# context at run time; the scanner needs the same context for those calls.
+TR_CONTEXT = "LabelingWidget"
 
 
 def _new_help_icon():
@@ -1717,7 +1723,13 @@ class ChatbotDialog(QDialog):
             self.finish_batch_processing()
 
     def finish_batch_processing(self):
-        """Finish batch processing and save results"""
+        """Finish batch processing and save results to the dataset database.
+
+        Completed answers become ``extra["chat_history"]`` on each registered
+        image (the old implementation wrote ``<image>.json`` sidecars).  A
+        missing dataset, an unregistered image or a failed write is reported
+        as a failed image; legacy sidecars are never touched.
+        """
         if hasattr(self, "progress_timer"):
             self.progress_timer.stop()
             self.progress_timer.deleteLater()
@@ -1737,51 +1749,79 @@ class ChatbotDialog(QDialog):
                 else {}
             )
 
-        for filename, result in batch_results.items():
-            if result.get("content"):
-                # Get the label file path
-                label_file = os.path.splitext(filename)[0] + ".json"
-
-                # Load existing data or create new
-                if os.path.exists(label_file):
-                    with open(label_file, "r", encoding="utf-8") as f:
-                        data = json.load(f)
+        parent = self.parent()
+        repository = getattr(parent, "dataset_repository", None)
+        dataset_root = getattr(parent, "dataset_root", None)
+        content_results = [
+            result
+            for result in batch_results.values()
+            if isinstance(result, dict) and result.get("content")
+        ]
+        updated = []
+        write_failures = []
+        dataset_missing = False
+        if content_results:
+            if repository is None or not dataset_root:
+                dataset_missing = True
+                write_failures = [
+                    str(result.get("filename") or "")
+                    for result in content_results
+                ]
+                logger.warning(
+                    "Chatbot batch results were not saved: no dataset is open"
+                )
+            else:
+                try:
+                    outcome = save_batch_chat_results(
+                        repository,
+                        dataset_root,
+                        batch_results,
+                        self.batch_prompt,
+                    )
+                except Exception as exc:  # noqa: BLE001 - reported as failed
+                    logger.error(
+                        f"Failed to save chatbot batch results: {exc}"
+                    )
+                    write_failures = [
+                        str(result.get("filename") or "")
+                        for result in content_results
+                    ]
                 else:
-                    width, height = get_pil_img_dim(filename)
-                    data = create_xlabel_template(
-                        image_path=os.path.basename(filename),
-                        image_height=height,
-                        image_width=width,
+                    updated = outcome.updated
+                    write_failures = outcome.failed
+                if write_failures:
+                    logger.warning(
+                        "Chatbot batch failed to save %d image(s): %s",
+                        len(write_failures),
+                        ", ".join(write_failures[:10]),
                     )
 
-                # Update chat history
-                data["chat_history"] = [
-                    {
-                        "role": "user",
-                        "content": self.batch_prompt,
-                        "image": filename,
-                    },
-                    {
-                        "role": "assistant",
-                        "content": result["content"],
-                        "image": None,
-                    },
-                ]
+        if dataset_missing:
+            status = getattr(parent, "status", None)
+            if callable(status):
+                status(
+                    parent.tr(
+                        "Open a dataset before saving annotations."
+                    )
+                )
 
-                # Save the file
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-
-        self.progress_dialog.close()
+        progress_dialog = getattr(self, "progress_dialog", None)
+        if progress_dialog is not None:
+            progress_dialog.close()
         if hasattr(self, "batch_complete"):
             del self.batch_complete
         if hasattr(self, "batch_lock"):
             del self.batch_lock
 
-        success_count = sum(
-            1 for r in batch_results.values() if r.get("content")
+        success_count = len(updated)
+        error_count = (
+            sum(
+                1
+                for r in batch_results.values()
+                if isinstance(r, dict) and r.get("error")
+            )
+            + len(write_failures)
         )
-        error_count = sum(1 for r in batch_results.values() if r.get("error"))
 
         if self.current_index < len(self.parent().image_list):
             self.parent().filename = self.parent().image_list[
@@ -1794,24 +1834,270 @@ class ChatbotDialog(QDialog):
             message = self.tr(
                 "Processed %d images successfully.\n%d images failed."
             ) % (success_count, error_count)
-            QMessageBox.information(
-                self,
-                self.tr("Batch Processing Complete"),
-                message,
-            )
         else:
             message = (
                 self.tr("All %d images processed successfully.")
                 % success_count
             )
-            QMessageBox.information(
-                self,
-                self.tr("Batch Processing Complete"),
-                message,
+        if dataset_missing:
+            message = (
+                parent.tr("Open a dataset before saving annotations.")
+                + "\n\n"
+                + message
             )
+        QMessageBox.information(
+            self,
+            self.tr("Batch Processing Complete"),
+            message,
+        )
 
     def cancel_operation(self):
         self.cancel_processing = True
+
+    def export_sharegpt_dataset(self, export_dir=None):
+        """Export database chat histories to a ShareGPT JSON+images ZIP.
+
+        ``export_dir`` lets callers/tests bypass the directory picker.  The
+        ZIP is a user deliverable built only from the database; image files
+        are copied from their dataset paths, and no ``<image>.json`` sidecar
+        is read or written.
+        """
+        parent = self.parent()
+        repository = getattr(parent, "dataset_repository", None)
+        dataset_root = getattr(parent, "dataset_root", None)
+        if repository is None or not dataset_root:
+            QMessageBox.warning(
+                self,
+                self.tr("Export Error"),
+                parent.tr("Open a dataset before saving annotations."),
+            )
+            return None
+        if not parent.filename:
+            QMessageBox.warning(
+                self,
+                self.tr("Export Error"),
+                self.tr("No file is currently open."),
+            )
+            return None
+        if not repository.image_summaries():
+            QMessageBox.warning(
+                self,
+                self.tr("Export Error"),
+                self.tr("No labeling files found in the current directory."),
+            )
+            return None
+
+        if export_dir is None:
+            current_dir = os.path.dirname(parent.filename)
+            export_dir = choose_directory(
+                self,
+                self.tr("Select Export Directory"),
+                current_dir,
+                QFileDialog.Option.ShowDirsOnly,
+            )
+            if not export_dir:
+                return None
+
+        # The open image may still hold unsaved (auto-save off) chat history;
+        # flush it first so the archive is assembled from the database.
+        other_data = getattr(parent, "other_data", None)
+        current_history = (
+            other_data.get("chat_history")
+            if isinstance(other_data, dict)
+            else None
+        )
+        image_id = getattr(parent, "dataset_image_id", None)
+        if image_id is not None and isinstance(current_history, list):
+            try:
+                save_chat_history(repository, int(image_id), current_history)
+            except Exception as exc:  # noqa: BLE001 - surfaced to operator
+                logger.error(f"Failed to save current chat history: {exc}")
+                QMessageBox.critical(
+                    self,
+                    self.tr("Export Error"),
+                    self.tr("An error occurred during export:\n%s")
+                    % str(exc),
+                )
+                return None
+
+        records = export_chat_records(repository)
+        if not records:
+            QMessageBox.warning(
+                self,
+                self.tr("Export Error"),
+                self.tr("No valid chat data found to export."),
+            )
+            return None
+
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        export_filename = f"sharegpt_mllm_data_{timestamp}"
+        zip_filename = f"{export_filename}.zip"
+        zip_path = os.path.join(export_dir, zip_filename)
+        temp_dir = None
+        try:
+            temp_dir = tempfile.mkdtemp(prefix="xal_chat_export_")
+            temp_images_dir = os.path.join(temp_dir, "images")
+            os.makedirs(temp_images_dir, exist_ok=True)
+            for record in records:
+                if not record.get("images"):
+                    # No message references the image; the old export did
+                    # not include it in the archive either.
+                    continue
+                rel_path = str(record.get("_image_rel_path") or "")
+                if not rel_path:
+                    continue
+                parts = [part for part in rel_path.split("/") if part]
+                source = os.path.join(dataset_root, *parts)
+                if not os.path.isfile(source):
+                    continue
+                destination = os.path.join(temp_images_dir, *parts)
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                shutil.copy(source, destination)
+
+            export_data = [
+                {
+                    "messages": record["messages"],
+                    "images": record["images"],
+                }
+                for record in records
+            ]
+            dataset_json_path = os.path.join(
+                temp_dir, f"{export_filename}.json"
+            )
+            with open(dataset_json_path, "w", encoding="utf-8") as f:
+                json.dump(export_data, f, ensure_ascii=False, indent=2)
+
+            with zipfile.ZipFile(
+                zip_path, "w", zipfile.ZIP_DEFLATED
+            ) as zipf:
+                zipf.write(
+                    dataset_json_path,
+                    arcname=f"{export_filename}.json",
+                )
+                for dirpath, _dirnames, filenames in os.walk(
+                    temp_images_dir
+                ):
+                    for name in filenames:
+                        full_path = os.path.join(dirpath, name)
+                        arcname = os.path.relpath(
+                            full_path, temp_dir
+                        ).replace(os.sep, "/")
+                        zipf.write(full_path, arcname=arcname)
+
+            QMessageBox.information(
+                self,
+                self.tr("Export Successful"),
+                self.tr("Dataset exported successfully to:\n%s") % zip_path,
+            )
+            return zip_path
+        except Exception as exc:  # noqa: BLE001 - surfaced to operator
+            logger.error(
+                self.tr("An error occurred during export:\n%s") % str(exc)
+            )
+            QMessageBox.critical(
+                self,
+                self.tr("Export Error"),
+                self.tr("An error occurred during export:\n%s") % str(exc),
+            )
+            return None
+        finally:
+            if temp_dir and os.path.exists(temp_dir):
+                shutil.rmtree(temp_dir, ignore_errors=True)
+
+    def import_sharegpt_dataset(self, import_file=None):
+        """Import external ShareGPT chat records into dataset images.
+
+        External JSON is an input-compatibility format: chat messages are
+        written to ``extra["chat_history"]`` of images already registered in
+        the current dataset.  Image files are not copied, unregistered images
+        are skipped and no ``<image>.json`` sidecar is created or read.
+        """
+        parent = self.parent()
+        repository = getattr(parent, "dataset_repository", None)
+        dataset_root = getattr(parent, "dataset_root", None)
+        if repository is None or not dataset_root:
+            QMessageBox.warning(
+                self,
+                self.tr("Import Error"),
+                parent.tr("Open a dataset before saving annotations."),
+            )
+            return None
+        if not parent.filename:
+            QMessageBox.warning(
+                self,
+                self.tr("Import Error"),
+                self.tr("No file is currently open."),
+            )
+            return None
+        current_dir = os.path.dirname(parent.filename)
+        if import_file is None:
+            import_file = choose_open_file(
+                self,
+                self.tr("Select Dataset File"),
+                current_dir,
+                "JSON Files (*.json)",
+            )
+            if not import_file:
+                return None
+        try:
+            with open(import_file, "r", encoding="utf-8") as f:
+                import_data = json.load(f)
+            if not isinstance(import_data, list):
+                QMessageBox.warning(
+                    self,
+                    self.tr("Import Error"),
+                    self.tr(
+                        "Invalid dataset format. Expected a list of records."
+                    ),
+                )
+                return None
+            result = import_chat_records(
+                repository,
+                dataset_root,
+                import_data,
+                current_dir=current_dir,
+            )
+            if result.imported > 0:
+                template = self.tr(
+                    "Successfully imported {0} items to:\n{1}"
+                )
+                message_text = template.format(
+                    result.imported, dataset_root
+                )
+                QMessageBox.information(
+                    self, self.tr("Import Successful"), message_text
+                )
+                try:
+                    index = parent.image_list.index(parent.filename)
+                except (AttributeError, ValueError):
+                    index = None
+                if index is not None:
+                    self.navigate_image(index=index)
+            else:
+                QMessageBox.warning(
+                    self,
+                    self.tr("Import Notice"),
+                    self.tr(
+                        "No valid items were found to import. Make sure images are available."
+                    ),
+                )
+            if result.failed:
+                logger.warning(
+                    "Chatbot import failed for %d image(s): %s",
+                    len(result.failed),
+                    ", ".join(result.failed[:10]),
+                )
+            return result.imported
+        except Exception as exc:  # noqa: BLE001 - surfaced to operator
+            logger.error(
+                self.tr("An error occurred during import:\n%s") % str(exc)
+            )
+            QMessageBox.critical(
+                self,
+                self.tr("Import Error"),
+                self.tr("An error occurred during import:\n%s") % str(exc),
+            )
+            return None
 
     def import_export_dataset(self):
         """Import/Export the dataset"""
@@ -1839,304 +2125,11 @@ class ChatbotDialog(QDialog):
 
         def export_dataset():
             option_dialog.accept()
-
-            if not self.parent().filename:
-                QMessageBox.warning(
-                    self,
-                    self.tr("Export Error"),
-                    self.tr("No file is currently open."),
-                )
-                return
-
-            current_dir = os.path.dirname(self.parent().filename)
-            export_dir = choose_directory(
-                self,
-                self.tr("Select Export Directory"),
-                current_dir,
-                QFileDialog.Option.ShowDirsOnly,
-            )
-
-            if not export_dir:
-                return
-
-            # Create timestamp for filenames
-            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-            export_filename = f"sharegpt_mllm_data_{timestamp}"
-            zip_filename = f"{export_filename}.zip"
-            zip_path = os.path.join(export_dir, zip_filename)
-
-            # Create temporary directory structure
-            temp_dir = os.path.join(get_work_directory(), ".temp_export")
-            temp_images_dir = os.path.join(temp_dir, "images")
-
-            # Clean previous temp dir if exists
-            if os.path.exists(temp_dir):
-                shutil.rmtree(temp_dir)
-            os.makedirs(temp_images_dir, exist_ok=True)
-
-            try:
-                json_files = [
-                    f for f in os.listdir(current_dir) if f.endswith(".json")
-                ]
-
-                if not json_files:
-                    QMessageBox.warning(
-                        self,
-                        self.tr("Export Error"),
-                        self.tr(
-                            "No labeling files found in the current directory."
-                        ),
-                    )
-                    return
-
-                export_data = []
-                for json_file in json_files:
-                    file_path = os.path.join(current_dir, json_file)
-
-                    try:
-                        with open(file_path, "r", encoding="utf-8") as f:
-                            data = json.load(f)
-
-                        if not data.get("chat_history"):
-                            continue
-
-                        image_filename = data.get("imagePath")
-                        if not image_filename:
-                            continue
-
-                        image_path = os.path.join(current_dir, image_filename)
-                        if os.path.exists(image_path):
-                            shutil.copy(
-                                image_path,
-                                os.path.join(temp_images_dir, image_filename),
-                            )
-
-                        messages, images = [], []
-                        for msg in data.get("chat_history", []):
-                            message = {
-                                "role": msg.get("role"),
-                                "content": msg.get("content"),
-                            }
-                            messages.append(message)
-
-                            # Track images
-                            if msg.get("image"):
-                                rel_path = f"images/{image_filename}"
-                                if rel_path not in images:
-                                    images.append(rel_path)
-
-                        if messages:
-                            export_data.append(
-                                {"messages": messages, "images": images}
-                            )
-
-                    except Exception as e:
-                        logger.error(
-                            self.tr("Error processing %s: %s")
-                            % (json_file, str(e))
-                        )
-
-                if not export_data:
-                    QMessageBox.warning(
-                        self,
-                        self.tr("Export Error"),
-                        self.tr("No valid chat data found to export."),
-                    )
-                    return
-
-                dataset_json_path = os.path.join(
-                    temp_dir, f"{export_filename}.json"
-                )
-                with open(dataset_json_path, "w", encoding="utf-8") as f:
-                    json.dump(export_data, f, ensure_ascii=False, indent=2)
-
-                # Create zip file
-                with zipfile.ZipFile(
-                    zip_path, "w", zipfile.ZIP_DEFLATED
-                ) as zipf:
-                    zipf.write(
-                        dataset_json_path, arcname=f"{export_filename}.json"
-                    )
-                    for img in os.listdir(temp_images_dir):
-                        img_path = os.path.join(temp_images_dir, img)
-                        zipf.write(img_path, arcname=f"images/{img}")
-
-                shutil.rmtree(temp_dir)
-                QMessageBox.information(
-                    self,
-                    self.tr("Export Successful"),
-                    self.tr("Dataset exported successfully to:\n%s")
-                    % zip_path,
-                )
-
-            except Exception as e:
-                logger.error(
-                    self.tr("An error occurred during export:\n%s") % str(e)
-                )
-                QMessageBox.critical(
-                    self,
-                    self.tr("Export Error"),
-                    self.tr("An error occurred during export:\n%s") % str(e),
-                )
-                if os.path.exists(temp_dir):
-                    shutil.rmtree(temp_dir)
+            self.export_sharegpt_dataset()
 
         def import_dataset():
             option_dialog.accept()
-
-            if not self.parent().filename:
-                QMessageBox.warning(
-                    self,
-                    self.tr("Import Error"),
-                    self.tr("No file is currently open."),
-                )
-                return
-
-            current_dir = os.path.dirname(self.parent().filename)
-            import_file = choose_open_file(
-                self,
-                self.tr("Select Dataset File"),
-                current_dir,
-                "JSON Files (*.json)",
-            )
-
-            if not import_file:
-                return
-
-            try:
-                with open(import_file, "r", encoding="utf-8") as f:
-                    import_data = json.load(f)
-
-                if not isinstance(import_data, list):
-                    QMessageBox.warning(
-                        self,
-                        self.tr("Import Error"),
-                        self.tr(
-                            "Invalid dataset format. Expected a list of records."
-                        ),
-                    )
-                    return
-
-                import_base_dir = os.path.dirname(import_file)
-                imported_count = 0
-                for item in import_data:
-                    messages = item.get("messages", [])
-                    images = item.get("images", [])
-
-                    if not messages or not images:
-                        continue
-
-                    for image_path in images:
-                        image_filename = os.path.basename(image_path)
-
-                        # Check if image exists locally or in the import directory
-                        local_image_path = os.path.join(
-                            current_dir, image_filename
-                        )
-                        import_image_path = os.path.join(
-                            import_base_dir, image_path
-                        )
-                        import_image_dir_path = os.path.join(
-                            import_base_dir,
-                            os.path.dirname(image_path),
-                            image_filename,
-                        )
-
-                        # Find the actual image file
-                        found_image = False
-                        for img_path in [
-                            local_image_path,
-                            import_image_path,
-                            import_image_dir_path,
-                        ]:
-                            if os.path.exists(img_path):
-                                if img_path != local_image_path:
-                                    shutil.copy(img_path, local_image_path)
-                                found_image = True
-                                break
-
-                        if not found_image:
-                            continue
-
-                        json_filename = (
-                            os.path.splitext(image_filename)[0] + ".json"
-                        )
-                        json_path = os.path.join(current_dir, json_filename)
-
-                        # Prepare chat history
-                        chat_history = []
-                        for msg in messages:
-                            chat_entry = {
-                                "role": msg.get("role", ""),
-                                "content": msg.get("content", ""),
-                                "image": None,
-                            }
-
-                            # Set image path for user messages that contain <image> tag
-                            if (
-                                chat_entry["role"] == "user"
-                                and "<image>" in chat_entry["content"]
-                            ):
-                                chat_entry["image"] = local_image_path
-
-                            chat_history.append(chat_entry)
-
-                        # Parse image data
-                        width, height = 0, 0
-                        with Image.open(local_image_path) as img:
-                            width, height = img.size
-
-                        json_content = {
-                            "version": __version__,
-                            "flags": {},
-                            "shapes": [],
-                            "imagePath": image_filename,
-                            "imageData": None,
-                            "imageHeight": height,
-                            "imageWidth": width,
-                            "chat_history": chat_history,
-                            "description": "",
-                        }
-
-                        with open(json_path, "w", encoding="utf-8") as f:
-                            json.dump(
-                                json_content, f, ensure_ascii=False, indent=2
-                            )
-
-                        imported_count += 1
-                        break  # (NOTE) Only support one image per file
-
-                if imported_count > 0:
-                    template = self.tr(
-                        "Successfully imported {0} items to:\n{1}"
-                    )
-                    message_text = template.format(imported_count, current_dir)
-                    QMessageBox.information(
-                        self, self.tr("Import Successful"), message_text
-                    )
-                    self.navigate_image(
-                        index=self.parent().image_list.index(
-                            self.parent().filename
-                        )
-                    )
-                else:
-                    QMessageBox.warning(
-                        self,
-                        self.tr("Import Notice"),
-                        self.tr(
-                            "No valid items were found to import. Make sure images are available."
-                        ),
-                    )
-
-            except Exception as e:
-                logger.error(
-                    self.tr("An error occurred during import:\n%s") % str(e)
-                )
-                QMessageBox.critical(
-                    self,
-                    self.tr("Import Error"),
-                    self.tr("An error occurred during import:\n%s") % str(e),
-                )
+            self.import_sharegpt_dataset()
 
         import_btn.clicked.connect(import_dataset)
         export_btn.clicked.connect(export_dataset)

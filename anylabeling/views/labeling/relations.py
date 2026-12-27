@@ -10,7 +10,6 @@ from uuid import uuid4
 
 from PyQt6 import QtWidgets
 
-from .schema import CHECKED_FIELD
 from .widgets.relation_dialog import (
     RelationDialog,
     RelationManagerDialog,
@@ -58,8 +57,6 @@ class RelationController:
                 del self.host.canvas.relations[index]
                 self.host.canvas.selected_relation = None
                 self.host.other_data["relations"] = self.host.canvas.relations
-                self.host.other_data[CHECKED_FIELD] = False
-                self.host._sync_annotation_checked_state()
                 self.host.canvas.store_shapes(
                     label=self.host.tr("Edit relation")
                 )
@@ -154,8 +151,6 @@ class RelationController:
                 self.host.canvas.relations.append(updated)
             break
         self.host.other_data["relations"] = self.host.canvas.relations
-        self.host.other_data[CHECKED_FIELD] = False
-        self.host._sync_annotation_checked_state()
         self.host.canvas.store_shapes(label=self.host.tr("Edit relation"))
         self.host.canvas.update()
         self.host.set_dirty()

@@ -1,7 +1,6 @@
 import ast
-import os
 import re
-import json
+from dataclasses import replace
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtGui import QIntValidator
@@ -16,6 +15,9 @@ from PyQt6.QtWidgets import (
 from anylabeling.views.labeling import utils
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
+from anylabeling.views.labeling.utils.dataset_tools import (
+    dataset_image_entries,
+)
 from anylabeling.views.labeling.widgets.popup import Popup
 from anylabeling.views.labeling.widgets.panel import RoundedPanel
 from anylabeling.views.labeling.utils.label_status import (
@@ -362,7 +364,14 @@ class DigitShortcutDialog(QtWidgets.QDialog):
 
 
 class GroupIDModifyDialog(QtWidgets.QDialog):
-    """A dialog for modifying group IDs across multiple files."""
+    """A dialog for modifying group IDs across the current dataset.
+
+    T29 Batch 3c moved the batch rewrite from ``<image>.json`` sidecars to
+    ``DatasetRepository.load_annotation``/``save_annotation``: the inventory
+    and range follow the dataset database, and unrelated objects, shape ids,
+    image-level fields and attribution are preserved.  Legacy sidecars are
+    neither read nor written.
+    """
 
     def __init__(self, parent=None):
         """Initialize the dialog.
@@ -373,8 +382,8 @@ class GroupIDModifyDialog(QtWidgets.QDialog):
         super(GroupIDModifyDialog, self).__init__(parent)
 
         self.parent = parent
+        self.repository = getattr(parent, "dataset_repository", None)
         self.image_file_list = self.get_image_file_list()
-        self.shape_list = self.get_shape_file_list()
         self.gid_info = self.get_gid_info()
         self.start_index = 1
         self.end_index = len(self.image_file_list)
@@ -382,41 +391,35 @@ class GroupIDModifyDialog(QtWidgets.QDialog):
         self.init_ui()
 
     def get_image_file_list(self):
-        image_file_list = []
-        count = self.parent.file_list_widget.count()
-        for c in range(count):
-            image_file = self.parent.file_list_widget.item(c).text()
-            image_file_list.append(image_file)
-        return image_file_list
-
-    def get_shape_file_list(self):
-        shape_file_list = []
-        for image_file in self.image_file_list:
-            label_dir, filename = os.path.split(image_file)
-            if self.parent.output_dir:
-                label_dir = self.parent.output_dir
-            label_file = os.path.join(
-                label_dir, os.path.splitext(filename)[0] + ".json"
-            )
-            if os.path.exists(label_file):
-                shape_file_list.append(label_file)
-        return shape_file_list
+        self.entries = dataset_image_entries(
+            self.parent, repository=self.repository
+        )
+        return [path for path, _row in self.entries]
 
     def get_gid_info(self):
-        """Get the group IDs from the shape files.
+        """Get the group IDs from the dataset annotations.
 
         Returns:
             list: A list of group IDs.
         """
 
         gid_info = set()
+        repository = self.repository
+        if repository is None:
+            return []
 
-        for shape_file in self.shape_list:
-            with open(shape_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-            shapes = data.get("shapes", [])
-            for shape in shapes:
+        for _image_file, row in dataset_image_entries(
+            self.parent, repository=repository
+        ):
+            try:
+                annotation = repository.load_annotation(int(row["id"]))
+            except Exception as exc:  # noqa: BLE001 - skip unreadable rows
+                logger.error(
+                    f"Could not read group IDs for "
+                    f"{row.get('rel_path', row.get('id'))}: {exc}"
+                )
+                continue
+            for shape in annotation.shapes:
                 group_id = shape.get("group_id", None)
                 if group_id is not None:
                     gid_info.add(group_id)
@@ -711,43 +714,41 @@ class GroupIDModifyDialog(QtWidgets.QDialog):
         start_index: int = -1,
         end_index: int = -1,
     ):
-        """Modify the group IDs."""
+        """Modify the group IDs in the dataset database."""
         try:
             if start_index == -1:
                 start_index = self.start_index
             if end_index == -1:
                 end_index = self.end_index
-            for i, image_file in enumerate(self.image_file_list):
+            repository = self.repository
+            if repository is None:
+                logger.error(
+                    "Cannot update Group IDs: no dataset is open."
+                )
+                return False
+            for i, (_image_file, row) in enumerate(self.entries):
                 if i < start_index - 1 or i > end_index - 1:
                     continue
-                label_dir, filename = os.path.split(image_file)
-                if self.parent.output_dir:
-                    label_dir = self.parent.output_dir
-                label_file = os.path.join(
-                    label_dir, os.path.splitext(filename)[0] + ".json"
-                )
-                if not os.path.exists(label_file):
-                    continue
-                with open(label_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-
-                src_shapes, dst_shapes = data["shapes"], []
-                for shape in reversed(src_shapes):
+                annotation = repository.load_annotation(int(row["id"]))
+                dst_shapes = []
+                changed = False
+                for shape in annotation.shapes:
                     group_id = shape.get("group_id")
                     if group_id is not None:
                         group_id = int(group_id)
+                        if group_id in deleted_gid_info:
+                            changed = True
+                            continue
                         if group_id in updated_gid_info:
                             shape["group_id"] = updated_gid_info[group_id][
                                 "new_gid"
                             ]
-                        if group_id in deleted_gid_info:
-                            src_shapes.remove(shape)
-                            continue
+                            changed = True
                     dst_shapes.append(shape)
-                data["shapes"] = dst_shapes
-
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
+                if not changed:
+                    continue
+                updated = replace(annotation, shapes=dst_shapes)
+                repository.save_annotation(int(row["id"]), updated)
 
             return True
 

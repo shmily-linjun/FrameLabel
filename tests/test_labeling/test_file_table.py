@@ -170,15 +170,13 @@ class _NoDatabaseFileHost(QtCore.QObject):
     def tr(self, text):
         return text
 
-    def _annotation_checked_text(self, checked):
-        return "Checked" if checked else "Unchecked"
-
     def file_selection_changed(self):
         pass
 
 
-def test_file_paths_survive_annotation_status_roles(window, tmp_path):
-    """Regression: the path must not be overwritten by the checked state."""
+def test_file_paths_survive_without_checked_metadata(window, tmp_path):
+    """T29 Batch 3c: rows carry paths only, never a legacy checked status."""
+
     widget = window.labeling_widget.view
     images, first, second, third = _make_dataset(tmp_path)
     widget.import_image_folder(str(images))
@@ -189,12 +187,39 @@ def test_file_paths_survive_annotation_status_roles(window, tmp_path):
         for row in range(widget.file_list_widget.rowCount())
     }
     assert actual == expected
-    assert widget._file_item_by_path(str(third)) is not None
-    # DB mode has no image-level checked field; the legacy JSON checked value
-    # is not imported as a review fact (T29).  The path must still be intact.
-    assert widget._file_item_annotation_checked(
-        widget._file_item_by_path(str(third))
-    ) is False
+    item = widget._file_item_by_path(str(third))
+    assert item is not None
+    # ``third.json`` carries legacy ``checked: "failed"``; it is not imported
+    # and the row has no checked metadata in UserRole or the tooltip.
+    assert "third.png" in item.text()
+    assert item.data(QtCore.Qt.ItemDataRole.UserRole) is None
+    assert "Check" not in item.toolTip()
+    assert "Unchecked" not in item.toolTip()
+    assert item.toolTip().startswith(str(third))
+    meta = widget.files._db_file_meta(str(third))
+    assert meta is not None and not hasattr(meta, "checked")
+
+
+def test_file_table_has_no_checked_field_or_checkbox(window, tmp_path):
+    """T29 Batch 3c: the file table exposes no image-level review control."""
+
+    widget = window.labeling_widget.view
+    images, _first, _second, third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    table = widget.file_list_widget
+
+    assert table.columnCount() == 5
+    for row in range(table.rowCount()):
+        item = table.item(row, FILE_COL_NAME)
+        assert item is not None
+        assert not (
+            item.flags() & QtCore.Qt.ItemFlag.ItemIsUserCheckable
+        ), f"row {row} must not be user-checkable"
+        assert item.data(QtCore.Qt.ItemDataRole.UserRole) is None
+        tooltip = item.toolTip()
+        for word in ("Checked", "Unchecked", "Check Passed", "Check Failed"):
+            assert word not in tooltip
+        assert not hasattr(widget.files._db_file_meta(str(third)), "checked")
 
 
 def test_file_table_columns_rows_and_visibility(window, tmp_path):
@@ -971,7 +996,8 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
 
     A legacy ``<image>.json`` carrying split/shapes/checked next to the image
     must not be read: the file table has no annotation authority without a
-    database (the JSON read fallbacks were removed in Batch 3a).
+    database (the JSON read fallbacks were removed in Batch 3a), and the old
+    checked value is ignored (Batch 3c).
     """
 
     root = tmp_path / "legacy-folder"
@@ -992,6 +1018,8 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
             cells[FILE_COL_NAME].checkState()
             == QtCore.Qt.CheckState.Unchecked
         )
+        assert cells[FILE_COL_NAME].data(QtCore.Qt.ItemDataRole.UserRole) is None
+        assert "Check" not in cells[FILE_COL_NAME].toolTip()
         assert controller._db_file_meta(str(image)) is None
 
         row = controller.append_row(str(image))
@@ -1008,6 +1036,9 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
         assert controller.table.item(row, FILE_COL_SHAPES).text() == "0"
         assert controller.table.item(row, FILE_COL_SPLIT).text() == "None"
         assert controller.table.item(row, FILE_COL_IMPORT_TIME).text() == "—"
+        name_item = controller.table.item(row, FILE_COL_NAME)
+        assert name_item.data(QtCore.Qt.ItemDataRole.UserRole) is None
+        assert "Check" not in name_item.toolTip()
     finally:
         controller.shutdown()
 

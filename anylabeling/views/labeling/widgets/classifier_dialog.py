@@ -3,7 +3,6 @@ import re
 import json
 
 from PyQt6.QtCore import (
-    QCoreApplication,
     QEvent,
     Qt,
     QTimer,
@@ -27,7 +26,6 @@ from PyQt6.QtWidgets import (
     QProgressDialog,
     QPlainTextEdit,
     QPushButton,
-    QRadioButton,
     QScrollArea,
     QSpinBox,
     QSizePolicy,
@@ -57,7 +55,17 @@ from anylabeling.views.labeling.classifier.widgets import (
     ResizableTextEdit,
     configure_object_combo,
 )
-from anylabeling.views.labeling.classifier.utils import MultiTaskBatch
+from anylabeling.views.labeling.classifier.utils import (
+    MultiTaskBatch,
+    auto_save_enabled,
+    find_dataset_image,
+    has_annotation_content,
+    read_flags_for_current_image,
+    read_flags_for_image,
+    save_flags_to_image,
+    warn_missing_dataset,
+    write_annotation,
+)
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.utils import general
 from anylabeling.views.labeling.utils.qt import new_icon, new_icon_path
@@ -463,43 +471,6 @@ class ClassifierDialog(QDialog):
         )
 
         left_layout.addWidget(self.image_container, 1)
-
-        status_layout = QHBoxLayout()
-        status_layout.setContentsMargins(0, 0, 0, 0)
-        status_layout.setSpacing(20)
-        status_layout.addStretch()
-        self.status_buttons = {}
-        theme = get_theme()
-        adjustment = getattr(self.label_widget, "canvas_adjustment", None)
-        for status, text, color in (
-            (False, "Pending", theme["primary"]),
-            (True, "Passed", theme["success"]),
-            ("failed", "Failed", theme["error"]),
-        ):
-            button = QRadioButton(
-                QCoreApplication.translate("CanvasAdjustmentWidget", text)
-            )
-            button.setStyleSheet(
-                "QRadioButton { spacing: 4px; }"
-                "QRadioButton::indicator { width: 12px; height: 12px;"
-                f" border: 1px solid {theme['text_secondary']};"
-                f" border-radius: 7px; background: {theme['background']}; }}"
-                "QRadioButton::indicator:checked { width: 6px; height: 6px;"
-                f" border: 4px solid {color}; border-radius: 7px; }}"
-            )
-            button.clicked.connect(
-                lambda _checked, value=status: (
-                    self.label_widget.set_annotation_checked(value)
-                )
-            )
-            if adjustment is not None:
-                adjustment.status_buttons[status].toggled.connect(
-                    button.setChecked
-                )
-            self.status_buttons[status] = button
-            status_layout.addWidget(button)
-        status_layout.addStretch()
-        left_layout.addLayout(status_layout)
 
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
@@ -1516,6 +1487,14 @@ class ClassifierDialog(QDialog):
             )
             return
 
+        repository = getattr(self.label_widget, "dataset_repository", None)
+        dataset_root = getattr(self.label_widget, "dataset_root", None)
+        if repository is None or not dataset_root:
+            # No JSON fallback: exporting reads classification flags from the
+            # dataset database only.
+            warn_missing_dataset(self.label_widget, warning=True)
+            return
+
         exported_count = 0
         base_dir = (
             os.path.dirname(self.image_files[0]) if self.image_files else ""
@@ -1523,10 +1502,7 @@ class ClassifierDialog(QDialog):
         output_path = os.path.join(base_dir, self.output_dir)
 
         for image_path in self.image_files:
-            label_path = get_label_file_path(
-                image_path, getattr(self.label_widget, "output_dir", None)
-            )
-            flags = load_flags_from_json(label_path)
+            flags = read_flags_for_image(repository, dataset_root, image_path)
 
             if flags:
                 first_true = get_first_true_flag(flags)
@@ -1723,10 +1699,17 @@ class ClassifierDialog(QDialog):
         if not self.labels:
             return False
 
-        label_path = get_label_file_path(
-            image_path, self.label_widget.output_dir
-        )
-        flags = load_flags_from_json(label_path)
+        repository = getattr(self.label_widget, "dataset_repository", None)
+        if repository is None:
+            return False
+        if image_path == getattr(self.label_widget, "filename", None):
+            flags = read_flags_for_current_image(self.label_widget)
+        else:
+            flags = read_flags_for_image(
+                repository,
+                getattr(self.label_widget, "dataset_root", None),
+                image_path,
+            )
         if not flags:
             return False
 
@@ -1863,12 +1846,6 @@ class ClassifierDialog(QDialog):
         if self.label_widget.filename != self._preview_filename:
             self._preview_filename = self.label_widget.filename
             self.set_preview_fit("window")
-        checked = getattr(
-            self.label_widget, "_annotation_checked", lambda: False
-        )()
-        self.status_buttons[checked].setChecked(True)
-        for button in self.status_buttons.values():
-            button.setEnabled(bool(self.label_widget.filename))
         if self.label_widget.filename:
             self.update_filename_label()
 
@@ -1929,24 +1906,15 @@ class ClassifierDialog(QDialog):
             return
 
         if self.label_widget.filename:
-            flags = {}
-            if hasattr(self.label_widget, "flag_widget") and self.labels:
-                flag_widget = self.label_widget.flag_widget
-
-                for label in self.labels:
-                    found = False
-                    for i in range(flag_widget.count()):
-                        item = flag_widget.item(i)
-                        if item.text() == label:
-                            flags[label] = (
-                                item.checkState() == Qt.CheckState.Checked
-                            )
-                            found = True
-                            break
-                    if not found:
-                        flags[label] = False
-            else:
-                flags = {label: False for label in self.labels}
+            # The dataset database is the only flag store: read the current
+            # image's flags from ``image_file.flags_json`` instead of a legacy
+            # ``<image>.json`` sidecar.  Without a dataset every label is
+            # simply unchecked.
+            stored = read_flags_for_current_image(self.label_widget)
+            flags = {
+                label: bool(stored.get(label, False))
+                for label in self.labels
+            }
 
             self.switching_image = True
             try:
@@ -1977,10 +1945,69 @@ class ClassifierDialog(QDialog):
             if hasattr(self.label_widget, "flag_widget"):
                 self.sync_to_main_flag_widget(flags)
 
-            if hasattr(self.label_widget, "set_dirty"):
-                self.label_widget.set_dirty()
+            self._persist_current_flags(flags)
 
         self.update_overlay_text()
+
+    def _persist_current_flags(self, flags):
+        """Persist classifier flags to the database (never a JSON sidecar).
+
+        With auto-save enabled the host's existing ``set_dirty`` path writes
+        ``image_file.flags_json``, stamps attribution and refreshes file rows,
+        statistics and classes.  When auto-save is disabled (or the host has
+        no full save path) the flags are written explicitly so toggling a
+        category is never silently lost; the existing dirty state is kept.
+        """
+
+        widget = self.label_widget
+        repository = getattr(widget, "dataset_repository", None)
+        if repository is None:
+            # No JSON fallback: report the missing dataset and do not write.
+            if hasattr(widget, "set_dirty"):
+                widget.set_dirty()
+            if not auto_save_enabled(widget) or not hasattr(
+                widget, "save_labels"
+            ):
+                warn_missing_dataset(widget)
+            return
+        if (
+            auto_save_enabled(widget)
+            and hasattr(widget, "set_dirty")
+            and hasattr(widget, "save_labels")
+        ):
+            widget.set_dirty()
+            return
+        saved = self._save_current_flags_now(flags)
+        if hasattr(widget, "set_dirty"):
+            widget.set_dirty()
+        elif not saved:
+            warn_missing_dataset(widget)
+
+    def _save_current_flags_now(self, flags):
+        widget = self.label_widget
+        repository = getattr(widget, "dataset_repository", None)
+        if repository is None:
+            return False
+        save_labels = getattr(widget, "save_labels", None)
+        if callable(save_labels):
+            target = getattr(widget, "filename", None) or getattr(
+                widget, "image_path", None
+            )
+            try:
+                return bool(save_labels(target))
+            except Exception:  # noqa: BLE001 - reported, no JSON fallback
+                logger.exception(
+                    "Failed to save classifier flags for %s", target
+                )
+                return False
+        try:
+            save_flags_to_image(
+                widget, getattr(widget, "filename", None), flags, merge=True
+            )
+            return True
+        except Exception:  # noqa: BLE001 - reported, no JSON fallback
+            logger.exception("Failed to save classifier flags")
+            return False
 
     def ensure_labels_in_flag_widget(self, new_labels):
         flag_widget = self.label_widget.flag_widget
@@ -2039,6 +2066,13 @@ class ClassifierDialog(QDialog):
         self.update_filename_label()
 
     def update_label_files(self, labels_map={}):
+        widget = self.label_widget
+        repository = getattr(widget, "dataset_repository", None)
+        dataset_root = getattr(widget, "dataset_root", None)
+        if repository is None or not dataset_root:
+            warn_missing_dataset(widget)
+            return
+
         progress_dialog = QProgressDialog(
             self.tr("Updating label files..."),
             self.tr("Cancel"),
@@ -2056,18 +2090,29 @@ class ClassifierDialog(QDialog):
 
         try:
             for i, image_file in enumerate(self.image_files):
-                label_path = get_label_file_path(
-                    image_file, self.label_widget.output_dir
+                image = find_dataset_image(
+                    repository, dataset_root, image_file
                 )
-                if not os.path.exists(label_path):
-                    continue
-
-                flags = load_flags_from_json(label_path)
-                save_flags = {}
-                for label in self.labels:
-                    check_label = labels_map[label] if labels_map else label
-                    save_flags[label] = flags.get(check_label, False) is True
-                save_flags_to_json(label_path, save_flags)
+                if image is not None:
+                    annotation = repository.load_annotation(int(image["id"]))
+                    # Images without any stored annotation had no sidecar to
+                    # update before; keep skipping them so adding a label does
+                    # not create annotations for unrelated images.
+                    if has_annotation_content(annotation):
+                        flags = dict(annotation.flags or {})
+                        save_flags = {}
+                        for label in self.labels:
+                            check_label = (
+                                labels_map[label] if labels_map else label
+                            )
+                            save_flags[label] = (
+                                flags.get(check_label, False) is True
+                            )
+                        if save_flags != flags:
+                            annotation.flags = save_flags
+                            write_annotation(
+                                widget, int(image["id"]), annotation
+                            )
 
                 progress_dialog.setValue(i + 1)
                 if progress_dialog.wasCanceled():

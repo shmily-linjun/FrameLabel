@@ -22,7 +22,7 @@ from ...services.auto_labeling.provenance import tag_auto_shapes
 from . import utils
 from .constants import LABEL_OPACITY
 from .logger import logger
-from .schema import CHECKED_FIELD, IMAGE_TAGS_FIELD
+from .schema import IMAGE_TAGS_FIELD
 from .utils.label_text import format_label_list_text
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
@@ -109,16 +109,11 @@ class AutoLabelingHandoff:
             and auto_labeling_result.replace is False
             and not auto_labeling_result.description
         )
-        annotations_changed = bool(auto_labeling_result.shapes)
-
         # Clear existing shapes
         if auto_labeling_result.replace:
             locked_shapes = [
                 shape for shape in self.host.canvas.shapes if shape.locked
             ]
-            annotations_changed |= len(locked_shapes) != len(
-                self.host.canvas.shapes
-            )
             self.host.label_list.clear()
             self.host.load_shapes(
                 locked_shapes + auto_labeling_result.shapes, replace=True
@@ -172,16 +167,12 @@ class AutoLabelingHandoff:
             ):
                 self.host.canvas.relations = relations
                 self.host.other_data["relations"] = relations
-                annotations_changed = True
                 self.host.canvas.refresh_last_undo_relations()
                 self.host.canvas.update()
 
         # Set image description
         if auto_labeling_result.description:
             description = auto_labeling_result.description
-            annotations_changed |= description != self.host.other_data.get(
-                "description", ""
-            )
             self.host.shape_text_label.setText(self.host.tr("Image Description"))
             with QtCore.QSignalBlocker(self.host.shape_text_edit):
                 self.host.shape_text_edit.setPlainText(description)
@@ -196,10 +187,6 @@ class AutoLabelingHandoff:
                 )
                 for i in range(self.host.flag_widget.count())
             }
-            annotations_changed |= any(
-                key not in flags or flags[key] != value
-                for key, value in result_flags.items()
-            )
             flags.update(result_flags)
             with QtCore.QSignalBlocker(self.host.flag_widget):
                 self.host.load_flags(flags)
@@ -216,10 +203,6 @@ class AutoLabelingHandoff:
             if tags_changed:
                 self.host.other_data[IMAGE_TAGS_FIELD] = tags
             self.host.image_tags_widget.set_tags(tags)
-
-        if annotations_changed or tags_changed:
-            self.host.other_data[CHECKED_FIELD] = False
-            self.host._sync_annotation_checked_state()
 
         if tags_changed or not tags_only_result:
             self.host.set_dirty()

@@ -29,7 +29,6 @@ from PyQt6.QtWidgets import (
 from ....services.auto_labeling.types import AutoLabelingMode
 from .. import utils
 from ..annotation_editor import AnnotationEditor
-from ..schema import CHECKED_FIELD
 from ..utils.label_text import measure_text_width as _measure_text_width
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
@@ -517,7 +516,6 @@ class AttributesPanel:
             key = item.text()
             flag = item.checkState() == Qt.CheckState.Checked
             flags[key] = flag
-        self.host.other_data[CHECKED_FIELD] = self.host._annotation_checked()
         signature, allowed = self.host._prepare_attribution(shapes, flags)
         if not allowed:
             return False

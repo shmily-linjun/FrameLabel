@@ -1,10 +1,9 @@
 import os
 import csv
-import json
 import zipfile
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import (
     QSpinBox,
@@ -19,6 +18,10 @@ from PyQt6.QtWidgets import (
 )
 
 from anylabeling.views.labeling.logger import logger
+from anylabeling.views.labeling.utils.dataset_tools import (
+    dataset_image_entries,
+    dataset_repository,
+)
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import (
     get_dialog_style,
@@ -79,6 +82,10 @@ class OverviewDialog(QtWidgets.QDialog):
     """
     This dialog displays an overview of the label information and shape information for the images in the current project.
     It allows the user to select a range of images to display and export the data as a CSV file.
+
+    The dataset database is the only annotation source (T29): labels and
+    shapes are read through ``DatasetRepository.load_annotation`` for the
+    current file list, never from legacy ``<image>.json`` sidecars.
     """
 
     DIFFICULT_HIGHLIGHT_COLOR = QColor(255, 153, 0, 128)
@@ -87,14 +94,40 @@ class OverviewDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.parent = parent
         self.supported_shape = parent.supported_shape
-        self.image_file_list = self.get_image_file_list()
+        self.repository = dataset_repository(parent)
+        self.entries = dataset_image_entries(
+            parent, repository=self.repository
+        )
+        self.image_file_list = [path for path, _row in self.entries]
         self.start_index = 1
         self.end_index = len(self.image_file_list)
         self.showing_label_infos = True
         self.current_shape_infos = []
         self.shape_to_image_file = []
-        if self.image_file_list:
+        if self.entries:
             self.init_ui()
+        else:
+            self.init_empty_ui()
+
+    def init_empty_ui(self):
+        """Show the empty state when no dataset (or no image) is available."""
+        self.setWindowTitle(self.tr("Overview"))
+        self.resize(480, 160)
+        self.move_to_center()
+        layout = QVBoxLayout(self)
+        if self.repository is None:
+            message = QCoreApplication.translate(
+                "LabelingWidget", "Open a dataset before opening images."
+            )
+        else:
+            message = QCoreApplication.translate(
+                "LabelingWidget", "No dataset image is open."
+            )
+        self.empty_state_label = QLabel(message)
+        self.empty_state_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_state_label.setWordWrap(True)
+        layout.addWidget(self.empty_state_label)
+        self.setStyleSheet(_get_overview_style())
 
     def init_ui(self):
         """
@@ -192,18 +225,13 @@ class OverviewDialog(QtWidgets.QDialog):
 
     def get_image_file_list(self):
         """
-        Get the list of image files in the current project.
+        Get the image files of the current project (dataset order).
         """
-        image_file_list = []
-        count = self.parent.file_list_widget.count()
-        for c in range(count):
-            image_file = self.parent.file_list_widget.item(c).text()
-            image_file_list.append(image_file)
-        return image_file_list
+        return list(self.image_file_list)
 
     def get_label_infos(self, start_index: int = -1, end_index: int = -1):
         """
-        Get the label information for the images in the current project.
+        Get the label and shape information from the dataset database.
         """
         initial_nums = [0 for _ in range(len(self.supported_shape))]
         label_infos = {}
@@ -229,28 +257,32 @@ class OverviewDialog(QtWidgets.QDialog):
             start_index = self.start_index
         if end_index == -1:
             end_index = self.end_index
-        for i, image_file in enumerate(self.image_file_list):
+        repository = self.repository
+        if repository is None:
+            progress_dialog.close()
+            return {}, []
+        for i, (image_file, row) in enumerate(self.entries):
             if i < start_index - 1 or i > end_index - 1:
                 continue
-            label_dir, filename = os.path.split(image_file)
-            if self.parent.output_dir:
-                label_dir = self.parent.output_dir
-            label_file = os.path.join(
-                label_dir, os.path.splitext(filename)[0] + ".json"
-            )
-            if not os.path.exists(label_file):
+            try:
+                annotation = repository.load_annotation(int(row["id"]))
+            except Exception as exc:  # noqa: BLE001 - skip unreadable rows
+                logger.error(
+                    f"Could not load annotation for {image_file}: {exc}"
+                )
+                progress_dialog.setValue(i)
+                if progress_dialog.wasCanceled():
+                    break
                 continue
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            filename = data["imagePath"]
-            shapes = data.get("shapes", [])
+            filename = os.path.basename(image_file)
+            shapes = annotation.shapes
             for shape in shapes:
                 if "label" not in shape or "shape_type" not in shape:
                     continue
                 shape_type = shape["shape_type"]
                 if shape_type not in self.supported_shape:
                     logger.warning(
-                        f"Invalid shape_type {shape_type} of {label_file}!"
+                        f"Invalid shape_type {shape_type} of {image_file}!"
                     )
                     continue
                 label = shape["label"]

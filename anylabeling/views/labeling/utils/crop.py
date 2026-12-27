@@ -1,4 +1,3 @@
-import json
 import multiprocessing
 import os
 import os.path as osp
@@ -13,7 +12,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
-    QFileDialog,
     QGridLayout,
     QLabel,
     QLineEdit,
@@ -135,34 +133,94 @@ def crop_and_save(
         logger.error(f"Error saving image: {str(e)}")
 
 
+def _shapes_for_image(image_file, repository, dataset_root):
+    """Return the shape dictionaries stored for one dataset image.
+
+    The dataset database is the only annotation store (T29 Batch 3b): no
+    ``<image>.json`` sidecar is read.  Images that are not part of the open
+    dataset simply contribute no shapes, which matches the old behaviour of
+    skipping images without a label file.
+    """
+
+    try:
+        relative = (
+            Path(image_file).resolve().relative_to(dataset_root).as_posix()
+        )
+    except (OSError, TypeError, ValueError):
+        logger.warning(
+            "Image is outside the dataset root; skipping crop: %s", image_file
+        )
+        return []
+    image = repository.find_image(relative)
+    if image is None:
+        logger.warning(
+            "Image is not registered in the dataset; skipping crop: %s",
+            image_file,
+        )
+        return []
+    return list(repository.load_annotation(int(image["id"])).shapes)
+
+
+def _crop_work_items(
+    image_files,
+    repository,
+    dataset_root,
+    save_path,
+    min_width,
+    min_height,
+):
+    """Build worker arguments from the shapes stored in the database.
+
+    Shapes are serialized into each worker's arguments so the multiprocessing
+    pool never receives a Qt widget, repository or SQLite connection.  Every
+    image starts its per-label sequence at 1, as before.
+    """
+
+    root = Path(dataset_root).resolve()
+    start_indices = {}
+    image_shapes = []
+    for image_file in image_files:
+        shapes = _shapes_for_image(image_file, repository, root)
+        image_shapes.append((image_file, shapes))
+        for shape in shapes:
+            label = shape.get("label", "")
+            if label:
+                start_indices.setdefault(label, 1)
+    return [
+        (
+            image_file,
+            shapes,
+            save_path,
+            min_width,
+            min_height,
+            start_indices.copy(),
+        )
+        for image_file, shapes in image_shapes
+    ]
+
+
 def process_single_image(args):
-    """Process a single image with cropping parameters
+    """Crop the stored shapes of one image.
 
     Args:
         args: Tuple containing
-        (image_file, label_dir_path, save_path, min_width, min_height, label_start_indices)
+        (image_file, shapes, save_path, min_width, min_height, label_start_indices)
+
+    ``shapes`` is the list of stored shape dictionaries for the image, read
+    from the dataset database by :func:`save_crop` before workers start.  The
+    worker therefore receives plain data only and never opens a database
+    connection, Qt object or JSON sidecar.
     """
     (
         image_file,
-        label_dir_path,
+        shapes,
         save_path,
         min_width,
         min_height,
         label_start_indices,
     ) = args
     try:
-        image_name = osp.basename(image_file)
-        label_file = osp.join(
-            label_dir_path, osp.splitext(image_name)[0] + ".json"
-        )
-
-        if not osp.exists(label_file):
-            return True
-
-        with open(label_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-
-        shapes = data.get("shapes", [])
+        shapes = shapes or []
         image_path = Path(image_file)
         orig_filename = image_path.stem
 
@@ -188,8 +246,8 @@ def process_single_image(args):
                 continue
 
             dst_path = resolve_export_directory(save_path, label)
-            current_index = label_start_indices[label]
-            label_start_indices[label] += 1
+            current_index = label_start_indices.get(label, 1)
+            label_start_indices[label] = current_index + 1
 
             x, y, w, h = cv2.boundingRect(points)
             if w < min_width or h < min_height:
@@ -207,7 +265,7 @@ def process_single_image(args):
 
             cropped_image = image[ymin:ymax, xmin:xmax]
             if cropped_image.size == 0:
-                logger.warning(f"Empty cropped image for {dst_file}")
+                logger.warning(f"Empty cropped image for {image_file}")
                 continue
 
             dst_path.mkdir(parents=True, exist_ok=True)
@@ -234,11 +292,31 @@ def process_single_image(args):
 
 
 def save_crop(self):
-    """Save the cropped image with multiprocessing optimization"""
+    """Save cropped images from the active dataset's stored shapes.
+
+    Shapes come from the dataset database (T29 Batch 3b); the legacy
+    ``<image>.json`` sidecar is never read.  Cropped images are export
+    artifacts and may be written to the folder chosen in the dialog.
+    """
 
     if not self.filename:
         popup = Popup(
             self.tr("Please load an image folder before proceeding!"),
+            self,
+            msec=1000,
+            icon=new_icon_path("warning", "svg"),
+        )
+        popup.show_popup(self, position="center")
+        return
+
+    repository = getattr(self, "dataset_repository", None)
+    dataset_root = getattr(self, "dataset_root", None)
+    if repository is None or not dataset_root:
+        logger.warning(
+            "Cannot save cropped images: no dataset repository is available."
+        )
+        popup = Popup(
+            self.tr("Open a dataset before saving cropped images."),
             self,
             msec=1000,
             icon=new_icon_path("warning", "svg"),
@@ -362,7 +440,6 @@ def save_crop(self):
     image_file_list = (
         [self.filename] if not self.image_list else self.image_list
     )
-    label_dir_path = self.output_dir or osp.dirname(self.filename)
 
     progress_dialog = QProgressDialog(
         self.tr("Processing..."),
@@ -383,40 +460,14 @@ def save_crop(self):
     QApplication.processEvents()
 
     try:
-        image_file_list = (
-            [self.filename] if not self.image_list else self.image_list
+        process_args = _crop_work_items(
+            image_file_list,
+            repository,
+            dataset_root,
+            save_path,
+            min_width_spin.value(),
+            min_height_spin.value(),
         )
-        label_dir_path = self.output_dir or osp.dirname(self.filename)
-
-        label_counts = {}
-        for image_file in image_file_list:
-            label_file = osp.join(
-                label_dir_path,
-                osp.splitext(osp.basename(image_file))[0] + ".json",
-            )
-            if osp.exists(label_file):
-                with open(label_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    for shape in data.get("shapes", []):
-                        label = shape.get("label", "")
-                        if label:
-                            label_counts[label] = (
-                                label_counts.get(label, 0) + 1
-                            )
-
-        current_indices = {label: 1 for label in label_counts}
-
-        process_args = [
-            (
-                image_file,
-                label_dir_path,
-                save_path,
-                min_width_spin.value(),
-                min_height_spin.value(),
-                current_indices.copy(),
-            )
-            for image_file in image_file_list
-        ]
 
         is_frozen = getattr(sys, "frozen", False)
 
@@ -458,6 +509,7 @@ def save_crop(self):
         popup.show_popup(self, popup_height=65, position="center")
 
     except Exception as e:
+        progress_dialog.close()
         logger.error(f"Error occurred while exporting cropped images: {e}")
         popup = Popup(
             self.tr("Error occurred while exporting cropped images!"),

@@ -1,5 +1,6 @@
 import os
 import json
+from html import escape
 
 from PyQt6.QtCore import Qt, QTimer, QSize
 from PyQt6.QtWidgets import (
@@ -31,6 +32,19 @@ from PyQt6.QtGui import (
 )
 
 from anylabeling.views.labeling.vqa import *
+from anylabeling.views.labeling.vqa.vqa_store import (
+    VQA_FIELD,
+    add_component as add_vqa_component,
+    apply_option_mapping,
+    apply_vqa_mutation,
+    get_default_value,
+    map_option_values,
+    remove_component as remove_vqa_component,
+    rename_component as rename_vqa_component,
+    reset_deleted_options as reset_vqa_deleted_options,
+    value_contains_deleted_options,
+    write_vqa_data,
+)
 from anylabeling.views.labeling.utils.qt import new_icon, new_icon_path
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.views.labeling.logger import logger
@@ -41,6 +55,10 @@ from anylabeling.views.file_dialogs import choose_save_file
 PANEL_BUTTON_SIZE = 28
 PANEL_ICON_SIZE = 16
 PANEL_ICON_RENDER_SCALE = 2
+
+# ``self.parent().tr(...)`` is looked up in the LabelingWidget translation
+# context at run time; the scanner needs the same context for those calls.
+TR_CONTEXT = "LabelingWidget"
 
 
 def _new_panel_icon(icon_name):
@@ -337,6 +355,108 @@ class VQADialog(QDialog):
             self.main_splitter.setSizes([0, total_width])
             self.refresh_button_right.setVisible(True)
             self.toggle_panel_button_right.setVisible(True)
+
+    # -- dataset database helpers -----------------------------------------
+    def _dataset_repository(self):
+        """Return the open dataset repository, or ``None``."""
+
+        return getattr(self.parent(), "dataset_repository", None)
+
+    def _report_no_dataset(self):
+        """Tell the operator that VQA data needs an open dataset."""
+
+        parent = self.parent()
+        tr = getattr(parent, "tr", lambda text: text)
+        logger.warning("VQA update requires an open dataset")
+        message = tr("Open a dataset before saving annotations.")
+        error_message = getattr(parent, "error_message", None)
+        if callable(error_message):
+            error_message(tr("Error saving label data"), message)
+        else:
+            QMessageBox.warning(self, self.tr("Warning"), message)
+
+    def _report_vqa_failures(self, failed):
+        """Surface a database write failure without touching sidecars."""
+
+        if not failed:
+            return
+        items = [str(item) for item in failed]
+        logger.warning(
+            "VQA database update failed for %d image(s): %s",
+            len(items),
+            ", ".join(items[:10]),
+        )
+        parent = self.parent()
+        tr = getattr(parent, "tr", lambda text: text)
+        error_message = getattr(parent, "error_message", None)
+        detail = escape(", ".join(items[:10]))
+        if callable(error_message):
+            error_message(
+                tr("Error saving label data"), tr("<b>%s</b>") % detail
+            )
+        else:
+            QMessageBox.warning(self, self.tr("Warning"), detail)
+
+    def _apply_vqa_update(self, mutate):
+        """Run ``mutate`` over every dataset image through the DB."""
+
+        repository = self._dataset_repository()
+        if repository is None:
+            self._report_no_dataset()
+            return None
+        try:
+            result = apply_vqa_mutation(repository, mutate)
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.error(f"VQA batch update failed: {exc}")
+            self._report_vqa_failures([str(exc)])
+            return None
+        if result.failed:
+            self._report_vqa_failures(result.failed)
+        return result
+
+    def _mirror_current_vqa(self, mutate):
+        """Apply the same rewrite to the current in-memory ``other_data``.
+
+        The database is already authoritative; this keeps the open image's
+        payload consistent so a later auto-save cannot undo the rewrite.
+        """
+
+        other_data = getattr(self.parent(), "other_data", None)
+        if not isinstance(other_data, dict):
+            return False
+        vqa_data = other_data.get(VQA_FIELD)
+        if vqa_data is None:
+            vqa_data = {}
+            other_data[VQA_FIELD] = vqa_data
+        if not isinstance(vqa_data, dict):
+            return False
+        return bool(mutate(vqa_data))
+
+    def _flush_current_vqa_to_database(self, repository):
+        """Store the open image's in-memory ``vqaData`` in the database.
+
+        Exports call this so the deliverable is assembled from the database
+        even when auto-save is off.  Shapes and attribution are left to the
+        normal save path; only ``extra.vqaData`` is written.
+        """
+
+        parent = self.parent()
+        other_data = getattr(parent, "other_data", None)
+        vqa_data = (
+            other_data.get(VQA_FIELD)
+            if isinstance(other_data, dict)
+            else None
+        )
+        image_id = getattr(parent, "dataset_image_id", None)
+        if image_id is None or not isinstance(vqa_data, dict):
+            return True
+        try:
+            write_vqa_data(repository, int(image_id), vqa_data)
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.error(f"Failed to save current VQA data: {exc}")
+            self._report_vqa_failures([str(exc)])
+            return False
+        return True
 
     def load_config(self):
         """
@@ -782,7 +902,7 @@ class VQADialog(QDialog):
                     vqa_data[component_title] = default_value
                     self.parent().set_dirty()
 
-        self.update_all_labels_for_deleted_options(
+        return self.update_all_labels_for_deleted_options(
             component_title, deleted_options, default_value
         )
 
@@ -790,45 +910,18 @@ class VQADialog(QDialog):
         self, component_title, deleted_options, default_value
     ):
         """
-        Update all label files when component options are deleted.
+        Reset stored answers in the database when options are deleted.
 
         Args:
             component_title (str): Title of the component
             deleted_options (set): Set of deleted option values
             default_value: Default value to set for affected entries
         """
-        self.apply_to_all_label_files(
-            lambda label_file: self.reset_deleted_options_in_json(
-                label_file, component_title, deleted_options, default_value
+        return self._apply_vqa_update(
+            lambda vqa_data: reset_vqa_deleted_options(
+                vqa_data, component_title, deleted_options, default_value
             )
         )
-
-    def reset_deleted_options_in_json(
-        self, label_file, component_title, deleted_options, default_value
-    ):
-        """
-        Reset deleted options to default values in a specific JSON file.
-
-        Args:
-            label_file (str): Path to the JSON label file
-            component_title (str): Title of the component
-            deleted_options (set): Set of deleted option values
-            default_value: Default value to set
-        """
-        try:
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-            if "vqaData" in data and component_title in data["vqaData"]:
-                current_value = data["vqaData"][component_title]
-                if value_contains_deleted_options(
-                    current_value, deleted_options
-                ):
-                    data["vqaData"][component_title] = default_value
-                    with open(label_file, "w", encoding="utf-8") as f:
-                        json.dump(data, f, ensure_ascii=False, indent=2)
-        except (json.JSONDecodeError, FileNotFoundError, KeyError):
-            pass
 
     def update_modified_options(self, component_title, modified_mapping):
         """
@@ -849,7 +942,7 @@ class VQADialog(QDialog):
                     vqa_data[component_title] = updated_value
                     self.parent().set_dirty()
 
-        self.update_all_labels_for_modified_options(
+        return self.update_all_labels_for_modified_options(
             component_title, modified_mapping
         )
 
@@ -857,44 +950,17 @@ class VQADialog(QDialog):
         self, component_title, modified_mapping
     ):
         """
-        Update all label files when component options are modified.
+        Rewrite stored answers in the database when options are modified.
 
         Args:
             component_title (str): Title of the component
             modified_mapping (dict): Mapping of old to new option values
         """
-        self.apply_to_all_label_files(
-            lambda label_file: self.update_modified_options_in_json(
-                label_file, component_title, modified_mapping
+        return self._apply_vqa_update(
+            lambda vqa_data: map_option_values(
+                vqa_data, component_title, modified_mapping
             )
         )
-
-    def update_modified_options_in_json(
-        self, label_file, component_title, modified_mapping
-    ):
-        """
-        Update modified options in a specific JSON file.
-
-        Args:
-            label_file (str): Path to the JSON label file
-            component_title (str): Title of the component
-            modified_mapping (dict): Mapping of old to new option values
-        """
-        try:
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-            if "vqaData" in data and component_title in data["vqaData"]:
-                current_value = data["vqaData"][component_title]
-                updated_value = apply_option_mapping(
-                    current_value, modified_mapping
-                )
-                if updated_value != current_value:
-                    data["vqaData"][component_title] = updated_value
-                    with open(label_file, "w", encoding="utf-8") as f:
-                        json.dump(data, f, ensure_ascii=False, indent=2)
-        except (json.JSONDecodeError, FileNotFoundError, KeyError):
-            pass
 
     def rebuild_component_options(self, component_data, new_options):
         """
@@ -1288,7 +1354,7 @@ class VQADialog(QDialog):
 
     def add_component_to_all_labels(self, component_data):
         """
-        Add a new component to all existing label files.
+        Add a new component's default value to every dataset image.
 
         Args:
             component_data (dict): Component configuration data
@@ -1305,37 +1371,20 @@ class VQADialog(QDialog):
         elif comp_type == "QComboBox":
             default_value = None
 
-        self.apply_to_all_label_files(
-            lambda label_file: self.add_component_to_json_file(
-                label_file, title, default_value
+        result = self._apply_vqa_update(
+            lambda vqa_data: add_vqa_component(
+                vqa_data, title, default_value
             )
         )
-
-    def add_component_to_json_file(
-        self, label_file, component_title, default_value
-    ):
-        """
-        Add a component with default value to a specific JSON file.
-
-        Args:
-            label_file (str): Path to the JSON label file
-            component_title (str): Title of the component
-            default_value: Default value for the component
-        """
-        try:
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-            if "vqaData" not in data:
-                data["vqaData"] = {}
-
-            if component_title not in data["vqaData"]:
-                data["vqaData"][component_title] = default_value
-
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-        except (json.JSONDecodeError, FileNotFoundError, KeyError):
-            pass
+        if result is not None:
+            # The new component is already in the database for the open image;
+            # mirror it in memory so a later save does not drop the key again.
+            self._mirror_current_vqa(
+                lambda vqa_data: add_vqa_component(
+                    vqa_data, title, default_value
+                )
+            )
+        return result
 
     def clear_all_components(self):
         """
@@ -1493,7 +1542,11 @@ class VQADialog(QDialog):
         """
         Export all annotation data to a JSONL file.
         """
-        if not self.image_files:
+        repository = self._dataset_repository()
+        if repository is None:
+            self._report_no_dataset()
+            return
+        if not repository.image_summaries():
             QMessageBox.warning(
                 self, self.tr("Warning"), self.tr("No images loaded!")
             )
@@ -1521,40 +1574,65 @@ class VQADialog(QDialog):
         if not export_path:
             return
 
+        count = self.export_vqa_labels(export_path, export_config)
+        if count is None:
+            return
+
+        template = self.tr("Labels exported to %s.")
+        msg_text = template % export_path
+        QMessageBox.information(self, self.tr("Success"), msg_text)
+
+    def export_vqa_labels(self, export_path, export_config):
+        """Write selected VQA fields and shapes to a JSONL deliverable.
+
+        The open image is flushed into the database first, then every row is
+        read from the database (``extra.vqaData`` and stored shapes).  Legacy
+        sidecars are neither read nor written; ``export_path`` is the only
+        file written.
+        """
+
+        repository = self._dataset_repository()
+        if repository is None:
+            self._report_no_dataset()
+            return None
+        rows = repository.image_summaries()
+        if not rows:
+            QMessageBox.warning(
+                self, self.tr("Warning"), self.tr("No images loaded!")
+            )
+            return None
+
         self.save_current_image_data()
+        if not self._flush_current_vqa_to_database(repository):
+            return None
 
+        count = 0
         with open(export_path, "w", encoding="utf-8") as f:
-            for i, image_file in enumerate(self.image_files):
-                # Basic image info
-                pixmap = QPixmap(image_file)
-                width = pixmap.width() if not pixmap.isNull() else 0
-                height = pixmap.height() if not pixmap.isNull() else 0
-
-                # Build data dict with all available fields
+            for row in rows:
                 all_data = {
-                    "image": os.path.basename(image_file),
-                    "width": width,
-                    "height": height,
+                    "image": os.path.basename(str(row["rel_path"])),
+                    "width": row.get("width") or 0,
+                    "height": row.get("height") or 0,
+                    "shapes": [],
                 }
-
-                label_file_path = get_label_file_path(
-                    image_file, self.parent().output_dir
-                )
-                if os.path.exists(label_file_path):
-                    try:
-                        with open(
-                            label_file_path, "r", encoding="utf-8"
-                        ) as label_f:
-                            label_data_json = json.load(label_f)
-                            vqa_data = label_data_json.get("vqaData", {})
-                            all_data.update(vqa_data)
-                            all_data["shapes"] = label_data_json.get(
-                                "shapes", []
-                            )
-                    except Exception as e:
-                        logger.warning(
-                            f"Failed to load label file {label_file_path}: {e}"
-                        )
+                try:
+                    annotation = repository.load_annotation(row["id"])
+                except Exception as exc:  # noqa: BLE001 - kept per row
+                    logger.warning(
+                        "Failed to load annotation for %s: %s",
+                        row.get("rel_path"),
+                        exc,
+                    )
+                else:
+                    extra = (
+                        annotation.extra
+                        if isinstance(annotation.extra, dict)
+                        else {}
+                    )
+                    vqa_data = extra.get(VQA_FIELD)
+                    if isinstance(vqa_data, dict):
+                        all_data.update(vqa_data)
+                    all_data["shapes"] = annotation.shapes
 
                 for component in self.custom_components:
                     comp_title = component["title"]
@@ -1569,20 +1647,14 @@ class VQADialog(QDialog):
                         elif comp_type == "QCheckBox":
                             all_data[comp_title] = []
 
-                if "shapes" not in all_data:
-                    all_data["shapes"] = []
-
-                # Filter and rename fields based on export config
                 label_data = {}
                 for original_key, export_key in export_config.items():
                     if original_key in all_data:
                         label_data[export_key] = all_data[original_key]
 
                 f.write(json.dumps(label_data, ensure_ascii=False) + "\n")
-
-        template = self.tr("Labels exported to %s.")
-        msg_text = template % export_path
-        QMessageBox.information(self, self.tr("Success"), msg_text)
+                count += 1
+        return count
 
     def clear_current(self):
         """
@@ -1618,17 +1690,21 @@ class VQADialog(QDialog):
 
     def clean_all_labels_for_component(self, component_title):
         """
-        Remove component data from all label files when component is deleted.
+        Remove a deleted component's data from every dataset image.
 
         Args:
             component_title (str): Title of the component to remove
         """
-        self.apply_to_all_label_files(
-            lambda label_file: self.remove_component_from_json_file(
-                label_file, component_title
+        result = self._apply_vqa_update(
+            lambda vqa_data: remove_vqa_component(
+                vqa_data, component_title
             )
         )
+        self._mirror_current_vqa(
+            lambda vqa_data: remove_vqa_component(vqa_data, component_title)
+        )
         self.load_current_image_data()
+        return result
 
     def set_default_values(self):
         """
@@ -1674,14 +1750,14 @@ class VQADialog(QDialog):
 
     def update_labels_title(self, old_title, new_title):
         """
-        Update component title in both current and all label files.
+        Update a component title in the current image and the database.
 
         Args:
             old_title (str): Previous component title
             new_title (str): New component title
         """
         self.update_current_labels_title(old_title, new_title)
-        self.update_all_json_labels_title(old_title, new_title)
+        return self.update_all_labels_title(old_title, new_title)
 
     def update_current_labels_title(self, old_title, new_title):
         """
@@ -1697,77 +1773,19 @@ class VQADialog(QDialog):
                 vqa_data[new_title] = vqa_data.pop(old_title)
                 self.parent().set_dirty()
 
-    def update_all_json_labels_title(self, old_title, new_title):
+    def update_all_labels_title(self, old_title, new_title):
         """
-        Update component title in all JSON label files.
+        Rename a component key in every dataset image's ``vqaData``.
 
         Args:
             old_title (str): Previous component title
             new_title (str): New component title
         """
-        self.apply_to_all_label_files(
-            lambda label_file: self.update_title_in_json_file(
-                label_file, old_title, new_title
+        return self._apply_vqa_update(
+            lambda vqa_data: rename_vqa_component(
+                vqa_data, old_title, new_title
             )
         )
-
-    def update_title_in_json_file(self, label_file, old_title, new_title):
-        """
-        Update component title in a specific JSON file.
-
-        Args:
-            label_file (str): Path to the JSON label file
-            old_title (str): Previous component title
-            new_title (str): New component title
-        """
-        try:
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-            if "vqaData" in data and old_title in data["vqaData"]:
-                data["vqaData"][new_title] = data["vqaData"].pop(old_title)
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-        except (json.JSONDecodeError, FileNotFoundError, KeyError):
-            pass
-
-    def remove_component_from_json_file(self, label_file, component_title):
-        """
-        Remove component data from a specific JSON file.
-
-        Args:
-            label_file (str): Path to the JSON label file
-            component_title (str): Title of the component to remove
-        """
-        try:
-            with open(label_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-            if "vqaData" in data and component_title in data["vqaData"]:
-                del data["vqaData"][component_title]
-                with open(label_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-        except (json.JSONDecodeError, FileNotFoundError, KeyError):
-            pass
-
-    def apply_to_all_label_files(self, callback):
-        """
-        Apply a callback function to all label files in the project.
-
-        Args:
-            callback (function): Function to apply to each label file
-        """
-        if self.parent().output_dir:
-            label_dir = self.parent().output_dir
-            for file_name in os.listdir(label_dir):
-                if file_name.endswith(".json"):
-                    label_file = os.path.join(label_dir, file_name)
-                    callback(label_file)
-        elif self.parent().image_list:
-            for image_file in self.parent().image_list:
-                label_file = os.path.splitext(image_file)[0] + ".json"
-                if os.path.exists(label_file):
-                    callback(label_file)
 
     def update_dropdown_options(
         self, component_data, old_options, new_options

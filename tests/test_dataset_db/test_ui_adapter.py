@@ -21,8 +21,6 @@ class FakeActions:
         for name in (
             "open_next_image",
             "open_prev_image",
-            "open_next_unchecked_image",
-            "open_prev_unchecked_image",
         ):
             setattr(self, name, FakeAction())
         self.save = type(
@@ -183,7 +181,8 @@ def test_open_dataset_for_folder_and_file_rows(dataset_tmp):
             "images/a.png"
         )
         assert meta.exists is True
-        assert meta.checked is False
+        # T29 Batch 3c: legacy image-level ``checked`` is gone from FileMeta.
+        assert not hasattr(meta, "checked")
         assert meta.shape_count == 1
         assert meta.split == "train"
         assert meta.tags == ("a",)

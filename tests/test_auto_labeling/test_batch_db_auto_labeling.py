@@ -1,13 +1,15 @@
-"""Auto-labeling batch writes through the dataset database (T29 batch 1).
+"""Auto-labeling batch writes through the dataset database (T29 batch 1/3b).
 
-The JSON-mode tests live in ``test_image_tags.py`` and
-``test_classification_flags.py`` and stay as compatibility coverage; these
-tests exercise the database path, including the worker-thread connection used
-by ``BatchProcessingThread``.
+The dataset database is the only annotation store: batch writes, skip
+detection and replace-confirmation counts never read or write
+``<image>.json`` sidecars.  These tests exercise the database path, including
+the worker-thread connection used by ``BatchProcessingThread`` and the
+explicit failures when no repository is available.
 """
 
 import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -475,9 +477,42 @@ def test_skip_detection_shapes_come_from_database(dataset):
         shape.other_data.get("shape_id") for shape in database_shapes
     ] == ["r1", "p1", "rot1"]
 
-    # JSON-mode compatibility: without a repository the sidecar is still read.
-    json_shapes = load_existing_shapes(str(dataset.first))
-    assert [shape.label for shape in json_shapes] == ["json-only"]
+    # Without a repository the old sidecar fallback is gone: fail explicitly
+    # and leave the legacy sidecar untouched.
+    sidecar_before = sidecar.read_text(encoding="utf-8")
+    with pytest.raises(RuntimeError, match="repository"):
+        load_existing_shapes(str(dataset.first))
+    assert sidecar.read_text(encoding="utf-8") == sidecar_before
+
+
+def test_load_existing_shapes_without_repository_raises_without_json(
+    dataset,
+):
+    sidecar = dataset.first.with_suffix(".json")
+    sidecar.write_text(
+        json.dumps(
+            {
+                "shapes": [
+                    {
+                        "label": "json-only",
+                        "shape_type": "rectangle",
+                        "points": [[0, 0], [4, 0], [4, 4], [0, 4]],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    before = sidecar.read_text(encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="repository"):
+        load_existing_shapes(
+            str(dataset.first),
+            repository=None,
+            dataset_root=str(dataset.root),
+        )
+
+    assert sidecar.read_text(encoding="utf-8") == before
 
 
 def test_batch_worker_writes_database_on_its_own_connection(dataset, qapp):
@@ -646,24 +681,35 @@ def test_batch_worker_reports_database_write_failure(
     assert not dataset.first.with_suffix(".json").exists()
 
 
-def test_database_mode_disables_status_skipping(dataset, monkeypatch):
+def test_run_all_processes_full_range_without_status_skipping(dataset):
+    """Legacy ``checked`` values never skip images; the whole range runs."""
+
     images = []
+    sidecar_snapshots = {}
     for index in range(3):
         path = dataset.images / f"image{index}.png"
         Image.new("RGB", (8, 6)).save(path)
-        path.with_suffix(".json").write_text(
+        sidecar = path.with_suffix(".json")
+        sidecar.write_text(
             json.dumps({"checked": index == 1}),
             encoding="utf-8",
         )
+        sidecar_snapshots[str(sidecar)] = sidecar.read_text(encoding="utf-8")
+        dataset.repository.add_image(
+            f"images/image{index}.png", width=8, height=6
+        )
         images.append(str(path))
     manager = mock.Mock()
-    manager.loaded_model_config = {"type": "yolo", "model": mock.Mock()}
+    manager.loaded_model_config = {
+        "type": "yolo",
+        "name": "demo-model",
+        "model": mock.Mock(),
+    }
     manager.predict_shapes.return_value = AutoLabelingResult([])
     dialog = mock.Mock()
     dialog.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
     dialog.from_input.value.return_value = 1
     dialog.to_input.value.return_value = 3
-    dialog.selected_skip_statuses.return_value = [True, False, "failed"]
     widget = SimpleNamespace(
         may_continue=lambda: True,
         file_list_widget=mock.Mock(),
@@ -706,7 +752,172 @@ def test_database_mode_disables_status_skipping(dataset, monkeypatch):
     ):
         batch.run_all_images(widget)
 
-    assert dialog_class.call_args.kwargs["allow_skip"] is False
-    # JSON "checked" values never drive skipping in database mode.
-    assert len(save.call_args_list) == 3
+    # The range dialog no longer receives status/skip parameters.
+    assert dialog_class.call_args.args == (3, 1)
+    assert dialog_class.call_args.kwargs == {"parent": widget}
+    assert [call.args[1] for call in save.call_args_list] == images
+    assert all(
+        call.kwargs["repository"] is dataset.repository
+        for call in save.call_args_list
+    )
+    for sidecar_path, before in sidecar_snapshots.items():
+        assert Path(sidecar_path).read_text(encoding="utf-8") == before
     assert widget.settings.setValue.call_count == 0
+
+
+def test_save_without_repository_raises_without_json(
+    tmp_path, monkeypatch
+):
+    image_path = tmp_path / "image.png"
+    other_path = tmp_path / "other.png"
+    for path in (image_path, other_path):
+        Image.new("RGB", (8, 6)).save(path)
+    output_dir = tmp_path / "labels"
+    output_dir.mkdir()
+    sidecar = image_path.with_suffix(".json")
+    sidecar.write_text(
+        json.dumps({"shapes": [{"label": "stale"}], "checked": True}),
+        encoding="utf-8",
+    )
+    before = sidecar.read_text(encoding="utf-8")
+    host = SimpleNamespace(
+        output_dir=str(output_dir),
+        _config={"store_data": True},
+        dataset_repository=None,
+        dataset_root=None,
+        operator_service=SimpleNamespace(
+            session=SimpleNamespace(operator_name="bob")
+        ),
+        auto_labeling_widget=SimpleNamespace(
+            model_manager=SimpleNamespace(
+                loaded_model_config={
+                    "type": "yolo",
+                    "name": "demo-model",
+                    "model": object(),
+                }
+            ),
+            initial_preserve_annotations_state=False,
+        ),
+    )
+    errors = []
+    monkeypatch.setattr(
+        batch.logger,
+        "error",
+        lambda message: errors.append(message),
+    )
+
+    for image in (image_path, other_path):
+        with pytest.raises(RuntimeError, match="repository"):
+            save_auto_labeling_result(
+                host,
+                str(image),
+                AutoLabelingResult([make_shape("new")]),
+            )
+
+    assert sidecar.read_text(encoding="utf-8") == before
+    assert not other_path.with_suffix(".json").exists()
+    assert not (output_dir / "image.json").exists()
+    assert not (output_dir / "other.json").exists()
+    assert any(
+        "Failed to save auto labeling result" in str(message)
+        for message in errors
+    )
+
+
+def test_batch_worker_without_repository_reports_error_without_json(
+    tmp_path, qapp
+):
+    image_path = tmp_path / "image.png"
+    Image.new("RGB", (8, 6)).save(image_path)
+    manager = mock.Mock()
+    manager.loaded_model_config = {
+        "type": "yolo",
+        "name": "demo-model",
+        "model": object(),
+    }
+    manager.predict_shapes.return_value = AutoLabelingResult(
+        [make_shape("new")]
+    )
+    host = SimpleNamespace(
+        dataset_repository=None,
+        dataset_root=None,
+        cancel_processing=False,
+        image=object(),
+        auto_labeling_widget=SimpleNamespace(model_manager=manager),
+    )
+    thread = batch.BatchProcessingThread(
+        host,
+        [str(image_path)],
+        0,
+        "yolo",
+        "",
+        False,
+        False,
+    )
+    errors = []
+    finished = []
+    thread.error_occurred.connect(errors.append)
+    thread.processing_finished.connect(lambda: finished.append(True))
+    loop = QtCore.QEventLoop()
+    thread.finished.connect(loop.quit)
+    QtCore.QTimer.singleShot(15000, loop.quit)
+    thread.start()
+    loop.exec()
+    assert thread.wait(5000)
+
+    # The worker fails before touching inference or the legacy sidecar.
+    assert errors and "repository" in errors[0]
+    assert finished == []
+    manager.predict_shapes.assert_not_called()
+    assert not image_path.with_suffix(".json").exists()
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_count_existing_annotations_uses_database_without_json(
+    dataset, monkeypatch
+):
+    seed_existing(dataset)
+    sidecars = {}
+    for image in (dataset.first, dataset.second):
+        sidecar = image.with_suffix(".json")
+        sidecar.write_text(
+            json.dumps(
+                {
+                    "shapes": [
+                        {
+                            "label": "sidecar-only",
+                            "shape_type": "rectangle",
+                            "points": [[0, 0], [2, 0], [2, 2], [0, 2]],
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        sidecars[str(sidecar)] = sidecar.read_text(encoding="utf-8")
+    host = SimpleNamespace(
+        dataset_repository=dataset.repository,
+        dataset_root=str(dataset.root),
+    )
+
+    affected = batch._count_images_with_existing_annotations(
+        host, [str(dataset.first), str(dataset.second)]
+    )
+
+    # Only the first image has stored objects; the sidecars are ignored.
+    assert affected == 1
+    for sidecar_path, before in sidecars.items():
+        assert Path(sidecar_path).read_text(encoding="utf-8") == before
+
+    # Without a repository the fallback is conservative and never JSON.
+    warning = mock.Mock()
+    monkeypatch.setattr(batch.logger, "warning", warning)
+    assert (
+        batch._count_images_with_existing_annotations(
+            SimpleNamespace(), [str(dataset.first), str(dataset.second)]
+        )
+        == 2
+    )
+    assert warning.called
+    for sidecar_path, before in sidecars.items():
+        assert Path(sidecar_path).read_text(encoding="utf-8") == before

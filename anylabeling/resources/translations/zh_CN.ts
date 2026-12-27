@@ -10395,6 +10395,11 @@ Reset the label as {}.</source>
         <translation>请先打开数据集再保存标注。</translation>
     </message>
     <message>
+        <location filename="..\..\views\labeling\utils\crop.py" line="319" />
+        <source>Open a dataset before saving cropped images.</source>
+        <translation>请先打开数据集再保存裁剪图像。</translation>
+    </message>
+    <message>
         <location filename="..\..\views\labeling\file_session.py" line="346" />
         <source>Only image files can be opened directly; %s is not an image. X-AnyLabeling JSON files are input-only: import them with File → Import Project (X-AnyLabeling), a folder import, or an upload entry.</source>
         <translation>仅图片文件可直接打开；%s 不是图片。X-AnyLabeling JSON 文件仅用于输入兼容：请通过“文件 → Import Project (X-AnyLabeling)”、文件夹导入或上传入口导入。</translation>

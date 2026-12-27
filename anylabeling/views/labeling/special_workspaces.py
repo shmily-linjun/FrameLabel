@@ -91,8 +91,19 @@ class SpecialWorkspaces:
         self.host.training_dialog = None
 
     def overview(self):
-        if self.host.filename:
-            OverviewDialog(parent=self.host)
+        if getattr(self.host, "dataset_repository", None) is None:
+            self.host.error_message(
+                self.host.tr("Overview"),
+                self.host.tr("Open a dataset before opening images."),
+            )
+            return
+        if not self.host.filename:
+            self.host.error_message(
+                self.host.tr("Overview"),
+                self.host.tr("No dataset image is open."),
+            )
+            return
+        OverviewDialog(parent=self.host)
 
     def digit_shortcut_manager(self):
         digit_shortcut_dialog = DigitShortcutDialog(parent=self.host)
@@ -110,12 +121,25 @@ class SpecialWorkspaces:
             panel.setFocus()
 
     def gid_manager(self):
+        if getattr(self.host, "dataset_repository", None) is None:
+            self.host.error_message(
+                self.host.tr("Group ID Manager"),
+                self.host.tr("Open a dataset before opening images."),
+            )
+            return
         modify_gid_dialog = GroupIDModifyDialog(parent=self.host)
         result = modify_gid_dialog.exec()
         if result == QtWidgets.QDialog.DialogCode.Accepted:
-            self.host.load_file(self.host.filename)
+            if self.host.filename:
+                self.host.load_file(self.host.filename)
 
     def shape_manager(self):
+        if getattr(self.host, "dataset_repository", None) is None:
+            self.host.error_message(
+                self.host.tr("Shape Manager"),
+                self.host.tr("Open a dataset before opening images."),
+            )
+            return
         modify_shape_dialog = ShapeModifyDialog(parent=self.host)
         result = modify_shape_dialog.exec()
         if result == QtWidgets.QDialog.DialogCode.Accepted:

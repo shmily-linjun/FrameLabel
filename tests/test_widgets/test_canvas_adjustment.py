@@ -49,16 +49,12 @@ class TestCanvasAdjustmentWidget(unittest.TestCase):
         self.assertIn("image", self.widget.brightness_slider.toolTip())
         self.assertIn("image", self.widget.contrast_slider.toolTip())
 
-    def test_status_selection_and_programmatic_sync(self):
-        signal_spy = QtTest.QSignalSpy(self.widget.status_changed)
-        self.assertTrue(self.widget.status_buttons[False].isChecked())
-        self.widget.status_buttons["failed"].click()
-        self.assertEqual(list(signal_spy[0]), ["failed"])
-        self.assertTrue(self.widget.status_buttons["failed"].isChecked())
-        self.widget.set_status(True)
-        self.assertTrue(self.widget.status_buttons[True].isChecked())
-        self.assertFalse(self.widget.status_buttons["failed"].isChecked())
-        self.assertEqual(len(signal_spy), 1)
+    def test_checked_review_controls_are_removed(self):
+        """T29 Batch 3c: the adjustment panel no longer hosts review status."""
+
+        self.assertFalse(hasattr(self.widget, "status_changed"))
+        self.assertFalse(hasattr(self.widget, "status_buttons"))
+        self.assertFalse(hasattr(self.widget, "set_status"))
 
     def test_toggle_collapses_to_button_and_restores_content(self):
         geometry_spy = QtTest.QSignalSpy(self.widget.geometry_changed)

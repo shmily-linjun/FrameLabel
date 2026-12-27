@@ -145,9 +145,6 @@ def build_canvas_view(host):
     host.canvas_adjustment.brightness_contrast_changed.connect(
         host._on_inline_brightness_contrast
     )
-    host.canvas_adjustment.status_changed.connect(
-        host.set_annotation_checked
-    )
     host.canvas_adjustment.geometry_changed.connect(
         host._position_canvas_adjustment
     )

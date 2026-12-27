@@ -23,7 +23,6 @@ try:
     from anylabeling.views.labeling.operator.gate import OperatorGate
     from anylabeling.views.labeling.relations import RelationController
     from anylabeling.views.labeling.shape import Shape
-    from anylabeling.views.labeling.status import DocumentStatus
 
     PYQT_AVAILABLE = True
 except Exception:
@@ -526,9 +525,6 @@ class _AttributesHost:
     def _relation_data_for_shapes(self, shapes):
         return RelationController(self)._relation_data_for_shapes(shapes)
 
-    def _annotation_checked(self):
-        return DocumentStatus(self)._annotation_checked()
-
 
 def _make_attribute_save_state(root):
     database = DatasetDatabase.create(
@@ -633,7 +629,6 @@ def _make_attribute_save_state(root):
         "split": "val",
         "relations": relations,
         "vqaData": {"question": "q"},
-        "checked": True,
     }
     canvas = SimpleNamespace(
         shapes=[car, person, helper],
@@ -732,7 +727,10 @@ def test_save_attributes_writes_through_dataset_database(
 
         host = state.host
         assert host.other_data["author"] == "tester"
-        assert host.other_data["checked"] is True
+        # T29 Batch 3c: the attributes panel no longer writes the legacy
+        # image-level ``checked`` field into the host payload or the DB.
+        assert "checked" not in host.other_data
+        assert "checked" not in loaded.extra
         assert host.operator_gate.baseline is not None
         host.actions.save.setIcon.assert_called_once()
         host._update_file_row_after_save.assert_called_once_with(2)

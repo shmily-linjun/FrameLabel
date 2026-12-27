@@ -312,9 +312,7 @@ def _settings_translation_markers() -> None:
     QCoreApplication.translate("SettingsDialog", "Save As")
     QCoreApplication.translate("SettingsDialog", "Save To")
     QCoreApplication.translate("SettingsDialog", "Switch Next Image")
-    QCoreApplication.translate("SettingsDialog", "Switch Next Unchecked Image")
     QCoreApplication.translate("SettingsDialog", "Switch Prev Image")
-    QCoreApplication.translate("SettingsDialog", "Switch Prev Unchecked Image")
     QCoreApplication.translate("SettingsDialog", "Add Point To Edge")
     QCoreApplication.translate("SettingsDialog", "Copy Polygon")
     QCoreApplication.translate("SettingsDialog", "Create Brush Polygon")
@@ -396,8 +394,6 @@ SETTINGS_SHORTCUT_KEYS_CORE = (
     "shortcuts.delete_file",
     "shortcuts.open_next",
     "shortcuts.open_prev",
-    "shortcuts.open_next_unchecked",
-    "shortcuts.open_prev_unchecked",
     "shortcuts.zoom_in",
     "shortcuts.zoom_out",
     "shortcuts.zoom_to_original",
@@ -541,23 +537,8 @@ def _shortcut_label(short_key: str) -> str:
         "open_next": QT_TRANSLATE_NOOP(
             SETTINGS_TRANSLATION_CONTEXT, "Switch Next Image"
         ),
-        "open_next_unchecked": QT_TRANSLATE_NOOP(
-            SETTINGS_TRANSLATION_CONTEXT, "Switch Next Unchecked Image"
-        ),
         "open_prev": QT_TRANSLATE_NOOP(
             SETTINGS_TRANSLATION_CONTEXT, "Switch Prev Image"
-        ),
-        "open_prev_unchecked": QT_TRANSLATE_NOOP(
-            SETTINGS_TRANSLATION_CONTEXT, "Switch Prev Unchecked Image"
-        ),
-        "toggle_annotation_checked": QT_TRANSLATE_NOOP(
-            SETTINGS_TRANSLATION_CONTEXT, "Check Passed"
-        ),
-        "clear_annotation_checked": QT_TRANSLATE_NOOP(
-            SETTINGS_TRANSLATION_CONTEXT, "Unchecked"
-        ),
-        "fail_annotation_checked": QT_TRANSLATE_NOOP(
-            SETTINGS_TRANSLATION_CONTEXT, "Check Failed"
         ),
         "toggle_image_tags": QT_TRANSLATE_NOOP(
             SETTINGS_TRANSLATION_CONTEXT, "Edit Image Tags"
@@ -1450,12 +1431,7 @@ def _shortcut_category_map() -> dict[str, tuple[str, ...]]:
             "save_as",
             "save_to",
             "open_next",
-            "open_next_unchecked",
             "open_prev",
-            "open_prev_unchecked",
-            "toggle_annotation_checked",
-            "clear_annotation_checked",
-            "fail_annotation_checked",
         ),
         "Shape": (
             "add_point_to_edge",

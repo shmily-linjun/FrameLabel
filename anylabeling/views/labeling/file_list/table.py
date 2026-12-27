@@ -24,9 +24,10 @@ class FileNameDelegate(QtWidgets.QStyledItemDelegate):
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
-        # The legacy file list encoded "has annotation file" in the check
-        # state of each item. The table keeps that state for compatibility but
-        # must not paint a per-row checkbox any more.
+        # The item check state only mirrors "this row resolves to a dataset
+        # row" for the legacy row fallback; the image-level review checkbox
+        # (``checked``) was removed in T29 Batch 3c and no per-row checkbox
+        # may be painted any more.
         option.features &= (
             ~QtWidgets.QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
         )

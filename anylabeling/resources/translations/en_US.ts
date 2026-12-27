@@ -10398,6 +10398,11 @@ Reset the label as {}.</translation>
         <translation>Open a dataset before saving annotations.</translation>
     </message>
     <message>
+        <location filename="..\..\views\labeling\utils\crop.py" line="319" />
+        <source>Open a dataset before saving cropped images.</source>
+        <translation>Open a dataset before saving cropped images.</translation>
+    </message>
+    <message>
         <location filename="..\..\views\labeling\file_session.py" line="346" />
         <source>Only image files can be opened directly; %s is not an image. X-AnyLabeling JSON files are input-only: import them with File → Import Project (X-AnyLabeling), a folder import, or an upload entry.</source>
         <translation>Only image files can be opened directly; %s is not an image. X-AnyLabeling JSON files are input-only: import them with File → Import Project (X-AnyLabeling), a folder import, or an upload entry.</translation>

@@ -1,59 +1,228 @@
-import os
+import hashlib
 import json
-import shutil
+import os
 import re
-import base64
+import shutil
 from collections import deque
-from typing import List, Dict
+from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt, QTemporaryFile
 from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import QMessageBox, QProgressDialog
 
-from anylabeling.views.labeling.chatbot.utils import save_json
+from anylabeling.services.identity.attribution import (
+    AUTHOR_NONE,
+    format_timestamp,
+)
+from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.schema import create_xlabel_template
-from anylabeling.views.labeling.vqa.utils import AIWorkerThread
-
 from anylabeling.views.labeling.utils.general import (
     resolve_export_directory,
     resolve_path_within_directory,
 )
+from anylabeling.views.labeling.vqa.utils import AIWorkerThread
+
+# pylupdate6 only records ``tr()`` calls inside class bodies.  The helpers
+# below translate through the labeling host, so pin their context here.
+TR_CONTEXT = "LabelingWidget"
 
 
-def get_label_file_path(image_path: str, output_dir: str = None) -> str:
-    if output_dir:
-        image_name = os.path.basename(image_path)
-        label_name = os.path.splitext(image_name)[0] + ".json"
-        return os.path.join(output_dir, label_name)
-    else:
-        return os.path.splitext(image_path)[0] + ".json"
+# -- dataset database helpers ---------------------------------------------
+# The dataset database is the only annotation store for image classification
+# (T29 Batch 3b).  Flags live in ``image_file.flags_json`` and object
+# attributes in ``annotation_object.attributes_json``; no ``<image>.json``
+# sidecar is read or written by the classifier.
 
 
-def load_flags_from_json(json_path: str) -> Dict[str, bool]:
-    if not os.path.exists(json_path):
-        return {}
+def _operator_name(host):
+    """Return the active operator name, or ``""`` when none is logged in."""
 
+    service = getattr(host, "operator_service", None)
+    if service is None:
+        gate = getattr(host, "operator_gate", None)
+        service = getattr(gate, "service", None)
+    session = getattr(service, "session", None)
+    name = (
+        getattr(session, "operator_name", "")
+        if session is not None
+        else ""
+    )
+    return name if isinstance(name, str) else ""
+
+
+def _attribution(host):
+    """Return ``(editor, modified_at)`` for a database write."""
+
+    name = _operator_name(host)
+    if name:
+        return name, format_timestamp()
+    # Machine-generated batch results still count as a change; without an
+    # operator record the honest sentinel instead of a stale name (same
+    # contract as the auto-labeling database path).
+    return AUTHOR_NONE, ""
+
+
+def auto_save_enabled(host):
+    """Return whether the host auto-saves edits (real hosts default on)."""
+
+    config = getattr(host, "_config", None)
+    if isinstance(config, dict):
+        return bool(config.get("auto_save", False))
+    return False
+
+
+def warn_missing_dataset(host, *, warning=False):
+    """Report the explicit no-dataset hint; never fall back to JSON."""
+
+    message = host.tr("Open a dataset before saving annotations.")
+    if hasattr(host, "error_message") and not warning:
+        host.error_message(host.tr("Error saving label data"), message)
+        return
+    QMessageBox.warning(host, host.tr("Warning"), message)
+
+
+def find_dataset_image(repository, dataset_root, image_path):
+    """Return the database row for ``image_path`` inside the dataset."""
+
+    if repository is None or not dataset_root or not image_path:
+        return None
     try:
-        with open(json_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data.get("flags", {})
-    except (json.JSONDecodeError, KeyError):
+        relative = (
+            Path(str(image_path))
+            .resolve()
+            .relative_to(Path(str(dataset_root)).resolve())
+            .as_posix()
+        )
+    except (OSError, ValueError):
+        return None
+    try:
+        return repository.find_image(relative)
+    except Exception:  # noqa: BLE001 - callers report unregistered images
+        logger.exception(
+            "failed to look up image %s in the dataset", image_path
+        )
+        return None
+
+
+def read_flags_for_image(repository, dataset_root, image_path):
+    """Read DB flags for one image; ``{}`` when absent or no dataset."""
+
+    image = find_dataset_image(repository, dataset_root, image_path)
+    if image is None:
         return {}
+    try:
+        annotation = repository.load_annotation(int(image["id"]))
+    except Exception:  # noqa: BLE001 - unreadable rows behave as no flags
+        logger.exception("failed to load flags for %s", image_path)
+        return {}
+    flags = annotation.flags
+    return dict(flags) if isinstance(flags, dict) else {}
 
 
-def save_flags_to_json(json_path: str, flags: Dict[str, bool]):
-    with open(json_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+def read_flags_for_current_image(widget):
+    """Read DB flags for the image currently open in ``widget``."""
 
-    data["flags"] = flags
+    repository = getattr(widget, "dataset_repository", None)
+    if repository is None:
+        return {}
+    image_id = getattr(widget, "dataset_image_id", None)
+    if image_id is not None:
+        try:
+            annotation = repository.load_annotation(int(image_id))
+        except Exception:  # noqa: BLE001 - stale id behaves as no flags
+            logger.exception("failed to load flags for the current image")
+            return {}
+        flags = annotation.flags
+        return dict(flags) if isinstance(flags, dict) else {}
+    return read_flags_for_image(
+        repository,
+        getattr(widget, "dataset_root", None),
+        getattr(widget, "filename", None),
+    )
 
-    os.makedirs(os.path.dirname(json_path), exist_ok=True)
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+
+def annotation_fingerprint(annotation):
+    """Return a stable fingerprint of one stored annotation."""
+
+    payload = {
+        "shapes": annotation.shapes,
+        "flags": annotation.flags,
+        "tags": annotation.tags,
+        "description": annotation.description,
+        "split": annotation.split,
+        "relations": annotation.relations,
+        "extra": annotation.extra,
+        "editor": annotation.editor,
+        "modified_at": annotation.modified_at,
+    }
+    encoded = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def get_first_true_flag(flags: Dict[str, bool]) -> str:
+def write_annotation(host, image_id, annotation):
+    """Persist one mutated annotation with attribution and return it."""
+
+    repository = getattr(host, "dataset_repository", None)
+    if repository is None:
+        raise RuntimeError("dataset database repository is not available")
+    editor, modified_at = _attribution(host)
+    annotation.editor = editor
+    annotation.modified_at = modified_at
+    repository.save_annotation(
+        int(image_id),
+        annotation,
+        editor=editor,
+        modified_at=modified_at,
+    )
+    return annotation
+
+
+def save_flags_to_image(host, image_path, flags, *, image_id=None, merge=True):
+    """Write classifier flags for one image; preserve every other field."""
+
+    repository = getattr(host, "dataset_repository", None)
+    if repository is None:
+        raise RuntimeError("dataset database repository is not available")
+    if image_id is None:
+        image = find_dataset_image(
+            repository, getattr(host, "dataset_root", None), image_path
+        )
+        if image is None:
+            raise ValueError(
+                f"image is not registered in the dataset: {image_path}"
+            )
+        image_id = int(image["id"])
+    annotation = repository.load_annotation(int(image_id))
+    current = dict(annotation.flags or {})
+    if merge:
+        current.update(flags)
+        annotation.flags = current
+    else:
+        annotation.flags = dict(flags)
+    return write_annotation(host, image_id, annotation)
+
+
+def has_annotation_content(annotation):
+    """Return whether an image has any stored annotation worth updating."""
+
+    return bool(
+        annotation.shapes
+        or annotation.flags
+        or annotation.tags
+        or annotation.description
+        or annotation.relations
+        or annotation.extra
+    )
+
+
+# -- pure helpers ----------------------------------------------------------
+def get_first_true_flag(flags: dict) -> str:
     for key, value in flags.items():
         if value:
             return key
@@ -74,7 +243,7 @@ def export_image_to_category(image_path: str, category: str, output_dir: str):
 
 
 def get_display_text_for_flags(
-    flags: Dict[str, bool], labels: List[str]
+    flags: dict, labels: list
 ) -> str:
     if not flags:
         return ""
@@ -87,7 +256,7 @@ def get_display_text_for_flags(
     return ", ".join(active_labels) if active_labels else ""
 
 
-def create_ai_prompt_template(labels: List[str], is_multiclass: bool) -> str:
+def create_ai_prompt_template(labels: list, is_multiclass: bool) -> str:
     task_type = "multi-class" if is_multiclass else "multi-label"
     labels_str = ", ".join([f'"{label}"' for label in labels])
 
@@ -144,6 +313,20 @@ class MultiTaskBatch(QObject):
         self.progress.setMinimumWidth(440)
         self.progress.canceled.connect(self.cancel)
 
+    def _dataset_repository(self):
+        widget = self.owner.label_widget
+        return (
+            getattr(widget, "dataset_repository", None),
+            getattr(widget, "dataset_root", None),
+        )
+
+    def _record_error(self, path, exc):
+        errors = getattr(self.owner, "_multitask_batch_errors", None)
+        if errors is None:
+            errors = []
+            self.owner._multitask_batch_errors = errors
+        errors.append(f"{os.path.basename(path)}: {exc}")
+
     def schema(self, shape):
         owner = self.owner.label_widget
         kinds = owner.attribute_widget_types.get(shape.label, {})
@@ -155,6 +338,7 @@ class MultiTaskBatch(QObject):
 
     def prepare(self, paths):
         owner = self.owner.label_widget
+        repository, dataset_root = self._dataset_repository()
         for path in paths:
             if path == owner.filename:
                 for shape in owner.canvas.shapes:
@@ -164,30 +348,44 @@ class MultiTaskBatch(QObject):
                     else:
                         self.skipped += 1
                 continue
-            label_path = get_label_file_path(
-                path, getattr(owner, "output_dir", None)
-            )
-            if not os.path.exists(label_path):
-                self.skipped += 1
+            if repository is None or not dataset_root:
+                # No dataset: never read a legacy sidecar.  ``start`` aborts
+                # with an explicit hint before any inference runs.
                 continue
             try:
-                with open(label_path, "rb") as stream:
-                    original = stream.read()
-                data = json.loads(original)
-                self.files[label_path] = original
-                for index, item in enumerate(data["shapes"]):
+                image = find_dataset_image(repository, dataset_root, path)
+                if image is None:
+                    raise ValueError(
+                        f"image is not registered in the dataset: {path}"
+                    )
+                image_id = int(image["id"])
+                annotation = repository.load_annotation(image_id)
+                self.files[path] = annotation_fingerprint(annotation)
+                for index, item in enumerate(annotation.shapes):
                     shape = Shape().load_from_dict(item)
                     schema = self.schema(shape)
                     if schema:
                         self.queue.append(
-                            (path, shape, schema, (label_path, index, item))
+                            (
+                                path,
+                                shape,
+                                schema,
+                                (image_id, index, dict(item)),
+                            )
                         )
                     else:
                         self.skipped += 1
-            except (OSError, ValueError, KeyError, TypeError):
+            except Exception as exc:  # noqa: BLE001 - per-file failure
                 self.failed += 1
+                self._record_error(path, exc)
 
     def start(self):
+        widget = self.owner.label_widget
+        repository, dataset_root = self._dataset_repository()
+        if repository is None or not dataset_root:
+            warn_missing_dataset(widget)
+            self.deleteLater()
+            return
         if not self.total:
             QMessageBox.information(
                 self.owner,
@@ -286,27 +484,34 @@ class MultiTaskBatch(QObject):
                     self.owner.object_combo.currentIndex() - 1
                 )
             else:
-                label_path, index, original_shape = target
-                with open(label_path, "rb") as stream:
-                    content = stream.read()
-                if content != self.files[label_path]:
+                image_id, index, original_shape = target
+                widget = self.owner.label_widget
+                repository = getattr(widget, "dataset_repository", None)
+                if repository is None:
+                    raise ValueError(
+                        "dataset database repository is not available"
+                    )
+                annotation = repository.load_annotation(int(image_id))
+                if annotation_fingerprint(annotation) != self.files.get(path):
                     raise ValueError("Annotation changed during processing")
-                data = json.loads(content)
-                item = data["shapes"][index]
+                if not 0 <= index < len(annotation.shapes):
+                    raise ValueError("Object no longer available")
+                item = annotation.shapes[index]
                 if item.get("label") != original_shape.get(
                     "label"
                 ) or item.get("points") != original_shape.get("points"):
                     raise ValueError("Object changed during processing")
-                item.setdefault("attributes", {}).update(values)
-                save_json(data, label_path)
-                with open(label_path, "rb") as stream:
-                    self.files[label_path] = stream.read()
+                attributes = dict(item.get("attributes") or {})
+                attributes.update(values)
+                item["attributes"] = attributes
+                write_annotation(widget, image_id, annotation)
+                self.files[path] = annotation_fingerprint(
+                    repository.load_annotation(int(image_id))
+                )
             self.succeeded += 1
-        except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        except Exception as exc:  # noqa: BLE001 - recorded per object
             self.failed += 1
-            self.owner._multitask_batch_errors.append(
-                f"{os.path.basename(path)}: {exc}"
-            )
+            self._record_error(path, exc)
 
     def completed(self, worker):
         if hasattr(worker, "crop_file"):
@@ -370,25 +575,28 @@ class ClassificationBatch(MultiTaskBatch):
 
     def prepare(self, paths):
         owner = self.owner.label_widget
+        repository, dataset_root = self._dataset_repository()
         for path in paths:
             if path == owner.filename:
                 self.queue.append((path, None))
                 continue
-            label_path = get_label_file_path(
-                path, getattr(owner, "output_dir", None)
-            )
+            if repository is None or not dataset_root:
+                # No dataset: never read a legacy sidecar.  ``start`` aborts
+                # with an explicit hint before any inference runs.
+                continue
             try:
-                if os.path.exists(label_path):
-                    with open(label_path, "rb") as stream:
-                        self.files[label_path] = stream.read()
-                else:
-                    self.files[label_path] = None
-                self.queue.append((path, label_path))
-            except OSError as exc:
+                image = find_dataset_image(repository, dataset_root, path)
+                if image is None:
+                    raise ValueError(
+                        f"image is not registered in the dataset: {path}"
+                    )
+                image_id = int(image["id"])
+                annotation = repository.load_annotation(image_id)
+                self.files[path] = annotation_fingerprint(annotation)
+                self.queue.append((path, (path, image_id)))
+            except Exception as exc:  # noqa: BLE001 - per-file failure
                 self.failed += 1
-                self.owner._multitask_batch_errors.append(
-                    f"{os.path.basename(path)}: {exc}"
-                )
+                self._record_error(path, exc)
 
     def advance(self):
         while (
@@ -420,7 +628,7 @@ class ClassificationBatch(MultiTaskBatch):
     def result(self, worker, result, success, error):
         if self.cancelled:
             return
-        path, label_path = self.running[worker]
+        path, target = self.running[worker]
         try:
             if not success:
                 raise ValueError(error)
@@ -434,55 +642,33 @@ class ClassificationBatch(MultiTaskBatch):
                 raise ValueError("Invalid classification result")
             if self.is_multiclass and sum(flags.values()) != 1:
                 raise ValueError("Expected exactly one category")
-            if label_path is None:
+            if target is None:
                 if self.owner.label_widget.filename != path:
                     raise ValueError("Image no longer available")
                 self.owner.checkbox_group.set_flags(flags)
                 self.owner.save_current_flags()
             else:
-                if os.path.exists(label_path):
-                    with open(label_path, "rb") as stream:
-                        content = stream.read()
-                else:
-                    content = None
-                if content != self.files[label_path]:
-                    raise ValueError("Annotation changed during processing")
-                if content is None:
-                    image = QImage(path)
-                    if image.isNull():
-                        raise ValueError("Cannot read image")
-                    image_data = None
-                    if self.owner.label_widget._config.get(
-                        "store_data", False
-                    ):
-                        with open(path, "rb") as stream:
-                            image_data = base64.b64encode(
-                                stream.read()
-                            ).decode("ascii")
-                    data = create_xlabel_template(
-                        image_path=os.path.relpath(
-                            path, os.path.dirname(label_path)
-                        ),
-                        image_data=image_data,
-                        image_height=image.height(),
-                        image_width=image.width(),
+                _, image_id = target
+                widget = self.owner.label_widget
+                repository = getattr(widget, "dataset_repository", None)
+                if repository is None:
+                    raise ValueError(
+                        "dataset database repository is not available"
                     )
-                else:
-                    data = json.loads(content)
-                existing_flags = data.setdefault("flags", {})
-                if any(
-                    existing_flags.get(key) != value
-                    for key, value in flags.items()
-                ):
-                    data["checked"] = False
-                existing_flags.update(flags)
-                save_json(data, label_path)
+                annotation = repository.load_annotation(int(image_id))
+                if annotation_fingerprint(annotation) != self.files.get(path):
+                    raise ValueError("Annotation changed during processing")
+                merged = dict(annotation.flags or {})
+                merged.update(flags)
+                annotation.flags = merged
+                write_annotation(widget, image_id, annotation)
+                self.files[path] = annotation_fingerprint(
+                    repository.load_annotation(int(image_id))
+                )
             self.succeeded += 1
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except Exception as exc:  # noqa: BLE001 - recorded per image
             self.failed += 1
-            self.owner._multitask_batch_errors.append(
-                f"{os.path.basename(path)}: {exc}"
-            )
+            self._record_error(path, exc)
 
     def update_progress(self):
         completed = self.total - len(self.queue) - len(self.running)

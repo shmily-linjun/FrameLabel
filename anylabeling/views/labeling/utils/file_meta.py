@@ -5,11 +5,14 @@ removed every JSON write path from this module: ``split``/``tags`` are no
 longer written to ``<image>.json`` sidecars and the
 ``.xanylabeling_import_time.json`` sidecar is gone.
 
-``read_file_meta()`` is kept as a **read-only transition** for
-:mod:`anylabeling.views.labeling.utils.batch`, which still inspects legacy
-sidecars until T29 Batch 3b migrates it.  File-list, tag, search and
-statistics code must read metadata from ``DatasetRepository`` instead.  This
-module never writes to disk.
+``read_file_meta()`` is kept as a **read-only transition** for callers that
+still inspect legacy sidecars.  File-list, tag, search and statistics code
+must read metadata from ``DatasetRepository`` instead.  This module never
+writes to disk.
+
+T29 Batch 3c removed the legacy image-level ``checked`` metadata: an old
+``checked`` value in a sidecar is ignored and never surfaced in
+:class:`FileMeta`.
 """
 
 import dataclasses
@@ -17,7 +20,6 @@ import datetime
 import json
 import os
 import os.path as osp
-from typing import Union
 
 from .image_tags import normalize_image_tags
 
@@ -44,7 +46,6 @@ class FileMeta:
     """Metadata shown for one image in the file list."""
 
     exists: bool
-    checked: Union[bool, str]
     shape_count: int
     split: str
     import_time: float
@@ -67,23 +68,22 @@ def read_file_meta(image_path, label_file=None):
         label_file = _default_label_file(image_path)
     path = _to_path(label_file)
     if not path:
-        return FileMeta(False, False, 0, SPLIT_NONE, import_time)
+        return FileMeta(False, 0, SPLIT_NONE, import_time)
 
     data = _load_json(path)
     if not isinstance(data, dict):
-        return FileMeta(False, False, 0, SPLIT_NONE, import_time)
+        return FileMeta(False, 0, SPLIT_NONE, import_time)
 
     shapes = data.get("shapes") or []
     try:
         shape_count = len(shapes)
     except TypeError:
         shape_count = 0
-    checked = _normalize_checked(data.get("checked", False))
     split = _normalize_split(data.get("split", SPLIT_NONE))
     tags = tuple(normalize_image_tags(data.get("tags")))
     editor = data.get("author") or data.get("editor") or ""
     return FileMeta(
-        True, checked, shape_count, split, import_time, tags, str(editor)
+        True, shape_count, split, import_time, tags, str(editor)
     )
 
 
@@ -108,12 +108,6 @@ def _is_valid_split(split):
 
 def _normalize_split(value):
     return value if _is_valid_split(value) else SPLIT_NONE
-
-
-def _normalize_checked(value):
-    if value == "failed":
-        return "failed"
-    return value is True
 
 
 def _to_path(value):

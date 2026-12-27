@@ -1666,13 +1666,7 @@ class SettingsDialog(QtWidgets.QDialog):
             "shortcuts.save_as": self.tr("Save labels to another file."),
             "shortcuts.save_to": self.tr("Change the output directory."),
             "shortcuts.open_next": self.tr("Open the next image."),
-            "shortcuts.open_next_unchecked": self.tr(
-                "Open the next unchecked image."
-            ),
             "shortcuts.open_prev": self.tr("Open the previous image."),
-            "shortcuts.open_prev_unchecked": self.tr(
-                "Open the previous unchecked image."
-            ),
         }
         return hints.get(key)
 

@@ -1,14 +1,10 @@
-import base64
-import json
 import os.path as osp
 import threading
 from pathlib import Path
-from PIL import Image
 
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
-    QCheckBox,
     QVBoxLayout,
     QGridLayout,
     QHBoxLayout,
@@ -22,12 +18,9 @@ from PyQt6.QtWidgets import (
     QApplication,
 )
 
-from anylabeling.app_info import __version__
 from anylabeling.services.identity.attribution import (
-    AUTHOR_FIELD,
     AUTHOR_NONE,
     format_timestamp,
-    stamp_attribution,
 )
 from anylabeling.views.labeling.utils.theme import get_theme
 from anylabeling.services.auto_labeling import (
@@ -46,11 +39,8 @@ from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.errors import DatasetNotFoundError
 from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.views.labeling.logger import logger
-from anylabeling.views.labeling.schema import IMAGE_TAGS_FIELD
 from anylabeling.views.labeling.shape import Shape
-from anylabeling.views.labeling.utils._io import io_open
 from anylabeling.views.labeling.utils.image_tags import normalize_image_tags
-from anylabeling.views.labeling.utils.file_meta import read_file_meta
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import get_dialog_style
 from anylabeling.views.labeling.widgets.popup import Popup
@@ -66,49 +56,50 @@ __all__ = ["run_all_images"]
 
 
 def _count_images_with_existing_annotations(app, image_paths):
-    """Count images whose saved annotations would be affected by replace."""
+    """Count images whose stored annotations would be affected by replace.
+
+    The dataset database is the only annotation store (T29 Batch 3b): a
+    missing repository cannot be inspected, so the conservative answer is
+    that every selected image may be affected and the caller asks the
+    operator before replacing anything.  No JSON sidecar is read.
+    """
 
     repository = getattr(app, "dataset_repository", None)
-    if repository is not None:
-        root = getattr(app, "dataset_root", None)
-        if not root:
-            return len(image_paths)
-        try:
-            root_path = Path(root).resolve()
-            rows = {
-                row["rel_path"]: int(row["object_count"])
-                for row in repository.image_summaries()
-            }
-        except Exception:  # noqa: BLE001 - conservative fallback
-            return len(image_paths)
-        affected = 0
-        for image_path in image_paths:
-            try:
-                rel = (
-                    Path(image_path)
-                    .resolve()
-                    .relative_to(root_path)
-                    .as_posix()
-                )
-            except ValueError:
-                continue
-            if rows.get(rel, 0) > 0:
-                affected += 1
-        return affected
-
+    root = getattr(app, "dataset_root", None)
+    if repository is None or not root:
+        logger.warning(
+            "Dataset repository is unavailable; treating all %d selected "
+            "images as annotated before replace.",
+            len(image_paths),
+        )
+        return len(image_paths)
+    try:
+        root_path = Path(root).resolve()
+        rows = {
+            row["rel_path"]: int(row["object_count"])
+            for row in repository.image_summaries()
+        }
+    except Exception:  # noqa: BLE001 - conservative fallback
+        logger.warning(
+            "Failed to read annotation counts from the dataset database; "
+            "treating all %d selected images as annotated before replace.",
+            len(image_paths),
+            exc_info=True,
+        )
+        return len(image_paths)
     affected = 0
     for image_path in image_paths:
-        label_file = getattr(app, "files", None)
-        label_path = (
-            label_file.label_file_for(image_path)
-            if label_file is not None
-            else osp.splitext(image_path)[0] + ".json"
-        )
         try:
-            if read_file_meta(image_path, label_path).shape_count > 0:
-                affected += 1
-        except Exception:  # noqa: BLE001 - unreadable annotation is not a target
+            rel = (
+                Path(image_path)
+                .resolve()
+                .relative_to(root_path)
+                .as_posix()
+            )
+        except ValueError:
             continue
+        if rows.get(rel, 0) > 0:
+            affected += 1
     return affected
 
 
@@ -174,14 +165,16 @@ def _relative_to_dataset_root(image_file, dataset_root):
 
 
 def _load_existing_shapes_for(host, image_file, repository=None):
-    """Load skip-detection shapes from the active store for this thread."""
+    """Load skip-detection shapes from the dataset database for this thread."""
 
     owned_database = None
     if repository is None:
         repository, owned_database = _open_batch_repository(host)
     try:
         if repository is None:
-            return load_existing_shapes(image_file)
+            raise RuntimeError(
+                "dataset database repository is not available"
+            )
         return load_existing_shapes(
             image_file,
             repository=repository,
@@ -193,15 +186,14 @@ def _load_existing_shapes_for(host, image_file, repository=None):
 
 
 class BatchRangeDialog(QDialog):
-    def __init__(
-        self,
-        image_count,
-        start_index=1,
-        parent=None,
-        statuses=None,
-        skip_statuses=(),
-        allow_skip=True,
-    ):
+    """Pick the inclusive image range to process.
+
+    Review ("checked") status is not part of the dataset database and the
+    batch runner no longer reads JSON sidecars, so the dialog has no
+    status-skip controls: every image in the selected range is processed.
+    """
+
+    def __init__(self, image_count, start_index=1, parent=None):
         super().__init__(parent)
         self.setWindowTitle(self.tr("Auto Run"))
         self.setMinimumWidth(440)
@@ -271,61 +263,22 @@ class BatchRangeDialog(QDialog):
             range_layout.addWidget(label, 0, column)
             range_layout.addWidget(field, 1, column)
         range_layout.setRowMinimumHeight(2, 8)
-        skip_layout = QHBoxLayout()
-        skip_layout.setContentsMargins(0, 0, 0, 0)
-        skip_layout.setSpacing(12)
-        skip_label = QLabel(self.tr("Skip statuses:"))
-        skip_layout.addWidget(skip_label)
-        skip_layout.addStretch()
-        self.status_checkboxes = {}
-        for status, text in (
-            (False, self.tr("Pending")),
-            (True, self.tr("Passed")),
-            ("failed", self.tr("Failed")),
-        ):
-            checkbox = QCheckBox(text)
-            checkbox.setChecked(allow_skip and status in skip_statuses)
-            checkbox.setEnabled(allow_skip)
-            self.status_checkboxes[status] = checkbox
-            skip_layout.addWidget(checkbox)
-        if not allow_skip:
-            skip_label.setToolTip(
-                self.tr(
-                    "Status skipping is unavailable for video tracking and propagation."
-                )
-            )
-            for checkbox in self.status_checkboxes.values():
-                checkbox.setToolTip(skip_label.toolTip())
-        range_layout.addLayout(skip_layout, 3, 0, 1, 2)
-        range_layout.setRowMinimumHeight(4, 8)
         summary = QLabel()
         summary.setObjectName("rangeSummary")
 
         def update_summary():
             selected = self.to_input.value() - self.from_input.value() + 1
-            selected_statuses = self.selected_skip_statuses()
-            skipped = sum(
-                status in selected_statuses
-                for status in (statuses or [False] * image_count)[
-                    self.from_input.value() - 1 : self.to_input.value()
-                ]
-            )
             summary.setText(
-                self.tr("%s to process, %s skipped")
-                % (selected - skipped, skipped)
-                if selected_statuses
-                else self.tr("%s of %s images selected")
+                self.tr("%s of %s images selected")
                 % (selected, image_count)
             )
 
-        for checkbox in self.status_checkboxes.values():
-            checkbox.toggled.connect(update_summary)
         self.from_input.valueChanged.connect(update_summary)
         self.to_input.valueChanged.connect(update_summary)
         update_summary()
         range_layout.addWidget(
             summary,
-            5,
+            3,
             0,
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
         )
@@ -340,15 +293,8 @@ class BatchRangeDialog(QDialog):
         run_button.setDefault(True)
         run_button.clicked.connect(self.accept)
         buttons.addWidget(run_button, 1)
-        range_layout.addLayout(buttons, 5, 1)
+        range_layout.addLayout(buttons, 3, 1)
         layout.addLayout(range_layout)
-
-    def selected_skip_statuses(self):
-        return [
-            status
-            for status, checkbox in self.status_checkboxes.items()
-            if checkbox.isChecked()
-        ]
 
 
 class TextInputDialog(QDialog):
@@ -455,11 +401,6 @@ class TextInputDialog(QDialog):
         return ""
 
 
-def get_image_size(image_path):
-    with Image.open(image_path) as img:
-        return img.size
-
-
 def _load_existing_shapes_from_database(
     image_file, repository, dataset_root
 ):
@@ -494,11 +435,11 @@ def _load_existing_shapes_from_database(
 
 def load_existing_shapes(image_file, repository=None, dataset_root=None):
     """
-    Loads existing shapes for skip detection.
+    Loads existing shapes for skip detection from the dataset database.
 
-    In dataset database mode (``repository`` is given) the stored annotation
-    is read from the dataset database; the JSON sidecar is not touched.
-    Without a repository the legacy JSON sidecar is read.
+    The dataset database is the only annotation store (T29 Batch 3b); the
+    legacy JSON sidecar is never read.  A missing repository is an explicit
+    error so a caller cannot silently run without skip detection.
 
     Args:
         image_file (str): The path to the image file.
@@ -510,35 +451,13 @@ def load_existing_shapes(image_file, repository=None, dataset_root=None):
         list: A list of Shape objects, or None if no stored annotation shapes
               exist.
     """
-    if repository is not None:
-        return _load_existing_shapes_from_database(
-            image_file, repository, dataset_root
+    if repository is None:
+        raise RuntimeError(
+            "dataset database repository is not available"
         )
-    label_file = osp.splitext(image_file)[0] + ".json"
-    if not osp.exists(label_file):
-        return None
-
-    try:
-        with io_open(label_file, "r") as f:
-            data = json.load(f)
-
-        shapes = data.get("shapes", [])
-        if not shapes:
-            return None
-
-        existing_shapes = []
-        for shape_data in shapes:
-            shape = Shape()
-            shape.load_from_dict(shape_data, close=False)
-            if shape.shape_type in ["rectangle", "rotation", "polygon"]:
-                shape.selected = True
-                existing_shapes.append(shape)
-
-        return existing_shapes if existing_shapes else None
-
-    except Exception as e:
-        logger.warning(f"Failed to load existing shapes: {e}")
-        return None
+    return _load_existing_shapes_from_database(
+        image_file, repository, dataset_root
+    )
 
 
 def finish_processing(self, progress_dialog):
@@ -595,7 +514,6 @@ def _reset_batch_processing_state(self):
         "current_index",
         "_batch_start_index",
         "_batch_end_index",
-        "_batch_image_list",
     ):
         if hasattr(self, attribute):
             delattr(self, attribute)
@@ -730,7 +648,7 @@ def _save_auto_labeling_result_to_database(
     )
     # Machine-generated results count as a content change made by the
     # operator who started the run.  Without an operator, record the honest
-    # sentinel instead of a stale name (same contract as the JSON path).
+    # sentinel instead of a stale name.
     operator_name = _operator_name(host)
     if operator_name:
         editor = operator_name
@@ -761,132 +679,33 @@ def _save_auto_labeling_result_to_database(
 def save_auto_labeling_result(
     self, image_file, auto_labeling_result, *, repository=None
 ):
-    """Save one auto-labeling result to the active annotation store.
+    """Save one auto-labeling result to the dataset database.
 
-    In dataset database mode the result is written through the dataset
-    repository and no JSON sidecar is read or written.  ``repository`` lets a
-    batch worker pass the independent connection it opened for its own thread;
-    GUI-thread callers can omit it.  Database write failures are logged and
-    re-raised instead of being reported as a successful save.
+    The dataset database is the only annotation store (T29 Batch 3b): no JSON
+    sidecar is read or written.  ``repository`` lets a batch worker pass the
+    independent connection it opened for its own thread; GUI-thread callers
+    can omit it.  A missing repository and database write failures are logged
+    and re-raised instead of being reported as a successful save.
     """
 
-    host_repository = getattr(self, "dataset_repository", None)
-    if repository is not None or host_repository is not None:
-        owned_database = None
-        try:
-            if repository is None:
-                repository, owned_database = _open_batch_repository(self)
-            if repository is None:
-                raise RuntimeError(
-                    "dataset database repository is not available"
-                )
-            _save_auto_labeling_result_to_database(
-                self, image_file, auto_labeling_result, repository
-            )
-            return
-        except Exception as e:
-            logger.error(
-                "Failed to save auto labeling result for image file "
-                f"'{image_file}': {str(e)}"
-            )
-            raise
-        finally:
-            if owned_database is not None:
-                owned_database.close()
-
+    owned_database = None
     try:
-        label_file = osp.splitext(image_file)[0] + ".json"
-        if self.output_dir:
-            label_file = osp.join(self.output_dir, osp.basename(label_file))
-
-        new_shapes, new_description, new_tags, new_flags, replace = (
-            _prepare_auto_labeling_payload(self, auto_labeling_result)
+        if repository is None:
+            repository, owned_database = _open_batch_repository(self)
+        if repository is None:
+            raise RuntimeError("dataset database repository is not available")
+        _save_auto_labeling_result_to_database(
+            self, image_file, auto_labeling_result, repository
         )
-
-        if osp.exists(label_file):
-            with io_open(label_file, "r") as f:
-                data = json.load(f)
-
-            if replace:
-                if (
-                    data["shapes"] != new_shapes
-                    or data.get("description", "") != new_description
-                ):
-                    data["checked"] = False
-                data["shapes"] = new_shapes
-                data["description"] = new_description
-            else:
-                if new_shapes or new_description:
-                    data["checked"] = False
-                data["shapes"].extend(new_shapes)
-                if "description" in data:
-                    data["description"] += new_description
-                else:
-                    data["description"] = new_description
-            if new_tags is not None:
-                tags = normalize_image_tags(
-                    new_tags, f"auto labeling result for {image_file}"
-                )
-                if data.get(IMAGE_TAGS_FIELD) != tags:
-                    data["checked"] = False
-                data[IMAGE_TAGS_FIELD] = tags
-        else:
-            if self._config["store_data"]:
-                with open(image_file, "rb") as f:
-                    image_data = f.read()
-                image_data = base64.b64encode(image_data).decode("utf-8")
-            else:
-                image_data = None
-
-            image_path = osp.basename(image_file)
-            image_width, image_height = get_image_size(image_file)
-
-            data = {
-                "version": __version__,
-                "flags": {},
-                "checked": False,
-                "shapes": new_shapes,
-                "imagePath": image_path,
-                "imageData": image_data,
-                "imageHeight": image_height,
-                "imageWidth": image_width,
-                "description": new_description,
-            }
-            if new_tags is not None:
-                data[IMAGE_TAGS_FIELD] = normalize_image_tags(
-                    new_tags, f"auto labeling result for {image_file}"
-                )
-
-        if new_flags is not None:
-            flags = data.setdefault("flags", {})
-            if any(
-                key not in flags or flags[key] != value
-                for key, value in new_flags.items()
-            ):
-                data["checked"] = False
-            flags.update(new_flags)
-
-        # Machine-generated results still count as a content change made by
-        # the operator who started the run.  When no operator is available
-        # (programmatic use), record the honest sentinel instead of a stale
-        # name.
-        operator_name = ""
-        service = getattr(self, "operator_service", None)
-        if service is not None:
-            operator_name = service.session.operator_name
-        if operator_name:
-            stamp_attribution(data, operator_name)
-        else:
-            data[AUTHOR_FIELD] = AUTHOR_NONE
-            data.pop("modified_at", None)
-
-        with io_open(label_file, "w") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-
     except Exception as e:
         logger.error(
-            f"Failed to save auto labeling result for image file '{image_file}': {str(e)}"
+            "Failed to save auto labeling result for image file "
+            f"'{image_file}': {str(e)}"
         )
+        raise
+    finally:
+        if owned_database is not None:
+            owned_database.close()
 
 
 class BatchProcessingThread(QThread):
@@ -923,6 +742,14 @@ class BatchProcessingThread(QThread):
             # The host repository belongs to the GUI thread.  A worker must
             # open its own SQLite connection to the same database file.
             repository, worker_database = _open_batch_repository(self.app)
+            if repository is None:
+                raise RuntimeError(
+                    "dataset database repository is not available"
+                )
+            if not getattr(self.app, "dataset_root", None):
+                raise ValueError(
+                    "dataset root is not available for dataset database mode"
+                )
             while (
                 self.image_index < total_images
                 and not self.app.cancel_processing
@@ -959,12 +786,9 @@ class BatchProcessingThread(QThread):
                         existing_shapes=existing_shapes,
                     )
 
-                if repository is not None:
-                    save_auto_labeling_result(
-                        self.app, image_file, result, repository=repository
-                    )
-                else:
-                    save_auto_labeling_result(self.app, image_file, result)
+                save_auto_labeling_result(
+                    self.app, image_file, result, repository=repository
+                )
                 self.image_index += 1
                 completed = self.image_index - start_index
                 self.progress_updated.emit(
@@ -1019,15 +843,10 @@ def process_next_image(self, progress_dialog, batch=True):
         skip_detection = (
             self.auto_labeling_widget.button_skip_detection.isChecked()
         )
-        task_images = getattr(self, "_batch_image_list", None)
         self._batch_thread = BatchProcessingThread(
             self,
-            (
-                task_images
-                if task_images is not None
-                else self.image_list[:total_images]
-            ),
-            0 if task_images is not None else self.image_index,
+            self.image_list[:total_images],
+            self.image_index,
             model_type,
             self.text_prompt,
             self.run_tracker,
@@ -1058,6 +877,14 @@ def process_next_image(self, progress_dialog, batch=True):
         return
 
     try:
+        if getattr(self, "dataset_repository", None) is None:
+            raise RuntimeError(
+                "dataset database repository is not available"
+            )
+        if not getattr(self, "dataset_root", None):
+            raise ValueError(
+                "dataset root is not available for dataset database mode"
+            )
         while (self.image_index < total_images) and (
             not self.cancel_processing
         ):
@@ -1180,12 +1007,7 @@ def process_next_image(self, progress_dialog, batch=True):
 
 def show_progress_dialog_and_process(self):
     self.cancel_processing = False
-    task_images = getattr(self, "_batch_image_list", None)
-    image_count = (
-        len(task_images)
-        if task_images is not None
-        else self._batch_end_index - self._batch_start_index
-    )
+    image_count = self._batch_end_index - self._batch_start_index
 
     progress_dialog = QProgressDialog(
         self.tr("Processing..."),
@@ -1319,93 +1141,15 @@ def run_all_images(self):
     if not self.may_continue():
         return
 
-    config = self.auto_labeling_widget.model_manager.loaded_model_config
-    allow_skip = config["type"] not in _BATCH_PROCESSING_VIDEO_MODELS
-    if config["type"] == "remote_server":
-        allow_skip = config["model"].get_batch_processing_mode() != "video"
-    database_mode = getattr(self, "dataset_repository", None) is not None
-    if database_mode and allow_skip:
-        # The dataset database has no review ("checked") state.  Reading a
-        # JSON sidecar to skip images would either skip everything ("pending")
-        # or ignore stale statuses, so status skipping is disabled and the
-        # selected range is processed in full.
-        logger.warning(
-            "Status skipping is unavailable in dataset database mode; "
-            "processing the full selected range."
-        )
-        allow_skip = False
-    statuses = [
-        self.file_list_widget.item(index).data(Qt.ItemDataRole.UserRole)
-        for index in range(len(self.image_list))
-    ]
-    saved_statuses = self.settings.value("batch/skip_statuses", []) or []
-    status_values = {"pending": False, "passed": True, "failed": "failed"}
     current_index = self.fn_to_index[str(self.filename)]
     response = BatchRangeDialog(
         len(self.image_list),
         current_index + 1,
         parent=self,
-        statuses=statuses,
-        skip_statuses=[
-            status_values[key]
-            for key in saved_statuses
-            if key in status_values
-        ],
-        allow_skip=allow_skip,
     )
     if response.exec() != QDialog.DialogCode.Accepted:
         return
 
-    skip_statuses = response.selected_skip_statuses() if allow_skip else []
-    if allow_skip:
-        self.settings.setValue(
-            "batch/skip_statuses",
-            [
-                key
-                for key, value in status_values.items()
-                if value in skip_statuses
-            ],
-        )
-    task_images = None
-    if skip_statuses:
-        task_images = []
-        for image_file in self.image_list[
-            response.from_input.value() - 1 : response.to_input.value()
-        ]:
-            label_file = osp.splitext(image_file)[0] + ".json"
-            if self.output_dir:
-                label_file = osp.join(
-                    self.output_dir, osp.basename(label_file)
-                )
-            try:
-                data = {}
-                if osp.exists(label_file):
-                    with io_open(label_file, "r") as f:
-                        data = json.load(f)
-                checked = data.get("checked", False)
-                status = "failed" if checked == "failed" else checked is True
-            except (OSError, ValueError, AttributeError) as error:
-                QtWidgets.QMessageBox.warning(
-                    self,
-                    self.tr("Auto Run"),
-                    self.tr("Unable to read annotation status: %s")
-                    % label_file,
-                )
-                logger.error(f"Failed to read annotation status: {error}")
-                return
-            if status not in skip_statuses:
-                task_images.append(image_file)
-        if not task_images:
-            QtWidgets.QMessageBox.information(
-                self,
-                self.tr("Auto Run"),
-                self.tr(
-                    "No images to process with the selected skip statuses."
-                ),
-            )
-            return
-
-    self._batch_image_list = task_images
     logger.info("Start running all images...")
 
     self.current_index = current_index
@@ -1417,11 +1161,9 @@ def run_all_images(self):
 
     auto_panel = self.auto_labeling_widget
     if not getattr(auto_panel, "initial_preserve_annotations_state", True):
-        selected_images = (
-            self._batch_image_list
-            if task_images is not None
-            else self.image_list[self._batch_start_index : self._batch_end_index]
-        )
+        selected_images = self.image_list[
+            self._batch_start_index : self._batch_end_index
+        ]
         affected = _count_images_with_existing_annotations(
             self, selected_images
         )
