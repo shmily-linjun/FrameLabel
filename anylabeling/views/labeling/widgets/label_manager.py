@@ -8,7 +8,8 @@ keeps the category entry one click away without opening a second window.
 
 Host contract (``LabelingWidget`` provides it):
 
-* ``filename`` / ``file_list_widget`` / ``output_dir``;
+* ``filename`` / ``file_list_widget`` / ``dataset_repository`` /
+  ``dataset_root``;
 * ``label_info`` -- per-category ``{delete, value, color, opacity, visible,
   locked}`` state shared with the canvas and the object list;
 * ``unique_label_list`` -- session registry of the current image's categories
@@ -18,11 +19,11 @@ Host contract (``LabelingWidget`` provides it):
   ``_refresh_statistics_if_visible()`` / ``_operator_edit_allowed()`` /
   ``tr()`` / ``status()``.
 
-The panel writes annotation JSON files directly (like the dialog did) and is
-disabled while nobody is logged in.
+The panel writes category changes to the dataset database only (T29 Batch 3a
+removed the JSON sidecar rewrite path) and is disabled while nobody is
+logged in.
 """
 
-import json
 import os
 
 from PyQt6 import QtCore, QtGui, QtWidgets
@@ -36,7 +37,6 @@ from ..utils.style import (
     get_compact_ok_btn_style,
     get_compact_spinbox_style,
 )
-from .label_dialog import natural_sort_key
 from .popup import Popup
 from anylabeling.services.dataset.category_status import (
     STATUS_DISABLED,
@@ -334,14 +334,6 @@ class LabelManagerPanel(QtWidgets.QWidget):
         table = self.host.file_list_widget
         return [table.item(row).text() for row in range(table.count())]
 
-    def _label_file_for(self, image_file):
-        directory, filename = os.path.split(image_file)
-        if self.host.output_dir:
-            directory = self.host.output_dir
-        return os.path.join(
-            directory, os.path.splitext(filename)[0] + ".json"
-        )
-
     def _label_info(self, label):
         info = self.host.label_info.get(label)
         if info is None:
@@ -408,7 +400,7 @@ class LabelManagerPanel(QtWidgets.QWidget):
         repository = getattr(self.host, "dataset_repository", None)
         root = getattr(self.host, "dataset_root", None)
         if repository is None:
-            return ("json", str(root or ""))
+            return ("none", str(root or ""))
         return ("db", id(repository), str(root or ""))
 
     def ensure_built(self):
@@ -498,52 +490,15 @@ class LabelManagerPanel(QtWidgets.QWidget):
         In database mode ``category_counts()`` is authoritative and already
         ordered by ``sort_index``; zero-object categories are kept because
         batch import declares classes that have no objects yet and the export
-        order must include them.  JSON folders have no persisted status, so
-        the status is ``None`` there (the cell shows a dash).
+        order must include them.  Without a dataset repository there is no
+        authority for the category list, so no rows are shown (T29 Batch 3a
+        removed the JSON folder scan).
         """
 
         repository = getattr(self.host, "dataset_repository", None)
-        if repository is not None:
-            return [dict(row) for row in repository.category_counts()]
-        return [
-            {
-                "name": label,
-                "status": None,
-                "updated_by": "",
-                "updated_at": "",
-                "image_count": None,
-                "object_count": None,
-            }
-            for label in self._scan_labels(files)
-        ]
-
-    def _scan_labels(self, files):
-        labels = set()
-        for image_file in files:
-            label_file = self._label_file_for(image_file)
-            if not os.path.exists(label_file):
-                continue
-            try:
-                with open(label_file, "r", encoding="utf-8") as stream:
-                    data = json.load(stream)
-            except (OSError, ValueError) as error:
-                logger.warning(
-                    f"Label manager skipped {label_file}: {error}"
-                )
-                continue
-            for shape in data.get("shapes") or []:
-                label = shape.get("label")
-                if isinstance(label, str):
-                    labels.add(label)
-        registry = getattr(self.host, "unique_label_list", None)
-        if registry is not None:
-            for row in range(registry.count()):
-                label = registry.item(row).data(
-                    QtCore.Qt.ItemDataRole.UserRole
-                )
-                if isinstance(label, str):
-                    labels.add(label)
-        return sorted(labels, key=natural_sort_key)
+        if repository is None:
+            return []
+        return [dict(row) for row in repository.category_counts()]
 
     def _status_tooltip(self, data):
         status = data.get("status")
@@ -1156,31 +1111,18 @@ class LabelManagerPanel(QtWidgets.QWidget):
             dialog.add_label_history(new)
 
     def _rewrite_files(self, files, renames, deletes):
+        """Apply category renames/deletes to the dataset database only.
+
+        T29 Batch 3a removed the JSON sidecar rewrite: without a dataset
+        repository the change fails explicitly and nothing is written.
+        """
         repository = getattr(self.host, "dataset_repository", None)
-        if repository is not None:
-            return self._rewrite_database(repository, files, renames, deletes)
-        try:
-            for image_file in files:
-                label_file = self._label_file_for(image_file)
-                if not os.path.exists(label_file):
-                    continue
-                with open(label_file, "r", encoding="utf-8") as stream:
-                    data = json.load(stream)
-                shapes = []
-                for shape in data.get("shapes") or []:
-                    label = shape.get("label")
-                    if label in deletes:
-                        continue
-                    if label in renames:
-                        shape["label"] = renames[label]
-                    shapes.append(shape)
-                data["shapes"] = shapes
-                with open(label_file, "w", encoding="utf-8") as stream:
-                    json.dump(data, stream, indent=2, ensure_ascii=False)
-            return True
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            logger.error(f"Error occurred while updating labels: {error}")
+        if repository is None:
+            logger.warning(
+                "Label manager category rewrite requires a dataset database"
+            )
             return False
+        return self._rewrite_database(repository, files, renames, deletes)
 
     def _rewrite_database(self, repository, files, renames, deletes):
         root = getattr(self.host, "dataset_root", None)

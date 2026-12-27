@@ -6,6 +6,36 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.117 — 2026-12-27
+
+T29 Batch 3a：数据管理层 JSON 写路径/回退退出。文件表元数据、Split、import-time、批量标签、类别重命名/删除、标签库、搜索、统计与上传不再读写 `<image>.json`/`.xanylabeling_import_time.json`；仍以 SQLite 为唯一存储。共享工作区、`batch.py`、批量裁剪、核心 Tools、checked 与导出留 Batch 3b/4。
+
+### 数据管理层 DB-only（T29 Batch 3a）
+
+- **文件表**：`FileListController` 的行元数据、对象数、Split 当前值、导入时间全部 DB-only；删除 `read_file_meta`/`read_import_time`/`write_split`/`ensure_import_times`/`update_import_times` 与 `.xanylabeling_import_time.json` 读写分支；无 repository 返回默认/行缓存，不读 sidecar、不写 JSON；`set_split_rows` 只走 repository。保留 `label_file_for()` 仅作纯路径兼容 helper 与 legacy sidecar 随迁（`status.py` checked UI 仍引用，Batch 3b 清）。
+- **`file_meta.py`**：删除 `write_split`/`write_tags`/`read_split`/`_atomic_write_json`/`_build_minimal_label_file` 与 import-time 读写 helper；仅保留只读 `read_file_meta`（仅 `batch.py` 过渡，Batch 3b 移除）、`FileMeta`/`SPLIT_*`/`format_import_time`/纯 helper。
+- **批量图片标签 `batch_tags`**：删除 JSON 写入分支与 `write_tags`/`read_file_meta` 依赖；repository 必填，无库全部 `failed`；DB 合并/替换/删除/无变化/归属语义保留。
+- **类别页 `LabelManagerPanel`**：删除 `_rewrite_files` JSON 读写、`_label_file_for`、`_scan_labels`；类别重命名/删除只走 `_rewrite_database`；无库返回 False/空行，不读不写 JSON；DB 行、范围、锁定、重排、状态与缓存失效保留。
+- **标签库**：删除无生产调用的 `utils/tag_library.py`（`TagCatalog`）与 `label_widget` 的 `_tag_catalog`/`_tag_library_all_paths`；`_tag_library_source` 仅 `repository.tag_counts()`，无库返回 `[]`；旧 sidecar tags 不进入词表。
+- **搜索/统计**：`file_search` 删除 JSON 文件读取/`filter_image_files`/`_label_file_for` 等，改为内存 payload（`SearchQuery.matches(image, label_data)`/`matches_query_label_data`）供 DB 行调用；保留解析/布尔/字段/tags/editor/attribute/review/split 语义；`dataset_statistics` 删除 `collect_entries`/JSON 读取，保留纯聚合/过滤，DB 统计由 `repository.statistics_rows()` 构建；`StatisticsTable.refresh()` 保留签名但不读 JSON（无库空表）。
+- **上传**：删除所有 JSON 落盘辅助/线程；YOLO 四格式上传必须 DB（无库用既有 `Open a dataset before importing images.` 拒绝）；tlabel 保持独立 DB 上传；COCO/VOC/DOTA/MOT/MMGD/Mask/ODVG/PPOCR/VLM 在 DB 模式沿用既有拒绝文案、无库拒绝，不生成 JSON；这些格式的 DB 导入仍归 T10/T29 后续（本次不扩范围）。
+- **`file_session`**：DB 复杂搜索回退 payload 增补 `author`（`editor::` 内存匹配）；清理已废 `_tag_library_all_paths` 重置；T30/T31 与 Batch 2 行为不变。
+- **未改**：`utils/batch.py`、`utils/crop.py`、VQA/图像分类/Chatbot、核心 Tools、checked UI、导出；`status.py` 仍引用 `label_file_for`（Batch 3b 清 checked 时处理）。
+
+### 测试迁移与验证
+
+- 迁移/更新测试：`test_file_search.py`（内存 payload/DB 搜索；删裸 JSON 扫描）、`test_dataset_statistics.py`（纯聚合 + DB `statistics_rows`）、`test_file_meta.py`（只读边界；删写盘）、`test_upload.py`（YOLO DB/无库拒绝/非 YOLO 拒绝；删 JSON 落盘）、`test_statistics_table.py`（不读 sidecar）、`test_batch_tags.py`（6 条迁真实 DB）、`test_label_manager.py`（15 条迁真实 DB + 旧 sidecar 哈希断言）、`test_file_table.py`（删失效 monkeypatch，新增无库/标签库 DB 用例）；删除 `test_tag_library.py`（模块已删）；新增 `test_batch3a_boundaries.py`（8 条）与 `test_batch3a_labels.py`（3 条）。
+- 最终合并复核：`test_dataset_db + test_file_search + test_dataset_statistics + test_file_meta + test_upload + test_tlabel_upload + test_statistics_table + test_label_manager + test_file_table + test_batch3a_boundaries + test_batch3a_labels + test_architecture + test_i18n + test_app_info` **373 passed / 125 subtests**；`tests/test_evaluation` **106 passed**。
+- 代理分项：`tests/test_dataset_db` **142 passed**；目标 label_manager/file_table/batch3a_labels **95 passed**；`test_labeling` 全量 **411 passed / 5 failed**（5 条均为既有基线：窗口标题 fake host、视频分类导入、`test_upload_shape_attributes` Windows 权限）；完整 `tests/test_utils` **273 passed / 132 subtests**；`test_architecture` 6 passed；i18n 无新增文案、全过。
+- `python anylabeling/app.py version` → `4.3.2+fork.117`；`git diff --check` 通过。
+- **未执行**：全仓 pytest、真实桌面鼠标、打包、`black`/`flake8`；T30/T31 同进程合跑的 offscreen Qt 崩溃风险仍存在（分套通过）。
+
+### 已知遗留（Batch 3b/4）
+
+- `utils/batch.py`（`save_auto_labeling_result` JSON、batch skip 读 checked、分类/VQA/聊天字段）、`utils/crop.py`（JSON 读取）；共享工作区 VQA/图像分类/Chatbot；核心 Tools（GroupID/ShapeManager/ShapeConverter/Overview）；JSON-only `checked` 动作/导出/批处理依赖与 `status.py`；`file_meta.read_file_meta`（仅 `batch.py` 过渡）、`LabelFile`/`LabelFile.save` 清理。
+- 非 YOLO 上传格式的 DB 入库适配（T10/T29）；导出 VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM 的 DB 化（Batch 4）。
+- `docs/user/zh_cn/cli.md`、`get_started.md` 与英文手册仍有 `--output`/旧 JSON 描述；`Save As`/`Change Output Dir` 动作仍在菜单但只给不可用提示（Batch 3b/文档批收尾）。
+
 ## 4.3.2+fork.116 — 2026-12-27
 
 T29 Batch 2：核心 JSON 工作模式/入口/内部写回退出。内部标注存储只走 SQLite；XLABEL JSON 仅经导入/文件夹/上传等输入入口转库；shared workspace、剩余 JSON 写路径、checked 与导出留 Batch 3/4。

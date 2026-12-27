@@ -1,8 +1,19 @@
-"""Tests for the dataset statistics aggregation helpers."""
+"""Tests for the dataset statistics aggregation helpers.
 
-import json
+T29 Batch 3a removed the JSON sidecar aggregation (``collect_entries`` /
+``image_label_file``): the statistics rows come from
+``DatasetRepository.statistics_rows()`` and are wrapped in
+:class:`FileStatisticsEntry` by the right sidebar before they reach
+:func:`build_class_split_table`.  The aggregation module never opens an
+annotation file; these tests build entries by hand or from a real temporary
+dataset database.
+"""
+
 from pathlib import Path
 
+from anylabeling.services.dataset.codec import ImageAnnotation
+from anylabeling.services.dataset.connection import DatasetDatabase
+from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.views.labeling.utils import dataset_statistics
 from anylabeling.views.labeling.utils.dataset_statistics import (
     COLUMN_COUNT,
@@ -26,23 +37,9 @@ from anylabeling.views.labeling.utils.dataset_statistics import (
     FileStatisticsEntry,
     StatisticsFilter,
     build_class_split_table,
-    collect_entries,
     filter_for_cell,
-    image_label_file,
     normalize_split,
 )
-
-
-def _write_json(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as stream:
-        json.dump(payload, stream, ensure_ascii=False)
-
-
-def _make_images(tmp_path):
-    images = tmp_path / "images"
-    images.mkdir()
-    return images
 
 
 def _make_entries():
@@ -53,6 +50,34 @@ def _make_entries():
         FileStatisticsEntry("c.jpg", SPLIT_TEST, (), True),
         FileStatisticsEntry("d.jpg", SPLIT_NONE, (), False),
         FileStatisticsEntry("e.jpg", "bogus", ("car", "car"), True),
+    ]
+
+
+def _rectangle(label, shape_id):
+    return {
+        "label": label,
+        "score": None,
+        "points": [[1.0, 2.0], [9.0, 2.0], [9.0, 8.0], [1.0, 8.0]],
+        "group_id": None,
+        "difficult": False,
+        "shape_type": "rectangle",
+        "flags": {},
+        "attributes": {},
+        "kie_linking": [],
+        "shape_id": shape_id,
+        "review_status": "pending",
+    }
+
+
+def _entries_from_repository(repository):
+    """Mirror ``right_sidebar._refresh_statistics`` (DB rows -> entries)."""
+    return [
+        FileStatisticsEntry(
+            path=row["path"],
+            split=row["split"],
+            labels=tuple(row["labels"]),
+        )
+        for row in repository.statistics_rows()
     ]
 
 
@@ -86,117 +111,77 @@ def test_normalize_split():
     assert normalize_split(3) == SPLIT_NONE
 
 
-# -- collect_entries ------------------------------------------------------
-def test_collect_entries_labels_split_and_missing_json(tmp_path):
-    images = _make_images(tmp_path)
-    _write_json(
-        images / "a.json",
-        {
-            "split": "train",
-            "shapes": [
-                {"label": "person"},
-                {"label": "car"},
-                {"label": "person"},
-            ],
-        },
+# -- database source ------------------------------------------------------
+def test_build_class_split_table_from_database_statistics_rows(tmp_path):
+    """The statistics page is fed by ``repository.statistics_rows()``."""
+    database = DatasetDatabase.create(
+        tmp_path / "xanylabeling.db", name="statistics"
     )
-    _write_json(images / "b.json", {"shapes": [{"label": "dog"}]})
-    _write_json(
-        images / "c.json",
-        {
-            "split": "bogus",
-            "shapes": [
-                {"label": ""},
-                {"label": 3},
-                {"label": "dog"},
-                {"oops": 1},
-                "not-a-shape",
-            ],
-        },
-    )
-    (images / "broken.json").write_text("{not json", encoding="utf-8")
-
-    files = [
-        str(images / name)
-        for name in (
-            "a.jpg",
-            "b.jpg",
-            "c.jpg",
-            "broken.jpg",
-            "missing.jpg",
+    try:
+        repository = DatasetRepository(database)
+        train_id = repository.add_image("images/a.png", split=SPLIT_TRAIN)
+        repository.save_annotation(
+            train_id,
+            ImageAnnotation(shapes=[_rectangle("person", "s1")]),
         )
+        test_id = repository.add_image("images/b.png", split=SPLIT_TEST)
+        repository.save_annotation(
+            test_id,
+            ImageAnnotation(shapes=[_rectangle("car", "s2")]),
+        )
+        # No annotation at all: the row is still emitted with no labels.
+        repository.add_image("images/c.png")
+        val_id = repository.add_image("images/d.png", split=SPLIT_VAL)
+        repository.save_annotation(
+            val_id,
+            ImageAnnotation(
+                shapes=[
+                    _rectangle("person", "s3"),
+                    _rectangle("car", "s4"),
+                ]
+            ),
+        )
+
+        rows = repository.statistics_rows()
+        entries = _entries_from_repository(repository)
+    finally:
+        database.close()
+
+    assert rows == [
+        {"path": "images/a.png", "split": SPLIT_TRAIN, "labels": ["person"]},
+        {"path": "images/b.png", "split": SPLIT_TEST, "labels": ["car"]},
+        {"path": "images/c.png", "split": SPLIT_NONE, "labels": []},
+        {
+            "path": "images/d.png",
+            "split": SPLIT_VAL,
+            "labels": ["person", "car"],
+        },
     ]
-    entries = collect_entries(files)
+    assert [entry.path for entry in entries] == [
+        "images/a.png",
+        "images/b.png",
+        "images/c.png",
+        "images/d.png",
+    ]
 
-    assert [entry.path for entry in entries] == files
-    assert entries[0].split == SPLIT_TRAIN
-    assert entries[0].labels == ("car", "person")
-    assert entries[0].has_label_file is True
-    assert entries[0].is_objectless is False
+    table = build_class_split_table(entries)
 
-    assert entries[1].split == SPLIT_NONE
-    assert entries[1].labels == ("dog",)
-
-    # Invalid split values fall back to ``none`` and unusable labels are
-    # ignored; the remaining valid label is kept.
-    assert entries[2].split == SPLIT_NONE
-    assert entries[2].labels == ("dog",)
-
-    assert entries[3].has_label_file is False
-    assert entries[3].split == SPLIT_NONE
-    assert entries[3].labels == ()
-    assert entries[3].is_objectless is True
-
-    assert entries[4].has_label_file is False
-    assert entries[4].labels == ()
-    assert entries[4].is_objectless is True
-
-
-def test_collect_entries_prefers_output_dir_annotations(tmp_path):
-    images = _make_images(tmp_path)
-    labels_dir = tmp_path / "labels"
-    labels_dir.mkdir()
-    image_path = images / "x.jpg"
-    _write_json(
-        images / "x.json",
-        {"split": "train", "shapes": [{"label": "next-to-image"}]},
-    )
-    _write_json(
-        labels_dir / "x.json",
-        {"split": "val", "shapes": [{"label": "in-output-dir"}]},
-    )
-
-    entries = collect_entries([str(image_path)], str(labels_dir))
-
-    assert len(entries) == 1
-    assert entries[0].path == str(image_path)
-    assert entries[0].split == SPLIT_VAL
-    assert entries[0].labels == ("in-output-dir",)
-
-    # pathlib output directories are accepted as well
-    entries_with_path = collect_entries([image_path], labels_dir)
-    assert entries_with_path[0].labels == ("in-output-dir",)
-
-
-def test_collect_entries_handles_empty_input():
-    assert collect_entries([]) == []
-    assert collect_entries(None) == []
-
-
-def test_image_label_file_resolution(tmp_path):
-    images = _make_images(tmp_path)
-    labels_dir = tmp_path / "labels"
-    image_path = images / "photo.png"
-
-    assert image_label_file(str(image_path)) == str(images / "photo.json")
-    assert (
-        image_label_file(str(image_path), str(labels_dir))
-        == str(labels_dir / "photo.json")
-    )
-    assert image_label_file(image_path, labels_dir) == str(
-        labels_dir / "photo.json"
-    )
-    assert image_label_file("") == ""
+    assert table.classes == ("car", "person")
+    assert table.count_for("car", SPLIT_VAL) == 1
+    assert table.count_for("car", SPLIT_TEST) == 1
+    assert table.count_for("person", SPLIT_TRAIN) == 1
+    assert table.count_for("person", SPLIT_VAL) == 1
+    assert table.objectless_for(SPLIT_NONE) == 1
+    assert table.objectless_total == 1
+    assert table.split_totals == {
+        SPLIT_TRAIN: 1,
+        SPLIT_VAL: 1,
+        SPLIT_TEST: 1,
+        SPLIT_NONE: 1,
+    }
+    assert table.total == 4
+    assert table.entry_count == 4
+    assert table.is_empty is False
 
 
 # -- build_class_split_table ---------------------------------------------
@@ -339,28 +324,6 @@ def test_build_class_split_table_empty_dataset():
         assert table.is_empty is True
 
 
-def test_build_class_split_table_from_collected_entries(tmp_path):
-    images = _make_images(tmp_path)
-    _write_json(
-        images / "a.json",
-        {"split": "train", "shapes": [{"label": "person"}]},
-    )
-    _write_json(
-        images / "b.json",
-        {"split": "test", "shapes": [{"label": "car"}]},
-    )
-    files = [str(images / "a.jpg"), str(images / "b.jpg")]
-
-    table = build_class_split_table(collect_entries(files))
-
-    assert table.classes == ("car", "person")
-    assert table.count_for("car", SPLIT_TEST) == 1
-    assert table.count_for("person", SPLIT_TRAIN) == 1
-    assert table.objectless_total == 0
-    assert table.total == 2
-    assert table.entry_count == 2
-
-
 # -- filter_for_cell ------------------------------------------------------
 def test_filter_for_class_split_cell():
     table = build_class_split_table(_make_entries())
@@ -443,8 +406,24 @@ def test_filter_for_invalid_arguments_returns_none():
     assert filter_for_cell(table, "unknown", class_index=0) is None
 
 
+# -- T29 Batch 3a boundaries ---------------------------------------------
 def test_module_has_no_qt_dependency():
     """The aggregation module must stay importable without Qt."""
     source = Path(dataset_statistics.__file__).read_text(encoding="utf-8")
 
     assert "PyQt" not in source
+
+
+def test_json_sidecar_collection_helpers_are_removed():
+    """T29 Batch 3a removed the JSON scan; only DB/entry aggregation remains."""
+    for name in (
+        "collect_entries",
+        "image_label_file",
+        "labels_from_annotation",
+        "_load_annotation",
+        "_to_text",
+    ):
+        assert not hasattr(dataset_statistics, name), name
+    source = Path(dataset_statistics.__file__).read_text(encoding="utf-8")
+    assert "import json" not in source
+    assert "open(" not in source

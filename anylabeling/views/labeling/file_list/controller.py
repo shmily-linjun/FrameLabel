@@ -12,7 +12,9 @@ The host object passed to the constructor must provide this small surface
 
 * ``_config`` -- application configuration dict;
 * ``tr()`` -- translation helper;
-* ``output_dir`` -- directory of the annotation files, or ``None``;
+* ``output_dir`` -- legacy annotation directory; only kept for the read-only
+  ``label_file_for()`` compatibility helper (checked UI / legacy sidecar
+  moves), never used to read or write annotations;
 * ``filename`` -- currently opened image path (read and written);
 * ``actions`` -- action struct (unused here, kept for future row actions);
 * ``load_file()`` / ``status()`` / ``copy_file_path()``;
@@ -24,7 +26,9 @@ The host object passed to the constructor must provide this small surface
   a logged-in operator (tags are content under the attribution contract);
 * ``image_path`` / ``other_data`` / ``image_tags_widget`` -- refresh the open
   image after a batch tag change;
-* ``dataset_repository`` / ``dataset_root`` -- DB mode tag writes;
+* ``dataset_repository`` / ``dataset_root`` -- dataset metadata, split and
+  tag writes (the only annotation store; JSON fallbacks were removed in T29
+  Batch 3a);
 * ``_no_selection_slot`` -- re-entrancy guard for selection changes;
 * ``_ui_scale`` -- current interface scale used for row height.
 
@@ -55,11 +59,7 @@ from ..utils.file_meta import (
     FileMeta,
     SPLIT_KEYS,
     SPLIT_NONE,
-    ensure_import_times,
     format_import_time,
-    read_file_meta,
-    read_import_time,
-    write_split,
 )
 from ..utils.style import get_file_table_style
 from ..utils.thumbnail import THUMBNAIL_SIZE, ThumbnailLoader
@@ -209,6 +209,14 @@ class FileListController:
     # Row access
     # ------------------------------------------------------------------
     def label_file_for(self, file):
+        """Return the legacy sidecar path of ``file`` (compatibility only).
+
+        T29 Batch 3a removed every annotation read/write through this path:
+        file-list metadata, split and tags go through the dataset database.
+        It is kept as a pure path helper for the checked UI
+        (``status.py``) and for moving legacy sidecars alongside images.
+        """
+
         label_file = osp.splitext(file)[0] + ".json"
         if self.host.output_dir:
             label_file = osp.join(
@@ -360,10 +368,13 @@ class FileListController:
         )
 
     def _meta_for_row(self, row, path):
-        """Read row metadata from the active store, never JSON in DB mode."""
+        """Read row metadata from the dataset database or the row cache.
 
-        if getattr(self.host, "dataset_repository", None) is None:
-            return read_file_meta(path, self.label_file_for(path))
+        JSON sidecars are never read (T29 Batch 3a).  Without a dataset
+        repository the visible cells are the only remaining source, so the
+        row keeps its current values instead of falling back to disk.
+        """
+
         try:
             meta = self._db_file_meta(path)
         except Exception as error:  # noqa: BLE001 - fall back to visible cells
@@ -377,23 +388,26 @@ class FileListController:
         return meta
 
     def _split_for_path(self, path, row=None):
-        """Read the split of a row from the active store (DB or JSON mode)."""
+        """Read the split of a row from the dataset database or the row cache.
+
+        JSON sidecars are never read (T29 Batch 3a); without a repository the
+        visible split cell (or ``none``) is returned.
+        """
 
         repository = getattr(self.host, "dataset_repository", None)
-        if repository is None:
-            return read_file_meta(path, self.label_file_for(path)).split
         split = None
-        try:
-            relative = self._db_relative_path(path)
-            if relative:
-                image = repository.find_image(relative)
-                if image is not None:
-                    split = image.get("split")
-        except Exception as error:  # noqa: BLE001 - fall back to row cache
-            logger.warning(
-                "Failed to read split from the dataset database: %s", error
-            )
-            split = None
+        if repository is not None:
+            try:
+                relative = self._db_relative_path(path)
+                if relative:
+                    image = repository.find_image(relative)
+                    if image is not None:
+                        split = image.get("split")
+            except Exception as error:  # noqa: BLE001 - fall back to row cache
+                logger.warning(
+                    "Failed to read split from the dataset database: %s", error
+                )
+                split = None
         if split not in SPLIT_KEYS and row is not None:
             split = self._row_split(row)
         if split not in SPLIT_KEYS:
@@ -404,20 +418,18 @@ class FileListController:
     # Row construction and refresh
     # ------------------------------------------------------------------
     def build_row_cells(self, file, label_file=None, meta=None):
-        repository = getattr(self.host, "dataset_repository", None)
+        """Build the five cells of one file-table row.
+
+        ``label_file`` is accepted only for legacy callers and ignored:
+        metadata comes from the dataset database (or the row fallback), never
+        from a JSON sidecar (T29 Batch 3a).
+        """
+
         if meta is None:
-            if repository is not None:
-                meta = self._db_meta_or_default(file)
-            else:
-                if label_file is None:
-                    label_file = self.label_file_for(file)
-                meta = read_file_meta(file, label_file)
+            meta = self._db_meta_or_default(file)
         import_time = self._import_times.get(file)
         if import_time is None:
-            if repository is not None:
-                import_time = meta.import_time or 0.0
-            else:
-                import_time = read_import_time(file)
+            import_time = meta.import_time or 0.0
 
         name_item = FileTableItem(file, sort_key=osp.basename(file).lower())
         name_item.setData(FILE_PATH_ROLE, file)
@@ -588,9 +600,6 @@ class FileListController:
             path = item.data(FILE_PATH_ROLE)
             mapping[str(path if path else item.text())] = row
         self.fn_to_index = mapping
-
-    def update_import_times(self, files):
-        self._import_times.update(ensure_import_times(files))
 
     # ------------------------------------------------------------------
     # Sorting and selection
@@ -1066,30 +1075,22 @@ class FileListController:
             file_path = self.path_at(row)
             if not file_path:
                 continue
-            if repository is not None:
-                relative = None
-                if root:
-                    relative = osp.relpath(file_path, root).replace("\\", "/")
-                image = (
-                    repository.find_image(relative) if relative else None
-                )
-                if image is not None and repository.set_split(
-                    image["id"], split
+            relative = None
+            if repository is not None and root:
+                relative = osp.relpath(file_path, root).replace("\\", "/")
+            image = (
+                repository.find_image(relative)
+                if repository is not None and relative
+                else None
+            )
+            if image is not None and repository.set_split(image["id"], split):
+                self._apply_split_item(row, split)
+                if (
+                    host.image_path
+                    and osp.normcase(osp.abspath(file_path))
+                    == osp.normcase(osp.abspath(host.image_path))
                 ):
-                    self._apply_split_item(row, split)
-                    if (
-                        host.image_path
-                        and osp.normcase(osp.abspath(file_path))
-                        == osp.normcase(osp.abspath(host.image_path))
-                    ):
-                        host.other_data["split"] = split
-                    updated += 1
-                else:
-                    failed.append(file_path)
-            elif write_split(
-                self.label_file_for(file_path), split, image_path=file_path
-            ):
-                self.refresh_row(row)
+                    host.other_data["split"] = split
                 updated += 1
             else:
                 failed.append(file_path)
@@ -1205,7 +1206,6 @@ class FileListController:
             old_tags=old_tags,
             repository=getattr(host, "dataset_repository", None),
             dataset_root=getattr(host, "dataset_root", None),
-            output_dir=host.output_dir,
             author=author or None,
             modified_at=format_timestamp(),
         )
@@ -1330,16 +1330,6 @@ class FileListController:
             )
             if answer != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
-        all_tag_paths = getattr(host, "_tag_library_all_paths", None)
-        if all_tag_paths:
-            removed = {
-                osp.normcase(osp.abspath(str(path))) for path in paths
-            }
-            host._tag_library_all_paths = [
-                path
-                for path in all_tag_paths
-                if osp.normcase(osp.abspath(str(path))) not in removed
-            ]
         was_current = str(host.filename) in {str(path) for path in paths}
         first_row = targets[0]
         self.table.blockSignals(True)
@@ -1530,15 +1520,6 @@ class FileListController:
             self.fn_to_index[new_path] = row
         if old_path in self._import_times:
             self._import_times[new_path] = self._import_times.pop(old_path)
-        all_paths = getattr(host, "_tag_library_all_paths", None)
-        if all_paths:
-            host._tag_library_all_paths = [
-                new_path
-                if osp.normcase(osp.abspath(str(item))) ==
-                osp.normcase(osp.abspath(old_path))
-                else item
-                for item in all_paths
-            ]
         if str(host.filename) == str(old_path):
             host.filename = None
             host.image_path = new_path

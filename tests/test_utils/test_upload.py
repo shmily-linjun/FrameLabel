@@ -1,3 +1,13 @@
+"""Tests for the annotation upload flows after T29 Batch 3a.
+
+Batch 3a removed every JSON sidecar write from ``utils.upload``: YOLO uploads
+must target the dataset database and are rejected without one, and the
+non-YOLO formats (which have no database importer yet) always show the
+documented refusal popup instead of writing ``<image>.json``.  The
+``_refresh_uploaded_file_items`` helper is gone; the database path refreshes
+through the file table/statistics hooks instead.
+"""
+
 import os
 from pathlib import Path
 from unittest import mock
@@ -6,11 +16,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PyQt6 import QtCore, QtWidgets
-from PyQt6.QtCore import Qt
 
+from anylabeling.views.labeling.utils import upload as upload_module
 from anylabeling.views.labeling.utils.upload import (
     _class_source_text,
-    _refresh_uploaded_file_items,
     _reject_dataset_mode_upload,
     upload_yolo_annotation,
 )
@@ -18,6 +27,26 @@ from anylabeling.views.labeling.utils.yolo_import import (
     SOURCE_CLASSES,
     SOURCE_DATASET,
     ClassSource,
+)
+
+NO_DATASET_MESSAGE = "Open a dataset before importing images."
+UNSUPPORTED_DB_MESSAGE = (
+    "This annotation format cannot be imported into a dataset yet.\n"
+    "Dataset import currently supports YOLO detection, segmentation, "
+    "OBB and pose uploads only."
+)
+
+#: ``(function name, extra positional arguments)`` for every non-YOLO upload.
+NON_YOLO_UPLOADS = (
+    ("upload_vlm_r1_ovd_annotation", ()),
+    ("upload_ppocr_annotation", ("v4",)),
+    ("upload_odvg_annotation", ()),
+    ("upload_mmgd_annotation", (128,)),
+    ("upload_mot_annotation", (128,)),
+    ("upload_mask_annotation", (128,)),
+    ("upload_dota_annotation", ()),
+    ("upload_coco_annotation", ("detect",)),
+    ("upload_voc_annotation", ("detect",)),
 )
 
 
@@ -55,45 +84,6 @@ def test_class_source_text_formats_in_chinese():
         app.removeTranslator(translator)
 
 
-@pytest.mark.parametrize("use_output_dir", [False, True])
-def test_refresh_uploaded_file_items_syncs_all_states(
-    tmp_path, use_output_dir
-):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    labeled_image = tmp_path / "labeled.jpg"
-    unlabeled_image = tmp_path / "unlabeled.jpg"
-    labeled_image.touch()
-    unlabeled_image.touch()
-    output_dir = tmp_path / "output" if use_output_dir else None
-    if output_dir:
-        output_dir.mkdir()
-        label_file = output_dir / "labeled.json"
-    else:
-        label_file = labeled_image.with_suffix(".json")
-    label_file.write_text("{}", encoding="utf-8")
-
-    file_list_widget = QtWidgets.QListWidget()
-    labeled_item = QtWidgets.QListWidgetItem(str(labeled_image))
-    labeled_item.setCheckState(Qt.CheckState.Unchecked)
-    file_list_widget.addItem(labeled_item)
-    unlabeled_item = QtWidgets.QListWidgetItem(str(unlabeled_image))
-    unlabeled_item.setCheckState(Qt.CheckState.Checked)
-    file_list_widget.addItem(unlabeled_item)
-
-    widget = mock.Mock()
-    widget.output_dir = str(output_dir) if output_dir else None
-    widget.file_list_widget = file_list_widget
-    widget._label_file_checked.return_value = False
-
-    _refresh_uploaded_file_items(widget)
-
-    assert labeled_item.checkState() == Qt.CheckState.Checked
-    assert unlabeled_item.checkState() == Qt.CheckState.Unchecked
-    assert widget._set_file_item_checked.call_count == 2
-    file_list_widget.close()
-    app.processEvents()
-
-
 @pytest.mark.parametrize(
     ("mode", "converter_method"),
     [
@@ -103,14 +93,16 @@ def test_refresh_uploaded_file_items_syncs_all_states(
         ("pose", "yolo_pose_to_custom"),
     ],
 )
-def test_yolo_upload_writes_json_without_classes_file(
+def test_yolo_upload_writes_database_for_every_format(
     tmp_path, mode, converter_method
 ):
+    """All four YOLO formats go through ``store_annotation`` and write no JSON."""
+
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    image_dir = tmp_path / "images"
-    label_dir = tmp_path / "labels"
-    image_dir.mkdir()
-    label_dir.mkdir()
+    image_dir = tmp_path / "images" / "train"
+    label_dir = tmp_path / "labels" / "train"
+    image_dir.mkdir(parents=True)
+    label_dir.mkdir(parents=True)
     image_file = image_dir / "image.jpg"
     image_file.touch()
     (label_dir / "image.txt").write_text(
@@ -123,17 +115,14 @@ def test_yolo_upload_writes_json_without_classes_file(
     )
 
     widget = make_widget(image_file)
+    widget.dataset_repository = mock.Mock()
+    widget.dataset_root = str(tmp_path)
+
     converter = mock.Mock()
     converter.classes = ["person"]
     converter.pose_classes = {"person": ["nose"]}
     payload = {"shapes": [{"label": "person", "points": [[0, 0]]}]}
-
-    def convert(**kwargs):
-        with open(kwargs["output_file"], "w", encoding="utf-8") as handle:
-            handle.write("{}")
-        return payload
-
-    getattr(converter, converter_method).side_effect = convert
+    getattr(converter, converter_method).return_value = payload
 
     with (
         mock.patch.object(
@@ -157,13 +146,20 @@ def test_yolo_upload_writes_json_without_classes_file(
             "anylabeling.views.labeling.utils.upload.LabelConverter",
             return_value=converter,
         ),
+        mock.patch(
+            "anylabeling.views.labeling.utils.upload.store_annotation",
+            return_value=("written", 1, ""),
+        ) as store,
         mock.patch("anylabeling.views.labeling.utils.upload.Popup"),
     ):
         upload_yolo_annotation(widget, mode, 128)
 
-    assert (image_dir / "image.json").is_file()
+    store.assert_called_once()
     call = getattr(converter, converter_method).call_args
-    assert call.kwargs["write"] is True
+    assert call.kwargs["write"] is False
+    assert call.kwargs["output_file"] is None
+    # The labels landed in the database: no sidecar may be created anywhere.
+    assert not list(tmp_path.rglob("*.json"))
     widget.load_file.assert_called_once_with(str(image_file))
     widget.file_list_widget.close()
     widget.close()
@@ -225,14 +221,101 @@ def test_yolo_upload_writes_database_instead_of_json(tmp_path):
     app.processEvents()
 
 
+@pytest.mark.parametrize("mode", ["hbb", "obb", "seg", "pose"])
+def test_yolo_upload_rejects_without_dataset_database(tmp_path, mode):
+    """YOLO upload must not fall back to JSON without a dataset database."""
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    image_dir = tmp_path / "images" / "train"
+    image_dir.mkdir(parents=True)
+    image_file = image_dir / "image.jpg"
+    image_file.touch()
+    legacy_label = image_dir / "image.json"
+    legacy_label.write_text('{"shapes": [{"label": "legacy"}]}', encoding="utf-8")
+    legacy_before = legacy_label.read_bytes()
+
+    widget = make_widget(image_file)
+    widget.dataset_repository = None
+    widget.dataset_root = None
+
+    with (
+        mock.patch("anylabeling.views.labeling.utils.upload.Popup") as popup,
+        mock.patch(
+            "anylabeling.views.labeling.utils.upload.LabelConverter"
+        ) as converter,
+        mock.patch(
+            "anylabeling.views.labeling.utils.upload.store_annotation"
+        ) as store,
+    ):
+        upload_yolo_annotation(widget, mode, 128)
+
+    popup.assert_called_once()
+    assert popup.call_args.args[0] == NO_DATASET_MESSAGE
+    converter.assert_not_called()
+    store.assert_not_called()
+    widget.load_file.assert_not_called()
+    # The legacy sidecar is neither read nor rewritten.
+    assert legacy_label.read_bytes() == legacy_before
+    assert sorted(tmp_path.rglob("*.json")) == [legacy_label]
+    widget.file_list_widget.close()
+    widget.close()
+    app.processEvents()
+
+
+@pytest.mark.parametrize(
+    ("function_name", "args"), NON_YOLO_UPLOADS
+)
+@pytest.mark.parametrize("has_database", [False, True])
+def test_non_yolo_uploads_reject_without_writing_json(
+    tmp_path, function_name, args, has_database
+):
+    """Every former JSON upload only shows the refusal popup (no sidecars)."""
+
+    legacy_label = tmp_path / "image.json"
+    legacy_label.write_text('{"shapes": [{"label": "legacy"}]}', encoding="utf-8")
+    legacy_before = legacy_label.read_bytes()
+
+    host = mock.Mock()
+    host.tr.side_effect = lambda text: text
+    host.dataset_repository = mock.Mock() if has_database else None
+
+    with mock.patch("anylabeling.views.labeling.utils.upload.Popup") as popup:
+        getattr(upload_module, function_name)(host, *args)
+
+    popup.assert_called_once()
+    expected = UNSUPPORTED_DB_MESSAGE if has_database else NO_DATASET_MESSAGE
+    assert popup.call_args.args[0] == expected
+    assert popup.return_value.show_popup.call_count == 1
+    host.load_file.assert_not_called()
+    assert legacy_label.read_bytes() == legacy_before
+    assert sorted(tmp_path.rglob("*.json")) == [legacy_label]
+
+
 def test_yolo_upload_rejects_unsupported_format_in_dataset_mode():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     widget = mock.Mock()
+    widget.tr.side_effect = lambda text: text
     widget.dataset_repository = mock.Mock()
     with mock.patch("anylabeling.views.labeling.utils.upload.Popup") as popup:
         assert _reject_dataset_mode_upload(widget) is True
         popup.assert_called_once()
+        assert popup.call_args.args[0] == UNSUPPORTED_DB_MESSAGE
     app.processEvents()
+
+
+def test_removed_json_upload_helpers_are_gone():
+    """T29 Batch 3a deleted the JSON upload/refresh helpers."""
+    for name in (
+        "_refresh_uploaded_file_items",
+        "_refresh_after_annotation_upload",
+        "_read_existing_shapes",
+        "_merge_existing_shapes",
+        "UploadPPOCRThread",
+        "UploadOdvgThread",
+        "UploadMotThread",
+        "UploadCocoThread",
+    ):
+        assert not hasattr(upload_module, name), name
 
 
 def make_widget(image_file):

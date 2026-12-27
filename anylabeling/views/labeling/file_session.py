@@ -1664,7 +1664,6 @@ class FileSession:
     ):
         self.host.last_open_dir = str(directory)
         self.host.filename = None
-        self.host._tag_library_all_paths = None
         self.host.update_browse_actions()
         self.host._clear_file_list()
 
@@ -1699,6 +1698,7 @@ class FileSession:
                             "checked": False,
                             "description": annotation.description,
                             "tags": annotation.tags,
+                            "author": annotation.editor or "",
                         }
                         if matches_query_label_data(query, file_path, data):
                             filtered.append(row)

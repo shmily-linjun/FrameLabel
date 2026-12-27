@@ -1,12 +1,13 @@
 """Apply a batch tag operation to several images (fork.32/fork.37).
 
 The file-list context menu lets the user tag a batch of images.  This module
-owns the merge rules and the two write paths:
+owns the merge rules and the single write path:
 
-* database mode goes through :class:`DatasetRepository`, so tags land in
-  ``image_tag`` and the image row is stamped with the operator;
-* JSON mode updates the annotation file in place (or creates a minimal one)
-  and stamps ``author``/``modified_at``.
+* tags go through :class:`DatasetRepository`, so they land in ``image_tag``
+  and the image row is stamped with the operator.
+
+T29 Batch 3a removed the JSON sidecar write path: without a dataset
+repository every image is reported as failed and nothing is written.
 
 It is Qt-free on purpose so the merge and write rules can be tested without a
 window.
@@ -16,7 +17,6 @@ from dataclasses import dataclass, field
 import os
 import os.path as osp
 
-from .file_meta import read_file_meta, write_tags
 from .image_tags import normalize_image_tags
 
 MODE_ADD = "add"
@@ -94,38 +94,32 @@ def apply_image_tags(
     old_tags=(),
     repository=None,
     dataset_root=None,
-    output_dir=None,
     author=None,
     modified_at=None,
 ):
     """Apply a batch tag operation to every image in ``paths``.
 
-    Unchanged images are not rewritten and therefore not re-stamped.
+    Tags are stored in the dataset database only (T29 Batch 3a): ``repository``
+    and ``dataset_root`` are required.  Without a repository every path is
+    reported as failed and no JSON sidecar is written.  Unchanged images are
+    not rewritten and therefore not re-stamped.
     """
     result = BatchTagsResult()
-    for path in paths or ():
-        image_path = str(path)
-        if repository is not None:
-            outcome, target = _write_database(
-                repository,
-                image_path,
-                tags,
-                mode,
-                old_tags,
-                dataset_root=dataset_root,
-                author=author,
-                modified_at=modified_at,
-            )
-        else:
-            outcome, target = _write_json(
-                image_path,
-                tags,
-                mode,
-                old_tags,
-                output_dir=output_dir,
-                author=author,
-                modified_at=modified_at,
-            )
+    image_paths = [str(path) for path in (paths or ())]
+    if repository is None:
+        result.failed.extend(image_paths)
+        return result
+    for image_path in image_paths:
+        outcome, target = _write_database(
+            repository,
+            image_path,
+            tags,
+            mode,
+            old_tags,
+            dataset_root=dataset_root,
+            author=author,
+            modified_at=modified_at,
+        )
         if outcome == "updated":
             result.updated.append(image_path)
         elif outcome == "unchanged":
@@ -169,45 +163,8 @@ def _write_database(
     return "updated", target
 
 
-def _write_json(
-    path,
-    tags,
-    mode,
-    old_tags,
-    *,
-    output_dir,
-    author,
-    modified_at,
-):
-    label_file = _label_file_for(path, output_dir)
-    try:
-        current = normalize_image_tags(
-            list(read_file_meta(path, label_file).tags or [])
-        )
-        target = merge_image_tags(current, tags, mode, old_tags)
-        if target == current:
-            return "unchanged", target
-        written = write_tags(
-            label_file,
-            target,
-            image_path=path,
-            author=author,
-            modified_at=modified_at,
-        )
-    except Exception:  # noqa: BLE001 - reported per file by the caller
-        return "failed", []
-    return ("updated" if written else "failed"), target
-
-
 def _find_image(repository, path, dataset_root):
     if not dataset_root:
         return None
     relative = osp.relpath(path, dataset_root).replace(os.sep, "/")
     return repository.find_image(relative)
-
-
-def _label_file_for(path, output_dir):
-    label_file = osp.splitext(path)[0] + ".json"
-    if output_dir:
-        label_file = osp.join(output_dir, osp.basename(label_file))
-    return label_file

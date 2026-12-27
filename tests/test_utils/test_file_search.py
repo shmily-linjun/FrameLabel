@@ -1,6 +1,17 @@
+"""Tests for the file-list search syntax and the in-memory query engine.
+
+T29 Batch 3a removed every JSON sidecar read from ``utils.file_search``:
+``filter_image_files`` and the ``_load_label_data``/``_read_label_json``
+helpers are gone, and :meth:`SearchQuery.matches` now evaluates a query
+against an in-memory annotation payload (the dataset database rows).
+
+These tests therefore never write or open ``<image>.json`` files.  The small
+``_filter`` helper below mirrors how the database file-list adapter applies a
+query to a list of images (and resolves positional ``#N`` queries, which
+callers handle because the engine itself only parses them).
+"""
+
 import importlib.util
-import json
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,55 +25,82 @@ SPEC = importlib.util.spec_from_file_location(
 FILE_SEARCH_MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FILE_SEARCH_MODULE)
 
-filter_image_files = FILE_SEARCH_MODULE.filter_image_files
 parse_search_pattern = FILE_SEARCH_MODULE.parse_search_pattern
 parse_search_query = FILE_SEARCH_MODULE.parse_search_query
 escape_query_value = FILE_SEARCH_MODULE.escape_query_value
 matches_filename = FILE_SEARCH_MODULE.matches_filename
 matches_label_attribute = FILE_SEARCH_MODULE.matches_label_attribute
+matches_query_label_data = FILE_SEARCH_MODULE.matches_query_label_data
 SearchPattern = FILE_SEARCH_MODULE.SearchPattern
 SearchQuery = FILE_SEARCH_MODULE.SearchQuery
 
 
+def _query_for(search_pattern):
+    """Resolve a query/pattern/text input the way the engine does."""
+    if search_pattern is None:
+        return parse_search_query("")
+    if isinstance(search_pattern, SearchQuery):
+        return search_pattern
+    if isinstance(search_pattern, SearchPattern):
+        query = getattr(search_pattern, "query", None)
+        return query if query is not None else parse_search_query("")
+    return parse_search_query(search_pattern)
+
+
+def _filter(image_files, search_pattern, payloads=None):
+    """Apply a query to in-memory payloads like the database adapter does.
+
+    ``payloads`` maps an image path to its annotation mapping (``None`` for
+    an image without an annotation).  No JSON sidecar is ever consulted.
+    Positional ``#N`` queries are resolved here because the engine leaves
+    them to the caller (they only make sense for an ordered file list).
+    """
+    files = list(image_files)
+    query = _query_for(search_pattern)
+    if query.is_index:
+        target = query.index - 1
+        if target < 0 or target >= len(files):
+            return []
+        return [files[target]]
+    if query.matches_all:
+        return list(files)
+    payloads = payloads or {}
+    return [
+        path
+        for path in files
+        if matches_query_label_data(query, path, payloads.get(path))
+    ]
+
+
 class TestFileSearch(unittest.TestCase):
-
-    @staticmethod
-    def _write_label(path, shapes):
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"shapes": shapes}, f)
-
-    @staticmethod
-    def _write_label_data(path, data):
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-
     def test_text_search(self):
         image_files = ["a_test.jpg", "b.jpg", "c_test.png"]
         pattern = parse_search_pattern("test")
-        result = filter_image_files(image_files, pattern)
 
-        self.assertEqual(result, ["a_test.jpg", "c_test.png"])
+        self.assertEqual(
+            _filter(image_files, pattern), ["a_test.jpg", "c_test.png"]
+        )
 
     def test_regex_search(self):
         image_files = ["a_test.jpg", "b.JPG", "c.png"]
         pattern = parse_search_pattern("<\\.jpg$>")
-        result = filter_image_files(image_files, pattern)
 
-        self.assertEqual(result, ["a_test.jpg", "b.JPG"])
+        # Regex queries are case-insensitive (``b.JPG`` matches ``\\.jpg$``).
+        self.assertEqual(
+            _filter(image_files, pattern), ["a_test.jpg", "b.JPG"]
+        )
 
     def test_index_search(self):
         image_files = ["a.jpg", "b.jpg", "c.jpg"]
         pattern = parse_search_pattern("#2")
-        result = filter_image_files(image_files, pattern)
 
-        self.assertEqual(result, ["b.jpg"])
+        self.assertEqual(_filter(image_files, pattern), ["b.jpg"])
 
     def test_index_search_out_of_range(self):
         image_files = ["a.jpg", "b.jpg", "c.jpg"]
         pattern = parse_search_pattern("#10")
-        result = filter_image_files(image_files, pattern)
 
-        self.assertEqual(result, [])
+        self.assertEqual(_filter(image_files, pattern), [])
 
     def test_invalid_index_falls_back_to_text_search(self):
         pattern = parse_search_pattern("#0")
@@ -71,94 +109,46 @@ class TestFileSearch(unittest.TestCase):
         self.assertEqual(pattern.pattern, "#0")
 
     def test_editor_search_matches_attribution(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            first = str(Path(temp_dir) / "a.jpg")
-            second = str(Path(temp_dir) / "b.jpg")
-            self._write_label_data(
-                Path(temp_dir) / "a.json",
-                {"shapes": [], "author": "张三"},
-            )
-            self._write_label_data(
-                Path(temp_dir) / "b.json",
-                {"shapes": [], "author": "李四"},
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second], "editor::张三"
-                ),
-                [first],
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second], "author::李四"
-                ),
-                [second],
-            )
+        first = "a.jpg"
+        second = "b.jpg"
+        payloads = {
+            first: {"shapes": [], "author": "张三"},
+            second: {"shapes": [], "author": "李四"},
+        }
+        self.assertEqual(
+            _filter([first, second], "editor::张三", payloads),
+            [first],
+        )
+        self.assertEqual(
+            _filter([first, second], "author::李四", payloads),
+            [second],
+        )
 
     def test_tags_search_matches_case_insensitively(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            first = str(Path(temp_dir) / "a.jpg")
-            second = str(Path(temp_dir) / "b.jpg")
-            third = str(Path(temp_dir) / "c.jpg")
-            self._write_label_data(
-                Path(temp_dir) / "a.json",
-                {"shapes": [], "tags": ["Defect", "blur"]},
-            )
-            self._write_label_data(
-                Path(temp_dir) / "b.json",
-                {"shapes": [], "tags": ["blur"]},
-            )
-            self._write_label_data(
-                Path(temp_dir) / "c.json", {"shapes": []}
-            )
+        first, second, third = "a.jpg", "b.jpg", "c.jpg"
+        payloads = {
+            first: {"shapes": [], "tags": ["Defect", "blur"]},
+            second: {"shapes": [], "tags": ["blur"]},
+            third: {"shapes": []},
+        }
+        files = [first, second, third]
 
-            self.assertEqual(
-                filter_image_files(
-                    [first, second, third], "tags::defect"
-                ),
-                [first],
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second, third], "tags::DEFECT"
-                ),
-                [first],
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second, third], "tags::blur"
-                ),
-                [first, second],
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second, third], "tags::blur,tags::defect"
-                ),
-                [first],
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second, third], "!tags::blur"
-                ),
-                [third],
-            )
-            self.assertEqual(
-                filter_image_files(
-                    [first, second, third], "tags::missing"
-                ),
-                [],
-            )
+        self.assertEqual(_filter(files, "tags::defect", payloads), [first])
+        self.assertEqual(_filter(files, "tags::DEFECT", payloads), [first])
+        self.assertEqual(
+            _filter(files, "tags::blur", payloads), [first, second]
+        )
+        self.assertEqual(
+            _filter(files, "tags::blur,tags::defect", payloads), [first]
+        )
+        self.assertEqual(_filter(files, "!tags::blur", payloads), [third])
+        self.assertEqual(_filter(files, "tags::missing", payloads), [])
 
     def test_attribute_search_modes(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            image_files = [
-                str(Path(temp_dir) / "a.jpg"),
-                str(Path(temp_dir) / "b.jpg"),
-                str(Path(temp_dir) / "c.jpg"),
-            ]
-            self._write_label(
-                Path(temp_dir) / "a.json",
-                [
+        image_files = ["a.jpg", "b.jpg", "c.jpg"]
+        payloads = {
+            "a.jpg": {
+                "shapes": [
                     {
                         "label": "person",
                         "shape_type": "rectangle",
@@ -167,11 +157,10 @@ class TestFileSearch(unittest.TestCase):
                         "difficult": True,
                         "group_id": 0,
                     }
-                ],
-            )
-            self._write_label(
-                Path(temp_dir) / "b.json",
-                [
+                ]
+            },
+            "b.jpg": {
+                "shapes": [
                     {
                         "label": "car",
                         "shape_type": "polygon",
@@ -180,64 +169,62 @@ class TestFileSearch(unittest.TestCase):
                         "difficult": False,
                         "group_id": 1,
                     }
-                ],
-            )
-            self._write_label(Path(temp_dir) / "c.json", [])
+                ]
+            },
+            "c.jpg": {"shapes": []},
+        }
 
-            test_cases = [
-                ("difficult::1", [image_files[0]]),
-                ("gid::1", [image_files[1]]),
-                ("shape::1", [image_files[0], image_files[1]]),
-                ("label::person", [image_files[0]]),
-                ("type::polygon", [image_files[1]]),
-                ("score::[0,0.5]", [image_files[0]]),
-                ("description::yes", [image_files[0]]),
-            ]
-            for query, expected in test_cases:
-                with self.subTest(query=query):
-                    pattern = parse_search_pattern(query)
-                    result = filter_image_files(image_files, pattern)
-                    self.assertEqual(result, expected)
+        test_cases = [
+            ("difficult::1", [image_files[0]]),
+            ("gid::1", [image_files[1]]),
+            ("shape::1", [image_files[0], image_files[1]]),
+            ("label::person", [image_files[0]]),
+            ("type::polygon", [image_files[1]]),
+            ("score::[0,0.5]", [image_files[0]]),
+            ("description::yes", [image_files[0]]),
+        ]
+        for query, expected in test_cases:
+            with self.subTest(query=query):
+                pattern = parse_search_pattern(query)
+                result = _filter(image_files, pattern, payloads)
+                self.assertEqual(result, expected)
 
     def test_object_review_search(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            output_dir = Path(temp_dir) / "labels"
-            output_dir.mkdir()
-            annotations = {
-                "pending": [{"review_status": "pending"}],
-                "missed": [{"review_status": "missed"}],
-                "false_positive": [{"review_status": "false_positive"}],
-                "mixed": [
-                    {"review_status": "missed"},
-                    {"review_status": "false_positive"},
-                ],
-                "legacy": [{"label": "person"}],
-                "empty": [],
-            }
-            image_files = [
-                str(Path(temp_dir) / f"{name}.jpg")
-                for name in (*annotations, "missing", "invalid")
-            ]
-            for directory in (Path(temp_dir), output_dir):
-                for name, shapes in annotations.items():
-                    self._write_label_data(
-                        directory / f"{name}.json",
-                        {"checked": True, "shapes": shapes},
-                    )
-                (directory / "invalid.json").write_text("{", encoding="utf-8")
-            for output in (None, str(output_dir)):
-                for value, indices in (
-                    ("pending", [0, 4]),
-                    ("missed", [1, 3]),
-                    ("false_positive", [2, 3]),
-                    (" MISSED ", [1, 3]),
-                ):
-                    with self.subTest(output=output, value=value):
-                        pattern = parse_search_pattern(f"review::{value}")
-                        self.assertEqual(
-                            filter_image_files(image_files, pattern, output),
-                            [image_files[index] for index in indices],
-                        )
+        annotations = {
+            "pending": [{"review_status": "pending"}],
+            "missed": [{"review_status": "missed"}],
+            "false_positive": [{"review_status": "false_positive"}],
+            "mixed": [
+                {"review_status": "missed"},
+                {"review_status": "false_positive"},
+            ],
+            "legacy": [{"label": "person"}],
+            "empty": [],
+        }
+        image_files = [
+            f"{name}.jpg" for name in (*annotations, "missing", "invalid")
+        ]
+        payloads = {
+            f"{name}.jpg": {"checked": True, "shapes": shapes}
+            for name, shapes in annotations.items()
+        }
+        # A missing annotation and a malformed payload both behave like an
+        # image without objects (the old "missing / unreadable sidecar" rule).
+        payloads["missing.jpg"] = None
+        payloads["invalid.jpg"] = "not-an-annotation-mapping"
+
+        for value, indices in (
+            ("pending", [0, 4]),
+            ("missed", [1, 3]),
+            ("false_positive", [2, 3]),
+            (" MISSED ", [1, 3]),
+        ):
+            with self.subTest(value=value):
+                pattern = parse_search_pattern(f"review::{value}")
+                self.assertEqual(
+                    _filter(image_files, pattern, payloads),
+                    [image_files[index] for index in indices],
+                )
 
     def test_invalid_object_review_falls_back_to_text(self):
         for query in ("review::", "review::unknown"):
@@ -245,6 +232,7 @@ class TestFileSearch(unittest.TestCase):
                 pattern = parse_search_pattern(query)
                 self.assertEqual(pattern.mode, "normal")
                 self.assertEqual(pattern.pattern, query)
+
 
 class TestSearchQueryEngine(unittest.TestCase):
     """Tests for the split keyword and the boolean query syntax."""
@@ -364,34 +352,24 @@ class TestSearchQueryEngine(unittest.TestCase):
         }
 
     def setUp(self):
-        self._temp_dir = tempfile.TemporaryDirectory()
-        self.temp_dir = Path(self._temp_dir.name)
-        self.addCleanup(self._temp_dir.cleanup)
+        # The engine only needs the image path string and the payload; no real
+        # file or sidecar exists on disk for any case.
         self.image_files = []
         self.files = {}
-        self.label_files = {}
+        self.payloads = {}
         specs = self._specs()
         for name in self.ORDER:
-            image = self.temp_dir / f"img_{name}.jpg"
-            label = self.temp_dir / f"img_{name}.json"
-            self.image_files.append(str(image))
-            self.files[name] = str(image)
-            self.label_files[name] = str(label)
-            data = specs[name]
-            if data is None:
-                continue
-            with open(label, "w", encoding="utf-8") as stream:
-                if isinstance(data, str):
-                    stream.write("{")
-                else:
-                    json.dump(data, stream)
+            image = f"images/img_{name}.jpg"
+            self.image_files.append(image)
+            self.files[name] = image
+            self.payloads[image] = specs[name]
 
     def _expected(self, *names):
         return [self.files[name] for name in names]
 
     def _run(self, query):
-        return filter_image_files(
-            self.image_files, parse_search_query(query)
+        return _filter(
+            self.image_files, parse_search_query(query), self.payloads
         )
 
     def _assert_query(self, query, *names):
@@ -554,8 +532,8 @@ class TestSearchQueryEngine(unittest.TestCase):
             "(label::cat|label::dog),split::train", "g"
         )
 
-    def test_missing_and_unreadable_annotation(self):
-        missing_label = str(self.temp_dir / "does_not_exist.json")
+    def test_missing_and_malformed_payload(self):
+        image = "images/missing.jpg"
         cases = [
             ("split::none", True),
             ("split::train", False),
@@ -566,19 +544,38 @@ class TestSearchQueryEngine(unittest.TestCase):
             ("description::0", False),
         ]
         for query_text, expected in cases:
-            with self.subTest(query=query_text):
-                query = parse_search_query(query_text)
-                self.assertEqual(
-                    query.matches(
-                        str(self.temp_dir / "missing.jpg"), missing_label
-                    ),
-                    expected,
-                )
+            query = parse_search_query(query_text)
+            for payload in (
+                None,
+                "not-a-mapping",
+                "{broken",
+                ["not", "a", "mapping"],
+                42,
+            ):
+                with self.subTest(query=query_text, payload=payload):
+                    self.assertEqual(
+                        query.matches(image, payload), expected
+                    )
+                    self.assertEqual(
+                        matches_query_label_data(query, image, payload),
+                        expected,
+                    )
 
-    def test_matches_derives_label_file(self):
+    def test_matches_uses_in_memory_payload_only(self):
         query = parse_search_query("split::val")
-        self.assertTrue(query.matches(self.files["b"]))
-        self.assertFalse(query.matches(self.files["a"]))
+        self.assertTrue(
+            query.matches(self.files["b"], self.payloads[self.files["b"]])
+        )
+        self.assertFalse(
+            query.matches(self.files["a"], self.payloads[self.files["a"]])
+        )
+        # Omitting the payload means "no annotation": the engine must not
+        # derive or read a sidecar path from the image file name.
+        self.assertFalse(query.matches(self.files["b"]))
+        self.assertFalse(
+            parse_search_query("label::person").matches(self.files["a"])
+        )
+        self.assertTrue(parse_search_query("shape::0").matches(self.files["c"]))
 
     def test_legacy_syntax_through_new_api(self):
         self._assert_query("#3", "c")
@@ -613,15 +610,42 @@ class TestSearchQueryEngine(unittest.TestCase):
         self.assertTrue(query.is_index)
         self.assertEqual(query.index, 2)
         self.assertEqual(
-            filter_image_files(self.image_files, query), [self.files["b"]]
+            _filter(self.image_files, query, self.payloads),
+            [self.files["b"]],
         )
         self.assertEqual(parse_search_query("#0").is_index, False)
+
+    def test_matches_query_label_data_wrapper(self):
+        # The database adapter calls this helper with raw text, a parsed query
+        # or a legacy pattern plus the in-memory payload.
+        payload_b = self.payloads[self.files["b"]]
+        self.assertTrue(
+            matches_query_label_data("split::val", self.files["b"], payload_b)
+        )
+        self.assertFalse(
+            matches_query_label_data("split::train", self.files["b"], payload_b)
+        )
+        pattern = parse_search_pattern("label::car")
+        self.assertTrue(
+            matches_query_label_data(pattern, self.files["b"], payload_b)
+        )
+        self.assertFalse(
+            matches_query_label_data(pattern, self.files["e"], None)
+        )
+        # Positional index queries and the empty query are resolved by the
+        # caller (they only make sense for an ordered file list).
+        self.assertTrue(
+            matches_query_label_data("#2", self.files["b"], payload_b)
+        )
+        self.assertTrue(
+            matches_query_label_data("", self.files["a"], None)
+        )
 
     def test_legacy_parse_search_pattern(self):
         pattern = parse_search_pattern("label::cat|dog")
         self.assertEqual(pattern.mode, "query")
         self.assertEqual(
-            filter_image_files(self.image_files, pattern),
+            _filter(self.image_files, pattern, self.payloads),
             self._expected("d", "f", "g"),
         )
 
@@ -633,12 +657,12 @@ class TestSearchQueryEngine(unittest.TestCase):
         )
         self.assertTrue(
             matches_label_attribute(
-                self.files["a"], self.label_files["a"], pattern
+                self.files["a"], self.payloads[self.files["a"]], pattern
             )
         )
         self.assertFalse(
             matches_label_attribute(
-                self.files["b"], self.label_files["b"], pattern
+                self.files["b"], self.payloads[self.files["b"]], pattern
             )
         )
 
@@ -646,13 +670,11 @@ class TestSearchQueryEngine(unittest.TestCase):
         self.assertEqual(pattern.mode, "attribute")
         self.assertTrue(
             matches_label_attribute(
-                self.files["a"], self.label_files["a"], pattern
+                self.files["a"], self.payloads[self.files["a"]], pattern
             )
         )
         self.assertFalse(
-            matches_label_attribute(
-                self.files["e"], self.label_files["e"], pattern
-            )
+            matches_label_attribute(self.files["e"], None, pattern)
         )
         self.assertTrue(matches_filename(self.files["a"], pattern))
 
@@ -679,18 +701,18 @@ class TestSearchQueryEngine(unittest.TestCase):
             parse_search_pattern("review::").pattern, "review::"
         )
 
-    def test_filter_accepts_pattern_and_text(self):
+    def test_filter_accepts_query_pattern_and_text(self):
         pattern = parse_search_pattern("gid::1")
         self.assertEqual(
-            filter_image_files(self.image_files, pattern),
+            _filter(self.image_files, pattern, self.payloads),
             self._expected("a", "b"),
         )
         self.assertEqual(
-            filter_image_files(self.image_files, "split::val"),
+            _filter(self.image_files, "split::val", self.payloads),
             self._expected("b", "k"),
         )
         self.assertEqual(
-            filter_image_files(self.image_files, None),
+            _filter(self.image_files, None, self.payloads),
             self._expected(*self.ORDER),
         )
 
@@ -698,6 +720,26 @@ class TestSearchQueryEngine(unittest.TestCase):
         query = parse_search_query("   ")
         self.assertTrue(query.matches_all)
         self.assertEqual(
-            filter_image_files(self.image_files, query),
+            _filter(self.image_files, query, self.payloads),
             self._expected(*self.ORDER),
         )
+
+    def test_removed_json_sidecar_helpers(self):
+        """T29 Batch 3a: the module no longer opens annotation JSON files."""
+        for name in (
+            "filter_image_files",
+            "_read_label_json",
+            "_load_label_data",
+            "_default_label_file",
+            "_label_file_for",
+        ):
+            with self.subTest(name=name):
+                self.assertFalse(hasattr(FILE_SEARCH_MODULE, name))
+        self.assertFalse(hasattr(SearchQuery(), "_cache"))
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("import json", source)
+        self.assertNotIn("json.load", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

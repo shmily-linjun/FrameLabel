@@ -1,8 +1,14 @@
 """Aggregate dataset statistics for the right-side "Statistics" tab.
 
-This module is Qt-free: it only reads annotation JSON files and aggregates
-counts into a table model that :mod:`...widgets.statistics_table` renders.
-Keeping the logic here makes it testable without a ``QApplication``.
+This module is Qt-free: it aggregates counts from in-memory
+:class:`FileStatisticsEntry` rows into a table model that
+:mod:`...widgets.statistics_table` renders.  Keeping the logic here makes it
+testable without a ``QApplication``.
+
+The dataset database is the only source of rows: the statistics page builds
+them from ``DatasetRepository.statistics_rows()`` (see
+``right_sidebar._refresh_statistics``).  T29 Batch 3a removed the JSON
+sidecar reader, so this module never opens ``<image>.json`` files.
 
 Counting rules
 --------------
@@ -10,8 +16,8 @@ Counting rules
   split contain the class at least once (a class used several times in one
   image counts once).  This matches what clicking the cell filters to.
 * The ``(No objects)`` row counts images whose annotation contains no labelled
-  object.  Images without an annotation JSON file count as objectless too,
-  because the search engine treats a missing label file as "no objects".
+  object.  An image whose annotation payload has no shapes (or no payload at
+  all) counts as objectless, matching the search engine semantics.
 * The ``Total`` column of a class row (and of the objectless row) is the sum of
   that row across splits, i.e. how many images contain the class / are
   objectless.
@@ -23,11 +29,8 @@ Counting rules
 The displayed order is fixed: ``Train / Val / Test / Unassigned / Total``.
 """
 
-import json
-import os
-import os.path as osp
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from .file_meta import (
     SPLIT_KEYS,
@@ -121,11 +124,19 @@ class StatisticsFilter:
 
 @dataclass(frozen=True)
 class FileStatisticsEntry:
-    """Per-image statistics read from one annotation file."""
+    """Per-image statistics row used as input of the aggregation.
+
+    In database mode the rows come from
+    ``DatasetRepository.statistics_rows()``; tests may also build them by
+    hand.  ``path`` is the image path, ``split`` the canonical split key and
+    ``labels`` the sorted, unique class names.
+    """
 
     path: str
     split: str = SPLIT_NONE
     labels: Tuple[str, ...] = ()
+    #: Legacy flag kept for callers that built entries from sidecar files; DB
+    #: rows always represent an existing annotation and leave it at ``False``.
     has_label_file: bool = False
 
     @property
@@ -183,60 +194,6 @@ def normalize_split(value) -> str:
     if isinstance(value, str) and value in SPLIT_KEYS:
         return value
     return SPLIT_NONE
-
-
-def image_label_file(image_path, output_dir=None) -> str:
-    """Resolve the annotation JSON path of ``image_path``.
-
-    Mirrors the rest of the application: without ``output_dir`` the JSON is
-    next to the image with the same stem; with ``output_dir`` its basename is
-    looked up inside ``output_dir``.
-    """
-    path = _to_text(image_path)
-    if not path:
-        return ""
-    label_file = osp.splitext(path)[0] + ".json"
-    if output_dir:
-        output_dir = _to_text(output_dir)
-        if output_dir:
-            label_file = osp.join(output_dir, osp.basename(label_file))
-    return label_file
-
-
-def collect_entries(image_files, output_dir=None) -> List[FileStatisticsEntry]:
-    """Read one :class:`FileStatisticsEntry` per image in ``image_files``.
-
-    Missing, unreadable or malformed annotation files are not an error: the
-    entry keeps ``split="none"``, an empty ``labels`` tuple and
-    ``has_label_file=False`` (such an image is counted as objectless).
-    The returned list preserves the input order.
-    """
-    entries: List[FileStatisticsEntry] = []
-    for image_path in image_files or ():
-        path = _to_text(image_path)
-        if not path:
-            continue
-        label_file = image_label_file(path, output_dir)
-        data = _load_annotation(label_file)
-        if data is None:
-            entries.append(
-                FileStatisticsEntry(
-                    path=path,
-                    split=SPLIT_NONE,
-                    labels=(),
-                    has_label_file=False,
-                )
-            )
-            continue
-        entries.append(
-            FileStatisticsEntry(
-                path=path,
-                split=normalize_split(data.get("split", SPLIT_NONE)),
-                labels=_labels_from_annotation(data),
-                has_label_file=True,
-            )
-        )
-    return entries
 
 
 def build_class_split_table(entries) -> ClassSplitTable:
@@ -339,21 +296,6 @@ def filter_for_cell(
 
 
 # -- helpers -------------------------------------------------------------
-def _labels_from_annotation(data: dict) -> Tuple[str, ...]:
-    """Return the sorted, de-duplicated class labels of an annotation."""
-    shapes = data.get("shapes") or ()
-    if not isinstance(shapes, (list, tuple)):
-        return ()
-    labels = []
-    for shape in shapes:
-        if not isinstance(shape, dict):
-            continue
-        label = shape.get("label")
-        if isinstance(label, str) and label:
-            labels.append(label)
-    return tuple(sorted(set(labels)))
-
-
 def _clean_labels(labels) -> Tuple[str, ...]:
     """Normalize hand-built entry labels to a sorted, unique tuple."""
     if not labels:
@@ -362,31 +304,3 @@ def _clean_labels(labels) -> Tuple[str, ...]:
         label for label in labels if isinstance(label, str) and label
     }
     return tuple(sorted(cleaned))
-
-
-def _load_annotation(path: str) -> Optional[dict]:
-    """Load an annotation file, returning ``None`` when unusable."""
-    path = _to_text(path)
-    if not path:
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as stream:
-            data = json.load(stream)
-    except (OSError, ValueError, TypeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def _to_text(value) -> str:
-    """Best-effort conversion of a path-like value to text."""
-    if value is None:
-        return ""
-    try:
-        path = os.fspath(value)
-    except TypeError:
-        path = value
-    if isinstance(path, bytes):
-        path = os.fsdecode(path)
-    if not isinstance(path, str):
-        path = str(path)
-    return path

@@ -1,12 +1,9 @@
 import json
-import jsonlines
 import os
 import os.path as osp
-import time
 import yaml
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
 
 from anylabeling.services.dataset.annotation_import import (
     OUTCOME_SKIPPED,
@@ -17,7 +14,6 @@ from anylabeling.views.labeling.label_converter import LabelConverter
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.widgets import Popup
 from anylabeling.views.labeling.widgets.upload_dialogs import (
-    UploadCategorySection,
     UploadConfirmDialog,
     UploadFolderDialog,
     UploadProgressDialog,
@@ -45,41 +41,23 @@ from anylabeling.views.file_dialogs import choose_open_file
 TR_CONTEXT = "LabelingWidget"
 
 
-def _refresh_uploaded_file_items(self):
-    for index in range(self.file_list_widget.count()):
-        item = self.file_list_widget.item(index)
-        image_file = item.text()
-        label_file = osp.splitext(image_file)[0] + ".json"
-        if self.output_dir:
-            label_file = osp.join(self.output_dir, osp.basename(label_file))
-        check_state = (
-            Qt.CheckState.Checked
-            if osp.isfile(label_file)
-            else Qt.CheckState.Unchecked
-        )
-        item.setCheckState(check_state)
-        self._set_file_item_checked(item, self._label_file_checked(label_file))
-
-
-def _refresh_after_annotation_upload(self):
-    _refresh_uploaded_file_items(self)
-    self.load_file(self.filename)
-    panel = getattr(self, "label_manager_widget", None)
-    if panel is not None:
-        panel.invalidate()
-
-
 def _reject_dataset_mode_upload(host):
-    """Refuse a JSON-only upload while a dataset database is open.
+    """Refuse an upload that cannot be stored in the dataset database.
 
-    The dataset tables are authoritative in database mode, so writing a JSON
-    sidecar would look successful and change nothing.  Only the YOLO formats
-    can be stored in the database so far (fork.49); the remaining adapters
-    arrive with the P3b import work.
+    T29 Batch 3a removed every JSON sidecar write from this module.  Uploads
+    without a dataset database are rejected explicitly, and the formats that
+    do not have a database importer yet keep the documented "not supported"
+    popup instead of silently writing ``<image>.json``.
     """
 
     if getattr(host, "dataset_repository", None) is None:
-        return False
+        popup = Popup(
+            host.tr("Open a dataset before importing images."),
+            host,
+            icon=new_icon_path("warning", "svg"),
+        )
+        popup.show_popup(host, position="center")
+        return True
     popup = Popup(
         host.tr(
             "This annotation format cannot be imported into a dataset yet.\n"
@@ -93,876 +71,58 @@ def _reject_dataset_mode_upload(host):
     return True
 
 
-class UploadPPOCRThread(QThread):
-    finished = pyqtSignal(bool, str)
-
-    def __init__(self, converter, input_file, output_path, image_path, mode):
-        super().__init__()
-        self.converter = converter
-        self.input_file = input_file
-        self.output_path = output_path
-        self.image_path = image_path
-        self.mode = mode
-
-    def run(self):
-        try:
-            time.sleep(1)
-
-            self.converter.ppocr_to_custom(
-                input_file=self.input_file,
-                output_path=self.output_path,
-                image_path=self.image_path,
-                mode=self.mode,
-            )
-
-            self.finished.emit(True, "")
-
-        except Exception as e:
-            self.finished.emit(False, str(e))
-
-
-class UploadOdvgThread(QThread):
-    finished = pyqtSignal(bool, str)
-
-    def __init__(self, converter, input_file, output_path):
-        super().__init__()
-        self.converter = converter
-        self.input_file = input_file
-        self.output_path = output_path
-
-    def run(self):
-        try:
-            time.sleep(1)
-
-            self.converter.odvg_to_custom(
-                input_file=self.input_file,
-                output_path=self.output_path,
-            )
-
-            self.finished.emit(True, "")
-
-        except Exception as e:
-            self.finished.emit(False, str(e))
-
-
-class UploadMotThread(QThread):
-    finished = pyqtSignal(bool, str)
-
-    def __init__(self, converter, gt_file, output_path, image_path):
-        super().__init__()
-        self.converter = converter
-        self.gt_file = gt_file
-        self.output_path = output_path
-        self.image_path = image_path
-
-    def run(self):
-        try:
-            time.sleep(1)
-
-            self.converter.mot_to_custom(
-                input_file=self.gt_file,
-                output_path=self.output_path,
-                image_path=self.image_path,
-            )
-
-            self.finished.emit(True, "")
-
-        except Exception as e:
-            self.finished.emit(False, str(e))
-
-
-class UploadCocoThread(QThread):
-    finished = pyqtSignal(bool, str)
-
-    def __init__(self, converter, input_file, output_dir_path, mode):
-        super().__init__()
-        self.converter = converter
-        self.input_file = input_file
-        self.output_dir_path = output_dir_path
-        self.mode = mode
-
-    def run(self):
-        try:
-            time.sleep(1)
-
-            self.converter.coco_to_custom(
-                input_file=self.input_file,
-                output_dir_path=self.output_dir_path,
-                mode=self.mode,
-            )
-
-            self.finished.emit(True, "")
-
-        except Exception as e:
-            self.finished.emit(False, str(e))
-
-
 def upload_vlm_r1_ovd_annotation(self):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    filter = "Attribute Files (*.jsonl);;All Files (*)"
-    input_file = choose_open_file(
-        self,
-        self.tr("Select a custom vlm_r1_ovd annotation file"),
-        "",
-        filter,
-    )
-
-    if not input_file:
-        return
-
-    output_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        output_dir_path = self.output_dir
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    image_list = self.image_list if self.image_list else [self.filename]
-    progress_dialog = UploadProgressDialog(self, maximum=len(image_list))
-
-    converter = LabelConverter()
-
-    try:
-        # parse input_data
-        input_data = {}
-        with jsonlines.open(input_file, "r") as reader:
-            for data in list(reader):
-                image_path = osp.basename(data["image"])
-                input_data[image_path] = data["conversations"][1]["value"]
-
-        for i, image_file in enumerate(image_list):
-            image_filename = osp.basename(image_file)
-            label_filename = osp.splitext(image_filename)[0] + ".json"
-            output_file = osp.join(output_dir_path, label_filename)
-
-            converter.vlm_r1_ovd_to_custom(
-                input_data=input_data[image_filename],
-                output_file=output_file,
-                image_file=image_file,
-            )
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        progress_dialog.close()
-        template = self.tr(
-            "Uploading annotations successfully!\n"
-            "Results have been saved to:\n"
-            "%s"
-        )
-        message_text = template % output_dir_path
-        popup = Popup(
-            message_text,
-            self,
-            icon=new_icon_path("copy-green", "svg"),
-        )
-        popup.show_popup(self, popup_height=65, position="center")
-
-        _refresh_after_annotation_upload(self)
-
-    except Exception as e:
-        progress_dialog.close()
-        message = f"Error occurred while uploading annotations: {str(e)}"
-        logger.error(message)
-
-        popup = Popup(
-            message,
-            self,
-            icon=new_icon_path("error", "svg"),
-        )
-        popup.show_popup(self, position="center")
+    _reject_dataset_mode_upload(self)
 
 
 def upload_ppocr_annotation(self, mode):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    if mode == "rec":
-        filter = "Attribute Files (*.txt);;All Files (*)"
-        input_file = choose_open_file(
-            self,
-            self.tr("Select a custom annotation file (Label.txt)"),
-            "",
-            filter,
-        )
-
-        if not input_file:
-            return
-
-    elif mode == "kie":
-        filter = "Attribute Files (*.json);;All Files (*)"
-        input_file = choose_open_file(
-            self,
-            self.tr("Select a custom annotation file (ppocr_kie.json)"),
-            "",
-            filter,
-        )
-
-        if not input_file:
-            return
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    progress_dialog = UploadProgressDialog(self, maximum=0)
-
-    converter = LabelConverter()
-    image_path = osp.dirname(self.filename)
-    output_path = osp.dirname(self.filename)
-    if self.output_dir:
-        output_path = self.output_dir
-    self.upload_thread = UploadPPOCRThread(
-        converter, input_file, output_path, image_path, mode
-    )
-
-    def on_upload_finished(success, error_msg):
-        progress_dialog.close()
-        if success:
-            _refresh_after_annotation_upload(self)
-
-            popup = Popup(
-                self.tr("Uploading annotations successfully!"),
-                self,
-                icon=new_icon_path("copy-green", "svg"),
-            )
-            popup.show_popup(self, popup_height=65, position="center")
-        else:
-            message = (
-                f"Error occurred while uploading annotations: {str(error_msg)}"
-            )
-            logger.error(message)
-            popup = Popup(
-                message,
-                self,
-                icon=new_icon_path("error", "svg"),
-            )
-            popup.show_popup(self, position="center")
-
-    self.upload_thread.finished.connect(on_upload_finished)
-
-    progress_dialog.show()
-    self.upload_thread.start()
-
-    progress_dialog.canceled.connect(self.upload_thread.terminate)
+    _reject_dataset_mode_upload(self)
 
 
 def upload_odvg_annotation(self):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    filter = "OD Files (*.json *.jsonl);;All Files (*)"
-    input_file = choose_open_file(
-        self,
-        self.tr("Select a specific OD file"),
-        "",
-        filter,
-    )
-
-    if not input_file:
-        return
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    progress_dialog = UploadProgressDialog(self, maximum=0)
-
-    converter = LabelConverter()
-    output_path = osp.dirname(self.filename)
-    if self.output_dir:
-        output_path = self.output_dir
-    self.upload_thread = UploadOdvgThread(converter, input_file, output_path)
-
-    def on_upload_finished(success, error_msg):
-        progress_dialog.close()
-        if success:
-            _refresh_after_annotation_upload(self)
-
-            popup = Popup(
-                self.tr("Uploading annotations successfully!"),
-                self,
-                icon=new_icon_path("copy-green", "svg"),
-            )
-            popup.show_popup(self, popup_height=65, position="center")
-        else:
-            message = (
-                f"Error occurred while uploading annotations: {str(error_msg)}"
-            )
-            logger.error(message)
-            popup = Popup(
-                message,
-                self,
-                icon=new_icon_path("error", "svg"),
-            )
-            popup.show_popup(self, position="center")
-
-    self.upload_thread.finished.connect(on_upload_finished)
-
-    progress_dialog.show()
-    self.upload_thread.start()
-
-    progress_dialog.canceled.connect(self.upload_thread.terminate)
+    _reject_dataset_mode_upload(self)
 
 
 def upload_mmgd_annotation(self, LABEL_OPACITY):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    filter = "Classes Files (*.txt);;All Files (*)"
-    classes_file = choose_open_file(
-        self,
-        self.tr("Select a specific classes file"),
-        "",
-        filter,
-    )
-    if not classes_file:
-        return
-
-    try:
-        with open(classes_file, "r", encoding="utf-8") as f:
-            classes = f.read().splitlines()
-    except Exception as e:
-        popup = Popup(
-            self.tr("Error reading classes file: %s") % str(e),
-            self,
-            icon=new_icon_path("error", "svg"),
-        )
-        popup.show_popup(self, position="center")
-        return
-
-    section = UploadCategorySection(classes)
-
-    def build_categories(dialog):
-        dialog.body.addWidget(section)
-
-    dialog = UploadFolderDialog(
-        self,
-        placeholder=self.tr(
-            "Please select a folder containing annotation files"
-        ),
-        extra_builder=build_categories,
-    )
-    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-        return
-
-    selected = section.selected()
-    if not selected:
-        popup = Popup(
-            self.tr("Please select at least one category!"),
-            self,
-            icon=new_icon_path("warning", "svg"),
-        )
-        popup.show_popup(self, position="center")
-        return
-    labels = [name for name, _threshold in selected]
-    thresholds = dict(selected)
-
-    label_dir_path = dialog.folder()
-    image_dir_path = osp.dirname(self.filename)
-    image_file_list = os.listdir(image_dir_path)
-    label_file_list = os.listdir(label_dir_path)
-    output_dir_path = self.output_dir if self.output_dir else image_dir_path
-    converter = LabelConverter(classes_file=classes_file)
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    progress_dialog = UploadProgressDialog(self, maximum=len(image_file_list))
-
-    try:
-        for i, image_filename in enumerate(image_file_list):
-            label_filename = osp.splitext(image_filename)[0] + ".json"
-            if (
-                image_filename.endswith(".json")
-                or label_filename not in label_file_list
-            ):
-                continue
-
-            converter.mmgd_to_custom(
-                input_file=osp.join(label_dir_path, label_filename),
-                output_file=osp.join(output_dir_path, label_filename),
-                image_file=osp.join(image_dir_path, image_filename),
-                labels=labels,
-                thresholds=thresholds,
-            )
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        progress_dialog.close()
-        template = self.tr(
-            "Uploading annotations successfully!\n"
-            "Results have been saved to:\n"
-            "%s"
-        )
-        message_text = template % output_dir_path
-        popup = Popup(
-            message_text,
-            self,
-            icon=new_icon_path("copy-green", "svg"),
-        )
-        popup.show_popup(self, popup_height=65, position="center")
-
-        for label in labels:
-            if not self.unique_label_list.find_items_by_label(label):
-                item = self.unique_label_list.create_item_from_label(label)
-                self.unique_label_list.addItem(item)
-                rgb = self._get_rgb_by_label(label)
-                self.unique_label_list.set_item_label(
-                    item, label, rgb, LABEL_OPACITY
-                )
-
-        _refresh_after_annotation_upload(self)
-
-    except Exception as e:
-        progress_dialog.close()
-        message = f"Error occurred while uploading annotations: {str(e)}"
-        logger.error(message)
-
-        popup = Popup(
-            message,
-            self,
-            icon=new_icon_path("error", "svg"),
-        )
-        popup.show_popup(self, position="center")
+    _reject_dataset_mode_upload(self)
 
 
 def upload_mot_annotation(self, LABEL_OPACITY):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    filter = "Classes Files (*.txt);;All Files (*)"
-    classes_file = choose_open_file(
-        self,
-        self.tr("Select a specific classes file"),
-        "",
-        filter,
-    )
-
-    if not classes_file:
-        return
-
-    filter = "Gt Files (*.txt);;All Files (*)"
-    gt_file = choose_open_file(
-        self,
-        self.tr("Select a specific gt file"),
-        "",
-        filter,
-    )
-
-    if not gt_file:
-        popup = Popup(
-            self.tr("Please select a specific gt file!"),
-            self,
-            icon=new_icon_path("warning", "svg"),
-        )
-        popup.show_popup(self, position="center")
-        return
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    # Initialize unique labels
-    with open(classes_file, "r", encoding="utf-8") as f:
-        labels = f.read().splitlines()
-        for label in labels:
-            if not self.unique_label_list.find_items_by_label(label):
-                item = self.unique_label_list.create_item_from_label(label)
-                self.unique_label_list.addItem(item)
-                rgb = self._get_rgb_by_label(label)
-                self.unique_label_list.set_item_label(
-                    item, label, rgb, LABEL_OPACITY
-                )
-
-    progress_dialog = UploadProgressDialog(self, maximum=0)
-
-    converter = LabelConverter(classes_file=classes_file)
-    image_path = osp.dirname(self.filename)
-    output_path = image_path
-    if self.output_dir:
-        output_path = self.output_dir
-    self.upload_thread = UploadMotThread(
-        converter, gt_file, output_path, image_path
-    )
-
-    def on_upload_finished(success, error_msg):
-        progress_dialog.close()
-        if success:
-            _refresh_after_annotation_upload(self)
-
-            popup = Popup(
-                self.tr("Uploading annotations successfully!"),
-                self,
-                icon=new_icon_path("copy-green", "svg"),
-            )
-            popup.show_popup(self, popup_height=65, position="center")
-        else:
-            message = (
-                f"Error occurred while uploading annotations: {str(error_msg)}"
-            )
-            logger.error(message)
-            popup = Popup(
-                message,
-                self,
-                icon=new_icon_path("error", "svg"),
-            )
-            popup.show_popup(self, position="center")
-
-    self.upload_thread.finished.connect(on_upload_finished)
-
-    progress_dialog.show()
-    self.upload_thread.start()
-
-    progress_dialog.canceled.connect(self.upload_thread.terminate)
+    _reject_dataset_mode_upload(self)
 
 
 def upload_mask_annotation(self, LABEL_OPACITY):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    filter = "Attribute Files (*.json);;All Files (*)"
-    color_map_file = choose_open_file(
-        self,
-        self.tr("Select a specific color_map file"),
-        "",
-        filter,
-    )
-
-    if not color_map_file:
-        return
-
-    dialog = UploadFolderDialog(
-        self,
-        initial_path=osp.dirname(osp.dirname(self.filename)),
-        placeholder=self.tr(
-            "Please select a folder containing annotation files"
-        ),
-    )
-    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-        return
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    # Initialize unique labels
-    with open(color_map_file, "r", encoding="utf-8") as f:
-        mapping_table = json.load(f)
-        classes = list(mapping_table["colors"].keys())
-        for label in classes:
-            if not self.unique_label_list.find_items_by_label(label):
-                item = self.unique_label_list.create_item_from_label(label)
-                self.unique_label_list.addItem(item)
-                rgb = self._get_rgb_by_label(label)
-                self.unique_label_list.set_item_label(
-                    item, label, rgb, LABEL_OPACITY
-                )
-
-    label_dir_path = dialog.folder()
-    image_dir_path = osp.dirname(self.filename)
-    image_file_list = os.listdir(image_dir_path)
-    label_file_list = os.listdir(label_dir_path)
-    output_dir_path = self.output_dir if self.output_dir else image_dir_path
-    converter = LabelConverter()
-
-    image_list = self.image_list if self.image_list else [self.filename]
-    progress_dialog = UploadProgressDialog(self, maximum=len(image_list))
-
-    try:
-        for i, image_filename in enumerate(image_file_list):
-            if image_filename.endswith(".json"):
-                continue
-            data_filename = osp.splitext(image_filename)[0] + ".json"
-            if osp.splitext(image_filename)[0] + ".png" in label_file_list:
-                label_filename = osp.splitext(image_filename)[0] + ".png"
-            elif osp.splitext(image_filename)[0] + ".jpg" in label_file_list:
-                label_filename = osp.splitext(image_filename)[0] + ".jpg"
-            else:
-                continue
-            input_file = osp.join(label_dir_path, label_filename)
-            output_file = osp.join(output_dir_path, data_filename)
-            image_file = osp.join(image_dir_path, image_filename)
-            converter.mask_to_custom(
-                input_file=input_file,
-                output_file=output_file,
-                image_file=image_file,
-                mapping_table=mapping_table,
-            )
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        progress_dialog.close()
-        template = self.tr(
-            "Uploading annotations successfully!\n"
-            "Results have been saved to:\n"
-            "%s"
-        )
-        message_text = template % output_dir_path
-        popup = Popup(
-            message_text,
-            self,
-            icon=new_icon_path("copy-green", "svg"),
-        )
-        popup.show_popup(self, popup_height=65, position="center")
-
-        _refresh_after_annotation_upload(self)
-
-    except Exception as e:
-        progress_dialog.close()
-        message = f"Error occurred while uploading annotations: {str(e)}"
-        logger.error(message)
-
-        popup = Popup(
-            message,
-            self,
-            icon=new_icon_path("error", "svg"),
-        )
-        popup.show_popup(self, position="center")
+    _reject_dataset_mode_upload(self)
 
 
 def upload_dota_annotation(self):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    dialog = UploadFolderDialog(
-        self,
-        initial_path=osp.dirname(osp.dirname(self.filename)),
-        placeholder=self.tr(
-            "Please select a folder containing annotation files"
-        ),
-    )
-    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-        return
-
-    label_dir_path = dialog.folder()
-    image_dir_path = osp.dirname(self.filename)
-    label_file_list = os.listdir(label_dir_path)
-    output_dir_path = self.output_dir if self.output_dir else image_dir_path
-    converter = LabelConverter()
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    image_list = self.image_list if self.image_list else [self.filename]
-    progress_dialog = UploadProgressDialog(self, maximum=len(image_list))
-
-    try:
-        for i, image_path in enumerate(image_list):
-            image_filename = osp.basename(image_path)
-            label_filename = osp.splitext(image_filename)[0] + ".txt"
-            if label_filename not in label_file_list:
-                continue
-
-            input_file = osp.join(label_dir_path, label_filename)
-            output_file = osp.join(
-                output_dir_path, osp.splitext(image_filename)[0] + ".json"
-            )
-            image_file = osp.join(image_dir_path, image_filename)
-
-            converter.dota_to_custom(
-                input_file=input_file,
-                output_file=output_file,
-                image_file=image_file,
-            )
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        progress_dialog.close()
-        template = self.tr(
-            "Uploading annotations successfully!\n"
-            "Results have been saved to:\n"
-            "%s"
-        )
-        message_text = template % output_dir_path
-        popup = Popup(
-            message_text,
-            self,
-            icon=new_icon_path("copy-green", "svg"),
-        )
-        popup.show_popup(self, popup_height=65, position="center")
-
-        _refresh_after_annotation_upload(self)
-
-    except Exception as e:
-        progress_dialog.close()
-        message = f"Error occurred while uploading annotations: {str(e)}"
-        logger.error(message)
-
-        popup = Popup(
-            message,
-            self,
-            icon=new_icon_path("error", "svg"),
-        )
-        popup.show_popup(self, position="center")
+    _reject_dataset_mode_upload(self)
 
 
 def upload_coco_annotation(self, mode):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    filter = "Attribute Files (*.json);;All Files (*)"
-    input_file = choose_open_file(
-        self,
-        self.tr("Select a custom coco annotation file"),
-        "",
-        filter,
-    )
-
-    if not input_file:
-        return
-
-    output_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        output_dir_path = self.output_dir
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    progress_dialog = UploadProgressDialog(self, maximum=0)
-
-    self.upload_thread = UploadCocoThread(
-        LabelConverter(), input_file, output_dir_path, mode
-    )
-
-    def on_upload_finished(success, error_msg):
-        progress_dialog.close()
-        if success:
-            _refresh_after_annotation_upload(self)
-
-            popup = Popup(
-                self.tr("Uploading annotations successfully!"),
-                self,
-                icon=new_icon_path("copy-green", "svg"),
-            )
-            popup.show_popup(self, popup_height=65, position="center")
-        else:
-            message = (
-                f"Error occurred while uploading annotations: {str(error_msg)}"
-            )
-            logger.error(message)
-            popup = Popup(
-                message,
-                self,
-                icon=new_icon_path("error", "svg"),
-            )
-            popup.show_popup(self, position="center")
-
-    self.upload_thread.finished.connect(on_upload_finished)
-
-    progress_dialog.show()
-    self.upload_thread.start()
-
-    progress_dialog.canceled.connect(self.upload_thread.terminate)
+    _reject_dataset_mode_upload(self)
 
 
 def upload_voc_annotation(self, mode):
-    if not _check_filename_exist(self):
-        return
+    """Refuse the former JSON upload (T29); no database importer yet."""
 
-    if _reject_dataset_mode_upload(self):
-        return
-
-    dialog = UploadFolderDialog(
-        self,
-        initial_path=osp.dirname(osp.dirname(self.filename)),
-        placeholder=self.tr(
-            "Please select a folder containing annotation files"
-        ),
-    )
-    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-        return
-
-    label_dir_path = dialog.folder()
-    image_dir_path = osp.dirname(self.filename)
-    label_file_list = os.listdir(label_dir_path)
-    output_dir_path = self.output_dir if self.output_dir else image_dir_path
-    converter = LabelConverter()
-
-    if not UploadConfirmDialog(self).ask_annotations(False):
-        return
-
-    image_list = self.image_list if self.image_list else [self.filename]
-    progress_dialog = UploadProgressDialog(self, maximum=len(image_list))
-
-    try:
-        for i, image_path in enumerate(image_list):
-            image_filename = osp.basename(image_path)
-            label_filename = osp.splitext(image_filename)[0] + ".xml"
-            if label_filename not in label_file_list:
-                continue
-
-            input_file = osp.join(label_dir_path, label_filename)
-            output_file = osp.join(
-                output_dir_path, osp.splitext(image_filename)[0] + ".json"
-            )
-            converter.voc_to_custom(
-                input_file=input_file,
-                output_file=output_file,
-                image_filename=image_filename,
-                mode=mode,
-            )
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        progress_dialog.close()
-        template = self.tr(
-            "Uploading annotations successfully!\n"
-            "Results have been saved to:\n"
-            "%s"
-        )
-        message_text = template % output_dir_path
-        popup = Popup(
-            message_text,
-            self,
-            icon=new_icon_path("copy-green", "svg"),
-        )
-        popup.show_popup(self, popup_height=65, position="center")
-
-        _refresh_after_annotation_upload(self)
-
-    except Exception as e:
-        progress_dialog.close()
-        message = f"Error occurred while uploading annotations: {str(e)}"
-        logger.error(message)
-
-        popup = Popup(
-            message,
-            self,
-            icon=new_icon_path("error", "svg"),
-        )
-        popup.show_popup(self, position="center")
+    _reject_dataset_mode_upload(self)
 
 
 def _dataset_class_source(host):
@@ -1029,30 +189,6 @@ def _class_source_text(host, source):
     return host.tr("Classes: %d from %s") % (count, source.path)
 
 
-def _read_existing_shapes(output_file):
-    """Shapes already stored in a JSON sidecar (JSON mode, preserve option)."""
-
-    if not osp.isfile(output_file):
-        return []
-    try:
-        with open(output_file, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return []
-    shapes = data.get("shapes") if isinstance(data, dict) else None
-    return list(shapes) if isinstance(shapes, list) else []
-
-
-def _merge_existing_shapes(output_file, payload, existing_shapes):
-    """Rewrite the payload with the preserved shapes placed first."""
-
-    payload["shapes"] = list(existing_shapes) + list(
-        payload.get("shapes") or []
-    )
-    with open(output_file, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, ensure_ascii=False)
-
-
 def _refresh_after_dataset_upload(host, written):
     """Refresh the table, statistics and canvas after a database upload."""
 
@@ -1071,11 +207,21 @@ def _refresh_after_dataset_upload(host, written):
 
 
 def upload_yolo_annotation(self, mode, LABEL_OPACITY):
-    if not _check_filename_exist(self):
-        return
+    """Upload YOLO labels into the dataset database (JSON writes removed)."""
 
     repository = getattr(self, "dataset_repository", None)
     dataset_root = getattr(self, "dataset_root", None)
+    if repository is None or not dataset_root:
+        popup = Popup(
+            self.tr("Open a dataset before importing images."),
+            self,
+            icon=new_icon_path("warning", "svg"),
+        )
+        popup.show_popup(self, position="center")
+        return
+    if not _check_filename_exist(self):
+        return
+
     image_dir = osp.dirname(self.filename) if self.filename else ""
 
     if mode == "pose":
@@ -1148,7 +294,6 @@ def upload_yolo_annotation(self, mode, LABEL_OPACITY):
     if not UploadConfirmDialog(self).ask_annotations(preserve_existing):
         return
 
-    output_dir = self.output_dir if self.output_dir else image_dir
     image_names = sorted(
         name
         for name in os.listdir(image_dir)
@@ -1172,65 +317,49 @@ def upload_yolo_annotation(self, mode, LABEL_OPACITY):
                 skipped += 1
                 continue
             image_file = osp.join(image_dir, image_name)
-            output_file = osp.join(output_dir, stem + ".json")
-            existing_shapes = []
-            if repository is None and preserve_existing:
-                existing_shapes = _read_existing_shapes(output_file)
             try:
                 if mode in ("hbb", "seg"):
                     payload = converter.yolo_to_custom(
                         input_file=label_file,
-                        output_file=output_file,
+                        output_file=None,
                         image_file=image_file,
                         mode=mode,
-                        write=repository is None,
+                        write=False,
                     )
                 elif mode == "obb":
                     payload = converter.yolo_obb_to_custom(
                         input_file=label_file,
-                        output_file=output_file,
+                        output_file=None,
                         image_file=image_file,
-                        write=repository is None,
+                        write=False,
                     )
                 else:
                     payload = converter.yolo_pose_to_custom(
                         input_file=label_file,
-                        output_file=output_file,
+                        output_file=None,
                         image_file=image_file,
-                        write=repository is None,
+                        write=False,
                     )
-                if repository is None:
-                    if existing_shapes:
-                        _merge_existing_shapes(
-                            output_file, payload, existing_shapes
-                        )
-                    shape_count = len(payload.get("shapes") or [])
+                outcome, shape_count, reason = store_annotation(
+                    repository,
+                    dataset_root,
+                    image_file,
+                    payload,
+                    preserve_existing=preserve_existing,
+                )
+                if outcome == OUTCOME_WRITTEN:
                     written.append((image_file, shape_count))
                     objects += shape_count
+                elif outcome == OUTCOME_SKIPPED:
+                    not_registered += 1
                 else:
-                    outcome, shape_count, reason = store_annotation(
-                        repository,
-                        dataset_root,
-                        image_file,
-                        payload,
-                        preserve_existing=preserve_existing,
-                    )
-                    if outcome == OUTCOME_WRITTEN:
-                        written.append((image_file, shape_count))
-                        objects += shape_count
-                    elif outcome == OUTCOME_SKIPPED:
-                        not_registered += 1
-                    else:
-                        errors.append(f"{image_name}: {reason}")
+                    errors.append(f"{image_name}: {reason}")
             except Exception as e:  # noqa: BLE001 - reported per file
                 errors.append(str(e))
     finally:
         progress.close()
 
-    if repository is None:
-        _refresh_after_annotation_upload(self)
-    else:
-        _refresh_after_dataset_upload(self, written)
+    _refresh_after_dataset_upload(self, written)
 
     for label in labels:
         if not self.unique_label_list.find_items_by_label(label):
@@ -1244,13 +373,9 @@ def upload_yolo_annotation(self, mode, LABEL_OPACITY):
     lines = [
         self.tr("Uploaded: %d images, %d objects.") % (len(written), objects),
         self.tr("Skipped (no matching .txt): %d images.") % skipped,
+        self.tr("Skipped (not in the dataset): %d images.") % not_registered,
+        self.tr("Failed: %d images.") % len(errors),
     ]
-    if repository is not None:
-        lines.append(
-            self.tr("Skipped (not in the dataset): %d images.")
-            % not_registered
-        )
-    lines.append(self.tr("Failed: %d images.") % len(errors))
     if errors:
         lines.append("")
         lines.append(self.tr("First errors:"))

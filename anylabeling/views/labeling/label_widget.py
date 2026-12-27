@@ -48,7 +48,6 @@ from .utils.label_text import (  # noqa: F401 (re-exported helpers)
 from .utils.image_tags import normalize_image_tag, normalize_image_tags
 from .utils.file_search import escape_query_value
 from .utils.qt import apply_application_font, new_icon_path
-from .utils.tag_library import TagCatalog
 from .utils.theme import get_theme
 from .widgets import (
     BrightnessContrastProcessor,
@@ -111,16 +110,12 @@ class LabelingWidget(LabelDialog):
         self.image_data = None
         self.label_file = None
         self.other_data = {}
-        # Tag library cache: JSON mode keeps a per-file tag map; DB mode
-        # re-queries ``DatasetRepository.tag_counts()`` when marked dirty.
-        self._tag_catalog = None
+        # Tag library cache: DB mode re-queries
+        # ``DatasetRepository.tag_counts()`` when marked dirty.  T29 Batch 3a
+        # removed the per-file JSON scan cache (``TagCatalog``).
         self._tag_library_entries = []
         self._tag_library_loaded = False
         self._tag_library_dirty = True
-        #: All images imported from the current folder (not just the rows that
-        #: match the search); the library intentionally keeps this vocabulary
-        #: stable while the file list is filtered.
-        self._tag_library_all_paths = None
         # Dataset database mode (T3/P1).  ``None`` means the classic JSON
         # workflow; ``dataset_repository`` switches file listing/load/save to
         # the SQLite store.
@@ -475,30 +470,19 @@ class LabelingWidget(LabelDialog):
 
     # -- tag library -----------------------------------------------------
     # The "Image Attributes" tab lists the tags already used by the current
-    # file list, so a tag can be added with one click.  JSON mode caches the
-    # per-file tags (``TagCatalog``) to avoid re-reading thousands of files;
-    # DB mode asks ``DatasetRepository.tag_counts()``.
+    # dataset, so a tag can be added with one click.  The vocabulary is read
+    # from ``DatasetRepository.tag_counts()``; T29 Batch 3a removed the JSON
+    # sidecar scan, so without a dataset the library is empty.
     def _tag_library_source(self):
         repository = getattr(self, "dataset_repository", None)
-        if repository is not None:
-            # The library is a dataset-wide vocabulary; a search that narrows
-            # the file table must not change which tags can be added.
-            return [
-                (row["tag"], int(row["image_count"]))
-                for row in repository.tag_counts()
-            ]
-        if self._tag_catalog is None:
-            self._tag_catalog = TagCatalog()
-        files = getattr(self, "files", None)
-        if files is None:
+        if repository is None:
             return []
-        paths = getattr(self, "_tag_library_all_paths", None)
-        if not paths:
-            paths = [
-                files.path_at(row)
-                for row in range(files.table.rowCount())
-            ]
-        return self._tag_catalog.load(paths, files.label_file_for)
+        # The library is a dataset-wide vocabulary; a search that narrows the
+        # file table must not change which tags can be added.
+        return [
+            (row["tag"], int(row["image_count"]))
+            for row in repository.tag_counts()
+        ]
 
     def _refresh_tag_library(self):
         widget = getattr(self, "tag_library_widget", None)
@@ -534,18 +518,10 @@ class LabelingWidget(LabelDialog):
 
     def _on_tags_persisted(self):
         """Update the library cache after a successful annotation save."""
-        tags = normalize_image_tags(
-            list(self.other_data.get(IMAGE_TAGS_FIELD) or [])
-        )
-        if self._tag_catalog is not None and self.image_path:
-            self._tag_catalog.update(self.image_path, tags)
         self._tag_library_dirty = True
         self._refresh_tag_library_if_visible()
 
-    def _on_batch_tags_persisted(self, tags_by_path):
-        if self._tag_catalog is not None:
-            for path, tags in tags_by_path.items():
-                self._tag_catalog.update(path, tags)
+    def _on_batch_tags_persisted(self, _tags_by_path):
         self._tag_library_dirty = True
         self._refresh_tag_library_if_visible()
 

@@ -1,7 +1,9 @@
 r"""Search syntax for the file list.
 
 The module turns the text typed into the search box into a query that is
-evaluated against image file names and their annotation JSON files.
+evaluated against image file names and in-memory annotation payloads (the
+dataset database rows).  T29 Batch 3a removed every JSON sidecar read: the
+module never opens ``<image>.json`` files.
 
 Grammar (all operators work for every field and can be freely combined)
 -----------------------------------------------------------------------
@@ -58,13 +60,11 @@ rewritten (``label::person``, ``gid::0`` ...) keep working.
 :func:`parse_search_pattern`, :func:`matches_filename` and
 :func:`matches_label_attribute` are kept for existing callers.
 
-Missing annotation files are treated as "no objects / split none"
+Missing annotation payloads are treated as "no objects / split none"
 when a query is evaluated.
 """
 
-import json
 import os
-import os.path as osp
 import re
 from typing import Dict, Optional
 
@@ -135,11 +135,14 @@ class SearchQueryError(ValueError):
 
 
 class _LabelData:
-    """Normalised view of one annotation JSON file.
+    """Normalised view of one annotation payload.
 
-    ``exists`` tells whether the file could be read and decoded.  Every field
-    is filled with the "missing file" default when it could not be read, so
-    :class:`SearchQuery` can use a single code path for missing files.
+    ``data`` is an X-AnyLabeling-shaped mapping (``shapes``/``split``/``tags``/
+    ``author``/``editor``), for example the payload that
+    :meth:`DatasetRepository.load_annotation` exposes.  ``exists`` tells
+    whether a payload was supplied; every field is filled with the "missing
+    annotation" default otherwise, so :class:`SearchQuery` can use a single
+    code path for images without objects.
     """
 
     __slots__ = ("data", "exists", "shapes", "split", "tags", "editor")
@@ -167,8 +170,15 @@ class _LabelData:
         self.editor = str(editor)
 
 
+def _as_label_data(data):
+    """Wrap an in-memory annotation payload in :class:`_LabelData`."""
+    if isinstance(data, _LabelData):
+        return data
+    return _LabelData(data)
+
+
 def _normalize_stored_split(value):
-    """Normalise a ``split`` value read from an annotation file."""
+    """Normalise a ``split`` value read from an annotation payload."""
     if isinstance(value, str):
         return _SPLIT_VALUE_ALIASES.get(value.strip().lower(), SPLIT_NONE)
     return SPLIT_NONE
@@ -185,37 +195,6 @@ def _parse_split_query(value):
 
 def _as_bool(value):
     return str(value).strip().lower() in _TRUE_VALUES
-
-
-def _read_label_json(label_file):
-    try:
-        with open(label_file, "r", encoding="utf-8") as stream:
-            return json.load(stream)
-    except (OSError, ValueError, TypeError):
-        return None
-
-
-def _load_label_data(label_file, cache=None):
-    """Load ``label_file`` once per (path, mtime), using ``cache`` if given."""
-    if not label_file:
-        return _LabelData(None)
-
-    path = _to_text(label_file)
-    try:
-        mtime = os.path.getmtime(path)
-    except (OSError, ValueError):
-        mtime = None
-
-    if cache is not None:
-        cached = cache.get(path)
-        if cached is not None and cached[0] == mtime:
-            return cached[1]
-
-    data = _read_label_json(path) if mtime is not None else None
-    label_data = _LabelData(data)
-    if cache is not None:
-        cache[path] = (mtime, label_data)
-    return label_data
 
 
 def _to_text(value):
@@ -321,7 +300,7 @@ class _AttributeNode(_Node):
         self.field = field
         self.spec = spec
 
-    # -- missing / unreadable annotation files -------------------------
+    # -- missing annotation payloads -----------------------------------
     def _matches_missing(self):
         field = self.field
         if field == "shape":
@@ -778,14 +757,13 @@ class SearchQuery:
     """A parsed search query.
 
     Use :func:`parse_search_query` to build one and :meth:`matches` to test an
-    image file.  A query keeps a short-lived cache of parsed annotation files.
+    image file against an in-memory annotation payload.
     """
 
     def __init__(self, node=None, index=None, text=""):
         self._node = node
         self._index = index
         self.text = text
-        self._cache = {}
 
     # -- introspection --------------------------------------------------
     @property
@@ -810,28 +788,24 @@ class SearchQuery:
         return f"SearchQuery(text={self.text!r}, index={self._index!r})"
 
     # -- evaluation -----------------------------------------------------
-    def matches(self, image_file, label_file=None):
+    def matches(self, image_file, label_data=None):
         """Return whether ``image_file`` matches this query.
 
-        ``label_file`` is the annotation JSON path; when omitted it is derived
-        from ``image_file``.  A missing or unreadable annotation file is
-        treated as "no objects / split none".
+        ``label_data`` is an in-memory annotation payload (a mapping with
+        ``shapes``/``split``/``tags``/``author``/``editor`` as loaded from the
+        dataset database) or an already built ``_LabelData``.  ``None`` means
+        "no annotation" and behaves like the old missing sidecar: no objects,
+        split ``none``.  JSON sidecars are never read (T29 Batch 3a).
         """
         if self._index is not None:
             # Index queries are positional and only make sense for a list of
-            # files; see :func:`filter_image_files`.
+            # files; the caller resolves them.
             return True
         if self._node is None:
             return True
-        if label_file is None:
-            label_file = _default_label_file(image_file)
-        label_data = _load_label_data(label_file, self._cache)
-        return bool(self._node.matches(image_file, label_data))
-
-
-def _default_label_file(image_file):
-    path = _to_text(image_file)
-    return osp.splitext(path)[0] + ".json"
+        return bool(
+            self._node.matches(image_file, _as_label_data(label_data))
+        )
 
 
 def parse_search_query(search_text) -> SearchQuery:
@@ -889,14 +863,18 @@ def escape_query_value(text) -> str:
 def matches_query_label_data(query_or_pattern, image_file, data) -> bool:
     """Evaluate a parsed query against an in-memory annotation payload.
 
-    Used by the dataset database adapter, which has no annotation JSON to read.
-    Index queries are positional and must be handled by the caller.
+    ``data`` is an X-AnyLabeling-shaped mapping (``shapes``/``split``/``tags``/
+    ``author``/``editor``) or ``None`` for an image without an annotation.
+    Used by the dataset database search adapter; index queries are positional
+    and must be handled by the caller.  JSON sidecars are never read.
     """
 
     query = _query_from_any(query_or_pattern)
     if query.is_index or query.matches_all:
         return True
-    return bool(query.node.matches(_to_text(image_file), _LabelData(data)))
+    return bool(
+        query.node.matches(_to_text(image_file), _as_label_data(data))
+    )
 
 
 def escape_search_text(text) -> str:
@@ -912,8 +890,8 @@ class SearchPattern:
 
     ``mode`` keeps its historical values (``normal``, ``regex``, ``index``,
     ``attribute``).  Compound boolean queries use the new ``query`` mode; all
-    modes can be evaluated with :func:`filter_image_files`, which prefers the
-    attached :class:`SearchQuery`.
+    modes can be evaluated with the attached :class:`SearchQuery` through
+    :meth:`SearchQuery.matches` or :func:`matches_query_label_data`.
     """
 
     def __init__(
@@ -939,7 +917,7 @@ def parse_search_pattern(search_text: str) -> SearchPattern:
 
     The returned pattern keeps the historical ``mode`` values for old syntaxes
     while the new boolean syntax is available through the attached
-    ``pattern.query`` and through :func:`filter_image_files`.
+    ``pattern.query`` and through :func:`matches_query_label_data`.
 
     Examples:
         - "test" -> normal text search
@@ -1034,20 +1012,13 @@ def _query_from_any(query_or_pattern):
     )
 
 
-def _label_file_for(image_file, output_dir=None):
-    label_file = osp.splitext(_to_text(image_file))[0] + ".json"
-    if output_dir:
-        label_file = osp.join(_to_text(output_dir), osp.basename(label_file))
-    return label_file
-
-
 def matches_filename(filename: str, search_pattern: SearchPattern) -> bool:
     """
     Check if filename matches the search pattern (legacy interface).
 
     Only the file-name part of the pattern is evaluated here.  Prefer
-    :meth:`SearchQuery.matches` (or :func:`filter_image_files`) when the query
-    may contain ``field::value`` conditions.
+    :meth:`SearchQuery.matches` (or :func:`matches_query_label_data`) when the
+    query may contain ``field::value`` conditions.
     """
     mode = getattr(search_pattern, "mode", None)
     if mode == "regex":
@@ -1063,17 +1034,19 @@ def matches_filename(filename: str, search_pattern: SearchPattern) -> bool:
 
 def matches_label_attribute(
     image_file: str,
-    label_file: str,
+    label_data,
     search_pattern: SearchPattern,
 ) -> bool:
     """
-    Check if label file contains shapes matching the attribute filter.
+    Check whether an in-memory annotation payload matches the filter.
 
     Legacy interface kept for existing callers.  For ``attribute`` patterns it
     evaluates the full query attached to ``search_pattern`` when available
     (which also covers compound queries), otherwise it falls back to the legacy
-    ``attribute_filter`` dict.  Non-attribute patterns return ``True`` as
-    before.
+    ``attribute_filter`` dict.  ``label_data`` is an annotation mapping (or
+    ``None`` for an image without an annotation), not a file path: JSON
+    sidecars are never read (T29 Batch 3a).  Non-attribute patterns return
+    ``True`` as before.
     """
     mode = getattr(search_pattern, "mode", None)
     if mode not in ("attribute", "query"):
@@ -1084,44 +1057,9 @@ def matches_label_attribute(
         return True
     if query.is_index:
         return True
-    label_data = _load_label_data(label_file)
-    return bool(query.node.matches(image_file, label_data))
-
-
-def filter_image_files(
-    image_files: list,
-    search_pattern,
-    output_dir: Optional[str] = None,
-) -> list:
-    """
-    Filter image files based on a search query.
-
-    Args:
-        image_files: List of image file paths.
-        search_pattern: A :class:`SearchQuery`, a legacy
-            :class:`SearchPattern`, or raw query text.
-        output_dir: Optional output directory for label files.
-
-    Returns:
-        Filtered list of image files.
-    """
-    query = _query_from_any(search_pattern)
-
-    if query.is_index:
-        target_index = query.index - 1
-        if target_index < 0 or target_index >= len(image_files):
-            return []
-        return [image_files[target_index]]
-
-    if query.matches_all:
-        return list(image_files)
-
-    filtered_files = []
-    for filename in image_files:
-        label_file = _label_file_for(filename, output_dir)
-        if query.matches(filename, label_file):
-            filtered_files.append(filename)
-    return filtered_files
+    return bool(
+        query.node.matches(image_file, _as_label_data(label_data))
+    )
 
 
 # -- score ranges -------------------------------------------------------

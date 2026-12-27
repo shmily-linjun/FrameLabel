@@ -12,6 +12,11 @@ clickable: a class/objectless row filters by that kind (plus the split column),
 the totals row filters by split, the totals column filters by class, and the
 bottom-right totals cell clears every filter.  ``label_widget`` turns the
 payload into a search query.
+
+Rows are supplied by the dataset database
+(``DatasetRepository.statistics_rows()`` via
+``right_sidebar._refresh_statistics``).  T29 Batch 3a removed the JSON
+sidecar reader: ``refresh()`` no longer reads annotation files.
 """
 
 from PyQt6 import QtCore, QtGui, QtWidgets
@@ -33,7 +38,6 @@ from ..utils.dataset_statistics import (
     ClassSplitTable,
     StatisticsFilter,
     build_class_split_table,
-    collect_entries,
     filter_for_cell,
 )
 from ..utils.style import get_file_table_style, get_scrollbar_style
@@ -86,8 +90,16 @@ class StatisticsTable(QtWidgets.QTableWidget):
         return self._statistics
 
     def refresh(self, image_files, output_dir=None) -> ClassSplitTable:
-        """Re-read ``image_files`` annotations and rebuild the table."""
-        return self.set_entries(collect_entries(image_files, output_dir))
+        """Reset the table when no database rows are available.
+
+        T29 Batch 3a removed the JSON sidecar fallback: statistics are built
+        from ``DatasetRepository.statistics_rows()`` by the caller and passed
+        through :meth:`set_entries`.  The signature is kept for existing
+        callers (``right_sidebar`` used it without a dataset repository), but
+        ``image_files``/``output_dir`` are ignored and no file is read; an
+        empty table is returned so the widget stays renderable.
+        """
+        return self.set_entries(())
 
     def cell_filter(self, row: int, column: int):
         """Return the :class:`StatisticsFilter` of a data cell or ``None``."""

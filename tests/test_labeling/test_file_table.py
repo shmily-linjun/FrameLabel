@@ -23,6 +23,7 @@ from anylabeling.views.labeling.file_list.constants import (
     FILE_ROW_HEIGHT,
     FILE_ROW_HEIGHT_COMPACT,
 )
+from anylabeling.views.labeling.file_list.controller import FileListController
 from anylabeling.views.labeling.settings.schema import load_template_config
 from anylabeling.views.labeling.utils.dataset_statistics import (
     StatisticsFilter,
@@ -151,6 +152,29 @@ def _context_split_choice(widget, row, monkeypatch):
     table.itemAt = lambda point: table.item(row, FILE_COL_NAME)
     widget.files.pop_context_menu(QtCore.QPoint(0, 0))
     return captured.get("split")
+
+
+class _NoDatabaseFileHost(QtCore.QObject):
+    """Minimal ``LabelingWidget`` surface for a file table without a DB."""
+
+    def __init__(self, root):
+        super().__init__()
+        self._config = {}
+        self.output_dir = None
+        self.filename = None
+        self.dataset_repository = None
+        self.dataset_root = str(root)
+        self._ui_scale = 1.0
+        self._no_selection_slot = False
+
+    def tr(self, text):
+        return text
+
+    def _annotation_checked_text(self, checked):
+        return "Checked" if checked else "Unchecked"
+
+    def file_selection_changed(self):
+        pass
 
 
 def test_file_paths_survive_annotation_status_roles(window, tmp_path):
@@ -860,10 +884,6 @@ def test_batch_split_updates_database_rows(window, tmp_path):
 def test_db_row_refresh_reads_split_and_counts_from_database(
     window, tmp_path, monkeypatch
 ):
-    from anylabeling.views.labeling.file_list import (
-        controller as controller_module,
-    )
-
     widget = window.labeling_widget.view
     images, first, _second, _third = _make_dataset(tmp_path)
     widget.import_image_folder(str(images))
@@ -879,12 +899,9 @@ def test_db_row_refresh_reads_split_and_counts_from_database(
     stale["split"] = "val"
     first_json.write_text(json.dumps(stale), encoding="utf-8")
 
-    def fail_json(*args, **kwargs):
-        raise AssertionError("DB mode must not read the JSON sidecar")
-
-    monkeypatch.setattr(controller_module, "read_file_meta", fail_json)
-    monkeypatch.setattr(controller_module, "read_import_time", fail_json)
-
+    # T29 Batch 3a: the controller no longer imports read_file_meta /
+    # read_import_time at all; the stale sidecar above must not win over the
+    # database value in the refreshed row or in build_row_cells().
     widget.files.refresh_row(first_row)
     assert table.item(first_row, FILE_COL_SPLIT).text() == "Test"
     assert table.item(first_row, FILE_COL_SHAPES).text() == "3"
@@ -923,10 +940,6 @@ def test_row_refresh_ignores_stale_legacy_sidecar(
     nor be rewritten by reading them.
     """
 
-    from anylabeling.views.labeling.file_list import (
-        controller as controller_module,
-    )
-
     widget = window.labeling_widget.view
     images, first, _second, _third = _make_dataset(tmp_path)
     widget.import_image_folder(str(images))
@@ -940,12 +953,8 @@ def test_row_refresh_ignores_stale_legacy_sidecar(
     first_json.write_text(json.dumps(data), encoding="utf-8")
     unchanged = first_json.read_bytes()
 
-    def fail_json(*args, **kwargs):
-        raise AssertionError("DB mode must not read the JSON sidecar")
-
-    monkeypatch.setattr(controller_module, "read_file_meta", fail_json)
-    monkeypatch.setattr(controller_module, "read_import_time", fail_json)
-
+    # T29 Batch 3a removed the controller's JSON read fallbacks entirely, so
+    # the stale sidecar is ignored without needing to patch any reader.
     widget.files.refresh_row(first_row)
     assert table.item(first_row, FILE_COL_SPLIT).text() == "Train"
     assert table.item(first_row, FILE_COL_SHAPES).text() == "3"
@@ -955,6 +964,58 @@ def test_row_refresh_ignores_stale_legacy_sidecar(
     assert _context_split_choice(widget, first_row, monkeypatch) == "train"
     # Row refresh must not rewrite the read-only JSON input.
     assert first_json.read_bytes() == unchanged
+
+
+def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
+    """T29 Batch 3a: without a dataset DB the row stays empty, not JSON.
+
+    A legacy ``<image>.json`` carrying split/shapes/checked next to the image
+    must not be read: the file table has no annotation authority without a
+    database (the JSON read fallbacks were removed in Batch 3a).
+    """
+
+    root = tmp_path / "legacy-folder"
+    image = root / "legacy.png"
+    _write_image(image)
+    sidecar = image.with_suffix(".json")
+    _write_label(sidecar, 2, split=SPLIT_TRAIN, checked=True)
+    before = sidecar.read_bytes()
+
+    host = _NoDatabaseFileHost(root)
+    controller = FileListController(host)
+    try:
+        cells = controller.build_row_cells(str(image))
+        assert cells[FILE_COL_SHAPES].text() == "0"
+        assert cells[FILE_COL_SPLIT].text() == "None"
+        assert cells[FILE_COL_IMPORT_TIME].text() == "—"
+        assert (
+            cells[FILE_COL_NAME].checkState()
+            == QtCore.Qt.CheckState.Unchecked
+        )
+        assert controller._db_file_meta(str(image)) is None
+
+        row = controller.append_row(str(image))
+        meta = controller._meta_for_row(row, str(image))
+        assert (meta.exists, meta.shape_count, meta.split) == (
+            False,
+            0,
+            SPLIT_NONE,
+        )
+        assert meta.import_time == 0.0
+        assert controller._split_for_path(str(image), row) == SPLIT_NONE
+
+        controller.refresh_row(row)
+        assert controller.table.item(row, FILE_COL_SHAPES).text() == "0"
+        assert controller.table.item(row, FILE_COL_SPLIT).text() == "None"
+        assert controller.table.item(row, FILE_COL_IMPORT_TIME).text() == "—"
+    finally:
+        controller.shutdown()
+
+    assert sidecar.read_bytes() == before
+    assert sorted(path.name for path in root.iterdir()) == [
+        "legacy.json",
+        "legacy.png",
+    ]
 
 
 def test_batch_trash_moves_files_to_the_recycle_bin(
@@ -1697,6 +1758,78 @@ def test_tag_library_click_adds_tag_and_writes_attribution(
     assert searches == ["tags::defect"]
     widget._search_tag_from_library("a,b")
     assert widget.file_search.text() == "tags::a\\,b"
+
+
+def test_tag_library_source_requires_a_database(window, tmp_path):
+    """T29 Batch 3a: no dataset means an empty library (no JSON scan)."""
+
+    app = QtWidgets.QApplication.instance()
+    widget = window.labeling_widget.view
+    assert widget.dataset_repository is None
+    legacy = tmp_path / "legacy.png"
+    _write_image(legacy)
+    sidecar = legacy.with_suffix(".json")
+    sidecar.write_text(
+        json.dumps({"shapes": [], "tags": ["defect", "blur"]}),
+        encoding="utf-8",
+    )
+    before = sidecar.read_bytes()
+
+    assert widget._tag_library_source() == []
+
+    widget._tag_library_dirty = True
+    widget._tag_library_loaded = False
+    widget._refresh_tag_library()
+    app.processEvents()
+    assert widget._tag_library_entries == []
+    assert widget.tag_library_widget.list_widget.count() == 0
+    assert sidecar.read_bytes() == before
+
+
+def test_tag_library_source_reads_tag_counts_from_database(window, tmp_path):
+    """T29 Batch 3a: the vocabulary is repository.tag_counts(), not sidecars."""
+
+    app = QtWidgets.QApplication.instance()
+    widget = window.labeling_widget.view
+    images, _first, _second, third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    repository = widget.dataset_repository
+    assert repository is not None
+
+    def add_tags(rel_path, tags):
+        image = repository.find_image(rel_path)
+        annotation = repository.load_annotation(image["id"])
+        annotation.tags = list(tags)
+        repository.save_annotation(image["id"], annotation)
+
+    add_tags("first.png", ["defect"])
+    add_tags("second.png", ["defect", "blur"])
+
+    # A legacy sidecar edited after the import must not feed the library.
+    stale = third.with_suffix(".json")
+    data = json.loads(stale.read_text(encoding="utf-8"))
+    data["tags"] = ["legacy-only"]
+    stale.write_text(json.dumps(data), encoding="utf-8")
+    stale_before = stale.read_bytes()
+
+    expected = [("defect", 2), ("blur", 1)]
+    assert widget._tag_library_source() == expected
+    assert expected == [
+        (row["tag"], int(row["image_count"]))
+        for row in repository.tag_counts()
+    ]
+
+    widget._tag_library_dirty = True
+    widget._tag_library_loaded = False
+    widget._refresh_tag_library()
+    app.processEvents()
+    list_widget = widget.tag_library_widget.list_widget
+    texts = [
+        list_widget.item(index).text()
+        for index in range(list_widget.count())
+    ]
+    assert texts == ["defect", "blur"]
+    assert stale.read_bytes() == stale_before
 
 
 def test_batch_tags_dialog_parses_tags_and_mode(window):

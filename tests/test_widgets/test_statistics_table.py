@@ -279,7 +279,15 @@ class StatisticsTableTest(unittest.TestCase):
         assert table.classes == ("car", "person")
         assert self.widget.statistics is table
 
-    def test_refresh_reads_annotation_files(self):
+    def test_refresh_ignores_annotation_sidecars(self):
+        """T29 Batch 3a: ``refresh()`` no longer scans JSON sidecars.
+
+        Statistics rows come from ``repository.statistics_rows()`` through
+        ``set_entries()``.  The legacy ``refresh(image_files, output_dir)``
+        entry point is kept for callers without a database, but it must not
+        read sidecars: it returns an empty table and leaves the sidecars
+        untouched.
+        """
         directory = _make_work_dir()
         try:
             images = directory / "images"
@@ -288,37 +296,52 @@ class StatisticsTableTest(unittest.TestCase):
             labels.mkdir()
             train_image = images / "train.jpg"
             val_image = images / "val.jpg"
-            _write_json(
-                labels / "train.json",
-                {"split": "train", "shapes": [{"label": "person"}]},
-            )
-            _write_json(
-                labels / "val.json",
-                {"split": "test", "shapes": [{"label": "car"}]},
-            )
-            # Adjacent annotations that must be ignored when output_dir is set.
-            for image_name in ("train.json", "val.json"):
-                _write_json(
-                    images / image_name,
-                    {
-                        "split": "none",
-                        "shapes": [{"label": "adjacent"}],
-                    },
-                )
+            train_image.touch()
+            val_image.touch()
+            sidecars = {
+                labels / "train.json": {
+                    "split": "train",
+                    "shapes": [{"label": "person"}],
+                },
+                labels / "val.json": {
+                    "split": "test",
+                    "shapes": [{"label": "car"}],
+                },
+                images / "train.json": {
+                    "split": "none",
+                    "shapes": [{"label": "adjacent"}],
+                },
+                images / "val.json": {
+                    "split": "none",
+                    "shapes": [{"label": "adjacent"}],
+                },
+            }
+            for path, payload in sidecars.items():
+                _write_json(path, payload)
+            before = {path: path.read_bytes() for path in sidecars}
 
             table = self.widget.refresh(
                 [str(train_image), str(val_image)], str(labels)
             )
 
-            assert table.classes == ("car", "person")
-            assert table.count_for("person", SPLIT_TRAIN) == 1
-            assert table.count_for("car", SPLIT_TEST) == 1
+            assert isinstance(table, ClassSplitTable)
+            assert table.classes == ()
+            assert table.counts == {}
+            assert table.class_totals == {}
             assert table.objectless_total == 0
-            assert table.split_totals[SPLIT_TRAIN] == 1
-            assert table.split_totals[SPLIT_TEST] == 1
-            assert table.total == 2
-            assert table.entry_count == 2
+            assert table.total == 0
+            assert table.entry_count == 0
+            assert table.is_empty is True
             assert self.widget.statistics is table
+            # The renderer falls back to the empty "(No objects)"/"Total" rows.
+            assert self.widget.rowCount() == 2
+
+            # Sidecars are ignored: their bytes are unchanged and no new
+            # annotation file (e.g. for a missing image) is created.
+            for path, payload in before.items():
+                assert path.read_bytes() == payload
+            assert not (images / "missing.json").exists()
+            assert not (labels / "missing.json").exists()
         finally:
             _remove_work_dir(directory)
 
