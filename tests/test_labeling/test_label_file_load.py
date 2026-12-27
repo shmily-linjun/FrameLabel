@@ -105,6 +105,32 @@ class TestLabelFileLoad(unittest.TestCase):
             with open(image_path, "rb") as image_stream:
                 self.assertEqual(loaded_label.image_data, image_stream.read())
 
+    def test_legacy_checked_is_ignored(self):
+        """T29 Batch 3c/4: old image-level checked is input-only and dropped."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = os.path.join(directory, "image.png")
+            label_path = os.path.join(directory, "image.json")
+            Image.new("RGB", (2, 3), "white").save(image_path)
+            for checked in (True, False, "failed"):
+                with self.subTest(checked=checked):
+                    data = {
+                        "version": "test",
+                        "flags": {},
+                        "checked": checked,
+                        "shapes": [],
+                        "imagePath": "image.png",
+                        "imageData": None,
+                        "imageHeight": 3,
+                        "imageWidth": 2,
+                    }
+                    with open(label_path, "w", encoding="utf-8") as stream:
+                        json.dump(data, stream)
+
+                    loaded = label_file.LabelFile(label_path)
+
+                    self.assertNotIn("checked", loaded.other_data)
+
 
 if __name__ == "__main__":
     unittest.main()

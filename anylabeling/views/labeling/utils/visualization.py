@@ -1,7 +1,7 @@
-import json
 import os
 import os.path as osp
 import zipfile
+from pathlib import Path
 from typing import Literal
 
 import cv2
@@ -27,11 +27,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from anylabeling.views.labeling.label_file import LabelFile
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.widgets import Popup
-from anylabeling.views.labeling.utils._io import io_open
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.shape import rectangle_from_diagonal
 from anylabeling.views.labeling.utils.style import (
@@ -58,6 +56,8 @@ def save_visualization(self, export_type: Literal["image", "video"]):
     if export_type not in ("image", "video"):
         raise ValueError(f"Unexpected export_type: {export_type}")
     if not _check_filename_exist(self):
+        return
+    if not _check_dataset_available(self):
         return
 
     if (
@@ -88,6 +88,26 @@ def _check_filename_exist(self):
         )
         return False
 
+    return True
+
+
+def _check_dataset_available(self):
+    """Require the open dataset database before exporting annotations.
+
+    Visualization export reads shapes from the dataset database (T29
+    Batch 4); there is no JSON fallback, so a missing repository must stop
+    the flow before any dialog or output file is created.
+    """
+    repository = getattr(self, "dataset_repository", None)
+    dataset_root = getattr(self, "dataset_root", None)
+    if repository is None or not dataset_root:
+        _show_popup(
+            self,
+            self.tr("No dataset image is open."),
+            "warning",
+            popup_height=65,
+        )
+        return False
     return True
 
 
@@ -535,15 +555,22 @@ def _prepare_current_shapes(self, options):
 
 
 def _load_shapes_for_image(self, image_file, options):
-    label_file = _label_file_for_image(self, image_file)
-    if not osp.exists(label_file):
-        return []
+    """Return the drawable shapes of one dataset image for rendering.
 
-    with io_open(label_file, "r") as f:
-        data = json.load(f)
+    The current image is taken from the canvas so unsaved edits are visible
+    in the exported image/video.  Every other image is read from the open
+    dataset database; the legacy ``<image>.json`` sidecar is never read
+    (T29 Batch 4).  Images that are outside the dataset root or not
+    registered in it simply contribute no shapes, matching the old
+    "no label file" behaviour.
+    """
+    if _is_current_image(self, image_file):
+        return _prepare_current_shapes(self, options)
+
+    shape_data_list = _shapes_from_database(self, image_file)
 
     shapes = []
-    for shape_data in data.get("shapes", []):
+    for shape_data in shape_data_list:
         shape_type = shape_data.get("shape_type", "polygon")
         if shape_type not in options["shape_types"]:
             continue
@@ -561,6 +588,72 @@ def _load_shapes_for_image(self, image_file, options):
         if _is_drawable_shape(shape):
             shapes.append(shape)
     return shapes
+
+
+def _shapes_from_database(self, image_file):
+    """Load raw XLABEL shape dictionaries for an image from the database."""
+    repository = getattr(self, "dataset_repository", None)
+    dataset_root = getattr(self, "dataset_root", None)
+    if repository is None or not dataset_root:
+        logger.warning(
+            "Visualization export has no dataset repository; skipping "
+            "shapes for %s",
+            image_file,
+        )
+        return []
+
+    try:
+        relative = (
+            Path(image_file)
+            .resolve()
+            .relative_to(Path(dataset_root).resolve())
+            .as_posix()
+        )
+    except (OSError, TypeError, ValueError):
+        logger.warning(
+            "Image is outside the dataset root; skipping shapes for "
+            "visualization: %s",
+            image_file,
+        )
+        return []
+
+    image = repository.find_image(relative)
+    if image is None:
+        logger.warning(
+            "Image is not registered in the dataset; skipping shapes for "
+            "visualization: %s",
+            image_file,
+        )
+        return []
+
+    try:
+        annotation = repository.load_annotation(int(image["id"]))
+    except Exception as e:  # noqa: BLE001 - surfaced to the export caller
+        logger.error(
+            "Failed to load shapes from the dataset database for '%s': %s",
+            image_file,
+            e,
+        )
+        raise
+    return list(getattr(annotation, "shapes", None) or ())
+
+
+def _is_current_image(self, image_file):
+    """Whether ``image_file`` is the image currently shown on the canvas."""
+    current = getattr(self, "filename", None)
+    if not current or not image_file:
+        return False
+    try:
+        if osp.exists(image_file) and osp.exists(current):
+            return osp.samefile(image_file, current)
+    except OSError:
+        pass
+    try:
+        return osp.normcase(osp.abspath(str(image_file))) == osp.normcase(
+            osp.abspath(str(current))
+        )
+    except (TypeError, ValueError):
+        return False
 
 
 def _filter_non_empty_files(self, image_files, options):
@@ -688,14 +781,12 @@ def _get_label_rgb(self, label):
     return (0, 255, 0)
 
 
-def _label_file_for_image(self, image_file):
-    label_dir = self.output_dir or osp.dirname(image_file)
-    return osp.join(
-        label_dir, osp.splitext(osp.basename(image_file))[0] + ".json"
-    )
-
-
 def _load_qimage(image_file):
+    # Imported lazily: ``label_file`` imports the ``utils`` package, which
+    # imports this module.  A module-level import would make importing
+    # ``label_file`` first fail with a circular import.
+    from anylabeling.views.labeling.label_file import LabelFile
+
     image_data = LabelFile.load_image_file(image_file)
     if not image_data:
         return QtGui.QImage()

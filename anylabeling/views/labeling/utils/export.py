@@ -50,18 +50,21 @@ class ExportThread(QThread):
         self,
         converter,
         image_list,
-        label_dir_path,
         save_path,
         mode,
         prefix=None,
+        annotations=None,
     ):
         super().__init__()
         self.converter = converter
         self.image_list = image_list
-        self.label_dir_path = label_dir_path
         self.save_path = save_path
         self.mode = mode
         self.prefix = prefix
+        # Snapshot of ``{abspath(image_file): XLABEL data}`` built on the GUI
+        # thread.  The worker thread only hands it to the converter; it never
+        # touches the dataset repository, Qt widgets or JSON files.
+        self.annotations = annotations if annotations is not None else {}
 
     def run(self):
         try:
@@ -70,28 +73,37 @@ class ExportThread(QThread):
             if self.mode == "vlm_r1_ovd":
                 self.converter.custom_to_vlm_r1_ovd(
                     self.image_list,
-                    self.label_dir_path,
+                    "",
                     self.save_path,
                     self.prefix,
+                    annotations=self.annotations,
                 )
             elif self.mode == "mot":
                 self.converter.custom_to_mot(
-                    self.label_dir_path, self.save_path
+                    "",
+                    self.save_path,
+                    annotations=self.annotations,
                 )
             elif self.mode == "mots":
                 self.converter.custom_to_mots(
-                    self.label_dir_path, self.save_path
+                    "",
+                    self.save_path,
+                    annotations=self.annotations,
                 )
             elif self.mode == "odvg":
                 self.converter.custom_to_odvg(
-                    self.image_list, self.label_dir_path, self.save_path
+                    self.image_list,
+                    "",
+                    self.save_path,
+                    annotations=self.annotations,
                 )
             else:
                 self.converter.custom_to_coco(
                     self.image_list,
-                    self.label_dir_path,
+                    "",
                     self.save_path,
                     self.mode,
+                    annotations=self.annotations,
                 )
             self.finished.emit(True, "")
         except Exception as e:
@@ -143,6 +155,21 @@ def _check_filename_exist(self):
         popup.show_popup(self, position="center")
         return False
 
+    # GUI export reads annotations from the dataset database only.  Without an
+    # open dataset there is nothing authoritative to export, and a JSON
+    # sidecar must not be used as a silent fallback (T29 Batch 4).
+    if (
+        getattr(self, "dataset_repository", None) is None
+        or not getattr(self, "dataset_root", None)
+    ):
+        popup = Popup(
+            self.tr("Open a dataset before opening images."),
+            self,
+            icon=new_icon_path("warning", "svg"),
+        )
+        popup.show_popup(self, position="center")
+        return False
+
     _warn_non_enabled_categories(self)
     return True
 
@@ -152,8 +179,8 @@ def _dataset_category_names(host):
 
     In DB mode the ``category`` table is authoritative and the Classes tab
     edits its ``sort_index``; asking for a separate classes.txt would let the
-    two diverge.  JSON folders have no persisted category order, so callers
-    keep the old file-picker fallback there.
+    two diverge.  Callers keep the classes-file picker fallback only when the
+    repository has no categories yet (or is unavailable).
     """
     repository = getattr(host, "dataset_repository", None)
     if repository is None:
@@ -317,43 +344,40 @@ def _get_yolo_export_files(
 YOLO_SPLITS = ("train", "val", "test", "none")
 
 
-def _yolo_split_for_image(host, image_file, label_file, converter):
-    """Return the dataset split for one image.
+def _yolo_split_for_image(host, image_file):
+    """Return the dataset split for one image from the dataset database.
 
-    A database dataset stores the authoritative split in
-    ``image_file.split``; JSON folders store it in the annotation.  Missing
-    or malformed metadata falls back to ``none``.
+    The database stores the authoritative split in ``image_file.split``.
+    A JSON sidecar is never consulted; missing or malformed metadata falls
+    back to ``none``.
     """
     repository = getattr(host, "dataset_repository", None)
     dataset_root = getattr(host, "dataset_root", None)
-    if repository is not None and dataset_root:
-        try:
-            relative = osp.relpath(image_file, dataset_root).replace(
-                os.sep, "/"
-            )
-            row = repository.find_image(relative)
-        except (OSError, ValueError):
-            row = None
-        if row is not None:
-            return normalize_split(row.get("split"))
-
-    if osp.exists(label_file):
-        try:
-            data = converter.read_json(label_file)
-        except Exception:  # noqa: BLE001 - split must not block export
-            data = None
-        if isinstance(data, dict):
-            return normalize_split(data.get("split"))
-    return "none"
+    if repository is None or not dataset_root:
+        return "none"
+    try:
+        relative = osp.relpath(image_file, dataset_root).replace(
+            os.sep, "/"
+        )
+        row = repository.find_image(relative)
+    except Exception as error:  # noqa: BLE001 - split must not block export
+        logger.warning(
+            "Failed to read the split of %s: %s", image_file, error
+        )
+        return "none"
+    if row is None:
+        return "none"
+    return normalize_split(row.get("split"))
 
 
 def _dataset_annotation_data(host, image_file):
     """Return XLABEL-shaped annotation data from the dataset database.
 
-    YOLO export used to read a JSON sidecar next to the image.  In database
-    mode that file does not exist (or is stale), which produced empty YOLO
-    labels even though the database had objects (fork.87).  ``None`` means
-    "not database mode, fall back to the JSON file".
+    This is the only annotation source for GUI export (T29 Batch 4): the
+    helper never reads a JSON sidecar, and ``None`` means the image is not
+    registered (or its annotation/image size cannot be read), which callers
+    treat as "no annotation" according to each format's old missing-JSON
+    semantics.  ``None`` is never a signal to fall back to a sidecar.
     """
 
     repository = getattr(host, "dataset_repository", None)
@@ -363,9 +387,15 @@ def _dataset_annotation_data(host, image_file):
     try:
         relative = osp.relpath(image_file, root).replace(os.sep, "/")
         row = repository.find_image(relative)
-    except (OSError, ValueError):
+    except Exception as error:  # noqa: BLE001 - export must not stop here
+        logger.warning(
+            "Failed to locate %s in the dataset: %s", image_file, error
+        )
         row = None
     if row is None:
+        logger.warning(
+            "Image is not registered in the dataset: %s", image_file
+        )
         return None
     try:
         annotation = repository.load_annotation(int(row["id"]))
@@ -382,15 +412,74 @@ def _dataset_annotation_data(host, image_file):
 
             with Image.open(image_file) as image:
                 width, height = image.size
-        except Exception as error:  # noqa: BLE001 - fall back to JSON
+        except Exception as error:  # noqa: BLE001 - skip this image
             logger.warning(
                 "Failed to read the image size of %s: %s", image_file, error
             )
             return None
     return {
+        "imagePath": osp.basename(image_file),
         "imageWidth": int(width),
         "imageHeight": int(height),
-        "shapes": annotation.shapes,
+        "shapes": list(annotation.shapes),
+    }
+
+
+def _ordered_unique_images(host):
+    """Return the export image list, deduplicated and order-preserving."""
+    raw = host.image_list if host.image_list else [host.filename]
+    images = []
+    seen = set()
+    for image_file in raw:
+        if not image_file:
+            continue
+        key = osp.normcase(osp.abspath(image_file))
+        if key in seen:
+            continue
+        seen.add(key)
+        images.append(image_file)
+    return images
+
+
+def _collect_dataset_annotations(host, image_list):
+    """Snapshot ``{abspath(image_file): XLABEL data}`` on the GUI thread.
+
+    Images whose DB row/annotation cannot be read are omitted (and logged by
+    :func:`_dataset_annotation_data`) so exporters treat them like the old
+    "missing sidecar" case.  The snapshot is handed to ``ExportThread`` so
+    worker threads never touch the repository.
+    """
+    annotations = {}
+    for image_file in image_list:
+        data = _dataset_annotation_data(host, image_file)
+        if data is None:
+            continue
+        annotations[osp.abspath(image_file)] = data
+    return annotations
+
+
+def _empty_annotation_data(image_file):
+    """XLABEL data with no shapes for an image absent from the dataset.
+
+    A few formats (VOC, YOLO) used to emit an empty annotation file when the
+    JSON sidecar was missing.  Their DB-only path keeps that output while
+    reading the image size (never an annotation JSON) for the empty payload.
+    """
+    width, height = 0, 0
+    try:
+        from PIL import Image
+
+        with Image.open(image_file) as image:
+            width, height = image.size
+    except Exception as error:  # noqa: BLE001 - reported as an empty export
+        logger.warning(
+            "Failed to read the image size of %s: %s", image_file, error
+        )
+    return {
+        "imagePath": osp.basename(image_file),
+        "imageWidth": int(width),
+        "imageHeight": int(height),
+        "shapes": [],
     }
 
 
@@ -439,37 +528,12 @@ def _add_export_options(layout):
                 "LabelingWidget", "Skip empty labels?"
             )
         ),
-        QtWidgets.QCheckBox(
-            QCoreApplication.translate("LabelingWidget", "Skip unchecked?")
-        ),
-        QtWidgets.QCheckBox(
-            QCoreApplication.translate("LabelingWidget", "Skip passed?")
-        ),
-        QtWidgets.QCheckBox(
-            QCoreApplication.translate("LabelingWidget", "Skip failed?")
-        ),
     ]
     grid = QtWidgets.QGridLayout()
     grid.addWidget(options[0], 0, 0)
     grid.addWidget(options[1], 0, 1)
-    for column, option in enumerate(options[2:]):
-        grid.addWidget(option, 1, column)
     layout.addLayout(grid)
     return options
-
-
-def _skip_export_status(label_file, skip_statuses):
-    if not any(skip_statuses):
-        return False
-    checked = False
-    if osp.exists(label_file):
-        with open(label_file, encoding="utf-8") as file:
-            checked = json.load(file).get("checked", False)
-    if checked == "failed":
-        return skip_statuses[2]
-    if checked is True:
-        return skip_statuses[1]
-    return skip_statuses[0]
 
 
 def export_yolo_annotation(self, mode):
@@ -554,22 +618,16 @@ def export_yolo_annotation(self, mode):
     if chosen is None:
         return
     save_path, destination_dialog = chosen
-    save_images, skip_empty_files, *skip_statuses = (
+    save_images, skip_empty_files = (
         option.isChecked() for option in destination_dialog.export_options
     )
-    image_list = self.image_list if self.image_list else [self.filename]
-
-    def get_label_file(image_file):
-        label_file_name = osp.splitext(osp.basename(image_file))[0] + ".json"
-        label_dir = self.output_dir or osp.dirname(image_file)
-        return osp.join(label_dir, label_file_name)
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
 
     split_by_image = None
     if split_layout:
         split_by_image = {
-            image_file: _yolo_split_for_image(
-                self, image_file, get_label_file(image_file), converter
-            )
+            image_file: _yolo_split_for_image(self, image_file)
             for image_file in image_list
         }
 
@@ -587,16 +645,10 @@ def export_yolo_annotation(self, mode):
     obb_boundary_policy = "keep"
     if mode == "obb":
         out_of_bounds_count = 0
-        repository = getattr(self, "dataset_repository", None)
         for image_file in image_list:
-            label_file = get_label_file(image_file)
-            data = _dataset_annotation_data(self, image_file)
+            data = annotations.get(osp.abspath(image_file))
             if data is None:
-                if not osp.exists(label_file) or _skip_export_status(
-                    label_file, skip_statuses
-                ):
-                    continue
-                data = converter.read_json(label_file)
+                continue
             image_width = data["imageWidth"]
             image_height = data["imageHeight"]
             for shape in data["shapes"]:
@@ -668,33 +720,25 @@ def export_yolo_annotation(self, mode):
     )
 
     current_image_file = None
-    repository = getattr(self, "dataset_repository", None)
     try:
         for i, (image_file, dst_file, image_dst) in enumerate(export_files):
             current_image_file = image_file
-            src_file = get_label_file(image_file)
-            db_data = _dataset_annotation_data(self, image_file)
-            # Database mode has no JSON `checked` flag; the status filters
-            # only apply to JSON folders.
-            if repository is None and _skip_export_status(
-                src_file, skip_statuses
-            ):
-                progress_dialog.setValue(i)
-                if progress_dialog.wasCanceled():
-                    break
-                continue
+            db_data = annotations.get(osp.abspath(image_file))
+            if db_data is None:
+                # Old "missing sidecar" behavior: emit an empty label file
+                # (removed below when Skip empty labels is on).
+                db_data = _empty_annotation_data(image_file)
             os.makedirs(osp.dirname(dst_file), exist_ok=True)
 
             converter_kwargs = {
                 "skip_empty_files": skip_empty_files,
                 "obb_boundary_policy": obb_boundary_policy,
             }
-            if db_data is not None:
-                converter_kwargs["data"] = db_data
             is_empty_file = converter.custom_to_yolo(
-                src_file,
+                "",
                 dst_file,
                 mode,
+                data=db_data,
                 **converter_kwargs,
             )
 
@@ -766,13 +810,14 @@ def export_voc_annotation(self, mode):
     save_path, destination_dialog = chosen
     if not create_export_directory(self, save_path):
         return
-    save_images, skip_empty_files, *skip_statuses = (
+    save_images, skip_empty_files = (
         option.isChecked() for option in destination_dialog.export_options
     )
 
     converter = LabelConverter()
 
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
 
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, len(image_list), self
@@ -788,22 +833,25 @@ def export_voc_annotation(self, mode):
     try:
         for i, image_file in enumerate(image_list):
             image_file_name = osp.basename(image_file)
-            label_file_name = osp.splitext(image_file_name)[0] + ".json"
             dst_file_name = osp.splitext(image_file_name)[0] + ".xml"
-
-            if self.output_dir:
-                src_file = osp.join(self.output_dir, label_file_name)
-            else:
-                src_file = osp.join(osp.dirname(image_file), label_file_name)
             dst_file = osp.join(save_path, dst_file_name)
-            if _skip_export_status(src_file, skip_statuses):
+            db_data = annotations.get(osp.abspath(image_file))
+            if db_data is None and skip_empty_files:
                 progress_dialog.setValue(i)
                 if progress_dialog.wasCanceled():
                     break
                 continue
+            if db_data is None:
+                # Old "missing sidecar" behavior: write an empty VOC file.
+                db_data = _empty_annotation_data(image_file)
 
             is_empty_file = converter.custom_to_voc(
-                image_file, src_file, dst_file, mode, skip_empty_files
+                image_file,
+                "",
+                dst_file,
+                mode,
+                skip_empty_files,
+                data=db_data,
             )
 
             if save_images and not (skip_empty_files and is_empty_file):
@@ -884,10 +932,6 @@ def export_coco_annotation(self, mode):
                 return
             converter = LabelConverter(classes_file=self.classes_file)
 
-    label_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        label_dir_path = self.output_dir
-
     chosen = choose_export_destination(
         self,
         source_root=osp.dirname(self.filename),
@@ -901,7 +945,8 @@ def export_coco_annotation(self, mode):
     save_path, _destination_dialog = chosen
     if not create_export_directory(self, save_path):
         return
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, 0, self
     )
@@ -913,7 +958,11 @@ def export_coco_annotation(self, mode):
     progress_dialog.setStyleSheet(get_progress_dialog_style())
 
     self.export_thread = ExportThread(
-        converter, image_list, label_dir_path, save_path, mode
+        converter,
+        image_list,
+        save_path,
+        mode,
+        annotations=annotations,
     )
 
     def on_export_finished(success, error_msg):
@@ -980,7 +1029,9 @@ def export_dota_annotation(self):
     save_path, _destination_dialog = chosen
     if not create_export_directory(self, save_path):
         return
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
+    converter = LabelConverter()
 
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, len(image_list), self
@@ -996,19 +1047,14 @@ def export_dota_annotation(self):
     try:
         for i, image_file in enumerate(image_list):
             image_file_name = osp.basename(image_file)
-            label_file_name = osp.splitext(image_file_name)[0] + ".json"
             dst_file_name = osp.splitext(image_file_name)[0] + ".txt"
-
-            if self.output_dir:
-                src_file = osp.join(self.output_dir, label_file_name)
-            else:
-                src_file = osp.join(osp.dirname(image_file), label_file_name)
             dst_file = osp.join(save_path, dst_file_name)
+            db_data = annotations.get(osp.abspath(image_file))
 
-            if not osp.exists(src_file):
+            if db_data is None:
                 pathlib.Path(dst_file).touch()
             else:
-                converter.custom_to_dota(src_file, dst_file)
+                converter.custom_to_dota("", dst_file, data=db_data)
 
             progress_dialog.setValue(i)
             if progress_dialog.wasCanceled():
@@ -1043,31 +1089,23 @@ def export_dota_annotation(self):
 def _export_mask_files(
     converter,
     image_list,
-    output_dir,
     save_path,
     mapping_table,
     include_null_images,
-    only_checked_images,
+    annotations,
     progress_dialog,
 ):
     for i, image_file in enumerate(image_list):
         image_file_name = osp.basename(image_file)
-        label_file_name = osp.splitext(image_file_name)[0] + ".json"
         dst_file_name = osp.splitext(image_file_name)[0] + ".png"
-
-        if output_dir:
-            src_file = osp.join(output_dir, label_file_name)
-        else:
-            src_file = osp.join(osp.dirname(image_file), label_file_name)
         dst_file = osp.join(save_path, dst_file_name)
+        data = annotations.get(osp.abspath(image_file))
 
-        if osp.exists(src_file):
-            if (
-                not only_checked_images
-                or converter.read_json(src_file).get("checked", False) is True
-            ):
-                converter.custom_to_mask(src_file, dst_file, mapping_table)
-        elif include_null_images and not only_checked_images:
+        if data is not None:
+            converter.custom_to_mask(
+                "", dst_file, mapping_table, data=data
+            )
+        elif include_null_images:
             converter.custom_image_to_empty_mask(
                 image_file, dst_file, mapping_table
             )
@@ -1110,12 +1148,12 @@ def export_mask_annotation(self):
     path_input_layout = QHBoxLayout()
     path_input_layout.setSpacing(8)
 
-    label_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        label_dir_path = self.output_dir
+    base_dir = getattr(self, "dataset_root", None) or osp.dirname(
+        self.filename
+    )
 
     path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(osp.realpath(osp.join(label_dir_path, "..", "masks")))
+    path_edit.setText(osp.realpath(osp.join(base_dir, "..", "masks")))
     path_edit.setPlaceholderText(self.tr("Select Export Directory"))
 
     def browse_export_path():
@@ -1145,12 +1183,6 @@ def export_mask_annotation(self):
     include_null_images_checkbox.setChecked(False)
     layout.addWidget(include_null_images_checkbox)
 
-    only_checked_images_checkbox = QtWidgets.QCheckBox(
-        self.tr("Only export checked images?")
-    )
-    only_checked_images_checkbox.setChecked(False)
-    layout.addWidget(only_checked_images_checkbox)
-
     button_layout = QHBoxLayout()
     button_layout.setContentsMargins(0, 16, 0, 0)
     button_layout.setSpacing(8)
@@ -1176,7 +1208,6 @@ def export_mask_annotation(self):
 
     save_path = path_edit.text()
     include_null_images = include_null_images_checkbox.isChecked()
-    only_checked_images = only_checked_images_checkbox.isChecked()
     if osp.exists(save_path):
         msg_box = QtWidgets.QMessageBox(self)
         msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
@@ -1208,7 +1239,8 @@ def export_mask_annotation(self):
         os.makedirs(save_path)
 
     converter = LabelConverter()
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
 
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, len(image_list), self
@@ -1226,11 +1258,10 @@ def export_mask_annotation(self):
         _export_mask_files(
             converter,
             image_list,
-            self.output_dir,
             save_path,
             mapping_table,
             include_null_images,
-            only_checked_images,
+            annotations,
             progress_dialog,
         )
 
@@ -1278,10 +1309,6 @@ def export_mot_annotation(self, mode):
             return
         converter = LabelConverter(classes_file=self.classes_file)
 
-    label_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        label_dir_path = self.output_dir
-
     chosen = choose_export_destination(
         self,
         source_root=osp.dirname(self.filename),
@@ -1295,7 +1322,8 @@ def export_mot_annotation(self, mode):
     save_path, _destination_dialog = chosen
     if not create_export_directory(self, save_path):
         return
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, 0, self
     )
@@ -1307,7 +1335,11 @@ def export_mot_annotation(self, mode):
     progress_dialog.setStyleSheet(get_progress_dialog_style())
 
     self.export_thread = ExportThread(
-        converter, image_list, label_dir_path, save_path, mode
+        converter,
+        image_list,
+        save_path,
+        mode,
+        annotations=annotations,
     )
 
     def on_export_finished(success, error_msg):
@@ -1369,13 +1401,13 @@ def export_pporc_annotation(self, mode):
     path_input_layout = QHBoxLayout()
     path_input_layout.setSpacing(8)
 
-    label_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        label_dir_path = self.output_dir
+    base_dir = getattr(self, "dataset_root", None) or osp.dirname(
+        self.filename
+    )
 
     path_edit = QtWidgets.QLineEdit()
     path_edit.setText(
-        osp.realpath(osp.join(label_dir_path, "..", f"ppocr_{mode}"))
+        osp.realpath(osp.join(base_dir, "..", f"ppocr_{mode}"))
     )
     path_edit.setPlaceholderText(self.tr("Select Export Directory"))
 
@@ -1469,7 +1501,8 @@ def export_pporc_annotation(self, mode):
 
     converter = LabelConverter()
 
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, len(image_list), self
     )
@@ -1483,20 +1516,21 @@ def export_pporc_annotation(self, mode):
 
     try:
         for i, image_file in enumerate(image_list):
-            image_file_name = osp.basename(image_file)
-            label_file_name = osp.splitext(image_file_name)[0] + ".json"
-            label_file = osp.join(
-                self.output_dir or osp.dirname(image_file), label_file_name
-            )
+            db_data = annotations.get(osp.abspath(image_file))
+            if db_data is None:
+                progress_dialog.setValue(i)
+                if progress_dialog.wasCanceled():
+                    break
+                continue
             if mode == "rec":
                 converter.custom_to_ppocr(
-                    image_file, label_file, save_path, mode
+                    image_file, "", save_path, mode, data=db_data
                 )
             elif mode == "kie":
                 class_set = converter.custom_to_ppocr(
-                    image_file, label_file, save_path, mode
+                    image_file, "", save_path, mode, data=db_data
                 )
-                total_class_set = total_class_set.union(class_set)
+                total_class_set = total_class_set.union(class_set or ())
 
             progress_dialog.setValue(i)
             if progress_dialog.wasCanceled():
@@ -1556,11 +1590,11 @@ def export_vlm_r1_ovd_annotation(self):
     path_input_layout.setSpacing(8)
 
     # Default export path and filename
-    label_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        label_dir_path = self.output_dir
+    base_dir = getattr(self, "dataset_root", None) or osp.dirname(
+        self.filename
+    )
     default_export_path = osp.realpath(
-        osp.join(label_dir_path, "..", "vlm_r1_ovd.jsonl")
+        osp.join(base_dir, "..", "vlm_r1_ovd.jsonl")
     )
 
     path_edit = QtWidgets.QLineEdit()
@@ -1729,10 +1763,8 @@ def export_vlm_r1_ovd_annotation(self):
         if clicked_button == cancel_msg_button:
             return
 
-    image_list = self.image_list if self.image_list else [self.filename]
-    label_dir_path = osp.dirname(self.filename)
-    if self.output_dir:
-        label_dir_path = self.output_dir
+    image_list = _ordered_unique_images(self)
+    annotations = _collect_dataset_annotations(self, image_list)
 
     # --- Attempt to create LabelConverter first ---
     try:
@@ -1763,10 +1795,10 @@ def export_vlm_r1_ovd_annotation(self):
         self.export_thread = ExportThread(
             converter,
             image_list,
-            label_dir_path,
             save_path,
             "vlm_r1_ovd",
             prefix=prefix,
+            annotations=annotations,
         )
 
         def on_export_finished(success, error_msg):
@@ -1821,59 +1853,43 @@ def export_vlm_r1_ovd_annotation(self):
 def _tlabel_source(host, image_file):
     """Annotation data of one image plus its tags/extra/attribution.
 
-    Database mode reads the dataset tables (the authoritative store); JSON
-    folders fall back to the sidecar file, which is how the other exporters
-    behave there.  ``None`` means "no annotation available for this image".
+    Reads the dataset tables only (the authoritative store); a JSON sidecar
+    is never consulted.  ``None`` means the image is not registered or its
+    annotation cannot be read, so the caller skips it.
     """
 
     repository = getattr(host, "dataset_repository", None)
     root = getattr(host, "dataset_root", None)
-    if repository is not None and root:
-        try:
-            relative = osp.relpath(image_file, root).replace(os.sep, "/")
-            row = repository.find_image(relative)
-        except (OSError, ValueError):
-            row = None
-        if row is None:
-            return None
-        annotation = repository.load_annotation(int(row["id"]))
-        return {
-            "shapes": list(annotation.shapes),
-            "tags": list(annotation.tags),
-            "extra": dict(annotation.extra),
-            "editor": annotation.editor or "",
-            "modified_at": annotation.modified_at or "",
-            "width": int(row.get("width") or 0),
-            "height": int(row.get("height") or 0),
-        }
-
-    output_dir = getattr(host, "output_dir", None) or osp.dirname(image_file)
-    label_file = osp.join(
-        output_dir, osp.splitext(osp.basename(image_file))[0] + ".json"
-    )
-    if not osp.isfile(label_file):
+    if repository is None or not root:
         return None
     try:
-        with open(label_file, encoding="utf-8") as stream:
-            data = json.load(stream)
-    except (OSError, ValueError):
+        relative = osp.relpath(image_file, root).replace(os.sep, "/")
+        row = repository.find_image(relative)
+    except Exception as error:  # noqa: BLE001 - export must not stop here
+        logger.warning(
+            "Failed to locate %s in the dataset: %s", image_file, error
+        )
         return None
-    if not isinstance(data, dict):
+    if row is None:
+        logger.warning(
+            "Image is not registered in the dataset: %s", image_file
+        )
         return None
-    from anylabeling.services.dataset.codec import KNOWN_TOP_LEVEL_KEYS
-
+    try:
+        annotation = repository.load_annotation(int(row["id"]))
+    except Exception as error:  # noqa: BLE001 - export must not stop here
+        logger.warning(
+            "Failed to read the annotation of %s: %s", image_file, error
+        )
+        return None
     return {
-        "shapes": list(data.get("shapes") or []),
-        "tags": list(data.get("tags") or []),
-        "extra": {
-            key: value
-            for key, value in data.items()
-            if key not in KNOWN_TOP_LEVEL_KEYS
-        },
-        "editor": str(data.get("author") or ""),
-        "modified_at": str(data.get("modified_at") or ""),
-        "width": int(data.get("imageWidth") or 0),
-        "height": int(data.get("imageHeight") or 0),
+        "shapes": list(annotation.shapes),
+        "tags": list(annotation.tags),
+        "extra": dict(annotation.extra),
+        "editor": annotation.editor or "",
+        "modified_at": annotation.modified_at or "",
+        "width": int(row.get("width") or 0),
+        "height": int(row.get("height") or 0),
     }
 
 
@@ -1937,7 +1953,7 @@ def export_tlabel_annotation(self, mode):
     save_path, destination_dialog = chosen
     if not create_export_directory(self, save_path):
         return
-    save_images, skip_empty_files, *skip_statuses = (
+    save_images, skip_empty_files = (
         option.isChecked() for option in destination_dialog.export_options
     )
     compute_hash = bool(
@@ -1952,7 +1968,7 @@ def export_tlabel_annotation(self, mode):
     if dataset_root:
         source_root = osp.abspath(dataset_root)
 
-    image_list = self.image_list if self.image_list else [self.filename]
+    image_list = _ordered_unique_images(self)
 
     progress_dialog = QProgressDialog(
         self.tr("Exporting..."), self.tr("Cancel"), 0, len(image_list), self
@@ -1987,13 +2003,6 @@ def export_tlabel_annotation(self, mode):
             if not shapes and skip_empty_files:
                 skipped_empty += 1
                 continue
-            if not getattr(self, "dataset_repository", None):
-                label_file = osp.join(
-                    osp.dirname(image_file),
-                    osp.splitext(osp.basename(image_file))[0] + ".json",
-                )
-                if _skip_export_status(label_file, skip_statuses):
-                    continue
 
             width, height = _tlabel_image_size(image_file, source)
             if width <= 0 or height <= 0:

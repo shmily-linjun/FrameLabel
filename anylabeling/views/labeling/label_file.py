@@ -1,8 +1,6 @@
 import base64
 import json
-import os
 import os.path as osp
-import tempfile
 
 from PIL import ImageFile
 from PyQt6.QtCore import QCoreApplication
@@ -12,12 +10,10 @@ from anylabeling.services.identity.attribution import ensure_attribution
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 from . import utils
-from .label_converter import LabelConverter
 from .logger import logger
 from .schema import (
     IMAGE_TAGS_FIELD,
     XLABEL_BASIC_FIELDS,
-    create_xlabel_template,
 )
 from .shape import Shape
 
@@ -27,6 +23,16 @@ class LabelFileError(Exception):
 
 
 class LabelFile:
+    """Read-only XLABEL JSON input adapter.
+
+    T29 Batch 4 removed the legacy ``save()`` writer: annotations live in the
+    dataset database and production code no longer writes XLABEL JSON.
+    ``load()`` stays for legacy XLABEL input compatibility (tests and legacy
+    callers) and ``load_image_file()`` reads image bytes for the
+    canvas/export renderers.  An old image-level ``checked`` value is ignored
+    on load (T29 Batch 3c); no review state is reconstructed from JSON.
+    """
+
     suffix = ".json"
 
     def __init__(self, filename=None, image_dir=None, image_path=None):
@@ -39,23 +45,6 @@ class LabelFile:
         if filename is not None:
             self.load(filename)
         self.filename = filename
-
-    @staticmethod
-    def _check_image_height_and_width(image_data, image_height, image_width):
-        actual_width, actual_height = utils.get_pil_img_dim(image_data)
-        if image_height is not None and actual_height != image_height:
-            logger.error(
-                "image_height does not match with image_data or image_path, "
-                "so getting image_height from actual image."
-            )
-            image_height = actual_height
-        if image_width is not None and actual_width != image_width:
-            logger.error(
-                "image_width does not match with image_data or image_path, "
-                "so getting image_width from actual image."
-            )
-            image_width = actual_width
-        return image_height, image_width
 
     @staticmethod
     def is_label_file(filename):
@@ -146,14 +135,12 @@ class LabelFile:
 
         # Add new fields if not available
         other_data["description"] = other_data.get("description", "")
-        checked = data.get("checked", False)
-        other_data["checked"] = (
-            "failed" if checked == "failed" else checked is True
-        )
+        # ``checked`` is an XLABEL basic field (format compatibility) and is
+        # deliberately not copied: the legacy image-level status is ignored.
 
         # Legacy files and files produced by importers/converter paths carry
         # no author.  Mark them explicitly as "none" instead of guessing, so
-        # the field is self-describing once the file is written again.
+        # callers can tell "unknown" from a real attribution.
         ensure_attribution(other_data, bool(shapes))
 
         # Only replace data after everything is loaded.
@@ -164,78 +151,3 @@ class LabelFile:
         self.image_data = image_data
         self.filename = filename
         self.other_data = other_data
-
-    def save(
-        self,
-        filename=None,
-        shapes=None,
-        image_path=None,
-        image_height=None,
-        image_width=None,
-        image_data=None,
-        other_data=None,
-        flags=None,
-    ):
-        if image_data is not None:
-            image_height, image_width = self._check_image_height_and_width(
-                image_data, image_height, image_width
-            )
-            image_data = base64.b64encode(image_data).decode("utf-8")
-
-        if other_data is None:
-            other_data = {}
-        if flags is None:
-            flags = {}
-        checked = other_data.get("checked", False)
-        checked = "failed" if checked == "failed" else checked is True
-        for i, shape in enumerate(shapes):
-            if shape["shape_type"] == "rectangle":
-                sorted_box = LabelConverter.calculate_bounding_box(
-                    shape["points"]
-                )
-                xmin, ymin, xmax, ymax = sorted_box
-                shape["points"] = [
-                    [xmin, ymin],
-                    [xmax, ymin],
-                    [xmax, ymax],
-                    [xmin, ymax],
-                ]
-                shapes[i] = shape
-
-        data = create_xlabel_template(
-            flags=flags,
-            checked=checked,
-            shapes=shapes,
-            image_path=image_path,
-            image_data=image_data,
-            image_height=image_height,
-            image_width=image_width,
-        )
-
-        for key, value in other_data.items():
-            if key == "checked":
-                continue
-            assert key not in data
-            data[key] = value
-        temporary_file = None
-        try:
-            directory = osp.dirname(osp.abspath(filename))
-            fd, temporary_file = tempfile.mkstemp(
-                prefix=".xal_",
-                suffix=".tmp",
-                dir=directory,
-            )
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(temporary_file, filename)
-            self.filename = filename
-        except Exception as e:  # noqa
-            raise LabelFileError(e) from e
-        finally:
-            if temporary_file and osp.exists(temporary_file):
-                try:
-                    os.remove(temporary_file)
-                except OSError:
-                    pass

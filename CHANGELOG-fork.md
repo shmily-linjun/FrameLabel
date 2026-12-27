@@ -6,6 +6,44 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.119 — 2026-12-27
+
+T29 Batch 4（T29 核心范围收尾）：GUI 导出 VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM-R1 全面改读数据集数据库；YOLO/tlabel 去剩余 JSON 回退；导出 checked skip/only-checked 移除；可视化多图导出 DB-only；`file_meta.read_file_meta` 与 `LabelFile.save` 移除；训练物化只读 DB 回归。旧 JSON 仅输入兼容；GUI 无标注 JSON 读写。
+
+### 导出 DB 化
+
+- **`LabelConverter`（`services/formats/label_converter.py`）**：`custom_to_voc(..., data=None)`、`custom_to_coco(..., annotations=None)`、`custom_to_dota(..., data=None)`、`custom_to_mask(..., data=None)`、`custom_to_mot/mots(..., annotations=None)`、`custom_to_odvg(..., annotations=None)`、`custom_to_vlm_r1_ovd(..., annotations=None)`、`custom_to_ppocr(..., data=None)`；`None` 时保持旧 JSON/目录行为（CLI `convert`/输入转换与旧测试继续可用）。data/annotations 输入时不读/不 stat `<image>.json`，缺失映射按旧“缺 sidecar”语义；MOT/MOTS 帧序/扩展名/排序沿用旧规则；VOC/COCO/DOTA/MASK/ODVG/VLM 输出与 JSON 路径逐字节/结构等价；PPOCR KIE 缺 label/data 返回 `set()`（修旧 `None` union 崩溃）。
+- **`utils/export.py`**：GUI 线程构建 `{abspath: data}` DB 快照（`_ordered_unique_images`/`_collect_dataset_annotations`/`_empty_annotation_data`），`ExportThread` 新增 `annotations`、移除 `label_dir_path`，线程内不访问 repository/Qt/JSON。`_check_filename_exist` 无数据集/root 时用既有 `Open a dataset before opening images.` 拒绝且不写文件。VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM-R1 全部传 DB data/annotations；删除 `self.output_dir`、sidecar 路径拼接、`osp.exists(src_file)`、`only_checked_images`。YOLO OBB 预检与导出循环只用 DB 快照；tlabel `_tlabel_source` 删除 JSON 回退。保留 YOLO split/data.yaml/pose、VOC/COCO/... 输出格式、save_images/skip_empty_files/include_null_images、类别来源、进度/取消/错误。
+- **修复**：`export_dota_annotation` 原本未创建 `LabelConverter()` 的 `NameError`；Mask/PPOCR/VLM 默认输出路径改为 `<数据集根>/../masks|ppocr_<mode>|vlm_r1_ovd.jsonl`，不再依赖输出目录。
+- **checked 导出 skip 移除**：删除 `_skip_export_status`、YOLO/VOC 的 `Skip unchecked?`/`Skip passed?`/`Skip failed?` 复选框、Mask 的 `Only export checked images?`/`only_checked_images`；导出选项只剩 `Save with images?`/`Skip empty labels?`；`export.py` 唯一保留的 `json.load` 是 color_map 配置。无 checked 导出依赖。
+- **CLI/输入兼容保留**：`views/common/converter.py` 仍为独立文件转换（JSON 输入/输出，非内部存储）；`LabelConverter` 旧 JSON 读取保留供 CLI/旧调用；`LabelFile.load`/`load_image_file` 保留。
+
+### 收尾与训练回归
+
+- **可视化（`utils/visualization.py`）**：当前图继续用画布 shapes（含未保存状态）；其它图改从 DB `find_image → load_annotation`，无库/未注册/数据集外返回空并 warning，不读 sidecar；删除 `_label_file_for_image`/`json`/`io_open`；`save_visualization` 无数据集先提示并返回；单图/批量 ZIP/MP4 交付产物不变；`_load_qimage` 惰性导入 `LabelFile` 消除循环导入。
+- **`file_meta.py`**：删除 `read_file_meta` 及仅其使用的旧读 helper；保留 `FileMeta`/`SPLIT_*`/`SPLIT_KEYS`/`SPLIT_LABELS`/`format_import_time`；模块不再 import json/os，不打开文件。
+- **`LabelFile`**：安全删除 `LabelFile.save()`、`_check_image_height_and_width`、原子写/模板生成等 writer 依赖；保留 `load`/`load_image_file`/`is_label_file`/`suffix`；`load` 继续兼容旧 XLABEL（含 2 点矩形/imageData/tags/author/扩展字段），旧 `checked` 不再写入 `other_data`；生产对 `LabelFile` 仅剩 `load_image_file`。
+- **训练物化**：不改训练代码；`tests/test_auto_training/test_dataset_view.py`、`test_training_view.py`、`test_exporter.py`、`test_db_dataset.py` **40 passed**；新增冲突 sidecar 存在时训练视图仍只产出 DB 标签、sidecar 哈希不变的回归用例。
+- **文档/报告/版本**：设计书 v2.04（T29 核心范围完成）；`开始.md` T29 标完成并指向 T32/T33/非 YOLO 上传 DB 导入；结构报告 601 应用文件/240 测试/934 类/851 唯一/47 核心类行/473 链接；用户手册更新导出全部 DB、PPOCR/Mask/VLM 默认路径、导出 skip 移除；本 CHANGELOG；版本 fork.119。
+
+### 测试与验证
+
+- 最终合并复核：`tests/test_utils + tests/test_formats + tests/test_architecture + tests/test_i18n + tests/test_dataset_db + tests/test_auto_training/{test_dataset_view,test_training_view,test_exporter,test_db_dataset}.py` → **609 passed / 132 subtests**。
+- `tests/test_labeling` 全量 → **464 passed / 54 subtests / 4 failed**（4 条均为既有基线/环境：`test_optional_qtmultimedia` 1、`test_upload_shape_attributes` 3）。
+- `tests/test_evaluation` → **106 passed**（T30 不回归）。
+- 合计已完整取得结果：**1179 passed / 4 failed（既有基线）/ 132 subtests**。
+- 分项：converter 目标 140 passed（含 data/JSON 等价 37 条）；导出 5 文件 86 passed；`test_utils` 全量 347 passed / 132 subtests；cleanup 定向 73 passed；训练 40 passed；`test_formats/architecture/i18n` 全过。
+- `python anylabeling/app.py version` → `4.3.2+fork.119`；`git diff --check` 通过。
+- **未执行**：全仓单进程 pytest（offscreen Qt 在错误格式化/组合运行时仍有崩溃/卡顿风险）、真实桌面鼠标、打包、`black`/`flake8`；`test_models + test_auto_training` 同名 `test_rfdetr` 收集冲突；pointcloud/ppocr/updates 组合运行退出未得 summary（与本次改动无直接关联）。
+
+### 已知遗留（T29 核心范围之外）
+
+- 非 YOLO 上传格式的 DB 导入（COCO/VOC/DOTA/MOT/MMGD/Mask/ODVG/PPOCR/VLM-R1；T10/T29 遗留，当前明确拒绝）。
+- `Save As`/`Change Output Dir` 仍在菜单但只提示不可用；`views/common/converter.py` CLI `convert` 仍做文件转换（JSON 输入/输出）；旧 `.ts` 中已移除的 checked/导出 skip 文案保留；`docs/user/zh_cn/cli.md`、`get_started.md` 与英文手册仍有 `--output`/旧 JSON 描述。
+- 点云/PPOCR/视频分类等独立 sidecar 不纳入；T32 `asset.state`/triage+30 天提醒、T33 训练/图片级血缘后续。
+- 导出快照在 GUI 线程构建（每图 `find_image`+`load_annotation`，N+1 查询并常驻内存），大库导出前会有一次 UI 阻塞；后续可批量加载/只读连接快照。
+- 跨图批量改写（类别、VQA/Chatbot、导出快照前）保留每图原归属；不统一重盖 `author`/`modified_at`。
+
 ## 4.3.2+fork.118 — 2026-12-27
 
 T29 Batch 3b（原 3b/3c 合并）：批处理、批量裁剪、VQA/Chatbot/图像分类共享工作区、核心 Tools 全部 DB 化；JSON-only `checked` 从文件表/动作/快捷键/画布审核 UI/写入移除。旧 JSON 仅输入兼容、不写回；仍以 SQLite 为唯一存储。剩余导出 sidecar、导出 checked skip、`LabelFile`/`file_meta` 收尾归 Batch 4。

@@ -1,9 +1,8 @@
 import json
 import os
-from pathlib import Path
-from unittest import mock
-
 from types import SimpleNamespace
+from unittest import mock
+from pathlib import Path
 
 import yaml
 
@@ -17,7 +16,6 @@ from anylabeling.views.labeling.utils.export import (
     _dataset_annotation_data,
     _export_mask_files,
     _get_yolo_export_files,
-    _skip_export_status,
     _show_yolo_export_error,
     _validate_yolo_export_path,
     _yolo_split_for_image,
@@ -36,51 +34,84 @@ from anylabeling.views.labeling.widgets.export_destination_dialog import (
 )
 
 
+class FakeRepository:
+    """In-memory dataset repository stand-in driven by annotation entries.
+
+    Entry keys are dataset-relative paths (``images/a.png``); values carry the
+    row fields read by the exporter (``width``/``height``/``split``) and the
+    annotation fields (``shapes``/``tags``/``extra``/``editor``/
+    ``modified_at``).  This keeps the export tests independent of the JSON
+    sidecar workflow removed in T29 Batch 4.
+    """
+
+    def __init__(self, entries=None, categories=()):
+        self.entries = {
+            rel_path: {"id": index + 1, **dict(entry)}
+            for index, (rel_path, entry) in enumerate((entries or {}).items())
+        }
+        self.categories = list(categories)
+
+    def find_image(self, rel_path):
+        entry = self.entries.get(rel_path)
+        if entry is None:
+            return None
+        return {
+            "id": int(entry.get("id", 0)),
+            "rel_path": rel_path,
+            "width": entry.get("width", 0),
+            "height": entry.get("height", 0),
+            "split": entry.get("split", "none"),
+        }
+
+    def load_annotation(self, image_id):
+        for entry in self.entries.values():
+            if int(entry.get("id", 0)) != int(image_id):
+                continue
+            return SimpleNamespace(
+                shapes=list(entry.get("shapes", [])),
+                tags=list(entry.get("tags", [])),
+                extra=dict(entry.get("extra", {})),
+                editor=entry.get("editor", ""),
+                modified_at=entry.get("modified_at", ""),
+            )
+        raise KeyError(image_id)
+
+    def category_counts(self):
+        return [{"name": name} for name in self.categories]
+
+    def non_enabled_category_counts(self):
+        return []
+
+
+def db_rel(image, root):
+    """Return the dataset-relative POSIX path used as a repository key."""
+    return os.path.relpath(str(image), str(root)).replace(os.sep, "/")
+
+
+def attach_dataset(widget, root, entries, categories=()):
+    widget.dataset_repository = FakeRepository(entries, categories)
+    widget.dataset_root = str(root)
+    return widget
+
+
+def _rectangle(label="defect"):
+    return {
+        "label": label,
+        "shape_type": "rectangle",
+        "points": [[10, 10], [90, 10], [90, 30], [10, 30]],
+        "group_id": None,
+    }
+
+
 @pytest.mark.parametrize(
-    ("checked", "expected"),
+    ("include_null_images", "expected"),
     [
-        (True, True),
         (False, False),
-        ("false", False),
-        (1, False),
-        (None, False),
-    ],
-)
-def test_export_mask_files_only_accepts_checked_true(
-    tmp_path, checked, expected
-):
-    image_file = tmp_path / "image.png"
-    label_file = tmp_path / "image.json"
-    image_file.touch()
-    label_file.touch()
-    converter = mock.Mock()
-    converter.read_json.return_value = {"checked": checked}
-    progress_dialog = mock.Mock()
-
-    _export_mask_files(
-        converter,
-        [str(image_file)],
-        None,
-        str(tmp_path / "masks"),
-        {"type": "grayscale", "colors": {}},
-        include_null_images=False,
-        only_checked_images=True,
-        progress_dialog=progress_dialog,
-    )
-
-    assert converter.custom_to_mask.called is expected
-
-
-@pytest.mark.parametrize(
-    ("include_null_images", "only_checked_images", "expected"),
-    [
-        (False, False, False),
-        (True, False, True),
-        (True, True, False),
+        (True, True),
     ],
 )
 def test_export_mask_files_handles_images_without_labels(
-    tmp_path, include_null_images, only_checked_images, expected
+    tmp_path, include_null_images, expected
 ):
     image_file = tmp_path / "image.png"
     image_file.touch()
@@ -90,15 +121,59 @@ def test_export_mask_files_handles_images_without_labels(
     _export_mask_files(
         converter,
         [str(image_file)],
-        None,
         str(tmp_path / "masks"),
         {"type": "grayscale", "colors": {}},
         include_null_images=include_null_images,
-        only_checked_images=only_checked_images,
+        annotations={},
         progress_dialog=progress_dialog,
     )
 
     assert converter.custom_image_to_empty_mask.called is expected
+    converter.custom_to_mask.assert_not_called()
+
+
+def test_export_mask_files_uses_database_annotations(tmp_path):
+    image_file = tmp_path / "image.png"
+    image_file.touch()
+    sidecar = image_file.with_suffix(".json")
+    sidecar.write_text(
+        json.dumps(
+            {
+                "imageWidth": 8,
+                "imageHeight": 8,
+                "shapes": [_rectangle("stale")],
+            }
+        ),
+        encoding="utf-8",
+    )
+    data = {
+        "imagePath": "image.png",
+        "imageWidth": 8,
+        "imageHeight": 8,
+        "shapes": [_rectangle("database")],
+    }
+    mapping_table = {"type": "grayscale", "colors": {"database": 1}}
+    converter = mock.Mock()
+    progress_dialog = mock.Mock()
+
+    _export_mask_files(
+        converter,
+        [str(image_file)],
+        str(tmp_path / "masks"),
+        mapping_table,
+        include_null_images=False,
+        annotations={os.path.abspath(image_file): data},
+        progress_dialog=progress_dialog,
+    )
+
+    converter.custom_to_mask.assert_called_once_with(
+        "",
+        str(tmp_path / "masks" / "image.png"),
+        mapping_table,
+        data=data,
+    )
+    converter.custom_image_to_empty_mask.assert_not_called()
+    converter.read_json.assert_not_called()
 
 
 def test_export_mask_files_stops_after_cancellation(tmp_path):
@@ -112,11 +187,10 @@ def test_export_mask_files_stops_after_cancellation(tmp_path):
     _export_mask_files(
         converter,
         [str(image_file) for image_file in image_files],
-        None,
         str(tmp_path / "masks"),
         {"type": "grayscale", "colors": {}},
         include_null_images=True,
-        only_checked_images=False,
+        annotations={},
         progress_dialog=progress_dialog,
     )
 
@@ -133,10 +207,18 @@ def test_yolo_export_does_not_blame_last_image_for_popup_error(tmp_path):
     classes_file = tmp_path / "classes.txt"
     classes_file.write_text("person\n", encoding="utf-8")
 
-    widget = QtWidgets.QWidget()
+    widget = attach_dataset(
+        QtWidgets.QWidget(),
+        tmp_path,
+        {
+            db_rel(image_file, tmp_path): {
+                "width": 10,
+                "height": 10,
+            }
+        },
+    )
     widget.filename = str(image_file)
     widget.image_list = [str(image_file)]
-    widget.output_dir = str(image_dir)
     widget.may_continue = mock.Mock(return_value=True)
     converter = mock.Mock()
     converter.custom_to_yolo.return_value = False
@@ -184,10 +266,16 @@ def test_yolo_export_reports_failed_image(tmp_path):
     classes_file = tmp_path / "classes.txt"
     classes_file.write_text("person\n", encoding="utf-8")
 
-    widget = QtWidgets.QWidget()
+    widget = attach_dataset(
+        QtWidgets.QWidget(),
+        tmp_path,
+        {
+            db_rel(current_image, tmp_path): {"width": 10, "height": 10},
+            db_rel(failed_image, tmp_path): {"width": 10, "height": 10},
+        },
+    )
     widget.filename = str(current_image)
     widget.image_list = [str(failed_image)]
-    widget.output_dir = str(image_dir)
     widget.may_continue = mock.Mock(return_value=True)
     converter = mock.Mock()
     converter.custom_to_yolo.side_effect = PoseGroupError(
@@ -238,22 +326,23 @@ def test_yolo_split_export_strips_dataset_images_prefix(tmp_path):
     )
 
 
-def test_yolo_split_prefers_database_over_json(tmp_path):
+def test_yolo_split_reads_database_and_ignores_sidecar(tmp_path):
     image = tmp_path / "images" / "a.png"
     image.parent.mkdir()
     image.touch()
     label = image.with_suffix(".json")
     label.write_text('{"split": "train"}', encoding="utf-8")
-    host = mock.Mock()
-    host.dataset_root = str(tmp_path)
-    host.dataset_repository.find_image.return_value = {"split": "val"}
-    converter = mock.Mock()
-    converter.read_json.return_value = {"split": "train"}
-
-    assert (
-        _yolo_split_for_image(host, str(image), str(label), converter)
-        == "val"
+    host = SimpleNamespace(
+        dataset_root=str(tmp_path),
+        dataset_repository=FakeRepository(
+            {db_rel(image, tmp_path): {"split": "val", "width": 10, "height": 10}}
+        ),
     )
+
+    assert _yolo_split_for_image(host, str(image)) == "val"
+
+    host.dataset_repository = FakeRepository({})
+    assert _yolo_split_for_image(host, str(image)) == "none"
 
 
 def test_yolo_seg_export_uses_split_directories_and_data_yaml(tmp_path):
@@ -261,21 +350,28 @@ def test_yolo_seg_export_uses_split_directories_and_data_yaml(tmp_path):
     image_dir = tmp_path / "images"
     image_dir.mkdir()
     images = []
+    entries = {}
     splits = ("train", "val", "none")
     for name, split in zip(("a.png", "b.png", "c.png"), splits):
         image = image_dir / name
         image.touch()
+        # The stale sidecar claims split "test"; only the database row counts.
         image.with_suffix(".json").write_text(
-            json.dumps({"split": split, "shapes": []}),
+            json.dumps({"split": "test", "shapes": [_rectangle("stale")]}),
             encoding="utf-8",
         )
         images.append(str(image))
+        entries[db_rel(image, tmp_path)] = {
+            "width": 100,
+            "height": 100,
+            "split": split,
+            "shapes": [],
+        }
 
-    widget = QtWidgets.QWidget()
+    widget = attach_dataset(QtWidgets.QWidget(), tmp_path, entries)
     widget.filename = images[0]
     widget.image_list = images
     widget.last_open_dir = str(image_dir)
-    widget.output_dir = None
     widget.may_continue = mock.Mock(return_value=True)
     converter = mock.Mock()
     converter.custom_to_yolo.return_value = False
@@ -287,9 +383,6 @@ def test_yolo_seg_export_uses_split_directories_and_data_yaml(tmp_path):
         return False
 
     converter.custom_to_yolo.side_effect = write_label
-    converter.read_json.side_effect = lambda path: json.loads(
-        Path(path).read_text(encoding="utf-8")
-    )
 
     with (
         mock.patch.object(
@@ -301,7 +394,7 @@ def test_yolo_seg_export_uses_split_directories_and_data_yaml(tmp_path):
         mock.patch.object(
             QtWidgets.QCheckBox,
             "isChecked",
-            side_effect=(True, False, False, False, False),
+            side_effect=(True, False),
         ),
         mock.patch(
             "anylabeling.views.labeling.utils.export.LabelConverter",
@@ -337,30 +430,32 @@ def test_yolo_export_preserves_nested_directories(tmp_path, mode):
     image_dir = tmp_path / "images"
     first_image = image_dir / "first" / "image.png"
     second_image = image_dir / "second" / "image.png"
+    entries = {}
     for image_file in (first_image, second_image):
         image_file.parent.mkdir(parents=True, exist_ok=True)
         image_file.touch()
-        image_file.with_suffix(".json").touch()
+        image_file.with_suffix(".json").write_text(
+            json.dumps({"shapes": [_rectangle("stale")]}), encoding="utf-8"
+        )
+        entries[db_rel(image_file, tmp_path)] = {
+            "width": 100,
+            "height": 100,
+            "shapes": [],
+        }
     config_file = tmp_path / ("pose.yaml" if mode == "pose" else "classes.txt")
     config_file.write_text(
         "classes:\n  person:\n    - nose\n" if mode == "pose" else "person\n",
         encoding="utf-8",
     )
 
-    widget = QtWidgets.QWidget()
+    widget = attach_dataset(QtWidgets.QWidget(), tmp_path, entries)
     widget.filename = str(first_image)
     widget.image_list = [str(first_image), str(second_image)]
     widget.last_open_dir = str(image_dir)
-    widget.output_dir = None
     widget.may_continue = mock.Mock(return_value=True)
     converter = mock.Mock()
     converter.custom_to_yolo.return_value = False
     converter.classes = ["person"]
-    converter.read_json.return_value = {
-        "imageWidth": 100,
-        "imageHeight": 100,
-        "shapes": [],
-    }
 
     with (
         mock.patch.object(
@@ -370,7 +465,7 @@ def test_yolo_export_preserves_nested_directories(tmp_path, mode):
         ),
         mock.patch.object(QtWidgets.QDialog, "exec", return_value=1),
         mock.patch.object(
-            QtWidgets.QCheckBox, "isChecked", side_effect=(True, False, False, False, False)
+            QtWidgets.QCheckBox, "isChecked", side_effect=(True, False)
         ),
         mock.patch(
             "anylabeling.views.labeling.utils.export.LabelConverter",
@@ -387,20 +482,28 @@ def test_yolo_export_preserves_nested_directories(tmp_path, mode):
     else:
         label_root = save_path
         image_root = save_path
+    expected_data = {
+        "imagePath": "image.png",
+        "imageWidth": 100,
+        "imageHeight": 100,
+        "shapes": [],
+    }
     expected_calls = [
         mock.call(
-            str(first_image.with_suffix(".json")),
+            "",
             str(label_root / "first" / "image.txt"),
             mode,
             skip_empty_files=False,
             obb_boundary_policy="keep",
+            data=expected_data,
         ),
         mock.call(
-            str(second_image.with_suffix(".json")),
+            "",
             str(label_root / "second" / "image.txt"),
             mode,
             skip_empty_files=False,
             obb_boundary_policy="keep",
+            data=expected_data,
         ),
     ]
     assert converter.custom_to_yolo.call_args_list == expected_calls
@@ -427,11 +530,17 @@ def test_yolo_export_rejects_conflicting_label_paths(tmp_path):
     classes_file = tmp_path / "classes.txt"
     classes_file.write_text("person\n", encoding="utf-8")
 
-    widget = QtWidgets.QWidget()
+    widget = attach_dataset(
+        QtWidgets.QWidget(),
+        tmp_path,
+        {
+            db_rel(first_image, tmp_path): {"width": 10, "height": 10},
+            db_rel(second_image, tmp_path): {"width": 10, "height": 10},
+        },
+    )
     widget.filename = str(first_image)
     widget.image_list = [str(first_image), str(second_image)]
     widget.last_open_dir = str(image_dir)
-    widget.output_dir = None
     widget.may_continue = mock.Mock(return_value=True)
     converter = mock.Mock()
 
@@ -527,60 +636,49 @@ def test_yolo_export_error_dialog_shows_actionable_guidance(
     widget.load_file.assert_called_once_with(str(failed_image))
 
 
-@pytest.mark.parametrize(
-    ("checked", "skip_statuses", "expected"),
-    [
-        (False, (True, False, False), True),
-        (True, (False, True, False), True),
-        ("failed", (False, False, True), True),
-        (False, (False, True, True), False),
-        (True, (True, False, True), False),
-        ("failed", (True, True, False), False),
-        (1, (True, False, False), True),
-    ],
-)
-def test_export_skip_status(tmp_path, checked, skip_statuses, expected):
-    import json
-
-    label_file = tmp_path / "image.json"
-    label_file.write_text(json.dumps({"checked": checked}), encoding="utf-8")
-    assert _skip_export_status(str(label_file), skip_statuses) is expected
-    label_file.unlink()
-    assert _skip_export_status(str(label_file), skip_statuses) is skip_statuses[0]
-
-
-def test_export_options_align_in_columns():
+def test_export_options_contain_only_save_and_skip_empty():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     dialog = QtWidgets.QDialog()
     layout = QtWidgets.QVBoxLayout(dialog)
     options = _add_export_options(layout)
     dialog.show()
     app.processEvents()
-    assert options[0].x() == options[2].x()
-    assert options[1].x() == options[3].x()
+    assert [option.text() for option in options] == [
+        "Save with images?",
+        "Skip empty labels?",
+    ]
     assert options[0].y() == options[1].y()
-    assert options[2].y() == options[3].y() == options[4].y()
+    assert options[0].x() < options[1].x()
     assert not any(option.isChecked() for option in options)
+    assert not any("checked" in option.text().lower() for option in options)
     dialog.close()
 
 
 @pytest.mark.parametrize("export_format", ["yolo", "voc"])
-def test_export_skips_selected_status_and_image(tmp_path, export_format):
-    import json
-
+def test_export_ignores_sidecar_checked_status_and_uses_db_rows(
+    tmp_path, export_format
+):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     image_dir = tmp_path / "images"
     image_dir.mkdir()
-    images = [image_dir / "passed.png", image_dir / "failed.png"]
-    for image, checked in zip(images, [True, "failed"]):
+    images = [image_dir / "a.png", image_dir / "b.png"]
+    entries = {}
+    for image in images:
         image.touch()
         image.with_suffix(".json").write_text(
-            json.dumps({"checked": checked}), encoding="utf-8"
+            json.dumps(
+                {"checked": False, "shapes": [_rectangle("stale")]}
+            ),
+            encoding="utf-8",
         )
-    widget = QtWidgets.QWidget()
+        entries[db_rel(image, tmp_path)] = {
+            "width": 100,
+            "height": 100,
+            "shapes": [_rectangle("database")],
+        }
+    widget = attach_dataset(QtWidgets.QWidget(), tmp_path, entries)
     widget.filename = str(images[0])
     widget.image_list = list(map(str, images))
-    widget.output_dir = None
     widget.may_continue = mock.Mock(return_value=True)
     converter = mock.Mock()
     converter.custom_to_yolo.return_value = False
@@ -589,7 +687,7 @@ def test_export_skips_selected_status_and_image(tmp_path, export_format):
         mock.patch.object(QtWidgets.QDialog, "exec", return_value=1),
         mock.patch.object(
             QtWidgets.QCheckBox, "isChecked",
-            side_effect=(True, False, False, False, True),
+            side_effect=(True, False),
         ),
         mock.patch.object(
             QtWidgets.QFileDialog, "getOpenFileName", return_value=("classes.txt", "")
@@ -602,16 +700,66 @@ def test_export_skips_selected_status_and_image(tmp_path, export_format):
     ):
         if export_format == "yolo":
             export_yolo_annotation(widget, "hbb")
-            converter.custom_to_yolo.assert_called_once()
+            calls = converter.custom_to_yolo.call_args_list
             output_dir = (
                 tmp_path / default_dataset_name() / "images" / "none"
             )
         else:
             export_voc_annotation(widget, "hbb")
-            converter.custom_to_voc.assert_called_once()
+            calls = converter.custom_to_voc.call_args_list
             output_dir = tmp_path / default_dataset_name()
-    assert (output_dir / "passed.png").exists()
-    assert not (output_dir / "failed.png").exists()
+    assert len(calls) == 2
+    assert [
+        call.kwargs["data"]["shapes"][0]["label"] for call in calls
+    ] == ["database", "database"]
+    assert (output_dir / "a.png").exists()
+    assert (output_dir / "b.png").exists()
+    widget.close()
+    app.processEvents()
+
+
+@pytest.mark.parametrize("export_format", ["yolo", "voc"])
+def test_export_entry_requires_open_dataset(tmp_path, export_format):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    image = image_dir / "a.png"
+    image.touch()
+    sidecar = image.with_suffix(".json")
+    sidecar.write_text(
+        json.dumps({"shapes": [_rectangle("stale")]}), encoding="utf-8"
+    )
+    before = sidecar.read_bytes()
+
+    widget = QtWidgets.QWidget()
+    widget.filename = str(image)
+    widget.image_list = [str(image)]
+    widget.may_continue = mock.Mock(return_value=True)
+    converter = mock.Mock()
+
+    with (
+        mock.patch(
+            "anylabeling.views.labeling.utils.export.Popup"
+        ) as popup,
+        mock.patch(
+            "anylabeling.views.labeling.utils.export.choose_export_destination"
+        ) as choose,
+        mock.patch(
+            "anylabeling.views.labeling.utils.export.LabelConverter",
+            return_value=converter,
+        ),
+    ):
+        if export_format == "yolo":
+            export_yolo_annotation(widget, "hbb")
+        else:
+            export_voc_annotation(widget, "hbb")
+
+    assert popup.call_args.args[0] == "Open a dataset before opening images."
+    choose.assert_not_called()
+    converter.custom_to_yolo.assert_not_called()
+    converter.custom_to_voc.assert_not_called()
+    assert sidecar.read_bytes() == before
+    assert list(image_dir.glob("*.json")) == [sidecar]
     widget.close()
     app.processEvents()
 
@@ -668,6 +816,7 @@ def test_dataset_annotation_data_reads_the_database_instead_of_json():
     data = _dataset_annotation_data(host, "/root/image.tif")
 
     assert data == {
+        "imagePath": "image.tif",
         "imageWidth": 64,
         "imageHeight": 32,
         "shapes": shapes,

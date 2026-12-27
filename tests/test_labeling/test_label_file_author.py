@@ -65,27 +65,22 @@ class TestLabelFileAuthor(unittest.TestCase):
         loaded = label_file.LabelFile(self.label_path)
         self.assertNotIn(AUTHOR_FIELD, loaded.other_data)
 
-    def test_author_survives_save_round_trip(self):
-        saved = label_file.LabelFile()
-        saved.save(
-            filename=self.label_path,
-            shapes=[dict(SHAPE)],
-            image_path="image.png",
-            image_height=4,
-            image_width=4,
-            other_data={
+    def test_custom_fields_survive_input_load(self):
+        """T29 Batch 4: legacy input is read-only, extra keys are preserved."""
+
+        self._write_label(
+            {
                 AUTHOR_FIELD: "李四",
                 MODIFIED_AT_FIELD: "2026-11-17T10:30:00+08:00",
-            },
+                "custom": {"value": 1},
+            }
         )
-        with open(self.label_path, "r", encoding="utf-8") as stream:
-            data = json.load(stream)
-        self.assertEqual(data[AUTHOR_FIELD], "李四")
+        loaded = label_file.LabelFile(self.label_path)
+        self.assertEqual(loaded.other_data[AUTHOR_FIELD], "李四")
         self.assertEqual(
-            data[MODIFIED_AT_FIELD], "2026-11-17T10:30:00+08:00"
+            loaded.other_data[MODIFIED_AT_FIELD], "2026-11-17T10:30:00+08:00"
         )
-        reloaded = label_file.LabelFile(self.label_path)
-        self.assertEqual(reloaded.other_data[AUTHOR_FIELD], "李四")
+        self.assertEqual(loaded.other_data["custom"], {"value": 1})
 
 
 if __name__ == "__main__":

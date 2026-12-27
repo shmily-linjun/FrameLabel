@@ -648,6 +648,72 @@ class LabelConverter:
         with open(file_path, "r", encoding=encoding) as f:
             return json.load(f)
 
+    @staticmethod
+    def _annotation_for(annotations, image_file):
+        """Return the XLABEL data mapped to ``image_file``.
+
+        Database exports build ``{osp.abspath(image_file): data}`` on the GUI
+        thread because the export thread cannot reuse the GUI SQLite
+        connection.  ``None`` means the image has no mapped annotation and
+        callers must treat it like a missing sidecar (skip the image) without
+        touching the label paths.
+        """
+        if not annotations:
+            return None
+        data = annotations.get(osp.abspath(image_file))
+        if data is None:
+            data = annotations.get(image_file)
+        return data
+
+    @staticmethod
+    def _label_name_for_image(image_file):
+        """Return the historical sidecar name for an image path."""
+        image_name = osp.basename(str(image_file))
+        return osp.splitext(image_name)[0] + ".json"
+
+    @staticmethod
+    def _mot_label_sort_key(label_file_name):
+        """Historical MOT/MOTS label ordering.
+
+        The ordering key is the numeric suffix after the last ``-`` (0 when
+        that suffix is not a number), exactly like the old directory sort.
+        """
+        suffix = osp.splitext(label_file_name.rsplit("-", 1)[-1])[0]
+        return int(suffix) if suffix.isdigit() else 0
+
+    @staticmethod
+    def _mot_frame_id(label_file_name):
+        """Historical MOT/MOTS frame id parsed from the label file name."""
+        frame_id = osp.splitext(label_file_name.rsplit("_", 1)[-1])[0]
+        if frame_id.isdigit():
+            return int(frame_id)
+        match = re.search(r"\d+", frame_id)
+        return int(match.group()) if match else 0
+
+    @staticmethod
+    def _mapped_entries(annotations):
+        """Return ``(label_file_name, data)`` pairs ordered like label files.
+
+        The mapping is keyed by absolute image paths.  Label names are derived
+        from the image basename (``<stem>.json``) and sorted by the historical
+        MOT/MOTS label key; the label name breaks ties so the frame order is
+        deterministic and independent of mapping insertion order.  Entries
+        whose value is ``None`` are treated like a missing mapping and skipped.
+        """
+        entries = []
+        for image_file, data in annotations.items():
+            if data is None:
+                continue
+            label_file_name = LabelConverter._label_name_for_image(image_file)
+            entries.append((label_file_name, data))
+        entries.sort(
+            key=lambda item: (
+                LabelConverter._mot_label_sort_key(item[0]),
+                item[0],
+            )
+        )
+        return entries
+
     #################################################
     #                Upload Methods                 #
     #################################################
@@ -1402,12 +1468,24 @@ class LabelConverter:
         return is_empty_file
 
     def custom_to_voc(
-        self, image_file, input_file, output_dir, mode, skip_empty_files=False
+        self,
+        image_file,
+        input_file,
+        output_dir,
+        mode,
+        skip_empty_files=False,
+        data=None,
     ):
         is_emtpy_file = True
         image = self.imread_unicode(image_file, 1)[0]
         image_height, image_width, image_depth = image.shape
-        if osp.exists(input_file):
+        if data is not None:
+            # Database export: the mapping already carries the image size and
+            # shapes, so the sidecar path is not touched.
+            image_width = data["imageWidth"]
+            image_height = data["imageHeight"]
+            shapes = data["shapes"]
+        elif osp.exists(input_file):
             data = self.read_json(input_file)
             shapes = data["shapes"]
         else:
@@ -1486,7 +1564,9 @@ class LabelConverter:
 
         return is_emtpy_file
 
-    def custom_to_coco(self, image_list, input_path, output_path, mode):
+    def custom_to_coco(
+        self, image_list, input_path, output_path, mode, annotations=None
+    ):
         coco_data = self.get_coco_data(mode)
 
         if mode == "rectangle":
@@ -1528,14 +1608,20 @@ class LabelConverter:
                 polygon_data = {}
 
             image_name = osp.basename(image_file)
-            label_name = osp.splitext(image_name)[0] + ".json"
-            label_file = osp.join(input_path, label_name)
-            if not osp.exists(label_file):
-                label_file = osp.join(osp.dirname(image_file), label_name)
+            if annotations is None:
+                label_name = osp.splitext(image_name)[0] + ".json"
+                label_file = osp.join(input_path, label_name)
                 if not osp.exists(label_file):
+                    label_file = osp.join(osp.dirname(image_file), label_name)
+                    if not osp.exists(label_file):
+                        continue
+
+                data = self.read_json(label_file)
+            else:
+                data = self._annotation_for(annotations, image_file)
+                if data is None:
                     continue
 
-            data = self.read_json(label_file)
             image_width = data["imageWidth"]
             image_height = data["imageHeight"]
             coco_data["images"].append(
@@ -1741,8 +1827,9 @@ class LabelConverter:
 
         self.save_json(coco_data, output_file, indent=4)
 
-    def custom_to_dota(self, input_file, output_file):
-        data = self.read_json(input_file)
+    def custom_to_dota(self, input_file, output_file, data=None):
+        if data is None:
+            data = self.read_json(input_file)
         w, h = data["imageWidth"], data["imageHeight"]
         with open(output_file, "w", encoding="utf-8") as f:
             for shape in data["shapes"]:
@@ -1821,8 +1908,11 @@ class LabelConverter:
             output_file, mapping_table, image_width, image_height
         )
 
-    def custom_to_mask(self, input_file, output_file, mapping_table):
-        data = self.read_json(input_file)
+    def custom_to_mask(
+        self, input_file, output_file, mapping_table, data=None
+    ):
+        if data is None:
+            data = self.read_json(input_file)
         image_width = data["imageWidth"]
         image_height = data["imageHeight"]
         image_shape = (image_height, image_width)
@@ -1928,7 +2018,7 @@ class LabelConverter:
                 1
             ].tofile(output_file)
 
-    def custom_to_mot(self, input_path, save_path):
+    def custom_to_mot(self, input_path, save_path, annotations=None):
         mot_structure = {
             "sequence": dict(
                 name="MOT",
@@ -1944,20 +2034,25 @@ class LabelConverter:
         }
         seg_len, im_widht, im_height, im_ext = 0, None, None, None
 
-        label_file_list = os.listdir(input_path)
-        label_file_list.sort(
-            key=lambda x: (
-                int(osp.splitext(x.rsplit("-", 1)[-1])[0])
-                if osp.splitext(x.rsplit("-", 1)[-1])[0].isdigit()
-                else 0
-            )
-        )
+        if annotations is None:
+            label_file_list = os.listdir(input_path)
+            label_file_list.sort(key=self._mot_label_sort_key)
+            entries = []
+            for label_file_name in label_file_list:
+                if not label_file_name.endswith("json"):
+                    continue
+                entries.append(
+                    (
+                        label_file_name,
+                        self.read_json(
+                            os.path.join(input_path, label_file_name)
+                        ),
+                    )
+                )
+        else:
+            entries = self._mapped_entries(annotations)
 
-        for label_file_name in label_file_list:
-            if not label_file_name.endswith("json"):
-                continue
-            label_file = os.path.join(input_path, label_file_name)
-            data = self.read_json(label_file)
+        for label_file_name, data in entries:
 
             seg_len += 1
             if im_widht is None:
@@ -1967,12 +2062,7 @@ class LabelConverter:
             if im_ext is None:
                 im_ext = osp.splitext(osp.basename(data["imagePath"]))[-1]
 
-            frame_id = osp.splitext(label_file_name.rsplit("_")[-1])[0]
-            if frame_id.isdigit():
-                frame_id = int(frame_id)
-            else:
-                match = re.search(r"\d+", frame_id)
-                frame_id = int(match.group()) if match else 0
+            frame_id = self._mot_frame_id(label_file_name)
 
             for shape in data["shapes"]:
                 if shape["shape_type"] != "rectangle":
@@ -2032,7 +2122,7 @@ class LabelConverter:
             for row in mot_structure["gt"]:
                 f.write(",".join(map(str, row)) + "\n")
 
-    def custom_to_mots(self, input_path, save_path):
+    def custom_to_mots(self, input_path, save_path, annotations=None):
         mots_structure = {
             "sequence": dict(
                 name="MOTS",
@@ -2047,20 +2137,25 @@ class LabelConverter:
         }
         seg_len, im_widht, im_height, im_ext = 0, None, None, None
 
-        label_file_list = os.listdir(input_path)
-        label_file_list.sort(
-            key=lambda x: (
-                int(osp.splitext(x.rsplit("-", 1)[-1])[0])
-                if osp.splitext(x.rsplit("-", 1)[-1])[0].isdigit()
-                else 0
-            )
-        )
+        if annotations is None:
+            label_file_list = os.listdir(input_path)
+            label_file_list.sort(key=self._mot_label_sort_key)
+            entries = []
+            for label_file_name in label_file_list:
+                if not label_file_name.endswith("json"):
+                    continue
+                entries.append(
+                    (
+                        label_file_name,
+                        self.read_json(
+                            os.path.join(input_path, label_file_name)
+                        ),
+                    )
+                )
+        else:
+            entries = self._mapped_entries(annotations)
 
-        for label_file_name in label_file_list:
-            if not label_file_name.endswith("json"):
-                continue
-            label_file = os.path.join(input_path, label_file_name)
-            data = self.read_json(label_file)
+        for label_file_name, data in entries:
 
             seg_len += 1
             if im_widht is None:
@@ -2070,12 +2165,7 @@ class LabelConverter:
             if im_ext is None:
                 im_ext = osp.splitext(osp.basename(data["imagePath"]))[-1]
 
-            frame_id = osp.splitext(label_file_name.split("_")[-1])[0]
-            if frame_id.isdigit():
-                frame_id = int(frame_id)
-            else:
-                match = re.search(r"\d+", frame_id)
-                frame_id = int(match.group()) if match else 0
+            frame_id = self._mot_frame_id(label_file_name)
 
             for shape in data["shapes"]:
                 if shape["shape_type"] != "polygon":
@@ -2115,7 +2205,9 @@ class LabelConverter:
             for row in mots_structure["gt"]:
                 f.write(" ".join(map(str, row)) + "\n")
 
-    def custom_to_odvg(self, image_list, label_path, save_path):
+    def custom_to_odvg(
+        self, image_list, label_path, save_path, annotations=None
+    ):
         # Save label_map.json
         label_map = {}
         for i, c in enumerate(self.classes):
@@ -2127,12 +2219,19 @@ class LabelConverter:
         od_data = []
         for image_file in image_list:
             image_name = osp.basename(image_file)
-            label_name = osp.splitext(image_name)[0] + ".json"
-            label_file = osp.join(label_path, label_name)
-            if not osp.exists(label_file):
-                label_file = osp.join(osp.dirname(image_file), label_name)
-            width, height = self.get_image_size(image_file)
-            data = self.read_json(label_file)
+            if annotations is None:
+                label_name = osp.splitext(image_name)[0] + ".json"
+                label_file = osp.join(label_path, label_name)
+                if not osp.exists(label_file):
+                    label_file = osp.join(osp.dirname(image_file), label_name)
+                width, height = self.get_image_size(image_file)
+                data = self.read_json(label_file)
+            else:
+                data = self._annotation_for(annotations, image_file)
+                if data is None:
+                    continue
+                width = data["imageWidth"]
+                height = data["imageHeight"]
             instances = []
             for shape in data["shapes"]:
                 if (
@@ -2164,18 +2263,27 @@ class LabelConverter:
             writer.write_all(od_data)
 
     def custom_to_vlm_r1_ovd(
-        self, image_list, label_path, save_path, prefix=""
+        self, image_list, label_path, save_path, prefix="", annotations=None
     ):
         with jsonlines.open(save_path, mode="w") as writer:
             for i, image_file in enumerate(image_list):
                 image_name = osp.basename(image_file)
-                label_name = osp.splitext(image_name)[0] + ".json"
-                label_file = osp.join(label_path, label_name)
-                if not osp.exists(label_file):
-                    label_file = osp.join(osp.dirname(image_file), label_name)
+                if annotations is None:
+                    label_name = osp.splitext(image_name)[0] + ".json"
+                    label_file = osp.join(label_path, label_name)
+                    if not osp.exists(label_file):
+                        label_file = osp.join(
+                            osp.dirname(image_file), label_name
+                        )
 
-                width, height = self.get_image_size(image_file)
-                data = self.read_json(label_file)
+                    width, height = self.get_image_size(image_file)
+                    data = self.read_json(label_file)
+                else:
+                    data = self._annotation_for(annotations, image_file)
+                    if data is None:
+                        continue
+                    width = data["imageWidth"]
+                    height = data["imageHeight"]
                 box_labels, unique_labels = [], set()
                 for shape in data["shapes"]:
                     if shape["shape_type"] != "rectangle":
@@ -2241,9 +2349,15 @@ class LabelConverter:
 
                 writer.write(item)
 
-    def custom_to_ppocr(self, image_file, label_file, save_path, mode):
-        if not osp.exists(label_file):
-            return
+    def custom_to_ppocr(
+        self, image_file, label_file, save_path, mode, data=None
+    ):
+        if data is None:
+            if label_file is None or not osp.exists(label_file):
+                # KIE callers union the returned set; keep the return type
+                # stable instead of returning None like the old early return.
+                return set() if mode == "kie" else None
+            data = self.read_json(label_file)
         image_name = osp.basename(image_file)
         prefix = osp.splitext(image_name)[0]
         dir_name = osp.basename(osp.dirname(image_file))
@@ -2255,7 +2369,6 @@ class LabelConverter:
             "quadrilateral",
         ]
         img = cv2.imdecode(np.fromfile(image_file, dtype=np.uint8), 1)
-        data = self.read_json(label_file)
         image_width = data["imageWidth"]
         image_height = data["imageHeight"]
 

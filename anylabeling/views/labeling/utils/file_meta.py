@@ -1,27 +1,19 @@
-"""Read-only per-image metadata helpers for legacy annotation JSON files.
+"""Per-image metadata types and split display constants.
 
-The dataset database is the only internal annotation store (T29).  Batch 3a
-removed every JSON write path from this module: ``split``/``tags`` are no
-longer written to ``<image>.json`` sidecars and the
-``.xanylabeling_import_time.json`` sidecar is gone.
+The dataset database is the only internal annotation store (T29), so every
+caller reads metadata from ``DatasetRepository``.  This module keeps the
+:class:`FileMeta` value object and the shared ``SPLIT_*`` constants plus the
+pure :func:`format_import_time` display helper used by the file table.
 
-``read_file_meta()`` is kept as a **read-only transition** for callers that
-still inspect legacy sidecars.  File-list, tag, search and statistics code
-must read metadata from ``DatasetRepository`` instead.  This module never
-writes to disk.
-
-T29 Batch 3c removed the legacy image-level ``checked`` metadata: an old
-``checked`` value in a sidecar is ignored and never surfaced in
-:class:`FileMeta`.
+It never reads or writes ``<image>.json`` sidecars.  The former read-only
+transition helper ``read_file_meta()`` and its import-time sidecar helpers
+were removed in T29 Batch 4; file-list, tag, search and statistics code must
+not reintroduce a JSON fallback here.  T29 Batch 3c removed the legacy
+image-level ``checked`` metadata as well.
 """
 
 import dataclasses
 import datetime
-import json
-import os
-import os.path as osp
-
-from .image_tags import normalize_image_tags
 
 SPLIT_NONE = "none"
 SPLIT_TRAIN = "train"
@@ -53,40 +45,6 @@ class FileMeta:
     editor: str = ""
 
 
-def read_file_meta(image_path, label_file=None):
-    """Collect :class:`FileMeta` from a legacy annotation JSON file.
-
-    Read-only transition helper: only ``utils/batch.py`` still calls it until
-    T29 Batch 3b.  ``label_file`` defaults to the sidecar JSON path derived
-    from the image path.  A missing, unreadable or malformed annotation file
-    is not an error: ``exists`` is ``False`` and all other fields keep their
-    empty defaults.  ``import_time`` is the image ``mtime``; the database's
-    ``imported_at`` is authoritative in DB mode.
-    """
-    import_time = _stat_mtime(image_path)
-    if label_file is None:
-        label_file = _default_label_file(image_path)
-    path = _to_path(label_file)
-    if not path:
-        return FileMeta(False, 0, SPLIT_NONE, import_time)
-
-    data = _load_json(path)
-    if not isinstance(data, dict):
-        return FileMeta(False, 0, SPLIT_NONE, import_time)
-
-    shapes = data.get("shapes") or []
-    try:
-        shape_count = len(shapes)
-    except TypeError:
-        shape_count = 0
-    split = _normalize_split(data.get("split", SPLIT_NONE))
-    tags = tuple(normalize_image_tags(data.get("tags")))
-    editor = data.get("author") or data.get("editor") or ""
-    return FileMeta(
-        True, shape_count, split, import_time, tags, str(editor)
-    )
-
-
 def format_import_time(ts):
     """Render an ``mtime`` timestamp for display, or ``"—"`` if unusable."""
     try:
@@ -99,54 +57,3 @@ def format_import_time(ts):
         return datetime.datetime.fromtimestamp(value).strftime(_TIME_FORMAT)
     except (OSError, OverflowError, ValueError):
         return _EMPTY_TIME_LABEL
-
-
-# -- helpers ------------------------------------------------------------
-def _is_valid_split(split):
-    return isinstance(split, str) and split in SPLIT_KEYS
-
-
-def _normalize_split(value):
-    return value if _is_valid_split(value) else SPLIT_NONE
-
-
-def _to_path(value):
-    if value is None:
-        return ""
-    try:
-        path = os.fspath(value)
-    except TypeError:
-        path = value
-    if isinstance(path, bytes):
-        path = os.fsdecode(path)
-    if not isinstance(path, str):
-        path = str(path)
-    return path
-
-
-def _default_label_file(image_path):
-    path = _to_path(image_path)
-    if not path:
-        return ""
-    if path.lower().endswith(".json"):
-        return path
-    return osp.splitext(path)[0] + ".json"
-
-
-def _stat_mtime(image_path):
-    path = _to_path(image_path)
-    if not path:
-        return 0.0
-    try:
-        return float(os.stat(path).st_mtime)
-    except (OSError, ValueError):
-        return 0.0
-
-
-def _load_json(path):
-    try:
-        with open(path, "r", encoding="utf-8") as stream:
-            data = json.load(stream)
-    except (OSError, ValueError, TypeError):
-        return None
-    return data

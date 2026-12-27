@@ -1,6 +1,7 @@
 """Holes survive the file formats that can express them via zero-width slits."""
 
 import json
+import os.path as osp
 import shutil
 from pathlib import Path
 
@@ -91,12 +92,14 @@ def test_training_materializer_uses_the_same_slit():
 
 
 def test_coco_polygon_keeps_the_hole(workdir):
-    source = workdir / "image.json"
-    source.write_text(json.dumps(_data()), encoding="utf-8")
     converter = LabelConverter(classes=["ring"])
 
     converter.custom_to_coco(
-        ["image.png"], str(workdir), str(workdir), "polygon"
+        ["image.png"],
+        "",
+        str(workdir),
+        "polygon",
+        annotations={osp.abspath("image.png"): _data()},
     )
 
     coco = json.loads(
@@ -118,13 +121,14 @@ def test_coco_polygon_keeps_the_hole(workdir):
 
 
 def test_mask_export_clears_holes(workdir):
-    source = workdir / "image.json"
-    source.write_text(json.dumps(_data()), encoding="utf-8")
     output = workdir / "mask.png"
     converter = LabelConverter(classes=["ring"])
 
     converter.custom_to_mask(
-        str(source), str(output), {"type": "grayscale", "colors": {"ring": 1}}
+        "",
+        str(output),
+        {"type": "grayscale", "colors": {"ring": 1}},
+        data=_data(),
     )
 
     mask = cv2.imread(str(output), cv2.IMREAD_GRAYSCALE)

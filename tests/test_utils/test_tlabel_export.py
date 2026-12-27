@@ -1,7 +1,7 @@
 """Tests for the ``.tlabel`` export flow (fork.90).
 
 The writer is covered by ``test_formats_tlabel``; these cases pin the wiring:
-which store is read (dataset tables first, sidecar only for JSON folders),
+which store is read (dataset tables only; JSON sidecars are never consulted),
 where files land, and which fields the export can rebuild.
 """
 
@@ -23,7 +23,10 @@ from anylabeling.services.dataset import DatasetDatabase, DatasetRepository
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.importer import import_xlabel_folder
 from anylabeling.services.formats import tlabel
-from anylabeling.views.labeling.utils.export import export_tlabel_annotation
+from anylabeling.views.labeling.utils.export import (
+    _tlabel_source,
+    export_tlabel_annotation,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -97,7 +100,6 @@ def make_host(repository, images, root=None):
     host = QtWidgets.QWidget()
     host.filename = str(images[0])
     host.image_list = [str(image) for image in images]
-    host.output_dir = None
     host.dataset_repository = repository
     host.dataset_root = str(root) if root else None
     host.may_continue = mock.Mock(return_value=True)
@@ -118,7 +120,7 @@ def run_export(
     def fake_choose(_host, *, source_root, default_parent, default_name,
                     configure):
         configure(dialog)
-        flags = (save_images, skip_empty, False, False, False)
+        flags = (save_images, skip_empty)
         for option, value in zip(dialog.export_options, flags):
             option.setChecked(value)
         dialog.tlabel_hash_checkbox.setChecked(compute_hash)
@@ -137,7 +139,6 @@ def run_export(
             "anylabeling.views.labeling.utils.export.Popup"
         ) as popup,
     ):
-        os.makedirs(save_path, exist_ok=True)
         export_tlabel_annotation(host, "hbb")
     return popup
 
@@ -261,13 +262,76 @@ def test_export_skips_empty_annotations_on_request(export_root):
         database.close()
 
 
-def test_export_falls_back_to_the_json_sidecar(export_root):
+def test_export_reads_database_and_ignores_the_json_sidecar(export_root):
+    repository, database, image_dir = make_dataset(export_root)
+    dataset_root = export_root / "dataset"
+    try:
+        write_annotation(
+            repository,
+            "images/train/a.png",
+            [rectangle("数据库标签")],
+            tags=["等级-2"],
+            extra={"tlabel": {"version": "v4.0", "tag_keys": ["V", "PJC"]}},
+            editor="database-editor",
+            modified_at="2026-10-21T23:34:34+08:00",
+        )
+        sidecar = image_dir / "a.json"
+        sidecar.write_text(
+            json.dumps(
+                {
+                    "imageWidth": 200,
+                    "imageHeight": 100,
+                    "shapes": [rectangle("stale")],
+                    "tags": ["等级-5"],
+                    "author": "sidecar-editor",
+                    "modified_at": "2020-01-01T00:00:00+08:00",
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        sidecar_bytes = sidecar.read_bytes()
+        before = sorted(
+            path.relative_to(dataset_root).as_posix()
+            for path in dataset_root.rglob("*")
+            if path.is_file()
+            and not path.name.startswith("xanylabeling.db")
+        )
+
+        host = make_host(
+            repository, [image_dir / "a.png"], dataset_root
+        )
+        save_path = export_root / "out"
+        run_export(host, save_path, compute_hash=False)
+
+        document = json.loads(
+            (save_path / "images" / "train" / "a.tlabel").read_text(
+                encoding="utf-8"
+            )
+        )
+        assert document["bboxes"][0]["objectName"] == "数据库标签"
+        assert document["bboxes"][0]["gradeId"] == 2
+        assert document["annotatedBy"] == "database-editor"
+        assert document["tags"] == {"V": "", "PJC": ""}
+        assert sidecar.read_bytes() == sidecar_bytes
+        after = sorted(
+            path.relative_to(dataset_root).as_posix()
+            for path in dataset_root.rglob("*")
+            if path.is_file()
+            and not path.name.startswith("xanylabeling.db")
+        )
+        assert after == before
+    finally:
+        database.close()
+
+
+def test_export_requires_an_open_dataset(export_root):
     image_dir = export_root / "plain"
     image_dir.mkdir()
-    Image.fromarray(np.zeros((100, 200, 3), np.uint8)).save(
-        image_dir / "b.png"
-    )
-    (image_dir / "b.json").write_text(
+    image = image_dir / "b.png"
+    Image.fromarray(np.zeros((100, 200, 3), np.uint8)).save(image)
+    sidecar = image_dir / "b.json"
+    sidecar.write_text(
         json.dumps(
             {
                 "imageWidth": 200,
@@ -275,19 +339,77 @@ def test_export_falls_back_to_the_json_sidecar(export_root):
                 "shapes": [rectangle()],
                 "tags": ["等级-2"],
                 "author": "tester",
-                "modified_at": "2026-10-21T23:34:34+08:00",
             },
             ensure_ascii=False,
         ),
         encoding="utf-8",
     )
-    host = make_host(None, [image_dir / "b.png"])
+    before = sidecar.read_bytes()
+    host = make_host(None, [image])
     save_path = export_root / "out"
-    run_export(host, save_path, compute_hash=False)
+    popup = run_export(host, save_path, compute_hash=False)
 
-    document = json.loads(
-        (save_path / "b.tlabel").read_text(encoding="utf-8")
+    assert popup.call_args.args[0] == "Open a dataset before opening images."
+    assert not save_path.exists()
+    assert sidecar.read_bytes() == before
+
+
+def test_tlabel_source_is_database_only(export_root):
+    image_dir = export_root / "plain"
+    image_dir.mkdir()
+    image = image_dir / "b.png"
+    Image.fromarray(np.zeros((100, 200, 3), np.uint8)).save(image)
+    (image_dir / "b.json").write_text(
+        json.dumps({"imageWidth": 200, "imageHeight": 100, "shapes": [rectangle()]}),
+        encoding="utf-8",
     )
-    assert document["bboxes"][0]["objectName"] == "划伤@side@线状@严重"
-    assert document["bboxes"][0]["gradeId"] == 2
-    assert document["annotatedBy"] == "tester"
+
+    assert _tlabel_source(make_host(None, [image]), str(image)) is None
+
+    repository, database, _db_image_dir = make_dataset(export_root)
+    try:
+        host = make_host(
+            repository, [image], export_root / "dataset"
+        )
+        assert _tlabel_source(host, str(image)) is None
+    finally:
+        database.close()
+
+
+def test_export_skips_unregistered_images_without_reading_sidecar(export_root):
+    repository, database, image_dir = make_dataset(export_root)
+    dataset_root = export_root / "dataset"
+    try:
+        write_annotation(repository, "images/train/a.png", [rectangle()])
+        stray = image_dir / "b.png"
+        Image.fromarray(np.zeros((100, 200, 3), np.uint8)).save(stray)
+        sidecar = image_dir / "b.json"
+        sidecar.write_text(
+            json.dumps(
+                {
+                    "imageWidth": 200,
+                    "imageHeight": 100,
+                    "shapes": [rectangle()],
+                    "tags": ["等级-2"],
+                    "author": "sidecar-editor",
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        sidecar_hash = sidecar.read_bytes()
+
+        host = make_host(
+            repository,
+            [image_dir / "a.png", stray],
+            dataset_root,
+        )
+        save_path = export_root / "out"
+        popup = run_export(host, save_path, compute_hash=False)
+
+        assert (save_path / "images" / "train" / "a.tlabel").is_file()
+        assert not (save_path / "images" / "train" / "b.tlabel").exists()
+        assert "Skipped (no annotation): 1 images." in popup.call_args.args[0]
+        assert sidecar.read_bytes() == sidecar_hash
+    finally:
+        database.close()

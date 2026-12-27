@@ -13,9 +13,9 @@ from anylabeling.services.auto_labeling.types import AutoLabelingResult
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.repository import DatasetRepository
-# Import ``utils`` before ``label_file``: ``label_file`` imports the
-# ``utils`` package, whose ``visualization`` module imports ``LabelFile``.
-# The package initialises cleanly only when it is imported first.
+# T29 Batch 4: ``visualization`` imports ``LabelFile`` lazily inside
+# ``_load_qimage``, so importing ``label_file`` first no longer triggers the
+# old ``utils``/``visualization`` circular import.
 from anylabeling.views.labeling.utils.batch import save_auto_labeling_result
 from anylabeling.views.labeling.label_file import LabelFile
 from anylabeling.views.labeling.auto_labeling_handoff import AutoLabelingHandoff
@@ -145,16 +145,22 @@ class ImageTagsTest(unittest.TestCase):
             label_path = os.path.join(directory, "image.json")
             Image.new("RGB", (8, 6)).save(image_path)
 
-            LabelFile().save(
-                filename=label_path,
-                shapes=[],
-                image_path="image.png",
-                image_height=6,
-                image_width=8,
-                image_data=None,
-                other_data={"tags": [], "custom": "keep"},
-                flags={"reviewed": False},
-            )
+            # T29 Batch 4 removed LabelFile.save: build the legacy XLABEL
+            # input directly and only exercise the read-only load path.
+            data = {
+                "version": "4.0.0",
+                "flags": {"reviewed": False},
+                "shapes": [],
+                "imagePath": "image.png",
+                "imageData": None,
+                "imageHeight": 6,
+                "imageWidth": 8,
+                "tags": [],
+                "custom": "keep",
+            }
+            with open(label_path, "w", encoding="utf-8") as stream:
+                json.dump(data, stream)
+
             loaded = LabelFile(label_path)
 
             self.assertEqual(loaded.shapes, [])

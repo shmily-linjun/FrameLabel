@@ -212,8 +212,8 @@ class FileListController:
 
         T29 Batch 3a removed every annotation read/write through this path:
         file-list metadata, split and tags go through the dataset database.
-        It is kept as a pure path helper for moving legacy sidecars alongside
-        images (and for the standalone ``read_file_meta`` transition helper).
+        It is kept as a pure path helper only for moving legacy sidecars
+        alongside images; ``read_file_meta`` was removed in T29 Batch 4.
         """
 
         label_file = osp.splitext(file)[0] + ".json"
