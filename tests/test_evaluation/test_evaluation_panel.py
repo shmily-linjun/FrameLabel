@@ -304,6 +304,15 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
         panel.import_button.toolButtonStyle()
         == QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly
     )
+    # The external CSV import entry sits beside the model import button and
+    # matches its square, combo-height geometry.
+    assert panel.csv_import_button.width() == panel.csv_import_button.height()
+    assert panel.csv_import_button.height() == panel.model_combo.height()
+    assert not panel.csv_import_button.icon().isNull()
+    assert (
+        panel.csv_import_button.toolButtonStyle()
+        == QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly
+    )
 
     def center_y(widget):
         return widget.mapTo(panel.scroll_content, widget.rect().center()).y()

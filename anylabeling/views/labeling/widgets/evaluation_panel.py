@@ -8,8 +8,6 @@ never written into annotation tables.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os.path as osp
 from pathlib import Path
 
@@ -19,34 +17,37 @@ from anylabeling.services.auto_labeling.onnx_import import (
     TYPE_TASKS,
     task_for_type,
 )
+from anylabeling.services.evaluation.external_predictions import (
+    external_csv_key,
+    is_external_run,
+)
+from anylabeling.services.evaluation.snapshot import snapshot_hash
+from anylabeling.services.evaluation.store import EvaluationStore
+from anylabeling.views.file_dialogs import choose_open_file
 from anylabeling.views.labeling.evaluation_controller import (
     EvaluationController,
 )
-from anylabeling.services.evaluation.store import EvaluationStore
+from anylabeling.views.labeling.external_prediction_controller import (
+    ExternalPredictionController,
+)
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.utils.qt import new_icon
 
 from .evaluation_window import EvaluationWindow
+from .external_prediction_import_dialog import (
+    ExternalPredictionImportDialog,
+)
 
 
 def _snapshot_hash(rows, annotations):
-    digest = hashlib.sha256()
-    for row in sorted(rows, key=lambda item: int(item["id"])):
-        digest.update(str(row["id"]).encode("utf-8"))
-        digest.update(str(row.get("updated_at") or "").encode("utf-8"))
-        digest.update(str(row.get("object_count") or 0).encode("utf-8"))
-        annotation = annotations.get(int(row["id"]), {})
-        digest.update(
-            json.dumps(
-                {
-                    "shapes": annotation.get("shapes", []),
-                    "flags": annotation.get("flags", {}),
-                },
-                sort_keys=True,
-                ensure_ascii=False,
-            ).encode("utf-8")
-        )
-    return digest.hexdigest()
+    """Snapshot hash shared with the external CSV evaluator.
+
+    Kept as a module-level function so existing callers/tests keep working;
+    the algorithm lives in ``services.evaluation.snapshot`` so model and
+    external runs hash the same ground truth identically.
+    """
+
+    return snapshot_hash(rows, annotations)
 
 
 class EvaluationPanel(QtWidgets.QWidget):
@@ -57,8 +58,12 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.host = host
         self.store = None
         self._model_configs = {}
+        self._external_sources = {}
         self._active_run = None
         self._controller = EvaluationController(self)
+        self._external_controller = ExternalPredictionController(self)
+        self._external_plan = None
+        self._last_csv_dir = ""
         self._path_to_id_cache = {}
         self._id_to_path = {}
         self._window = None
@@ -75,6 +80,16 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._controller.run_completed.connect(self._on_run_completed)
         self._controller.run_failed.connect(self._on_run_failed)
         self._controller.worker_finished.connect(self._on_worker_finished)
+        self._external_controller.progress_changed.connect(
+            self._on_external_progress
+        )
+        self._external_controller.succeeded.connect(
+            self._on_external_succeeded
+        )
+        self._external_controller.failed.connect(self._on_external_failed)
+        self._external_controller.cancelled.connect(
+            self._on_external_cancelled
+        )
         self.sync_overlay_visibility(self._initial_overlay_visibility())
         self._connect_model_library()
         signal = getattr(host, "dataset_changed", None)
@@ -89,6 +104,16 @@ class EvaluationPanel(QtWidgets.QWidget):
     @property
     def _pending_run_id(self):
         return self._controller.pending_run_id
+
+    @property
+    def _external_running(self):
+        return self._external_controller.is_running()
+
+    def _is_busy(self):
+        return (
+            self._worker is not None
+            or self._external_controller.is_running()
+        )
 
     # -- UI ---------------------------------------------------------------
     def _build_ui(self):
@@ -114,7 +139,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.scroll_area.setWidget(self.scroll_content)
 
         model_row = QtWidgets.QHBoxLayout()
-        model_row.addWidget(QtWidgets.QLabel(self.tr("Custom model")))
+        model_row.addWidget(QtWidgets.QLabel(self.tr("Source")))
         self.model_combo = QtWidgets.QComboBox()
         self.model_combo.setSizeAdjustPolicy(
             QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -133,6 +158,20 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.import_button.setToolTip(self.tr("Import model file"))
         self.import_button.clicked.connect(self._import_model)
         model_row.addWidget(self.import_button)
+        self.csv_import_button = QtWidgets.QToolButton()
+        self.csv_import_button.setToolButtonStyle(
+            QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly
+        )
+        self.csv_import_button.setIcon(new_icon("upload", "svg"))
+        self.csv_import_button.setIconSize(QtCore.QSize(16, 16))
+        self.csv_import_button.setFixedSize(combo_height, combo_height)
+        self.csv_import_button.setToolTip(
+            self.tr("Import prediction CSV…")
+        )
+        self.csv_import_button.clicked.connect(
+            self._import_external_predictions
+        )
+        model_row.addWidget(self.csv_import_button)
         layout.addLayout(model_row)
 
         scope_row = QtWidgets.QHBoxLayout()
@@ -172,12 +211,18 @@ class EvaluationPanel(QtWidgets.QWidget):
         action_row.addWidget(self.compare_button)
         self.use_button = QtWidgets.QPushButton(self.tr("Use for Auto"))
         self.use_button.setEnabled(False)
-        self.use_button.setToolTip(
-            self.tr(
-                "Select this model for auto labeling "
-                "(does not run inference)."
-            )
+        self._use_tooltip = self.tr(
+            "Select this model for auto labeling "
+            "(does not run inference)."
         )
+        self._use_tooltip_external = self.tr(
+            "External CSV predictions cannot be used for auto labeling."
+        )
+        self._run_tooltip_external = self.tr(
+            "External CSV sources are read-only views; import a prediction "
+            "CSV to evaluate again."
+        )
+        self.use_button.setToolTip(self._use_tooltip)
         self.use_button.clicked.connect(self.use_for_auto_labeling)
         action_row.addWidget(self.use_button)
         self.copy_button = QtWidgets.QToolButton()
@@ -265,14 +310,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.metrics_grid.setColumnStretch(2, 1)
         self.metrics_grid.setColumnMinimumWidth(1, 1)
         layout.addLayout(self.metrics_grid)
-        time_hint = self.tr(
-            "Parentheses: model input size, source image size."
-        )
-        for widget in (
-            self._metric_label_widgets["time_mean"],
-            self.metrics_labels["time_mean"],
-        ):
-            widget.setToolTip(time_hint)
+        self._set_time_tooltips(False)
         layout.addStretch(1)
         self._update_counts_tooltip(None)
 
@@ -342,10 +380,13 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._on_dataset_event()
 
     def _on_dataset_event(self):
-        if self._worker is not None:
-            # Do not swap the store under a running worker; refresh once the
-            # worker releases it.
+        if self._is_busy():
+            # Do not swap the store under a running worker/import; refresh
+            # once it releases.  An external import targets the old database,
+            # so cancel it and apply the pending refresh when it stops.
             self._dataset_refresh_pending = True
+            if self._external_controller.is_running():
+                self._external_controller.cancel()
             return
         self._refresh_dataset()
 
@@ -368,7 +409,7 @@ class EvaluationPanel(QtWidgets.QWidget):
             )
 
     def _on_model_library_changed(self, _configs=None):
-        if self._worker is not None:
+        if self._is_busy():
             self._model_refresh_pending = True
             return
         self._refresh_models()
@@ -392,21 +433,19 @@ class EvaluationPanel(QtWidgets.QWidget):
             self.status_label.setText(
                 self.tr("Open a dataset database to run evaluation.")
             )
-            self.run_button.setEnabled(False)
-            self.compare_button.setEnabled(False)
-            self.use_button.setEnabled(False)
+            self._sync_controls()
             return
-        self.run_button.setEnabled(True)
-        self.compare_button.setEnabled(True)
-        self.use_button.setEnabled(True)
         self._path_to_id_cache = self._path_to_id()
         self._id_to_path = {
             image_id: path for path, image_id in self._path_to_id_cache.items()
         }
         self._refresh_models()
         self._load_latest_run()
+        self._sync_controls()
 
     def _refresh_models(self):
+        """Refresh the model library and the dataset's external CSV sources."""
+
         provider = getattr(self.host, "auto_labeling_widget", None)
         manager = getattr(provider, "model_manager", None)
         configs = manager.get_model_configs() if manager is not None else []
@@ -417,6 +456,7 @@ class EvaluationPanel(QtWidgets.QWidget):
             if config.get("is_custom_model", False)
             and config.get("type") in TYPE_TASKS
         }
+        self._external_sources = self._load_external_sources()
         self.model_combo.blockSignals(True)
         self.model_combo.clear()
         for name, config in sorted(
@@ -426,16 +466,80 @@ class EvaluationPanel(QtWidgets.QWidget):
             self.model_combo.addItem(
                 str(config.get("display_name") or name), name
             )
-        if current not in self._model_configs and self.store is not None:
+        if self._model_configs and self._external_sources:
+            self.model_combo.insertSeparator(self.model_combo.count())
+        for key, run in sorted(
+            self._external_sources.items(),
+            key=lambda item: self._external_source_label(item[1]).lower(),
+        ):
+            self.model_combo.addItem(self._external_source_label(run), key)
+        known_keys = set(self._model_configs) | set(self._external_sources)
+        if current not in known_keys and self.store is not None:
             latest = self.store.latest_completed_run_any()
-            if latest and latest.get("model_key") in self._model_configs:
+            if latest and latest.get("model_key") in known_keys:
                 current = latest.get("model_key")
-        if current in self._model_configs:
-            self.model_combo.setCurrentIndex(
-                self.model_combo.findData(current)
-            )
+        if current in known_keys:
+            index = self.model_combo.findData(current)
+            if index >= 0:
+                self.model_combo.setCurrentIndex(index)
         self.model_combo.blockSignals(False)
         self._on_model_changed(self.model_combo.currentIndex())
+
+    def _load_external_sources(self):
+        """Latest completed external CSV run per source key, newest first."""
+
+        if self.store is None:
+            return {}
+        try:
+            lister = getattr(
+                self.store, "latest_completed_runs_by_model", None
+            )
+            if callable(lister):
+                runs = lister()
+            else:
+                runs = self.store.list_runs(status="completed")
+        except Exception:  # noqa: BLE001 - a broken store must not break UI
+            return {}
+        sources = {}
+        for run in runs or []:
+            if not is_external_run(run):
+                continue
+            key = run.get("model_key")
+            if key and key not in sources:
+                sources[key] = run
+        return sources
+
+    def _external_source_label(self, run):
+        name, sha, _task = self._external_run_info(run)
+        hash8 = str(sha or "")[:8]
+        if hash8:
+            return self.tr("CSV · %s [%s]") % (name, hash8)
+        return self.tr("CSV · %s") % name
+
+    @staticmethod
+    def _external_run_info(run):
+        params = run.get("params") or {}
+        if not isinstance(params, dict):
+            params = {}
+        csv_info = params.get("csv") or {}
+        if not isinstance(csv_info, dict):
+            csv_info = {}
+        name = (
+            csv_info.get("name")
+            or run.get("model_name")
+            or run.get("model_key")
+            or "—"
+        )
+        sha = csv_info.get("sha256") or ""
+        if not sha:
+            key = str(run.get("model_key") or "")
+            sha = key.rsplit(":", 1)[-1] if ":" in key else ""
+        task = (
+            params.get("task")
+            or ((run.get("metrics") or {}).get("task"))
+            or ""
+        )
+        return str(name), str(sha), str(task)
 
     def _on_model_changed(self, index):
         self._current_model_key = self.model_combo.itemData(index)
@@ -445,6 +549,7 @@ class EvaluationPanel(QtWidgets.QWidget):
             conf = config.get("confidence_threshold")
         if conf is not None:
             self.conf_spin.setValue(float(conf))
+        self._sync_controls()
         self._load_latest_run()
 
     def _load_latest_run(self):
@@ -457,6 +562,52 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._update_overlay()
         self._update_counts()
 
+    def _is_external_selected(self):
+        key = self.model_combo.currentData()
+        return bool(key) and key in self._external_sources
+
+    def _sync_controls(self):
+        """Apply the idle/running control matrix for model and CSV sources."""
+
+        store_ready = self.store is not None
+        busy = self._is_busy()
+        external = self._is_external_selected()
+        editable = store_ready and not busy and not external
+        self.model_combo.setEnabled(not busy)
+        self.import_button.setEnabled(not busy)
+        self.csv_import_button.setEnabled(store_ready and not busy)
+        self.compare_button.setEnabled(store_ready and not busy)
+        self.run_button.setEnabled(editable)
+        self.conf_spin.setEnabled(editable)
+        self.conf_label.setEnabled(editable)
+        self.use_button.setEnabled(editable)
+        self.cancel_button.setEnabled(
+            self._worker is not None
+            or self._external_controller.is_running()
+        )
+        self.use_button.setToolTip(
+            self._use_tooltip_external if external else self._use_tooltip
+        )
+        self.run_button.setToolTip(
+            self._run_tooltip_external if external else ""
+        )
+
+    def _set_time_tooltips(self, external):
+        if external:
+            text = self.tr(
+                "Not applicable to external CSV predictions."
+            )
+        else:
+            text = self.tr(
+                "Parentheses: model input size, source image size."
+            )
+        for key in ("time_mean", "time_total"):
+            for widget in (
+                self._metric_label_widgets[key],
+                self.metrics_labels[key],
+            ):
+                widget.setToolTip(text)
+
     def _update_summary(self):
         run = self._active_run
         if not run:
@@ -464,8 +615,11 @@ class EvaluationPanel(QtWidgets.QWidget):
                 label.setText("—")
             self.copy_button.setEnabled(False)
             self._update_counts_tooltip(None)
+            self._set_time_tooltips(False)
             return
         self.copy_button.setEnabled(True)
+        external = is_external_run(run)
+        self._set_time_tooltips(external)
         metrics = run.get("metrics") or {}
         overall = metrics.get("overall") or {}
         timing = metrics.get("timing") or {}
@@ -499,7 +653,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._update_counts_tooltip(metrics)
         mean_ms = timing.get("mean_ms")
         mean_text = "—"
-        if mean_ms is not None:
+        if not external and mean_ms is not None:
             mean_text = self.tr("%.1f ms") % float(mean_ms)
             sizes = [
                 size
@@ -512,13 +666,14 @@ class EvaluationPanel(QtWidgets.QWidget):
             if sizes:
                 mean_text = f"{mean_text} ({', '.join(sizes)})"
         self.metrics_labels["time_mean"].setText(mean_text)
-        self.metrics_labels["time_total"].setText(
-            self.tr("%.1f s (load %.1f s)")
-            % (
+        if external:
+            total_text = "—"
+        else:
+            total_text = self.tr("%.1f s (load %.1f s)") % (
                 float(timing.get("total_ms") or 0.0) / 1000.0,
                 float(timing.get("model_load_ms") or 0.0) / 1000.0,
             )
-        )
+        self.metrics_labels["time_total"].setText(total_text)
         per_class = metrics.get("per_class") or {}
         self.metrics_labels["classes"].setText(str(len(per_class)))
 
@@ -780,6 +935,14 @@ class EvaluationPanel(QtWidgets.QWidget):
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
     def use_for_auto_labeling(self):
+        if self._is_external_selected():
+            self.status_label.setText(
+                self.tr(
+                    "External CSV predictions cannot be used for auto "
+                    "labeling."
+                )
+            )
+            return
         model_key = self.model_combo.currentData()
         config = self._model_configs.get(model_key or "")
         if config is None:
@@ -798,6 +961,16 @@ class EvaluationPanel(QtWidgets.QWidget):
 
     def run_evaluation(self):
         if self.store is None:
+            return
+        if self._is_external_selected():
+            self.status_label.setText(
+                self.tr(
+                    "Import a prediction CSV to evaluate an external source."
+                )
+            )
+            return
+        if self._external_controller.is_running():
+            self.status_label.setText(self.tr("Importing predictions…"))
             return
         if self._worker is not None:
             self.status_label.setText(self.tr("Evaluating…"))
@@ -883,10 +1056,6 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.progress.setRange(0, len(tasks))
         self.progress.setValue(0)
         self.progress.setVisible(True)
-        self.run_button.setEnabled(False)
-        self.cancel_button.setEnabled(True)
-        self.model_combo.setEnabled(False)
-        self.use_button.setEnabled(False)
         self.status_label.setText(self.tr("Evaluating…"))
         self._controller.start(
             store=self.store,
@@ -897,6 +1066,7 @@ class EvaluationPanel(QtWidgets.QWidget):
             id_to_path=path_to_id,
             match_iou=0.5,
         )
+        self._sync_controls()
 
     @staticmethod
     def _app_version():
@@ -953,10 +1123,7 @@ class EvaluationPanel(QtWidgets.QWidget):
 
     def _on_worker_finished(self):
         self.progress.setVisible(False)
-        self.run_button.setEnabled(self.store is not None)
-        self.cancel_button.setEnabled(False)
-        self.model_combo.setEnabled(True)
-        self.use_button.setEnabled(self.store is not None)
+        self._sync_controls()
         if self._dataset_refresh_pending:
             self._dataset_refresh_pending = False
             self._refresh_dataset()
@@ -964,8 +1131,207 @@ class EvaluationPanel(QtWidgets.QWidget):
             self._model_refresh_pending = False
             if self.store is not None:
                 self._refresh_models()
+        self._sync_controls()
+
+    # -- external prediction CSV import -----------------------------------
+    def _import_external_predictions(self):
+        if self.store is None:
+            self.status_label.setText(
+                self.tr("Open a dataset database to run evaluation.")
+            )
+            return
+        if self._is_busy():
+            return
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            self.status_label.setText(
+                self.tr("Open a dataset database to run evaluation.")
+            )
+            return
+        paths = self._scope_paths()
+        if not paths:
+            self.status_label.setText(
+                self.tr("No images selected for evaluation.")
+            )
+            return
+        path_to_id = self._path_to_id()
+        self._path_to_id_cache = path_to_id
+        self._id_to_path = {
+            image_id: path for path, image_id in path_to_id.items()
+        }
+        target_ids = []
+        seen = set()
+        for path in paths:
+            image_id = path_to_id.get(osp.normcase(osp.abspath(str(path))))
+            if image_id is None or image_id in seen:
+                continue
+            seen.add(image_id)
+            target_ids.append(int(image_id))
+        target_ids.sort()
+        if not target_ids:
+            self.status_label.setText(
+                self.tr("No matching dataset images were found.")
+            )
+            return
+        csv_path = choose_open_file(
+            self,
+            self.tr("Import Prediction CSV"),
+            self._last_csv_dir or str(root),
+            self.tr("CSV files (*.csv);;All files (*)"),
+        )
+        if not csv_path:
+            return
+        self._last_csv_dir = osp.dirname(str(csv_path))
+        try:
+            active_images = repository.image_summaries()
+            category_names = [
+                str(row.get("name"))
+                for row in repository.list_categories()
+                if row.get("name")
+            ]
+        except Exception as exc:  # noqa: BLE001 - keep the panel usable
+            self.status_label.setText(
+                self.tr("Could not load dataset metadata: %s") % exc
+            )
+            return
+        dialog = ExternalPredictionImportDialog(
+            csv_path,
+            dataset_root=str(root),
+            active_images=active_images,
+            target_image_ids=target_ids,
+            category_names=category_names,
+            parent=self,
+        )
+        try:
+            accepted = (
+                dialog.exec()
+                == QtWidgets.QDialog.DialogCode.Accepted
+            )
+            plan = dialog.plan
+        finally:
+            dialog.deleteLater()
+        if not accepted or plan is None:
+            return
+        self._start_external_run(plan)
+
+    @staticmethod
+    def _plan_external_key(plan):
+        model_key = getattr(plan, "model_key", None)
+        if model_key:
+            return str(model_key)
+        task = getattr(plan, "task", "") or ""
+        sha = getattr(plan, "csv_sha256", "") or ""
+        try:
+            return external_csv_key(task, sha)
+        except Exception:  # noqa: BLE001 - key is best effort for selection
+            return ""
+
+    @staticmethod
+    def _plan_target_count(plan):
+        counts = getattr(plan, "counts", None) or {}
+        try:
+            count = int(counts.get("target_images", 0))
+        except (TypeError, ValueError):
+            count = 0
+        if count:
+            return count
+        return len(getattr(plan, "target_images", None) or ())
+
+    def _start_external_run(self, plan):
+        if self.store is None or self._is_busy():
+            return
+        database = getattr(self.host, "dataset_database", None)
+        db_path = getattr(database, "path", None)
+        if db_path is None:
+            self.status_label.setText(
+                self.tr("Open a dataset database to run evaluation.")
+            )
+            return
+        self._external_plan = plan
+        total = self._plan_target_count(plan)
+        self.progress.setRange(0, max(1, total))
+        self.progress.setValue(0)
+        self.progress.setVisible(True)
+        self.status_label.setText(self.tr("Importing predictions…"))
+        try:
+            started = self._external_controller.start(plan, str(db_path))
+        except Exception as exc:  # noqa: BLE001 - surface startup failure
+            self._on_external_failed(str(exc))
+            return
+        if not started:
+            self._on_external_failed(
+                self.tr("Could not start prediction import.")
+            )
+            return
+        self._sync_controls()
+
+    def _on_external_progress(self, done, total):
+        self.progress.setMaximum(max(1, int(total)))
+        self.progress.setValue(int(done))
+        self.status_label.setText(
+            self.tr("Importing predictions… %d/%d")
+            % (int(done), int(total))
+        )
+
+    def _on_external_succeeded(self, result):
+        key = ""
+        if isinstance(result, dict):
+            key = str(result.get("model_key") or "")
+        if not key and self._external_plan is not None:
+            key = self._plan_external_key(self._external_plan)
+        self.progress.setVisible(False)
+        self.status_label.setText(
+            self.tr("External predictions imported.")
+        )
+        self._complete_external_task(select_key=key)
+
+    def _on_external_failed(self, message):
+        self.progress.setVisible(False)
+        self.status_label.setText(
+            self.tr("Could not import predictions: %s") % message
+        )
+        self._complete_external_task()
+
+    def _on_external_cancelled(self):
+        self.progress.setVisible(False)
+        self.status_label.setText(
+            self.tr("Prediction import cancelled.")
+        )
+        self._complete_external_task()
+
+    def _complete_external_task(self, select_key=None):
+        """Restore controls and refresh sources after an external import."""
+
+        self._external_plan = None
+        if self._dataset_refresh_pending:
+            self._dataset_refresh_pending = False
+            self._model_refresh_pending = False
+            self._refresh_dataset()
+            self._update_overlay()
+            self._update_counts()
+            self._sync_controls()
+            return
+        model_refresh_pending = self._model_refresh_pending
+        self._model_refresh_pending = False
+        if select_key or model_refresh_pending:
+            self._refresh_models()
+        if select_key:
+            index = self.model_combo.findData(select_key)
+            if index >= 0:
+                if self.model_combo.currentIndex() != index:
+                    self.model_combo.setCurrentIndex(index)
+                else:
+                    self._load_latest_run()
+        self._update_overlay()
+        self._update_counts()
+        self._sync_controls()
 
     def cancel_evaluation(self):
+        if self._external_controller.is_running():
+            self._external_controller.cancel()
+            self.status_label.setText(self.tr("Cancelling…"))
+            return
         if self._worker is not None:
             self._controller.cancel()
             self.status_label.setText(self.tr("Cancelling…"))
@@ -979,6 +1345,7 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._window.activateWindow()
 
     def shutdown(self):
+        self._external_controller.shutdown()
         self._controller.shutdown()
         if self._window is not None:
             self._window.close()

@@ -4237,6 +4237,91 @@ Example: person.car.bicycle</source>
         <source>Cancelling…</source>
         <translation type="unfinished" />
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="142" />
+        <source>Source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="169" />
+        <source>Import prediction CSV…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="218" />
+        <source>External CSV predictions cannot be used for auto labeling.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="221" />
+        <source>External CSV sources are read-only views; import a prediction CSV to evaluate again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="516" />
+        <source>CSV · %s [%s]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="517" />
+        <source>CSV · %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="597" />
+        <source>Not applicable to external CSV predictions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="967" />
+        <source>Import a prediction CSV to evaluate an external source.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="973" />
+        <source>Importing predictions…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1179" />
+        <source>Import Prediction CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1181" />
+        <source>CSV files (*.csv);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1195" />
+        <source>Could not load dataset metadata: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1264" />
+        <source>Could not start prediction import.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1273" />
+        <source>Importing predictions… %d/%d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1285" />
+        <source>External predictions imported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1292" />
+        <source>Could not import predictions: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1299" />
+        <source>Prediction import cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>EvaluationWindow</name>
     <message>
@@ -4394,6 +4479,56 @@ Example: person.car.bicycle</source>
         <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="243" />
         <source>Could not delete evaluation run: %s</source>
         <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="202" />
+        <source>CSV: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="210" />
+        <source>External CSV (%s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="211" />
+        <source>External CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="229" />
+        <source>Source: External CSV | File: %s | Task: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="231" />
+        <source>CSV path: %s | SHA-256: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="232" />
+        <source>CSV rows: %s valid / %s total, %s skipped | Target images: %s | With predictions: %s | Missing confidence: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="253" />
+        <source>Unknown images: %s | Outside scope: %s | Unknown labels: %s | Out of bounds: %s | Duplicates: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="307" />
+        <source>Snapshot: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="341" />
+        <source>An evaluation is running; try again when it finishes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="356" />
+        <source>This source is no longer available in the evaluation panel.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context><context>
     <name>ExifProcessingDialog</name>
@@ -17813,6 +17948,184 @@ If not, please manually modify the `Name` field value.</source>
         <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling_ui.py" line="285" />
         <source>Ready!</source>
         <translation>준비 완료!</translation>
+    </message>
+</context>
+  <context>
+    <name>ExternalPredictionImportDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="54" />
+        <source>Import Prediction CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="64" />
+        <source>CSV: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="72" />
+        <source>Validate predictions against the current image scope. Nothing is written until you confirm.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="84" />
+        <source>Task</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="86" />
+        <source>Detect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="87" />
+        <source>Segment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="89" />
+        <source>Encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="91" />
+        <source>Auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="92" />
+        <source>UTF-8</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="93" />
+        <source>GB18030</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="99" />
+        <source>Target images in scope: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="131" />
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="137" />
+        <source>Import and Evaluate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="177" />
+        <source>The current image scope has no target images. Select images or change the scope, then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="186" />
+        <source>Choose a task.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="200" />
+        <source>The CSV file could not be imported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="205" />
+        <source>Could not read the CSV file: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="221" />
+        <source>Evaluate with 0 predictions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="243" />
+        <source>File: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="244" />
+        <source>Encoding: %s | Task: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="249" />
+        <source>Columns: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="250" />
+        <source>Rows: %d total, %d valid, %d skipped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="256" />
+        <source>Empty markers: %d | Duplicates: %d | Missing confidence: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="267" />
+        <source>Target images: %d | With predictions: %d | Without predictions: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="284" />
+        <source>Outside scope rows: %d | Unknown images: %d | Ambiguous images: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="295" />
+        <source>Unknown labels: %d | Out of bounds: %d | Confidence out of range: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="313" />
+        <source>Predictions: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="320" />
+        <source>Ignored extra columns: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="326" />
+        <source>Ignored extra columns: %d</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="330" />
+        <source>mAP: available (every prediction has confidence).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="334" />
+        <source>mAP: unavailable — at least one prediction has no confidence; AP/mAP will show —.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="342" />
+        <source>Issues (first %d of %d shown):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="353" />
+        <source>Line %s [%s]: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="424" />
+        <source>Evaluate with no predictions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="425" />
+        <source>No valid predictions were found. Evaluate every target image with 0 predictions?</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

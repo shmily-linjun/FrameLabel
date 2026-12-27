@@ -6,6 +6,26 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.114 — 2026-12-27
+
+T30：外部 CSV 预测结果独立进入模型评估（首期检测 + 分割）。复用既有评估三表，不改数据库 schema；CSV 只作评估预测输入，不写标注/JSON/`import_session`。
+
+### 外部 CSV 预测评估（T30）
+
+- 新增 Qt-free 服务 `services/evaluation/external_predictions.py`：对象行 CSV 解析（检测 `image,label,confidence,x1,y1,x2,y2` 像素 xyxy；分割 `image,label,confidence,points` 的 JSON 或 `x,y;x,y`）；表头必填、列序无关、常见别名；UTF-8/BOM→GB18030 回退；结构性错误整文件失败，行级错误跳过并报告；未知类别/重复行/越界保留并告警；`image` 按 `rel_path`/根内绝对路径/唯一 basename 映射；scope 内无行按空预测参与（FN/TN），范围外行忽略。
+- `services/evaluation/snapshot.py` 统一真值快照哈希（模型评估与外部 CSV 一致）；`metrics.compute_metrics(..., confidence_available=False)` 在缺 confidence 时把 per-class AP 与 overall mAP 置 `None`（UI 显示 `—`），TP/FP/FN/P/R/F1/TN 不变，不伪造 mAP；默认 `True` 行为不变。
+- 外部运行复用 `evaluation_run`/`evaluation_image`/`evaluation_prediction`，`model_type='external_csv'`、`model_key='external_csv:<task>:<sha256[:16]>'`、`params_json` 记录 CSV 指纹/行数/覆盖/错误统计/耗时；每张目标图（含 0 预测）写 `evaluation_image`，预测 payload 可被 `Shape.load_from_dict()` 还原；单事务写 run，取消/失败无残留。
+- 新增 `ExternalPredictionImportDialog`（任务/编码/校验摘要/错误/0 预测确认）与 `ExternalPredictionController`（`ImportJob`+`ImportJobRunner` 后台执行，worker 自开 DB 连接）；评估页第一行改为 `Source`，同时列出模型库自定义兼容模型与当前数据集外部 CSV 源；新增 CSV 导入按钮；外部源禁用置信度/Run/用于自动标注，保留只读叠加、`推理`列与对比；导入运行中禁用冲突操作，支持取消/失败恢复/数据集切换延迟刷新。
+- 对比窗口：外部行显示 `CSV: <name>`、`External CSV (task)`、耗时 `—`；详情附 CSV 路径/SHA-256/覆盖与错误计数/快照哈希；双击可重新选中外部来源；删除 run 刷新正常。**未实现**“全部运行”历史开关（P1）。
+- i18n：新增 62 条 UI 文案进入四语言 `.ts`；`zh_CN`/`en_US` 完成翻译，`ja_JP`/`ko_KR` 回退英文（未翻译 904 条）；重新编译 `.qm`（`--no-resources`，未重建 `resources.py`）。
+- 已知边界：首期仅检测+分割；不支持分类/姿态/OBB/孔洞/关键点、YOLO/COCO 布局自动识别、类别索引映射、每图一行 JSON、历史预测按新 GT 重算；未拿到真实外部工具 CSV 样例，按推荐契约实现，后续按样例适配；GT 变化后需重新导入同一 CSV。
+
+### 验证
+
+- 服务测试：`test_external_predictions.py + test_metrics.py` **72 passed**；`tests/test_evaluation tests/test_architecture` **112 passed**（服务 + UI）；`tests/test_dataset_db` + evaluation/architecture 组合 **222 passed**。
+- 最终合并：`tests/test_evaluation tests/test_i18n tests/test_architecture` **130 passed / 1 warning**；`python anylabeling/app.py version` → `4.3.2+fork.114`；`git diff --check` 通过。
+- **未执行**：全仓 pytest、真实桌面点击、真实外部 CSV 样例联调、7.5k 图/50k 预测性能压测、打包、`black`/`flake8`。
+
 ## 4.3.2+fork.113 — 2026-12-27
 
 T29 第一阶段（Batch 1）DB 写穿止血，并补录 T29/收件箱/CSV 规划决策与文档勘误。本批不改数据库 schema、不移除 JSON 兼容模式；T29 其余批次进行中。

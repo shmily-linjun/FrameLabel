@@ -12,6 +12,11 @@ Metric conventions (also recorded in every report):
 * mAP@0.5 and mAP@0.5:0.95 are computed per class and averaged over classes
   that have ground truth; classification has no probabilities available in
   the adapter contract, so its mAP is reported as ``None``;
+* when a caller knows that at least one prediction has no confidence score
+  (external CSV imports), ``confidence_available=False`` reports per-class AP
+  and overall mAP as ``None`` instead of falling back to score ``1.0`` while
+  keeping TP/FP/FN/P/R/F1/TN unchanged; classification is unaffected because
+  its mAP is already ``None``;
 * TN is reported at image level for object tasks (no GT and no prediction)
   and per class for classification;
 * pose matching uses the predicted/GT object box IoU at this first phase
@@ -331,6 +336,7 @@ def compute_metrics(
     thresholds: Iterable[float] | None = None,
     input_width: int | None = None,
     input_height: int | None = None,
+    confidence_available: bool = True,
 ) -> dict[str, Any]:
     """Compute P/R/mAP/TP-FP-FN/TN, timing and sizes from per-image records.
 
@@ -339,6 +345,12 @@ def compute_metrics(
     classification), ``ground_truth_flags`` and optional
     ``image_width``/``image_height``.  Model input dimensions are recorded
     when supplied by the caller.
+
+    ``confidence_available=False`` keeps every count and P/R/F1/TN value
+    unchanged but reports per-class ``ap``/``ap50``/``ap50_95`` and overall
+    ``mAP50``/``mAP50_95`` as ``None`` and appends a note; the default
+    ``True`` preserves the existing model-evaluation behavior.  Classification
+    output is unaffected (its mAP is already ``None``).
     """
 
     task = _norm_task(task)
@@ -407,18 +419,27 @@ def compute_metrics(
             "mAP is unavailable because the adapter contract exports class flags without probabilities.",
         ]
     else:
-        results_by_threshold = {
-            threshold: _matching_for_threshold(
-                record_list, task, threshold
+        if confidence_available:
+            results_by_threshold = {
+                threshold: _matching_for_threshold(
+                    record_list, task, threshold
+                )
+                for threshold in thresholds
+            }
+            base = results_by_threshold[match_iou]
+            labels = sorted(
+                set().union(
+                    *(set(item) for item in results_by_threshold.values())
+                )
+                if results_by_threshold
+                else set()
             )
-            for threshold in thresholds
-        }
-        base = results_by_threshold[match_iou]
-        labels = sorted(
-            set().union(*(set(item) for item in results_by_threshold.values()))
-            if results_by_threshold
-            else set()
-        )
+        else:
+            # AP/mAP are reported as unavailable.  Only the matching at
+            # ``match_iou`` is needed for TP/FP/FN and P/R/F1/TN, so the
+            # expensive per-threshold AP passes are skipped.
+            base = _matching_for_threshold(record_list, task, match_iou)
+            labels = sorted(base)
         per_class = {}
         for label in labels:
             item = base.get(label, {"tp": 0, "fp": 0, "fn": 0, "gt": 0, "predictions": 0})
@@ -430,12 +451,28 @@ def compute_metrics(
                 if precision + recall
                 else 0.0
             )
-            ap_by_threshold = {
-                threshold: results_by_threshold[threshold]
-                .get(label, {})
-                .get("ap", 0.0)
-                for threshold in thresholds
-            }
+            if confidence_available:
+                ap_by_threshold = {
+                    threshold: results_by_threshold[threshold]
+                    .get(label, {})
+                    .get("ap", 0.0)
+                    for threshold in thresholds
+                }
+                ap = ap_by_threshold.get(0.5, 0.0)
+                ap50 = ap_by_threshold.get(0.5, 0.0)
+                ap50_95 = (
+                    sum(
+                        ap_by_threshold.get(threshold, 0.0)
+                        for threshold in thresholds
+                        if threshold >= 0.5
+                    )
+                    / max(
+                        1,
+                        sum(1 for threshold in thresholds if threshold >= 0.5),
+                    )
+                )
+            else:
+                ap = ap50 = ap50_95 = None
             per_class[label] = {
                 "gt": item.get("gt", 0),
                 "predictions": item.get("predictions", 0),
@@ -445,32 +482,29 @@ def compute_metrics(
                 "precision": precision,
                 "recall": recall,
                 "f1": f1,
-                "ap": ap_by_threshold.get(0.5, 0.0),
-                "ap50": ap_by_threshold.get(0.5, 0.0),
-                "ap50_95": (
-                    sum(
-                        ap_by_threshold.get(threshold, 0.0)
-                        for threshold in thresholds
-                        if threshold >= 0.5
-                    )
-                    / max(1, sum(1 for threshold in thresholds if threshold >= 0.5))
-                ),
+                "ap": ap,
+                "ap50": ap50,
+                "ap50_95": ap50_95,
             }
         eval_labels = [
             label for label, item in per_class.items() if item["gt"] > 0
         ]
-        mAP50 = (
-            sum(per_class[label]["ap50"] for label in eval_labels)
-            / len(eval_labels)
-            if eval_labels
-            else 0.0
-        )
-        mAP50_95 = (
-            sum(per_class[label]["ap50_95"] for label in eval_labels)
-            / len(eval_labels)
-            if eval_labels
-            else 0.0
-        )
+        if confidence_available:
+            mAP50 = (
+                sum(per_class[label]["ap50"] for label in eval_labels)
+                / len(eval_labels)
+                if eval_labels
+                else 0.0
+            )
+            mAP50_95 = (
+                sum(per_class[label]["ap50_95"] for label in eval_labels)
+                / len(eval_labels)
+                if eval_labels
+                else 0.0
+            )
+        else:
+            mAP50 = None
+            mAP50_95 = None
         tp = sum(item["tp"] for item in per_class.values())
         fp = sum(item["fp"] for item in per_class.values())
         fn = sum(item["fn"] for item in per_class.values())
@@ -524,6 +558,10 @@ def compute_metrics(
         if task == "pose":
             notes.append(
                 "Pose metrics currently match instances by bounding-box IoU; keypoint OKS is not reported yet."
+            )
+        if not confidence_available:
+            notes.append(
+                "mAP is unavailable because at least one prediction has no confidence score."
             )
     sorted_durations = sorted(durations)
     timing = {

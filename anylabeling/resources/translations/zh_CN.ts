@@ -4241,6 +4241,91 @@ Example: person.car.bicycle</source>
         <source>Cancelling…</source>
         <translation>正在取消…</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="142" />
+        <source>Source</source>
+        <translation>来源</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="169" />
+        <source>Import prediction CSV…</source>
+        <translation>导入预测 CSV…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="218" />
+        <source>External CSV predictions cannot be used for auto labeling.</source>
+        <translation>外部 CSV 预测不能用于自动标注。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="221" />
+        <source>External CSV sources are read-only views; import a prediction CSV to evaluate again.</source>
+        <translation>外部 CSV 来源为只读视图；如需重新评估，请再次导入预测 CSV。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="516" />
+        <source>CSV · %s [%s]</source>
+        <translation>CSV · %s [%s]</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="517" />
+        <source>CSV · %s</source>
+        <translation>CSV · %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="597" />
+        <source>Not applicable to external CSV predictions.</source>
+        <translation>不适用于外部 CSV 预测。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="967" />
+        <source>Import a prediction CSV to evaluate an external source.</source>
+        <translation>导入预测 CSV 以评估外部来源。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="973" />
+        <source>Importing predictions…</source>
+        <translation>正在导入预测…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1179" />
+        <source>Import Prediction CSV</source>
+        <translation>导入预测 CSV</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1181" />
+        <source>CSV files (*.csv);;All files (*)</source>
+        <translation>CSV 文件 (*.csv);;所有文件 (*)</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1195" />
+        <source>Could not load dataset metadata: %s</source>
+        <translation>无法读取数据集元数据：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1264" />
+        <source>Could not start prediction import.</source>
+        <translation>无法启动预测导入。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1273" />
+        <source>Importing predictions… %d/%d</source>
+        <translation>正在导入预测… %d/%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1285" />
+        <source>External predictions imported.</source>
+        <translation>外部预测已导入。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1292" />
+        <source>Could not import predictions: %s</source>
+        <translation>无法导入预测：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_panel.py" line="1299" />
+        <source>Prediction import cancelled.</source>
+        <translation>预测导入已取消。</translation>
+    </message>
 </context><context>
     <name>EvaluationWindow</name>
     <message>
@@ -4398,6 +4483,56 @@ Example: person.car.bicycle</source>
         <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="243" />
         <source>Could not delete evaluation run: %s</source>
         <translation>无法删除评估运行：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="202" />
+        <source>CSV: %s</source>
+        <translation>CSV：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="210" />
+        <source>External CSV (%s)</source>
+        <translation>外部 CSV（%s）</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="211" />
+        <source>External CSV</source>
+        <translation>外部 CSV</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="229" />
+        <source>Source: External CSV | File: %s | Task: %s</source>
+        <translation>来源：外部 CSV | 文件：%s | 任务：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="231" />
+        <source>CSV path: %s | SHA-256: %s</source>
+        <translation>CSV 路径：%s | SHA-256：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="232" />
+        <source>CSV rows: %s valid / %s total, %s skipped | Target images: %s | With predictions: %s | Missing confidence: %s</source>
+        <translation>CSV 行：有效 %s / 共 %s，跳过 %s | 目标图片：%s | 有预测：%s | 缺少置信度：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="253" />
+        <source>Unknown images: %s | Outside scope: %s | Unknown labels: %s | Out of bounds: %s | Duplicates: %s</source>
+        <translation>未知图片：%s | 范围外：%s | 未知类别：%s | 越界：%s | 重复：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="307" />
+        <source>Snapshot: %s</source>
+        <translation>快照：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="341" />
+        <source>An evaluation is running; try again when it finishes.</source>
+        <translation>评估正在运行；请等待结束后重试。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\evaluation_window.py" line="356" />
+        <source>This source is no longer available in the evaluation panel.</source>
+        <translation>该来源已不在评估面板中。</translation>
     </message>
 </context><context>
     <name>ExifProcessingDialog</name>
@@ -17875,6 +18010,184 @@ If not, please manually modify the `Name` field value.</source>
         <location filename="..\..\views\labeling\widgets\auto_labeling\auto_labeling_ui.py" line="285" />
         <source>Ready!</source>
         <translation>就绪！</translation>
+    </message>
+</context>
+  <context>
+    <name>ExternalPredictionImportDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="54" />
+        <source>Import Prediction CSV</source>
+        <translation>导入预测 CSV</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="64" />
+        <source>CSV: %s</source>
+        <translation>CSV：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="72" />
+        <source>Validate predictions against the current image scope. Nothing is written until you confirm.</source>
+        <translation>按当前图片范围校验预测；确认前不会写入任何数据。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="84" />
+        <source>Task</source>
+        <translation>任务</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="86" />
+        <source>Detect</source>
+        <translation>检测</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="87" />
+        <source>Segment</source>
+        <translation>分割</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="89" />
+        <source>Encoding</source>
+        <translation>编码</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="91" />
+        <source>Auto</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="92" />
+        <source>UTF-8</source>
+        <translation>UTF-8</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="93" />
+        <source>GB18030</source>
+        <translation>GB18030</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="99" />
+        <source>Target images in scope: %d</source>
+        <translation>范围内目标图片：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="131" />
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="137" />
+        <source>Import and Evaluate</source>
+        <translation>导入并评估</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="177" />
+        <source>The current image scope has no target images. Select images or change the scope, then try again.</source>
+        <translation>当前图片范围没有目标图片。请选择图片或调整范围后重试。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="186" />
+        <source>Choose a task.</source>
+        <translation>请选择任务。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="200" />
+        <source>The CSV file could not be imported.</source>
+        <translation>无法导入该 CSV 文件。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="205" />
+        <source>Could not read the CSV file: %s</source>
+        <translation>无法读取 CSV 文件：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="221" />
+        <source>Evaluate with 0 predictions</source>
+        <translation>以 0 条预测评估</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="243" />
+        <source>File: %s</source>
+        <translation>文件：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="244" />
+        <source>Encoding: %s | Task: %s</source>
+        <translation>编码：%s | 任务：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="249" />
+        <source>Columns: %s</source>
+        <translation>列：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="250" />
+        <source>Rows: %d total, %d valid, %d skipped</source>
+        <translation>行：共 %d，有效 %d，跳过 %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="256" />
+        <source>Empty markers: %d | Duplicates: %d | Missing confidence: %d</source>
+        <translation>空标记：%d | 重复：%d | 缺少置信度：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="267" />
+        <source>Target images: %d | With predictions: %d | Without predictions: %d</source>
+        <translation>目标图片：%d | 有预测：%d | 无预测：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="284" />
+        <source>Outside scope rows: %d | Unknown images: %d | Ambiguous images: %d</source>
+        <translation>范围外行：%d | 未知图片：%d | 歧义图片：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="295" />
+        <source>Unknown labels: %d | Out of bounds: %d | Confidence out of range: %d</source>
+        <translation>未知类别：%d | 越界：%d | 置信度越界：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="313" />
+        <source>Predictions: %d</source>
+        <translation>预测：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="320" />
+        <source>Ignored extra columns: %s</source>
+        <translation>忽略的额外列：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="326" />
+        <source>Ignored extra columns: %d</source>
+        <translation>忽略的额外列：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="330" />
+        <source>mAP: available (every prediction has confidence).</source>
+        <translation>mAP：可用（所有预测均带置信度）。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="334" />
+        <source>mAP: unavailable — at least one prediction has no confidence; AP/mAP will show —.</source>
+        <translation>mAP：不可用 — 至少一条预测缺少置信度；AP/mAP 将显示 —。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="342" />
+        <source>Issues (first %d of %d shown):</source>
+        <translation>问题（显示前 %d 条，共 %d 条）：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="353" />
+        <source>Line %s [%s]: %s</source>
+        <translation>第 %s 行 [%s]：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="424" />
+        <source>Evaluate with no predictions</source>
+        <translation>以无预测评估</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="425" />
+        <source>No valid predictions were found. Evaluate every target image with 0 predictions?</source>
+        <translation>未找到有效预测。是否以 0 条预测评估所有目标图片？</translation>
     </message>
 </context>
 </TS>
