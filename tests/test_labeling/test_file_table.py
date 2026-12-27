@@ -1,10 +1,8 @@
 import copy
 import json
 import os
-import shutil
 import threading
 import time
-import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -916,13 +914,23 @@ def test_db_row_refresh_reads_split_and_counts_from_database(
     assert _context_split_choice(widget, first_row, monkeypatch) == "test"
 
 
-def test_json_mode_row_refresh_still_reads_sidecar(
+def test_row_refresh_ignores_stale_legacy_sidecar(
     window, tmp_path, monkeypatch
 ):
+    """T29 Batch 2: DB rows are authoritative, JSON is input-only.
+
+    A later edit to the legacy sidecar must neither leak into the file rows
+    nor be rewritten by reading them.
+    """
+
+    from anylabeling.views.labeling.file_list import (
+        controller as controller_module,
+    )
+
     widget = window.labeling_widget.view
     images, first, _second, _third = _make_dataset(tmp_path)
-    widget.import_image_folder(str(images), auto_db=False)
-    assert widget.dataset_repository is None
+    widget.import_image_folder(str(images))
+    assert widget.dataset_repository is not None
     table = widget.file_list_widget
     first_row = widget.fn_to_index[str(first)]
     first_json = first.with_suffix(".json")
@@ -930,14 +938,23 @@ def test_json_mode_row_refresh_still_reads_sidecar(
     data["split"] = "test"
     data["shapes"] = data["shapes"][:1]
     first_json.write_text(json.dumps(data), encoding="utf-8")
+    unchanged = first_json.read_bytes()
+
+    def fail_json(*args, **kwargs):
+        raise AssertionError("DB mode must not read the JSON sidecar")
+
+    monkeypatch.setattr(controller_module, "read_file_meta", fail_json)
+    monkeypatch.setattr(controller_module, "read_import_time", fail_json)
 
     widget.files.refresh_row(first_row)
-    assert table.item(first_row, FILE_COL_SPLIT).text() == "Test"
-    assert table.item(first_row, FILE_COL_SHAPES).text() == "1"
+    assert table.item(first_row, FILE_COL_SPLIT).text() == "Train"
+    assert table.item(first_row, FILE_COL_SHAPES).text() == "3"
     cells = widget.files.build_row_cells(str(first))
-    assert cells[FILE_COL_SPLIT].text() == "Test"
-    assert cells[FILE_COL_SHAPES].text() == "1"
-    assert _context_split_choice(widget, first_row, monkeypatch) == "test"
+    assert cells[FILE_COL_SPLIT].text() == "Train"
+    assert cells[FILE_COL_SHAPES].text() == "3"
+    assert _context_split_choice(widget, first_row, monkeypatch) == "train"
+    # Row refresh must not rewrite the read-only JSON input.
+    assert first_json.read_bytes() == unchanged
 
 
 def test_batch_trash_moves_files_to_the_recycle_bin(
@@ -1549,7 +1566,8 @@ def test_tag_library_keeps_folder_vocabulary_when_filtered(
     data["tags"] = ["defect"]
     source_label.write_text(json.dumps(data), encoding="utf-8")
 
-    widget.import_image_folder(str(images), auto_db=False)
+    widget.import_image_folder(str(images))
+    assert widget.dataset_repository is not None
     app.processEvents()
     assert "defect" in dict(widget._tag_library_source())
 
@@ -1572,7 +1590,8 @@ def test_tag_library_click_requires_login(window, tmp_path, monkeypatch):
     app = QtWidgets.QApplication.instance()
     widget = window.labeling_widget.view
     images, _first, _second, _third = _make_dataset(tmp_path)
-    widget.import_image_folder(str(images), auto_db=False)
+    widget.import_image_folder(str(images))
+    assert widget.dataset_repository is not None
     app.processEvents()
 
     assert widget.tag_library_widget.list_widget.isEnabled() is True
@@ -1590,95 +1609,94 @@ def test_tag_library_click_requires_login(window, tmp_path, monkeypatch):
 
 
 def test_tag_library_click_adds_tag_and_writes_attribution(
-    window, monkeypatch
+    window, tmp_path, monkeypatch
 ):
-    """A library click must persist the tag and stamp the author at once."""
+    """A library click must persist the tag and stamp the author at once.
+
+    T29 Batch 2: the click writes the dataset database; the legacy JSON inputs
+    stay read-only and no sidecar is created or rewritten.
+    """
     app = QtWidgets.QApplication.instance()
     widget = window.labeling_widget.view
-    # The JSON save path uses mkstemp; pytest's tmp_path carries an
-    # owner-only DACL that the DSH sandbox cannot write, so use a normal
-    # directory for the write-through assertion.
-    base = (
-        Path(__file__).resolve().parents[2]
-        / "temporary"
-        / "pytest-tag-library-ui"
-        / uuid.uuid4().hex
+    images, first, _second, third = _make_dataset(tmp_path)
+    source_label = third.with_suffix(".json")
+    data = json.loads(source_label.read_text(encoding="utf-8"))
+    data["tags"] = ["defect"]
+    source_label.write_text(json.dumps(data), encoding="utf-8")
+    json_before = {
+        path: path.read_bytes() for path in images.glob("*.json")
+    }
+
+    widget.import_image_folder(str(images))
+    repository = widget.dataset_repository
+    assert repository is not None
+    widget.show_right_tab("flags")
+    app.processEvents()
+
+    session = SimpleNamespace(operator_name="tester", is_logged_in=True)
+    monkeypatch.setattr(
+        widget.operator_gate,
+        "service",
+        SimpleNamespace(session=session),
     )
-    base.mkdir(parents=True, exist_ok=True)
-    try:
-        images, first, _second, third = _make_dataset(base)
-        source_label = third.with_suffix(".json")
-        data = json.loads(source_label.read_text(encoding="utf-8"))
-        data["tags"] = ["defect"]
-        source_label.write_text(json.dumps(data), encoding="utf-8")
+    widget.tag_library_widget.set_editing_enabled(True)
+    widget._tag_library_dirty = True
+    widget._refresh_tag_library()
+    app.processEvents()
 
-        widget.import_image_folder(str(images), auto_db=False)
-        widget.show_right_tab("flags")
-        app.processEvents()
+    list_widget = widget.tag_library_widget.list_widget
+    texts = [
+        list_widget.item(index).text()
+        for index in range(list_widget.count())
+    ]
+    assert "defect" in texts
 
-        session = SimpleNamespace(
-            operator_name="tester", is_logged_in=True
-        )
-        monkeypatch.setattr(
-            widget.operator_gate,
-            "service",
-            SimpleNamespace(session=session),
-        )
-        widget.tag_library_widget.set_editing_enabled(True)
-        widget._tag_library_dirty = True
-        widget._refresh_tag_library()
-        app.processEvents()
+    list_widget.itemDoubleClicked.emit(
+        list_widget.item(texts.index("defect"))
+    )
+    QTest.qWait(30)
+    app.processEvents()
 
-        list_widget = widget.tag_library_widget.list_widget
-        texts = [
-            list_widget.item(index).text()
-            for index in range(list_widget.count())
-        ]
-        assert "defect" in texts
+    image = repository.find_image(first.name)
+    assert image is not None
+    saved = repository.load_annotation(image["id"])
+    assert "defect" in saved.tags
+    assert saved.editor == "tester"
+    assert saved.modified_at
+    assert "defect" in widget.image_tags_widget.tags
 
-        list_widget.itemDoubleClicked.emit(
-            list_widget.item(texts.index("defect"))
-        )
-        QTest.qWait(30)
-        app.processEvents()
+    remaining = [
+        list_widget.item(index).text()
+        for index in range(list_widget.count())
+    ]
+    # fork.58: the applied tag stays in the library (marked, still
+    # searchable); a second double-click must not add it again.
+    assert "defect" in remaining
+    list_widget.itemDoubleClicked.emit(
+        list_widget.item(remaining.index("defect"))
+    )
+    QTest.qWait(30)
+    app.processEvents()
+    assert widget.image_tags_widget.tags.count("defect") == 1
+    assert widget.dirty is False
 
-        saved = json.loads(
-            first.with_suffix(".json").read_text(encoding="utf-8")
-        )
-        assert "defect" in saved["tags"]
-        assert saved["author"] == "tester"
-        assert saved["modified_at"]
-        assert "defect" in widget.image_tags_widget.tags
+    # The DB write must not touch the legacy JSON inputs or add sidecars.
+    assert {
+        path: path.read_bytes() for path in images.glob("*.json")
+    } == json_before
 
-        remaining = [
-            list_widget.item(index).text()
-            for index in range(list_widget.count())
-        ]
-        # fork.58: the applied tag stays in the library (marked, still
-        # searchable); a second double-click must not add it again.
-        assert "defect" in remaining
-        list_widget.itemDoubleClicked.emit(
-            list_widget.item(remaining.index("defect"))
-        )
-        QTest.qWait(30)
-        app.processEvents()
-        assert widget.image_tags_widget.tags.count("defect") == 1
-        assert widget.dirty is False
-
-        # Ctrl+click / the context menu turns a tag into a tags:: search.
-        searches = []
-        monkeypatch.setattr(
-            widget,
-            "file_search_changed",
-            lambda: searches.append(widget.file_search.text()),
-        )
-        widget._search_tag_from_library("defect")
-        assert widget.file_search.text() == "tags::defect"
-        assert searches == ["tags::defect"]
-        widget._search_tag_from_library("a,b")
-        assert widget.file_search.text() == "tags::a\\,b"
-    finally:
-        shutil.rmtree(base, ignore_errors=True)
+    # Ctrl+click / the context menu turns a tag into a tags:: search.
+    searches = []
+    monkeypatch.setattr(
+        widget,
+        "file_search_changed",
+        lambda: searches.append(widget.file_search.text()),
+    )
+    widget._search_tag_from_library("defect")
+    assert widget.file_search.text() == "tags::defect"
+    assert searches == ["tags::defect"]
+    widget._search_tag_from_library("a,b")
+    assert widget.file_search.text() == "tags::a\\,b"
 
 
 def test_batch_tags_dialog_parses_tags_and_mode(window):

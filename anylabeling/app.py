@@ -185,17 +185,10 @@ def main():
         "--filename",
         nargs="?",
         help=(
-            "image or label filename; "
-            "If a directory path is passed in, the folder will be loaded automatically"
-        ),
-    )
-    parser.add_argument(
-        "--output",
-        "-O",
-        "-o",
-        help=(
-            "output file or directory (if it ends with .json it is "
-            "recognized as file, else as directory)"
+            "image or directory to open; if a directory path is passed in, "
+            "the folder is imported/opened as a dataset. X-AnyLabeling JSON "
+            "files are input-only and must be imported via File → Import "
+            "Project (X-AnyLabeling), a folder import, or an upload entry"
         ),
     )
     parser.add_argument(
@@ -345,7 +338,6 @@ def main():
     config_from_args.pop("work_dir")
     reset_config = config_from_args.pop("reset_config")
     filename = config_from_args.pop("filename")
-    output = config_from_args.pop("output")
     config_file_or_yaml = config_from_args.pop("config")
     if config_file_or_yaml is None:
         config_file_or_yaml = os.path.join(
@@ -380,14 +372,6 @@ def main():
             "(ex. ~/.xanylabelingrc)."
         )
         sys.exit(1)
-
-    output_file = None
-    output_dir = None
-    if output is not None:
-        if output.endswith(".json"):
-            output_file = output
-        else:
-            output_dir = output
 
     language = config.get("language", QtCore.QLocale.system().name())
     translator = QtCore.QTranslator()
@@ -455,8 +439,6 @@ def main():
         app,
         config=config,
         filename=filename,
-        output_file=output_file,
-        output_dir=output_dir,
     )
     win.update_controller = UpdateController(win)
     QtCore.QTimer.singleShot(1000, acknowledge_update)

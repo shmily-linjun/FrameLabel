@@ -23,17 +23,16 @@ from PyQt6.QtCore import Qt
 
 from ...app_info import __appname__, __version__
 from . import utils
-from .label_file import LabelFile, LabelFileError
+from .label_file import LabelFile
 from .logger import logger
 from .schema import CHECKED_FIELD, IMAGE_TAGS_FIELD
 from .shape import Shape
 from .utils.file_meta import FileMeta, SPLIT_KEYS
 from .utils.file_search import (
-    filter_image_files,
     matches_query_label_data,
     parse_search_query,
 )
-from anylabeling.views.file_dialogs import choose_directory, choose_open_file, choose_open_files, choose_save_file
+from anylabeling.views.file_dialogs import choose_directory, choose_open_file, choose_open_files
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
@@ -127,12 +126,13 @@ class FileSession:
             logger.exception("failed to register dataset: %s", directory)
 
     def _ensure_dataset_for_folder(self, directory):
-        """Create ``xanylabeling.db`` for a JSON-only folder on first open.
+        """Create ``xanylabeling.db`` for a legacy folder on first open.
 
-        The source JSON files are imported read-only, so opening a legacy
-        project once migrates it into the database and later opens use the DB.
-        A folder with no images becomes an empty dataset (fork.101).  Returns
-        ``True`` when a database is available and ``False`` on a hard failure.
+        The source X-AnyLabeling JSON files are imported read-only, so opening
+        a legacy project once migrates it into the database and later opens
+        use the DB.  A folder with no images becomes an empty dataset
+        (fork.101).  Returns ``True`` when a database is available and
+        ``False`` on a hard failure.
         """
 
         database_path = Path(directory) / "xanylabeling.db"
@@ -221,7 +221,7 @@ class FileSession:
             report = import_xlabel_folder(
                 directory, duplicate_actions=duplicate_actions
             )
-        except Exception as exc:  # noqa: BLE001 - fall back to JSON mode
+        except Exception as exc:  # noqa: BLE001 - reported to the operator
             self.host.error_message(
                 self.host.tr("Dataset database"),
                 self.host.tr(
@@ -337,6 +337,21 @@ class FileSession:
         return str(filename).lower().endswith(
             tuple(utils.get_supported_image_extensions())
         )
+
+    def _show_input_only_hint(self, filename):
+        """Explain that only images open directly; JSON is input-only."""
+
+        name = osp.basename(str(filename or ""))
+        self.host.status(
+            self.host.tr(
+                "Only image files can be opened directly; %s is not an image. "
+                "X-AnyLabeling JSON files are input-only: import them with "
+                "File → Import Project (X-AnyLabeling), a folder import, or "
+                "an upload entry."
+            )
+            % name
+        )
+        return False
 
     def _registry(self):
         """Return the injected dataset registry, or ``None``."""
@@ -640,8 +655,11 @@ class FileSession:
         """Route one opened file through the T31 rules.
 
         Images go to the current dataset (when registered) or through the
-        destination dialog; label files and folders keep the legacy behaviour.
-        Callers are responsible for answering :meth:`may_continue` first.
+        destination dialog; folders keep the input-compatible folder import.
+        Non-image files are never opened as annotation documents: X-AnyLabeling
+        JSON is input-only (T29 Batch 2), so they are rejected with a status
+        hint.  Callers are responsible for answering :meth:`may_continue`
+        first.
         """
 
         if not filename:
@@ -650,7 +668,7 @@ class FileSession:
         if osp.isdir(filename):
             return self.host.import_image_folder(filename)
         if not self._is_image_path(filename):
-            return self.host.load_file(filename)
+            return self._show_input_only_hint(filename)
         return self._open_image_with_destination(filename)
 
     def _import_into_current_dataset(
@@ -1803,8 +1821,13 @@ class FileSession:
             self.host.shape_text_edit.setPlainText(annotation.description)
         return True
 
-    def load_file(self, filename=None):  # noqa: C901
-        """Load the specified file, or the last opened file if None."""
+    def load_file(self, filename=None):
+        """Load a registered image of the current dataset, or the last one.
+
+        The dataset database is the only annotation store (T29 Batch 2): there
+        is no JSON fallback, so a missing dataset or an unregistered image
+        fails explicitly instead of reading or creating a label file.
+        """
 
         canvas = getattr(self.host, "canvas", None)
         if canvas is not None and getattr(canvas, "is_brush_mode", False):
@@ -1837,6 +1860,13 @@ class FileSession:
             self.host.file_list_widget.update()
             return False
 
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            self.host.status(
+                self.host.tr("Open a dataset before opening images.")
+            )
+            return False
+
         self.host.reset_state()
         self.host.canvas.setEnabled(False)
 
@@ -1852,58 +1882,8 @@ class FileSession:
             )
             return False
 
-        repository = getattr(self.host, "dataset_repository", None)
-        if repository is not None:
-            if not self._prepare_database_file(filename, repository):
-                return False
-            return self._load_image_common(filename)
-
-        # assumes same name, but json extension
-        label_file = osp.splitext(filename)[0] + ".json"
-        image_dir = None
-        if self.host.output_dir:
-            image_dir = osp.dirname(filename)
-            label_file_without_path = osp.basename(label_file)
-            label_file = self.host.output_dir + "/" + label_file_without_path
-
-        if QtCore.QFile.exists(label_file) and LabelFile.is_label_file(
-            label_file
-        ):
-            try:
-                self.host.label_file = LabelFile(
-                    label_file,
-                    image_dir,
-                    image_path=(
-                        None if LabelFile.is_label_file(filename) else filename
-                    ),
-                )
-            except LabelFileError as e:
-                self.host.error_message(
-                    self.host.tr("Error opening file"),
-                    self.host.tr(
-                        "<p><b>%s</b></p>"
-                        "<p>Make sure <i>%s</i> is a valid label file."
-                    )
-                    % (e, label_file),
-                )
-                self.host.status(self.host.tr("Error reading %s") % label_file)
-                return False
-            self.host.image_data = self.host.label_file.image_data
-            self.host.image_path = self.host.label_file.resolved_image_path
-            self.host.other_data = self.host.label_file.other_data
-            self.host.other_data[CHECKED_FIELD] = self.host._annotation_checked()
-            with QtCore.QSignalBlocker(self.host.shape_text_edit):
-                self.host.shape_text_edit.setPlainText(
-                    self.host.other_data.get("description", "")
-                )
-        else:
-            self.host.image_data = LabelFile.load_image_file(filename)
-            if self.host.image_data:
-                self.host.image_path = filename
-            self.host.label_file = None
-            self.host.other_data = {CHECKED_FIELD: False}
-            with QtCore.QSignalBlocker(self.host.shape_text_edit):
-                self.host.shape_text_edit.setPlainText("")
+        if not self._prepare_database_file(filename, repository):
+            return False
         return self._load_image_common(filename)
 
     def _handle_missing_file(self, filename):
@@ -1967,7 +1947,7 @@ class FileSession:
         self.host.canvas.setFocus()
 
     def _load_image_common(self, filename):
-        """Load image data already prepared by the JSON/DB branch."""
+        """Load image data already prepared from the dataset database."""
 
         self.host.shape_text_label.setText(self.host.tr("Image Description"))
         self.host.shape_text_edit.setDisabled(False)
@@ -2147,11 +2127,11 @@ class FileSession:
         return True
 
     def load_recent(self, filename):
-        if self.host.may_continue():
-            if self._is_image_path(filename):
-                self._open_image_with_destination(filename)
-            else:
-                self.host.load_file(filename)
+        if not self.host.may_continue():
+            return False
+        if self._is_image_path(filename):
+            return self._open_image_with_destination(filename)
+        return self._show_input_only_hint(filename)
 
     def load_recent_dir(self, dirpath):
         self.host.import_image_folder(dirpath)
@@ -2229,118 +2209,87 @@ class FileSession:
             return
         path = osp.dirname(str(self.host.filename)) if self.host.filename else "."
         formats = [f"*{ext}" for ext in utils.get_supported_image_extensions()]
-        filters = self.host.tr("Image & Label files (%s)") % " ".join(
-            formats + [f"*{LabelFile.suffix}"]
-        )
+        filters = self.host.tr("Image files (%s)") % " ".join(formats)
         filename = choose_open_file(
             self.host,
-            self.host.tr("%s - Choose Image or Label file") % __appname__,
+            self.host.tr("%s - Choose Image File") % __appname__,
             path,
             filters,
         )
         if filename:
-            if self._is_image_path(filename) or osp.isdir(filename):
-                # Images go through the T31 destination flow instead of
-                # clearing the list and falling back to JSON mode.
-                return self.host.open_external_file(filename)
-            self.host._clear_file_list()
-            return self.host.load_file(filename)
+            # Images go through the T31 destination flow; anything else is
+            # rejected there with the input-only hint (no JSON fallback).
+            return self.host.open_external_file(filename)
 
     def change_output_dir_dialog(self, _value=False):
-        if getattr(self.host, "dataset_repository", None) is not None:
-            self.host.status(
-                self.host.tr(
-                    "Changing the output directory is not available in dataset mode."
-                )
+        """Explain that annotations no longer live in an output directory."""
+
+        self.host.status(
+            self.host.tr(
+                "Changing the annotations output directory is not available: "
+                "annotations are stored in the dataset database."
             )
-            return
-        default_output_dir = self.host.output_dir
-        if default_output_dir is None and self.host.filename:
-            default_output_dir = osp.dirname(self.host.filename)
-        if default_output_dir is None:
-            default_output_dir = self.host.current_path()
-
-        output_dir = choose_directory(
-            self.host,
-            self.host.tr("%s - Save/Load Annotations in Directory") % __appname__,
-            default_output_dir,
-            QtWidgets.QFileDialog.Option.ShowDirsOnly
-            | QtWidgets.QFileDialog.Option.DontResolveSymlinks,
         )
-        output_dir = str(output_dir)
-
-        if not output_dir:
-            return
-
-        self.host.output_dir = output_dir
-
-        self.host.statusBar().showMessage(
-            self.host.tr("%s . Annotations will be saved/loaded in %s")
-            % ("Change Annotations Dir", self.host.output_dir)
-        )
-        self.host.statusBar().show()
-
-        current_filename = self.host.filename
-        self.host.import_image_folder(self.host.last_open_dir, load=False)
-
-        if current_filename in self.host.image_list:
-            # retain currently selected file
-            self.host.file_list_widget.setCurrentRow(
-                self.host.fn_to_index[str(current_filename)]
-            )
-            self.host.file_list_widget.repaint()
+        return False
 
     def save_file(self, _value=False):
-        assert not self.host.image.isNull(), "cannot save empty image"
-        if self.host.label_file:
-            # DL20180323 - overwrite when in directory
-            self.host._save_file(self.host.label_file.filename)
-        elif self.host.output_file:
-            self.host._save_file(self.host.output_file)
-            self.host.close()
-        else:
-            self.host._save_file(self.host.save_file_dialog())
+        """Save the open annotation to the dataset database (DB-only)."""
+
+        if getattr(self.host, "dataset_repository", None) is None:
+            self.host.status(
+                self.host.tr("Open a dataset before saving annotations.")
+            )
+            return False
+        if getattr(self.host, "dataset_image_id", None) is None:
+            self.host.status(self.host.tr("No dataset image is open."))
+            return False
+        image = getattr(self.host, "image", None)
+        if image is not None and image.isNull():
+            self.host.status(self.host.tr("No dataset image is open."))
+            return False
+        return self._save_file(getattr(self.host, "filename", None))
 
     def save_file_as(self, _value=False):
-        assert not self.host.image.isNull(), "cannot save empty image"
-        if getattr(self.host, "dataset_repository", None) is not None:
-            self.host.status(
-                self.host.tr(
-                    "Save As is not available in dataset mode yet; "
-                    "the annotation is stored in the dataset database."
-                )
+        self.host.status(
+            self.host.tr(
+                "Save As is not available: annotations are stored in the "
+                "dataset database."
             )
-            return
-        self.host._save_file(self.host.save_file_dialog())
+        )
+        return False
 
     def save_file_dialog(self):
-        if getattr(self.host, "dataset_repository", None) is not None:
-            self.host.status(
-                self.host.tr(
-                    "Save As is not available in dataset mode yet."
-                )
+        self.host.status(
+            self.host.tr(
+                "Save As is not available: annotations are stored in the "
+                "dataset database."
             )
-            return ""
-        filters = self.host.tr("Label files (*%s)") % LabelFile.suffix
-        basename = osp.basename(osp.splitext(self.host.filename)[0])
-        if self.host.output_dir:
-            default_labelfile_name = osp.join(
-                self.host.output_dir, basename + LabelFile.suffix
-            )
-        else:
-            default_labelfile_name = osp.join(
-                self.host.current_path(), basename + LabelFile.suffix
-            )
-        return choose_save_file(
-            self.host,
-            self.host.tr("Choose File"),
-            default_labelfile_name,
-            filters,
         )
+        return ""
 
     def _save_file(self, filename):
-        if filename and self.host.save_labels(filename):
-            self.host.add_recent_file(filename)
+        """Save the current dataset annotation; ``filename`` is ignored.
+
+        Kept for callers that still pass a label path (for example the tag
+        library click): the dataset row is the only save target.
+        """
+
+        if getattr(self.host, "dataset_repository", None) is None:
+            self.host.status(
+                self.host.tr("Open a dataset before saving annotations.")
+            )
+            return False
+        if getattr(self.host, "dataset_image_id", None) is None:
+            self.host.status(self.host.tr("No dataset image is open."))
+            return False
+        target = getattr(self.host, "filename", None) or getattr(
+            self.host, "image_path", None
+        )
+        if not target:
+            self.host.status(self.host.tr("No dataset image is open."))
+            return False
+        if self.host.save_labels(target):
+            self.host.add_recent_file(target)
             self.host.set_clean()
             return True
         return False
@@ -2396,139 +2345,32 @@ class FileSession:
         return image_file
 
     def delete_file(self):
-        if getattr(self.host, "dataset_repository", None) is not None:
-            answer = QtWidgets.QMessageBox.question(
-                self.host,
-                self.host.tr("Attention"),
-                self.host.tr(
-                    "Move this image and its annotation to the recycle bin?"
-                ),
-                QtWidgets.QMessageBox.StandardButton.Yes
-                | QtWidgets.QMessageBox.StandardButton.No,
-            )
-            if answer == QtWidgets.QMessageBox.StandardButton.Yes:
-                self._trash_current_image()
-            return
-        mb = QtWidgets.QMessageBox
-        if self.host._config.get("keep_prev", False):
-            mb.warning(
-                self.host,
-                self.host.tr("Attention"),
-                self.host.tr(
-                    "Please disable 'Keep Previous Annotation' before deleting the label file."
-                ),
-                mb.StandardButton.Ok,
-            )
-            return
-
-        msg = self.host.tr(
-            "You are about to permanently delete this label file, "
-            "proceed anyway?"
-        )
-        answer = mb.warning(
-            self.host,
-            self.host.tr("Attention"),
-            msg,
-            mb.StandardButton.Yes | mb.StandardButton.No,
-        )
-        if answer != mb.StandardButton.Yes:
-            return
-
-        label_file = self.host.get_label_file()
-        if osp.exists(label_file):
-            os.remove(label_file)
-            logger.info(f"Label file is removed: {label_file}")
-
-            item = self.host.file_list_widget.currentItem()
-            item.setCheckState(Qt.CheckState.Unchecked)
-            self.host._set_file_item_checked(item, False)
-
-            filename = self.host.filename
-            self.host.reset_state()
-            self.host.filename = filename
-            if self.host.filename:
-                self.host.load_file(self.host.filename)
+        return self._trash_current_dataset_image()
 
     def delete_image_file(self):
-        if getattr(self.host, "dataset_repository", None) is not None:
-            answer = QtWidgets.QMessageBox.question(
-                self.host,
-                self.host.tr("Attention"),
-                self.host.tr(
-                    "Move this image and its annotation to the recycle bin?"
-                ),
-                QtWidgets.QMessageBox.StandardButton.Yes
-                | QtWidgets.QMessageBox.StandardButton.No,
-            )
-            if answer == QtWidgets.QMessageBox.StandardButton.Yes:
-                self._trash_current_image()
-            return
-        if len(self.host.image_list) < 2:
-            return
+        return self._trash_current_dataset_image()
 
-        mb = QtWidgets.QMessageBox
-        if self.host._config.get("keep_prev", False):
-            mb.warning(
-                self.host,
-                self.host.tr("Attention"),
-                self.host.tr(
-                    "Please disable 'Keep Previous Annotation' before deleting the image file."
-                ),
-                mb.StandardButton.Ok,
-            )
-            return
+    def _trash_current_dataset_image(self):
+        """Confirm and recycle-bin the open image (DB-only delete entry)."""
 
-        msg = self.host.tr(
-            "You are about to permanently delete this image file, "
-            "proceed anyway?"
-        )
-        answer = mb.warning(
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None or getattr(
+            self.host, "dataset_image_id", None
+        ) is None:
+            self.host.status(self.host.tr("No dataset image is open."))
+            return False
+        answer = QtWidgets.QMessageBox.question(
             self.host,
             self.host.tr("Attention"),
-            msg,
-            mb.StandardButton.Yes | mb.StandardButton.No,
+            self.host.tr(
+                "Move this image and its annotation to the recycle bin?"
+            ),
+            QtWidgets.QMessageBox.StandardButton.Yes
+            | QtWidgets.QMessageBox.StandardButton.No,
         )
-        if answer != mb.StandardButton.Yes:
-            return
-
-        image_file = self.host.get_image_file()
-        if osp.exists(image_file):
-            image_path, image_name = osp.split(image_file)
-            save_path = osp.join(image_path, "..", "_delete_")
-            os.makedirs(save_path, exist_ok=True)
-            save_file = osp.join(save_path, image_name)
-            shutil.move(image_file, save_file)
-            logger.info(f"Image file is moved to: {osp.realpath(save_file)}")
-
-            label_dir_path = osp.dirname(self.host.filename)
-            if self.host.output_dir:
-                label_dir_path = self.host.output_dir
-            label_name = osp.splitext(image_name)[0] + ".json"
-            label_file = osp.join(label_dir_path, label_name)
-            if not osp.exists(label_file):
-                label_file = osp.join(osp.dirname(image_file), label_name)
-            if osp.exists(label_file):
-                os.remove(label_file)
-                logger.info(f"Label file is removed: {image_file}")
-
-            filename = None
-            if self.host.filename is None:
-                filename = self.host.image_list[0]
-            else:
-                current_index = self.host.fn_to_index[str(self.host.filename)]
-                if current_index + 1 < len(self.host.image_list):
-                    filename = self.host.image_list[current_index + 1]
-                else:
-                    filename = self.host.image_list[0]
-
-            self.host.reset_state()
-            if osp.isfile(image_path):
-                image_path = osp.dirname(image_path)
-            self.host.import_image_folder(image_path)
-
-            self.host.filename = filename
-            if self.host.filename:
-                self.host.load_file(self.host.filename)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes:
+            return self._trash_current_image()
+        return False
 
     def has_labels(self):
         if self.host.no_shape():
@@ -3395,8 +3237,15 @@ class FileSession:
         return self.import_external_files(image_files)
 
     def import_image_folder(
-        self, dirpath, pattern=None, load=True, auto_db=True, select_first=True
+        self, dirpath, pattern=None, load=True, select_first=True
     ):
+        """Open/create the dataset for ``dirpath`` and show its image rows.
+
+        Every folder is a dataset (T29 Batch 2): a folder without
+        ``xanylabeling.db`` is imported read-only from legacy X-AnyLabeling
+        JSON or created as an empty dataset, never opened in a JSON mode.
+        """
+
         if not self.host.may_continue() or not dirpath:
             return
 
@@ -3404,80 +3253,31 @@ class FileSession:
             self.host.close_compare_view(confirm=False)
 
         self._created_empty_dataset = False
-        if auto_db:
-            ensured = self._ensure_dataset_for_folder(dirpath)
-            if ensured is False:
-                # A folder with images must become a dataset; do not silently
-                # fall back to the legacy JSON read/write path.
-                return
+        if self._ensure_dataset_for_folder(dirpath) is False:
+            # A folder must become a dataset; there is no JSON fallback.
+            return
 
         repository = self._open_dataset_for_folder(dirpath)
         if repository is False:
             return
-        if repository is not None:
-            self._load_database_folder(
-                dirpath,
-                repository,
-                load=load,
-                pattern=pattern,
-                select_first=select_first,
-            )
-            if getattr(self, "_created_empty_dataset", False):
-                self.host.status(
-                    self.host.tr("Empty dataset created: %s") % dirpath
+        if repository is None:
+            self.host.error_message(
+                self.host.tr("Error opening dataset"),
+                self.host.tr(
+                    "Could not open the dataset database in <b>%s</b>."
                 )
-            return
-        self._close_dataset()
-        if self.host.output_dir is None:
-            self.host.output_dir = getattr(self.host, "_cli_output_dir", None)
-
-        self.host.last_open_dir = dirpath
-        self.host.filename = None
-        self.host.update_browse_actions()
-        self.host._clear_file_list()
-
-        files_on_disk = list(utils.scan_all_images(dirpath))
-        if not pattern:
-            # Keep the folder-wide tag vocabulary independent of the current
-            # search filter.  A search re-import keeps the previous list.
-            self.host._tag_library_all_paths = [
-                str(path) for path in files_on_disk
-            ]
-        if pattern:
-            query = parse_search_query(pattern)
-            image_files = filter_image_files(
-                files_on_disk, query, self.host.output_dir
+                % dirpath,
             )
-        else:
-            image_files = files_on_disk
-
-        self.host.files.update_import_times(image_files)
-        for filename in image_files:
-            label_file = osp.splitext(filename)[0] + ".json"
-            if self.host.output_dir:
-                label_file_without_path = osp.basename(label_file)
-                label_file = self.host.output_dir + "/" + label_file_without_path
-            self.host.files.append_row(filename, label_file)
-        self.host.file_list_widget.fill_name_column()
-        request_thumbnails = getattr(
-            self.host.files, "request_visible_thumbnails", None
+            return
+        self._load_database_folder(
+            dirpath,
+            repository,
+            load=load,
+            pattern=pattern,
+            select_first=select_first,
         )
-        if request_thumbnails is not None:
-            request_thumbnails()
-
-        self.host.actions.open_next_image.setEnabled(True)
-        self.host.actions.open_prev_image.setEnabled(True)
-        self.host.actions.open_next_unchecked_image.setEnabled(True)
-        self.host.actions.open_prev_unchecked_image.setEnabled(True)
-        self.host.toggle_actions(True)
-        self._apply_dataset_ui_state(False)
-        self.host.open_next_image(load=load)
-
-        if image_files and self.host._config.get("exif_scan_enabled", True):
-            self.host.async_exif_scanner.start_scan(image_files)
-        self.host._refresh_statistics_if_visible()
-        invalidate_tags = getattr(
-            self.host, "_invalidate_tag_library", None
-        )
-        if invalidate_tags is not None:
-            invalidate_tags()
+        if getattr(self, "_created_empty_dataset", False):
+            self.host.status(
+                self.host.tr("Empty dataset created: %s") % dirpath
+            )
+        return

@@ -10,9 +10,6 @@ The host (``LabelingWidget``) owns the lists, the canvas, the label dialog and
 the file paths; this class is stateless and only reads/mutates the host.
 """
 
-import os
-import os.path as osp
-
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
@@ -20,7 +17,6 @@ from ...services.auto_labeling.types import AutoLabelingMode
 from ...services.dataset.codec import ImageAnnotation, KNOWN_TOP_LEVEL_KEYS
 from . import utils
 from .constants import LABEL_COLORMAP, LABEL_OPACITY
-from .label_file import LabelFile, LabelFileError
 from .schema import CHECKED_FIELD, IMAGE_TAGS_FIELD
 from .settings.schema import load_template_config
 from .shape import Shape
@@ -298,7 +294,13 @@ class AnnotationEditor:
             self.host.flag_widget.addItem(item)
 
     def save_labels(self, filename):
-        label_file = LabelFile()
+        """Save the current annotation to the dataset database (DB-only).
+
+        ``filename`` is kept for call-site compatibility; the dataset row
+        (``host.dataset_image_id``) is the only save target.  There is no JSON
+        fallback (T29 Batch 2): without a dataset the save fails explicitly.
+        """
+
         # Get current shapes
         # Excluding auto labeling special shapes
         shapes = [
@@ -322,45 +324,13 @@ class AnnotationEditor:
         if not allowed:
             return False
         repository = getattr(self.host, "dataset_repository", None)
-        if repository is not None:
-            return self.save_database_labels(
-                repository, shapes, flags, signature
-            )
-        try:
-            image_path = osp.relpath(self.host.image_path, osp.dirname(filename))
-            image_data = (
-                self.host.image_data if self.host._config["store_data"] else None
-            )
-            if osp.dirname(filename) and not osp.exists(osp.dirname(filename)):
-                os.makedirs(osp.dirname(filename))
-
-            label_file.save(
-                filename=filename,
-                shapes=shapes,
-                image_path=image_path,
-                image_data=image_data,
-                image_height=self.host.image.height(),
-                image_width=self.host.image.width(),
-                other_data=self.host._relation_data_for_shapes(shapes),
-                flags=flags,
-            )
-            self.host.label_file = label_file
-            self.host.operator_gate.baseline = signature
-            self.host.actions.save.setIcon(utils.new_icon("save-check"))
-            self.host._update_file_row_after_save(len(shapes))
-            # The new categories only reach the JSON file now.
-            self._invalidate_label_manager()
-            notify_tags = getattr(self.host, "_on_tags_persisted", None)
-            if notify_tags is not None:
-                notify_tags()
-            # disable allows next and previous image to proceed
-            # self.filename = filename
-            return True
-        except LabelFileError as e:
+        if repository is None:
             self.host.error_message(
-                self.host.tr("Error saving label data"), self.host.tr("<b>%s</b>") % e
+                self.host.tr("Error saving label data"),
+                self.host.tr("Open a dataset before saving annotations."),
             )
             return False
+        return self.save_database_labels(repository, shapes, flags, signature)
 
     def save_database_labels(self, repository, shapes, flags, signature):
         """Persist one image's annotation to the dataset database.

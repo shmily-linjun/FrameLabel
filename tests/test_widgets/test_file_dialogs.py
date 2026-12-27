@@ -102,8 +102,10 @@ def test_cancel_returns_empty_values(app, monkeypatch):
     assert choose_open_files(None, "t") == []
 
 
-def test_open_file_label_uses_the_helper(app, monkeypatch):
-    """A label file keeps the legacy path (T31 routes images separately)."""
+def test_open_file_filters_images_and_routes_json_to_external_helper(
+    app, monkeypatch
+):
+    """Only images open directly; JSON is input-only (T29 Batch 2)."""
 
     from anylabeling.views.labeling import file_session as module
 
@@ -111,9 +113,11 @@ def test_open_file_label_uses_the_helper(app, monkeypatch):
     host.filename = ""
     host.last_open_dir = ""
     host.may_continue = lambda: True
-    host._clear_file_list = lambda: None
-    loaded = []
-    host.load_file = loaded.append
+    routed = []
+    host.open_external_file = routed.append
+    host.load_file = lambda filename: (_ for _ in ()).throw(
+        AssertionError("JSON must not be loaded as an annotation document")
+    )
     seen = {}
     monkeypatch.setattr(
         module,
@@ -127,8 +131,10 @@ def test_open_file_label_uses_the_helper(app, monkeypatch):
     finally:
         host.deleteLater()
         app.processEvents()
-    assert loaded == ["C:/a.json"]
-    assert ".json" in seen["filters"]
+    assert routed == ["C:/a.json"]
+    assert "*.json" not in seen["filters"]
+    assert "*.png" in seen["filters"]
+    assert seen["title"].endswith("Choose Image File")
 
 
 def test_open_file_image_routes_to_external_helper(app, monkeypatch):
@@ -158,28 +164,31 @@ def test_open_file_image_routes_to_external_helper(app, monkeypatch):
     assert routed == ["C:/a.png"]
 
 
-def test_save_file_dialog_uses_the_helper(app, monkeypatch):
+def test_save_as_and_save_dialog_explain_database_only(app, monkeypatch):
     from anylabeling.views.labeling import file_session as module
 
     host = QtWidgets.QWidget()
-    host.filename = "C:/data/a.png"
-    host.output_dir = None
-    host.dataset_repository = None
-    host.current_path = lambda: "C:/data"
-    seen = {}
+    messages = []
+    host.tr = lambda text: text
+    host.status = lambda message, delay=5000: messages.append(message)
+    host.output_dir = "C:/out"
+
+    def fail_dialog(*args, **kwargs):
+        raise AssertionError("Save As must not open a file dialog")
+
     monkeypatch.setattr(
-        module,
-        "choose_save_file",
-        lambda parent, title, directory, filters: (
-            seen.update(directory=directory, filters=filters)
-            or "C:/data/a.json"
-        ),
+        QtWidgets.QFileDialog, "getSaveFileName", fail_dialog
+    )
+    monkeypatch.setattr(
+        QtWidgets.QFileDialog, "getExistingDirectory", fail_dialog
     )
     try:
-        result = module.FileSession(host).save_file_dialog()
+        assert module.FileSession(host).save_file_dialog() == ""
+        assert module.FileSession(host).save_file_as() is False
     finally:
         host.deleteLater()
         app.processEvents()
-    assert result == "C:/data/a.json"
-    assert seen["directory"].endswith("a.json")
-    assert "json" in seen["filters"]
+    assert host.output_dir == "C:/out"
+    assert len(messages) == 2
+    assert all("Save As is not available" in message for message in messages)
+    assert all("dataset database" in message for message in messages)

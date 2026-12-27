@@ -2083,11 +2083,10 @@ class LabelingWidget(LabelDialog):
         dirpath,
         pattern=None,
         load=True,
-        auto_db=True,
         select_first=True,
     ):
         return FileSession(self).import_image_folder(
-            dirpath, pattern, load, auto_db, select_first
+            dirpath, pattern, load, select_first
         )
 
     def import_project_dialog(self):

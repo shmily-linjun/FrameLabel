@@ -13,7 +13,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from anylabeling import config as app_config
 from anylabeling.resources import resources  # noqa: F401
@@ -21,10 +21,10 @@ from anylabeling.services.auto_labeling.types import (
     AutoLabelingMode,
     AutoLabelingResult,
 )
-from anylabeling.services.identity.store import Operator
 from anylabeling.views.labeling.settings.schema import load_template_config
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.mainwindow import MainWindow
+from tests.test_labeling.db_ui_helpers import open_dataset_image
 
 
 @pytest.fixture
@@ -66,15 +66,13 @@ def _object_shape(x):
 
 def _open_image(window, tmp_path):
     view = window.labeling_widget.view
-    path = tmp_path / "image.png"
-    image = QtGui.QImage(
-        QtCore.QSize(320, 240), QtGui.QImage.Format.Format_RGB32
-    )
-    image.fill(QtGui.QColor("#808080"))
-    image.save(str(path))
-    assert view.load_file(str(path))
-    view.operator_service.session.login(
-        Operator(id=1, name="tester", is_admin=True)
+    open_dataset_image(
+        window,
+        tmp_path,
+        "image.png",
+        size=(320, 240),
+        color="#808080",
+        login=True,
     )
     # Answer the label dialog with the last used label.
     view._config["auto_use_last_label"] = True

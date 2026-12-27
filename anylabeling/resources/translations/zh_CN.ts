@@ -10384,6 +10384,46 @@ Reset the label as {}.</source>
         <source>The transfer failed: %s</source>
         <translation>转移失败：%s</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="41" />
+        <source>Open an image file</source>
+        <translation>打开图片文件</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="330" />
+        <source>Open a dataset before saving annotations.</source>
+        <translation>请先打开数据集再保存标注。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="346" />
+        <source>Only image files can be opened directly; %s is not an image. X-AnyLabeling JSON files are input-only: import them with File → Import Project (X-AnyLabeling), a folder import, or an upload entry.</source>
+        <translation>仅图片文件可直接打开；%s 不是图片。X-AnyLabeling JSON 文件仅用于输入兼容：请通过“文件 → Import Project (X-AnyLabeling)”、文件夹导入或上传入口导入。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1866" />
+        <source>Open a dataset before opening images.</source>
+        <translation>请先打开数据集再打开图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2215" />
+        <source>%s - Choose Image File</source>
+        <translation>%s - 选择图片文件</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2228" />
+        <source>Changing the annotations output directory is not available: annotations are stored in the dataset database.</source>
+        <translation>无法更改标注输出目录：标注保存在数据集数据库中。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2254" />
+        <source>Save As is not available: annotations are stored in the dataset database.</source>
+        <translation>无法另存为：标注保存在数据集数据库中。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="3266" />
+        <source>Could not open the dataset database in &lt;b&gt;%s&lt;/b&gt;.</source>
+        <translation>无法打开 &lt;b&gt;%s&lt;/b&gt; 中的数据集数据库。</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

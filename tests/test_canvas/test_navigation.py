@@ -14,6 +14,7 @@ from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.widgets.canvas import Canvas
 from anylabeling.views.labeling.widgets.navigator_widget import NavigatorDialog
 from anylabeling.views.labeling.widgets.zoom_widget import ZoomWidget
+from tests.test_labeling.db_ui_helpers import make_dataset, open_image
 
 
 class NavigationView(QtWidgets.QWidget):
@@ -339,7 +340,16 @@ def test_image_switch_restores_fractional_zoom_and_pan_and_fit_resets(
         image.fill(QtGui.QColor("white"))
         for path in paths:
             assert image.save(path)
-        assert widget.load_file(paths[0])
+        tall_path = str(tmp_path / "tall.png")
+        tall = QtGui.QImage(800, 2400, QtGui.QImage.Format.Format_RGB32)
+        tall.fill(QtGui.QColor("white"))
+        assert tall.save(tall_path)
+        # The image list must come from a dataset (DB-only mode).
+        make_dataset(
+            tmp_path, ["image_0.png", "image_1.png", "tall.png"]
+        )
+        widget.import_image_folder(str(tmp_path))
+        open_image(widget, paths[0])
         app.processEvents()
         widget.set_zoom(237.125)
         widget.pan_canvas(QtCore.QPointF(245.25, -170.75))
@@ -352,14 +362,14 @@ def test_image_switch_restores_fractional_zoom_and_pan_and_fit_resets(
         }
         offset = QtCore.QPointF(widget.canvas.pan_offset)
         widget.zoom_request(120, QtCore.QPointF(100, 100))
-        assert widget.load_file(paths[1])
+        open_image(widget, paths[1])
         app.processEvents()
         assert (
             widget._zoom_animation.state()
             == QtCore.QAbstractAnimation.State.Stopped
         )
         widget.set_zoom(175)
-        assert widget.load_file(paths[0])
+        open_image(widget, paths[0])
         app.processEvents()
         assert widget.canvas.scale == pytest.approx(2.37125)
         assert_point(widget.canvas.pan_offset, offset)
@@ -373,11 +383,7 @@ def test_image_switch_restores_fractional_zoom_and_pan_and_fit_resets(
         assert widget.canvas.pan_offset.isNull()
         assert all(bar.value() == 0 for bar in widget.scroll_bars.values())
         if mode == "traditional":
-            tall = QtGui.QImage(800, 2400, QtGui.QImage.Format.Format_RGB32)
-            tall.fill(QtGui.QColor("white"))
-            path = str(tmp_path / "tall.png")
-            assert tall.save(path)
-            assert widget.load_file(path)
+            open_image(widget, tall_path)
             widget.set_fit_width()
             for width in (1400, 1100, 1600):
                 window.resize(width, 900)

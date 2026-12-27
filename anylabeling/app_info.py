@@ -1,6 +1,6 @@
 __appname__ = "X-AnySuite"
 __appdescription__ = "A lightweight, efficient, and unified cross-platform desktop application for AI-assisted annotation of text, image, video, and multimodal data."
-__version__ = "4.3.2+fork.115"
+__version__ = "4.3.2+fork.116"
 __url__ = "https://xanylabeling.com"
 
 CLI_HELP_MSG = """
@@ -15,8 +15,7 @@ CLI_HELP_MSG = """
 
     Launch Options:
         xanylabeling                                    Launch the GUI application
-        xanylabeling --filename IMAGE                   Open specific image/folder
-        xanylabeling --output DIR                       Set output directory
+        xanylabeling --filename IMAGE|DIR               Open a specific image or folder
         xanylabeling --config FILE                      Use custom config file
         xanylabeling --reset-config                     Reset Qt config
         xanylabeling --qt-image-allocation-limit 1024  Set Qt image allocation limit to 1024 MB

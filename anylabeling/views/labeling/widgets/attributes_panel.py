@@ -11,9 +11,6 @@ The host (``LabelingWidget``) owns the panel widgets (``scroll_area``,
 canvas/label list and the save helpers used by this class.
 """
 
-import os
-import os.path as osp
-
 from PyQt6 import QtCore
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFontMetrics
@@ -32,7 +29,6 @@ from PyQt6.QtWidgets import (
 from ....services.auto_labeling.types import AutoLabelingMode
 from .. import utils
 from ..annotation_editor import AnnotationEditor
-from ..label_file import LabelFile, LabelFileError
 from ..schema import CHECKED_FIELD
 from ..utils.label_text import measure_text_width as _measure_text_width
 
@@ -527,51 +523,15 @@ class AttributesPanel:
             return False
 
         repository = getattr(self.host, "dataset_repository", None)
-        if repository is not None:
-            return self._save_database_attributes(
-                repository, shapes, flags, signature
-            )
-
-        filename = osp.splitext(self.host.image_path)[0] + ".json"
-        if self.host.output_dir:
-            label_file_without_path = osp.basename(filename)
-            filename = osp.join(self.host.output_dir, label_file_without_path)
-        label_file = LabelFile()
-        try:
-            image_path = osp.relpath(self.host.image_path, osp.dirname(filename))
-            image_data = (
-                self.host.image_data if self.host._config["store_data"] else None
-            )
-            if osp.dirname(filename) and not osp.exists(osp.dirname(filename)):
-                os.makedirs(osp.dirname(filename))
-            label_file.save(
-                filename=filename,
-                shapes=shapes,
-                image_path=image_path,
-                image_data=image_data,
-                image_height=self.host.image.height(),
-                image_width=self.host.image.width(),
-                other_data=self.host._relation_data_for_shapes(shapes),
-                flags=flags,
-            )
-            self.host.label_file = label_file
-            self.host.operator_gate.baseline = signature
-            self.host.actions.save.setIcon(utils.new_icon("save-check"))
-            self.host._update_file_row_after_save(len(shapes))
-            self.host.canvas.store_shapes(
-                label=self.host.tr("Edit object attributes")
-            )
-            self.host.actions.undo.setEnabled(
-                self.host.canvas.is_shape_restorable
-            )
-            # disable allows next and previous image to proceed
-            # self.filename = filename
-            return True
-        except LabelFileError as e:
+        if repository is None:
             self.host.error_message(
-                self.host.tr("Error saving label data"), self.host.tr("<b>%s</b>") % e
+                self.host.tr("Error saving label data"),
+                self.host.tr("Open a dataset before saving annotations."),
             )
             return False
+        return self._save_database_attributes(
+            repository, shapes, flags, signature
+        )
 
     def _save_database_attributes(
         self, repository, shapes, flags, signature

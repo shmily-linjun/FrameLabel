@@ -6,6 +6,34 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.116 — 2026-12-27
+
+T29 Batch 2：核心 JSON 工作模式/入口/内部写回退出。内部标注存储只走 SQLite；XLABEL JSON 仅经导入/文件夹/上传等输入入口转库；shared workspace、剩余 JSON 写路径、checked 与导出留 Batch 3/4。
+
+### JSON 工作模式退出（T29 Batch 2）
+
+- `FileSession.load_file` 改为 DB-only：只加载当前数据集已注册图片；无数据集/未注册/越界明确失败并提示，不再读取或写入 `<image>.json`、不再落入 JSON 工作模式。`open_external_file`/`load_recent` 对非图片（含 `.json` 标签文件）给出“JSON 仅作输入导入”提示且不进入 JSON 模式；启动 `--filename` 同步该行为。
+- `Open File` 只过滤图片；T31 去向弹窗继续负责单图落点。`--filename` 帮助改为图片/目录，并说明 JSON 需经 Import Project/文件夹/上传导入。XLABEL 目录导入、Import Project、YOLO 导入、tlabel 上传与无库拒绝保持输入兼容。
+- `AnnotationEditor.save_labels`、`AttributesPanel.save_attributes` 删除 JSON 分支；无数据集明确失败；DB 保存/属性/归属/撤销/行刷新行为保留，所有内部 `LabelFile.save` 调用清零（`LabelFile.save` 方法与输入读取能力保留，不再承担内部保存）。
+- `Save As`、`Save File As…`、`Change Output Dir` 不再弹文件/目录对话框、不写 JSON、不设置 `output_dir`，改为明确状态提示；主应用 CLI `--output/-O/-o` 移除（`convert --output` 保留）；`CLI_HELP_MSG` 同步。
+- 删除/移入回收站：移除 JSON `_delete_` 分支；DB 入口只走回收站确认，无数据集明确失败。
+- `import_image_folder` 移除 `auto_db` 参数与 JSON 文件表回退；目录始终建库/开库，失败即报错、不再读取旧 JSON 工作模式；旧 XLABEL 目录仍经导入转库（源 JSON 只读）。
+- 不改变 T30 评估、T31 收件箱/转移；`checked` 暂保持 DB 模式禁用、JSON-only 代码待 Batch 3 移除；共享工作区 VQA/图像分类/Chatbot、`batch.py`/`batch_tags`/`file_meta`/`TagCatalog`/`file_search`/`dataset_statistics`/`upload`/`crop`/核心 Tools 与 VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM 导出仍是待清理差距（Batch 3/4）。
+- i18n：新增 8 条文案进入四语言 `.ts`（`zh_CN`/`en_US` 已翻译；ja/ko 回退英文，未翻译 1002 条），重编 `.qm`（`--no-resources`）。
+
+### 测试迁移与验证
+
+- 旧 JSON 测试迁移到 DB-only：`test_annotation_undo`（8）、`test_relations`（21）、`test_auto_labeling_finish`（3）、`test_image_switch`（3）、`test_check_status`（DB/checked 边界）、`test_label_widget_attributes`（1）、`test_file_table`（4 个 `auto_db=False`）、`test_file_dialogs`（2）、`test_canvas/test_navigation`（2）；新增 `db_ui_helpers.py` 与 `test_json_mode_exit.py`（13 个 DB-only 边界用例）。
+- 定向：目标清单 + 新增专项 **219 passed / 8 subtests**；`tests/test_dataset_db + tests/test_architecture` **147 passed**；`tests/test_labeling` 全量 **397 passed / 5 failed**（5 条均为既有基线：窗口标题 fake host、视频分类导入错误、`test_upload_shape_attributes` Windows 权限）；`test_evaluation` **106 passed**；`test_inbox_flows` **38 passed**；`test_widgets/test_file_dialogs + test_canvas/test_navigation` **97 passed**。
+- 最终合并复核：`test_annotation_undo + test_relations + test_auto_labeling_finish + test_image_switch + test_check_status + test_label_widget_attributes + test_file_table + test_file_dialogs + test_navigation + test_json_mode_exit + test_dataset_db + test_i18n + test_architecture + test_app_info` **386 passed / 8 subtests**；`python anylabeling/app.py version` → `4.3.2+fork.116`；`git diff --check` 通过。
+- 说明：T30/T31 套件分别通过；将 T31 `test_inbox_flows` 与全量 evaluation 同进程合跑时，offscreen Qt 在末尾出现 `QThreadStorage`/`QPaintDevice` 崩溃；单套/子集（39、106、38 等）通过，未定位为产品逻辑回归。全仓 pytest、真实桌面鼠标、`--output` 移除后的打包/CLI 实机、`black`/`flake8` 未执行。
+
+### 已知遗留（Batch 3/4）
+
+- JSON 写路径：`LabelManagerPanel._rewrite_files`、`utils/batch.py`（共享/批量旁路）、`utils/batch_tags.py`、`utils/file_meta.py`、`TagCatalog`、`file_search`、`dataset_statistics`、`utils/upload.py`、`utils/crop.py`。
+- 共享工作区 VQA/图像分类/Chatbot 的 DB 化；核心 Tools（GroupID/ShapeManager/ShapeConverter/Overview）；JSON-only `checked` 动作/导出/批处理依赖与 `test_check_status` 的 T32 后续；`LabelFile`/`LabelFile.save` 清理；导出 VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM 的 DB 化（Batch 4）。
+- 用户/CLI 文档：`docs/user/zh_cn/user_guide.md` 本批已更新；`docs/user/zh_cn/cli.md`、`get_started.md` 与英文手册仍含 `--output`/旧 JSON 描述，待文档批统一；`Save As`/`Change Output Dir` 动作仍在菜单中但只给不可用提示。
+
 ## 4.3.2+fork.115 — 2026-12-27
 
 T31：默认收件箱、统一导入去向与收件箱→项目数据集转移台账（MVP）。收件箱是普通数据集库（`xanylabeling.db`），不改变 T29 的 SQLite 唯一存储边界；不建 `checked`，不做 30 天提醒/自动清理/训练级血缘。

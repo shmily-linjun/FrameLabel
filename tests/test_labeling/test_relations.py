@@ -1,10 +1,11 @@
-import json
-
-from PIL import Image
 from PyQt6 import QtCore, QtGui, QtTest, QtWidgets
 
 from anylabeling.services.auto_labeling.types import AutoLabelingResult
 from anylabeling.views.labeling.shape import Shape
+from tests.test_labeling.db_ui_helpers import (
+    load_annotation,
+    open_dataset_image,
+)
 
 pytest_plugins = ["tests.test_labeling.test_check_status"]
 
@@ -24,9 +25,14 @@ def rectangle(label, shape_id, x):
 
 def test_relation_round_trip_edit_and_delete(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "image.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "image.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("horse", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -40,8 +46,8 @@ def test_relation_round_trip_edit_and_delete(window, tmp_path):
     assert widget.canvas.relations == [relation]
     assert widget.other_data.get("description", "") == ""
     assert widget.save_labels(widget.get_label_file())
-    data = json.loads(open(widget.get_label_file(), encoding="utf-8").read())
-    assert data["relations"] == [relation]
+    data = load_annotation(widget, path)
+    assert data.relations == [relation]
     widget.filename = None
     assert widget.load_file(path)
     assert widget.canvas.relations == [relation]
@@ -69,12 +75,7 @@ def test_relation_round_trip_edit_and_delete(window, tmp_path):
     widget.edit_relation(0)
     assert widget.canvas.relations == []
     assert widget.save_labels(widget.get_label_file())
-    assert (
-        json.loads(open(widget.get_label_file(), encoding="utf-8").read())[
-            "relations"
-        ]
-        == []
-    )
+    assert load_annotation(widget, path).relations == []
 
 
 def test_relation_canvas_direction_hit_and_copy(window):
@@ -101,9 +102,14 @@ def test_relation_canvas_direction_hit_and_copy(window):
 
 def test_create_relation_and_edit_by_double_click(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "manual.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "manual.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("horse", "b", 190)]
     widget.load_shapes(shapes)
     widget.shape_selection_changed(shapes)
@@ -144,9 +150,14 @@ def test_relation_editor_requires_double_click_on_selected_label(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "relation-hit.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "relation-hit.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("bicycle", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -192,9 +203,14 @@ def test_deleted_endpoint_is_not_saved_and_restored_shape_keeps_relation(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "delete.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "delete.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -209,8 +225,7 @@ def test_deleted_endpoint_is_not_saved_and_restored_shape_keeps_relation(
     widget.remove_labels(widget.canvas.delete_selected())
     assert not widget.canvas._relation_segments()
     assert widget.save_labels(widget.get_label_file())
-    data = json.loads(open(widget.get_label_file(), encoding="utf-8").read())
-    assert data["relations"] == []
+    assert load_annotation(widget, path).relations == []
     widget.undo_shape_edit()
     if len(widget.canvas.shapes) == 1:
         widget.undo_shape_edit()
@@ -219,9 +234,14 @@ def test_deleted_endpoint_is_not_saved_and_restored_shape_keeps_relation(
 
 def test_manual_relation_assigns_distinct_ids(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "ids.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "ids.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     for shape in shapes:
         shape.other_data.clear()
@@ -248,9 +268,14 @@ def test_manual_relation_assigns_distinct_ids(window, tmp_path):
 
 def test_manual_relation_survives_shape_undo(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "undo.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "undo.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     for shape in shapes:
         shape.other_data.clear()
@@ -273,9 +298,14 @@ def test_manual_relation_survives_shape_undo(window, tmp_path):
 
 def test_manage_relations_edit_overlapping_shapes(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "overlap.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "overlap.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 20)]
     relation = {
         "subject_id": "a",
@@ -310,9 +340,14 @@ def test_manage_relations_edit_overlapping_shapes(window, tmp_path):
 
 def test_relation_label_selection_and_fixed_handles(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "label.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "label.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -372,9 +407,14 @@ def test_create_relation_action_requires_exactly_two_selected(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "selection.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "selection.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [
         rectangle("a", "a", 20),
         rectangle("b", "b", 110),
@@ -392,9 +432,14 @@ def test_create_relation_action_requires_exactly_two_selected(
 
 def test_relation_label_center_and_font_stable_under_zoom(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "zoom.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "zoom.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     relations = [
         {
@@ -432,9 +477,14 @@ def test_relation_label_center_and_font_stable_under_zoom(window, tmp_path):
 
 def test_relation_dialogs_use_application_translations(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "translated.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "translated.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     widget.load_shapes(shapes)
     widget.shape_selection_changed(shapes)
@@ -581,9 +631,14 @@ def test_relation_dialogs_use_application_translations(window, tmp_path):
 
 def test_relation_dialog_buttons_save_cancel_and_close(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "buttons.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "buttons.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     widget.load_shapes(shapes)
     widget.shape_selection_changed(shapes)
@@ -613,9 +668,14 @@ def test_delete_key_removes_only_selected_relation_and_persists(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "delete_relation.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "delete_relation.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("bicycle", "b", 190)]
     relations = [
         {
@@ -651,9 +711,9 @@ def test_delete_key_removes_only_selected_relation_and_persists(
     assert canvas.relations == [relations[1]]
     assert len(canvas.shapes) == 2
     assert widget.save_labels(widget.get_label_file())
-    data = json.loads(open(widget.get_label_file(), encoding="utf-8").read())
-    assert data["relations"] == [relations[1]]
-    assert len(data["shapes"]) == 2
+    saved = load_annotation(widget, path)
+    assert saved.relations == [relations[1]]
+    assert len(saved.shapes) == 2
     widget.filename = None
     assert widget.load_file(path)
     assert widget.canvas.relations == [relations[1]]
@@ -663,9 +723,14 @@ def test_delete_key_keeps_object_deletion_after_switching_selection(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "delete_object.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "delete_object.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("bicycle", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -698,9 +763,14 @@ def test_delete_key_keeps_object_deletion_after_switching_selection(
 
 def test_relation_score_follows_show_scores_action(window, tmp_path):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "score-toggle.png")
-    Image.new("RGB", (300, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "score-toggle.png",
+        size=(300, 120),
+        color="black",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("bicycle", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -719,8 +789,7 @@ def test_relation_score_follows_show_scores_action(window, tmp_path):
     assert widget.canvas._relation_layout()[0][3] == "riding"
     assert relation["score"] == 0.77
     assert widget.save_labels(widget.get_label_file())
-    data = json.loads(open(widget.get_label_file(), encoding="utf-8").read())
-    assert data["relations"][0]["score"] == 0.77
+    assert load_annotation(widget, path).relations[0]["score"] == 0.77
     widget.actions.show_scores.trigger()
     assert widget.canvas._relation_layout()[0][3] == "riding · 0.77"
 
@@ -729,9 +798,14 @@ def test_relation_labels_follow_show_labels_and_scores_actions(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "label-toggle.png")
-    Image.new("RGB", (300, 120), "white").save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "label-toggle.png",
+        size=(300, 120),
+        color="white",
+        login=True,
+    )
     shapes = [rectangle("person", "a", 20), rectangle("bicycle", "b", 190)]
     relation = {
         "subject_id": "a",
@@ -783,9 +857,14 @@ def test_relation_selection_highlights_endpoints_without_changing_shapes(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "relation-highlight.png")
-    Image.new("RGB", (350, 120), "white").save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "relation-highlight.png",
+        size=(350, 120),
+        color="white",
+        login=True,
+    )
     shapes = [
         rectangle("a", "a", 20),
         rectangle("b", "b", 160),
@@ -827,9 +906,14 @@ def test_relation_manager_previews_and_restores_canvas_selection(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "relation-preview.png")
-    Image.new("RGB", (350, 120)).save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "relation-preview.png",
+        size=(350, 120),
+        color="black",
+        login=True,
+    )
     shapes = [
         rectangle("a", "a", 20),
         rectangle("b", "b", 160),
@@ -869,9 +953,14 @@ def test_relation_focus_highlights_only_endpoints_and_dims_other_edges(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "relation-colors.png")
-    Image.new("RGB", (350, 120), "white").save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "relation-colors.png",
+        size=(350, 120),
+        color="white",
+        login=True,
+    )
     shapes = [
         rectangle("a", "a", 20),
         rectangle("b", "b", 160),
@@ -925,9 +1014,14 @@ def test_relation_highlight_keeps_square_corners_at_multiple_zooms(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
-    path = str(tmp_path / "sharp-corners.png")
-    Image.new("RGB", (300, 120), "white").save(path)
-    assert widget.load_file(path)
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        "sharp-corners.png",
+        size=(300, 120),
+        color="white",
+        login=True,
+    )
     shapes = [rectangle("a", "a", 20), rectangle("b", "b", 190)]
     relation = {"subject_id": "a", "object_id": "b", "label": "near"}
     widget.new_shapes_from_auto_labeling(

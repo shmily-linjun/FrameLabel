@@ -6,21 +6,27 @@ lock and the relation list are all part of the per-image annotation state.
 """
 
 import copy
-import json
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PyQt6 import QtCore, QtWidgets
-from PIL import Image
 
 from anylabeling import config as app_config
 from anylabeling.resources import resources  # noqa: F401
-from anylabeling.services.identity.store import Operator
+from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.views.labeling.settings.schema import load_template_config
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.mainwindow import MainWindow
+from tests.test_labeling.db_ui_helpers import (
+    load_annotation,
+    login_operator,
+    make_dataset,
+    open_dataset_image,
+    open_image,
+    write_image,
+)
 
 
 @pytest.fixture
@@ -50,15 +56,19 @@ def window(tmp_path, monkeypatch):
     app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
-def _open(window, tmp_path, name="image.png"):
-    view = window.labeling_widget.view
-    path = tmp_path / name
-    Image.new("RGB", (320, 240), (40, 40, 40)).save(path)
-    assert view.load_file(str(path))
-    view.operator_service.session.login(
-        Operator(id=1, name="tester", is_admin=True)
+def _open(window, tmp_path, name="image.png", annotation=None):
+    """Open one image through the dataset database (DB-only mode)."""
+
+    path = open_dataset_image(
+        window,
+        tmp_path,
+        name,
+        size=(320, 240),
+        color=(40, 40, 40),
+        annotation=annotation,
+        login=True,
     )
-    return view, path
+    return window.labeling_widget.view, path
 
 
 def _rect(label, x, shape_id=None):
@@ -144,8 +154,13 @@ def test_attribute_edit_is_undoable(window, tmp_path):
 
 
 def test_multiple_object_edits_undo_one_at_a_time(window, tmp_path):
-    view, _ = _open(window, tmp_path)
-    view.load_shapes([_rect("cat", 20)])
+    # The image starts with one annotation; two edits must undo one at a time
+    # and the loaded annotation is the baseline (nothing older to restore).
+    view, _ = _open(
+        window,
+        tmp_path,
+        annotation=ImageAnnotation(shapes=[_rect("cat", 20).to_dict()]),
+    )
     view.canvas.selected_shapes = [view.canvas.shapes[0]]
     view.shape_selection_changed(view.canvas.shapes)
     labels = iter(("dog", "bird"))
@@ -248,7 +263,17 @@ def test_tool_switch_commits_brush_and_undoes_the_session(window, tmp_path):
 
 
 def test_image_switch_commits_brush_before_loading(window, tmp_path):
-    view, first_path = _open(window, tmp_path, "first.png")
+    view = window.labeling_widget.view
+    first_path = str(
+        write_image(tmp_path / "first.png", (320, 240), (40, 40, 40))
+    )
+    second_path = str(
+        write_image(tmp_path / "second.png", (100, 100), (0, 0, 0))
+    )
+    make_dataset(tmp_path, ["first.png", "second.png"])
+    view.import_image_folder(str(tmp_path))
+    open_image(view, first_path)
+    login_operator(view)
     shape = _rect("brush", 20)
     view.load_shapes([shape])
     view.canvas.selected_shapes = [shape]
@@ -258,16 +283,11 @@ def test_image_switch_commits_brush_before_loading(window, tmp_path):
     view.canvas._apply_brush_to_mask(shape.mask, 40, 40, radius=3, add=False)
     view.canvas._brush_modified = True
 
-    second_path = tmp_path / "second.png"
-    Image.new("RGB", (100, 100), (0, 0, 0)).save(second_path)
-    assert view.load_file(str(second_path))
+    open_image(view, second_path)
 
-    saved = json.loads(
-        open(
-            str(first_path.with_suffix(".json")), encoding="utf-8"
-        ).read()
-    )
-    assert saved["shapes"][0]["shape_type"] == "polygon"
+    saved = load_annotation(view, first_path)
+    assert saved.shapes[0]["shape_type"] == "polygon"
+    assert not (tmp_path / "first.json").exists()
 
 
 def test_may_continue_commits_brush_before_close_or_image_change(
@@ -286,7 +306,6 @@ def test_may_continue_commits_brush_before_close_or_image_change(
     assert view.may_continue()
     assert not view.canvas.is_brush_mode
 
-    saved = json.loads(
-        open(str(path.with_suffix(".json")), encoding="utf-8").read()
-    )
-    assert saved["shapes"][0]["shape_type"] == "polygon"
+    saved = load_annotation(view, path)
+    assert saved.shapes[0]["shape_type"] == "polygon"
+    assert not (tmp_path / "image.json").exists()

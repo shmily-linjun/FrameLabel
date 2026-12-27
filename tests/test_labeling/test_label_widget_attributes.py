@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 import uuid
 
 import pytest
@@ -73,58 +73,6 @@ class TestLabelWidgetAttributes(unittest.TestCase):
         self.assertEqual(
             shape.attributes, {"vehicle_id": "", "occluded_by": []}
         )
-
-    @patch("anylabeling.views.labeling.widgets.attributes_panel.LabelFile")
-    def test_save_attributes_uses_standard_shape_serialization(
-        self, label_file_class
-    ):
-        shape = Shape(
-            label="car",
-            score=0.91,
-            shape_type="rotation",
-            direction=0.25,
-            attributes={"color": "red"},
-        )
-        shape.points = [QtCore.QPointF(1, 2), QtCore.QPointF(3, 4)]
-        shape.locked = True
-        shape.other_data = {"custom": "value"}
-        widget = SimpleNamespace(
-            image_path="/tmp/image.jpg",
-            output_dir=None,
-            actions=SimpleNamespace(save=Mock(), undo=Mock()),
-            tr=lambda text: text,
-            canvas=SimpleNamespace(
-                store_shapes=Mock(), is_shape_restorable=False
-            ),
-            _prepare_attribution=Mock(return_value=("signature", True)),
-            operator_gate=SimpleNamespace(baseline=None),
-            flag_widget=SimpleNamespace(count=Mock(return_value=0)),
-            other_data={},
-            _relation_data_for_shapes=Mock(return_value={}),
-            _annotation_checked=Mock(return_value=False),
-            _config={"store_data": False},
-            image_data=None,
-            image=SimpleNamespace(
-                height=Mock(return_value=100),
-                width=Mock(return_value=200),
-            ),
-            file_list_widget=SimpleNamespace(findItems=Mock(return_value=[])),
-            _update_file_row_after_save=Mock(),
-            error_message=Mock(),
-        )
-
-        result = LabelingWidget.save_attributes(widget, [shape])
-
-        self.assertTrue(result)
-        saved_shape = label_file_class.return_value.save.call_args.kwargs[
-            "shapes"
-        ][0]
-        self.assertEqual(saved_shape["score"], 0.91)
-        self.assertNotIn("locked", saved_shape)
-        self.assertEqual(saved_shape["direction"], 0.25)
-        self.assertEqual(saved_shape["custom"], "value")
-        self.assertIs(widget.label_file, label_file_class.return_value)
-        label_file_class.return_value.save.assert_called_once()
 
     def test_update_attributes_does_not_save_unchanged_shape(self):
         shape = SimpleNamespace(
@@ -796,6 +744,67 @@ def test_save_attributes_writes_through_dataset_database(
         )
         host.actions.undo.setEnabled.assert_called_once_with(True)
         host.error_message.assert_not_called()
+    finally:
+        state.database.close()
+
+
+@pytest.mark.skipif(
+    not PYQT_AVAILABLE,
+    reason="PyQt6 is required for label widget attribute tests",
+)
+def test_save_attributes_serializes_rotation_shape_into_database(
+    dataset_tmp, qt_app
+):
+    """Standard shape serialization survives the DB-only write path.
+
+    Replaces the old ``LabelFile.save`` patch: score/direction/custom keys
+    must round-trip through the dataset database, ``locked`` must stay a
+    session-only field, and no JSON sidecar may be created.
+    """
+
+    state = _make_attribute_save_state(dataset_tmp)
+    try:
+        rotation = Shape(
+            label="arrow",
+            score=0.91,
+            shape_type="rotation",
+            direction=0.25,
+            attributes={"color": "green"},
+        )
+        rotation.points = [
+            QtCore.QPointF(200, 20),
+            QtCore.QPointF(240, 20),
+            QtCore.QPointF(240, 50),
+            QtCore.QPointF(200, 50),
+        ]
+        rotation.locked = True
+        rotation.other_data = {
+            "custom": "value",
+            "shape_id": "arrow-shape",
+            "review_status": "pending",
+        }
+        rotation.close()
+        shapes = state.shapes + [rotation]
+        state.host.canvas.shapes = shapes
+
+        assert LabelingWidget.save_attributes(state.host, shapes)
+
+        assert not state.image_path.with_suffix(".json").exists()
+        assert not list(state.image_path.parent.glob("*.json"))
+        assert state.host.label_file is state.label_file
+        saved = {
+            shape["label"]: shape
+            for shape in state.repository.load_annotation(
+                state.image_id
+            ).shapes
+        }
+        arrow = saved["arrow"]
+        assert arrow["score"] == 0.91
+        assert arrow["direction"] == 0.25
+        assert arrow["attributes"] == {"color": "green"}
+        assert arrow["custom"] == "value"
+        assert arrow["shape_id"] == "arrow-shape"
+        assert "locked" not in arrow
     finally:
         state.database.close()
 

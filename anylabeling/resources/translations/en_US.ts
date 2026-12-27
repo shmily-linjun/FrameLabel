@@ -10387,6 +10387,46 @@ Reset the label as {}.</translation>
         <source>The transfer failed: %s</source>
         <translation>The transfer failed: %s</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="41" />
+        <source>Open an image file</source>
+        <translation>Open an image file</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="330" />
+        <source>Open a dataset before saving annotations.</source>
+        <translation>Open a dataset before saving annotations.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="346" />
+        <source>Only image files can be opened directly; %s is not an image. X-AnyLabeling JSON files are input-only: import them with File → Import Project (X-AnyLabeling), a folder import, or an upload entry.</source>
+        <translation>Only image files can be opened directly; %s is not an image. X-AnyLabeling JSON files are input-only: import them with File → Import Project (X-AnyLabeling), a folder import, or an upload entry.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1866" />
+        <source>Open a dataset before opening images.</source>
+        <translation>Open a dataset before opening images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2215" />
+        <source>%s - Choose Image File</source>
+        <translation>%s - Choose Image File</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2228" />
+        <source>Changing the annotations output directory is not available: annotations are stored in the dataset database.</source>
+        <translation>Changing the annotations output directory is not available: annotations are stored in the dataset database.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2254" />
+        <source>Save As is not available: annotations are stored in the dataset database.</source>
+        <translation>Save As is not available: annotations are stored in the dataset database.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="3266" />
+        <source>Could not open the dataset database in &lt;b&gt;%s&lt;/b&gt;.</source>
+        <translation>Could not open the dataset database in &lt;b&gt;%s&lt;/b&gt;.</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

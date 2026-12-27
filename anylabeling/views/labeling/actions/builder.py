@@ -38,7 +38,7 @@ def build_actions(host):  # noqa: C901
         host.open_file,
         shortcuts["open"],
         "file",
-        host.tr("Open image or label file"),
+        host.tr("Open an image file"),
     )
     openvideo = action(
         host.tr("Open Video"),

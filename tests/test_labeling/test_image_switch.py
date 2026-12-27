@@ -11,6 +11,7 @@ from PyQt6 import QtCore, QtGui, QtTest, QtWidgets
 from anylabeling import config as app_config
 from anylabeling.views.labeling.settings.schema import load_template_config
 from anylabeling.views.mainwindow import MainWindow
+from tests.test_labeling.db_ui_helpers import open_image
 
 
 def generate_images(directory, counts, size):
@@ -96,6 +97,7 @@ def test_switch_drops_old_objects_and_batches_list_updates(window, tmp_path):
     app = QtWidgets.QApplication.instance()
     widget = window.labeling_widget.view
     paths = generate_images(tmp_path / "images", [0, 100, 300], 64)
+    widget.import_image_folder(str(tmp_path / "images"))
     delegate = widget.label_list.itemDelegate()
     changes = QtTest.QSignalSpy(widget.label_list.item_changed)
     for count in (300, 100, 0, 300, 0):
@@ -105,7 +107,7 @@ def test_switch_drops_old_objects_and_batches_list_updates(window, tmp_path):
             "_are_all_shapes_visible",
             wraps=widget._are_all_shapes_visible,
         ) as visibility_scan:
-            assert widget.load_file(paths[count][0])
+            open_image(widget, paths[count][0])
             app.processEvents()
             app.processEvents()
         assert visibility_scan.call_count <= 10
@@ -125,7 +127,8 @@ def test_loaded_shapes_keep_filter_and_undo_behavior(window, tmp_path):
     data = json.loads(label_path.read_text(encoding="utf-8"))
     data["shapes"][0]["locked"] = True
     label_path.write_text(json.dumps(data), encoding="utf-8")
-    assert widget.load_file(path)
+    widget.import_image_folder(str(tmp_path / "images"))
+    open_image(widget, path)
     # Locks are session state, not persisted annotation state.
     assert not widget.label_list[0].is_locked()
     assert not widget.canvas.shapes[0].locked
@@ -159,7 +162,8 @@ def test_loaded_shapes_keep_filter_and_undo_behavior(window, tmp_path):
 def test_brightness_pixmap_refresh_preserves_visibility(window, tmp_path):
     widget = window.labeling_widget.view
     path = generate_images(tmp_path / "images", [1], 64)[1][0]
-    assert widget.load_file(path)
+    widget.import_image_folder(str(tmp_path / "images"))
+    open_image(widget, path)
     shape = widget.canvas.shapes[0]
     shape.visible = False
     widget.canvas.set_shape_visible(shape, False)
