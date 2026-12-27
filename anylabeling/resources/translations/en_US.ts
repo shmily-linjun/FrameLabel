@@ -10187,6 +10187,206 @@ Reset the label as {}.</translation>
         <source>Import</source>
         <translation>Import</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="81" />
+        <source>Import Files…</source>
+        <translation>Import Files…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="85" />
+        <source>Import image files into a dataset or the inbox</source>
+        <translation>Import image files into a dataset or the inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="88" />
+        <source>Open Inbox</source>
+        <translation>Open Inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="92" />
+        <source>Open the default inbox dataset</source>
+        <translation>Open the default inbox dataset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="95" />
+        <source>Inbox Transfer Ledger…</source>
+        <translation>Inbox Transfer Ledger…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="99" />
+        <source>Review transfers from the inbox to project datasets</source>
+        <translation>Review transfers from the inbox to project datasets</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="969" />
+        <source>Transfer to Project Dataset…</source>
+        <translation>Transfer to Project Dataset…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="613" />
+        <source>The image is not in the current dataset list.</source>
+        <translation>The image is not in the current dataset list.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="742" />
+        <source>Could not prepare the inbox: %s</source>
+        <translation>Could not prepare the inbox: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="751" />
+        <source>The destination dataset is no longer available: %s</source>
+        <translation>The destination dataset is no longer available: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="760" />
+        <source>Unknown import destination.</source>
+        <translation>Unknown import destination.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="766" />
+        <source>The destination folder does not exist: %s</source>
+        <translation>The destination folder does not exist: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="776" />
+        <source>Could not open the destination dataset: %s</source>
+        <translation>Could not open the destination dataset: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="806" />
+        <source>No supported image files were selected.</source>
+        <translation>No supported image files were selected.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="853" />
+        <source>Could not open the inbox: %s</source>
+        <translation>Could not open the inbox: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="860" />
+        <source>Could not locate the inbox folder.</source>
+        <translation>Could not locate the inbox folder.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="876" />
+        <source>Could not open the inbox dataset: %s</source>
+        <translation>Could not open the inbox dataset: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="960" />
+        <source>Transfer to Project Dataset</source>
+        <translation>Transfer to Project Dataset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="964" />
+        <source>%d selected image(s) already exist in the target dataset.</source>
+        <translation>%d selected image(s) already exist in the target dataset.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="974" />
+        <source>Skipping conflicts keeps the existing target images and leaves those inbox images in place. Keeping the source as a new copy adds the inbox images under unique names (moved in Move mode, copied in Copy mode); existing target images are never overwritten.</source>
+        <translation>Skipping conflicts keeps the existing target images and leaves those inbox images in place. Keeping the source as a new copy adds the inbox images under unique names (moved in Move mode, copied in Copy mode); existing target images are never overwritten.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="985" />
+        <source>Skip Conflicts</source>
+        <translation>Skip Conflicts</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="989" />
+        <source>Keep Source as New Copy</source>
+        <translation>Keep Source as New Copy</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1017" />
+        <source>Target dataset: %s</source>
+        <translation>Target dataset: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1021" />
+        <source>Moved: %d</source>
+        <translation>Moved: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1022" />
+        <source>Copied: %d</source>
+        <translation>Copied: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1023" />
+        <source>Skipped conflicts: %d</source>
+        <translation>Skipped conflicts: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1024" />
+        <source>Failed: %d</source>
+        <translation>Failed: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1025" />
+        <source>Ledger entries: %d</source>
+        <translation>Ledger entries: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1043" />
+        <source>Errors:</source>
+        <translation>Errors:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1047" />
+        <source>… and %d more</source>
+        <translation>… and %d more</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1055" />
+        <source>Transfer finished: moved %(moved)d, copied %(copied)d, skipped %(skipped)d, failed %(failed)d, ledger %(ledger)d.</source>
+        <translation>Transfer finished: moved %(moved)d, copied %(copied)d, skipped %(skipped)d, failed %(failed)d, ledger %(ledger)d.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1093" />
+        <source>The inbox is empty.</source>
+        <translation>The inbox is empty.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1125" />
+        <source>Open the inbox before transferring images.</source>
+        <translation>Open the inbox before transferring images.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1135" />
+        <source>Transferring images is available in the inbox only.</source>
+        <translation>Transferring images is available in the inbox only.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1145" />
+        <source>Select inbox images to transfer.</source>
+        <translation>Select inbox images to transfer.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1181" />
+        <source>No project dataset is available yet. Create or open a project dataset, then try the transfer again.</source>
+        <translation>No project dataset is available yet. Create or open a project dataset, then try the transfer again.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1199" />
+        <source>Transfer cancelled.</source>
+        <translation>Transfer cancelled.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1234" />
+        <source>Could not plan the transfer: %s</source>
+        <translation>Could not plan the transfer: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1266" />
+        <source>Transferring images to the project dataset…</source>
+        <translation>Transferring images to the project dataset…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1282" />
+        <source>The transfer failed: %s</source>
+        <translation>The transfer failed: %s</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -18191,6 +18391,265 @@ If not, please manually modify the `Name` field value.</translation>
         <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="425" />
         <source>No valid predictions were found. Evaluate every target image with 0 predictions?</source>
         <translation>No valid predictions were found. Evaluate every target image with 0 predictions?</translation>
+    </message>
+</context>
+  <context>
+    <name>ImportDestinationDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="69" />
+        <source>Import Destination</source>
+        <translation>Import Destination</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="84" />
+        <source>New images default to split "none", so training ignores them until you assign a split. Importing does not open the inbox automatically, and cancelling changes nothing.</source>
+        <translation>New images default to split "none", so training ignores them until you assign a split. Importing does not open the inbox automatically, and cancelling changes nothing.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="96" />
+        <source>Choose a destination:</source>
+        <translation>Choose a destination:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="122" />
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="125" />
+        <source>Import Here</source>
+        <translation>Import Here</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="217" />
+        <source>Current dataset: %s</source>
+        <translation>Current dataset: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="219" />
+        <source>Default Inbox</source>
+        <translation>Default Inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="220" />
+        <source>Project dataset: %s</source>
+        <translation>Project dataset: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="259" />
+        <source>No images selected.</source>
+        <translation>No images selected.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="261" />
+        <source>Images to import (%d): %s</source>
+        <translation>Images to import (%d): %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="266" />
+        <source>Images to import (%d): %s … (%d more)</source>
+        <translation>Images to import (%d): %s … (%d more)</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="281" />
+        <source>Dataset database: %s</source>
+        <translation>Dataset database: %s</translation>
+    </message>
+</context>
+  <context>
+    <name>InboxLedgerDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="88" />
+        <source>No inbox transfers have been recorded yet. Transfers you make from the inbox to a project dataset will be listed here.</source>
+        <translation>No inbox transfers have been recorded yet. Transfers you make from the inbox to a project dataset will be listed here.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="106" />
+        <source>Time</source>
+        <translation>Time</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="107" />
+        <source>Operator</source>
+        <translation>Operator</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="108" />
+        <source>Mode</source>
+        <translation>Mode</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="109" />
+        <source>Source dataset</source>
+        <translation>Source dataset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="110" />
+        <source>Target dataset</source>
+        <translation>Target dataset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="111" />
+        <source>Source image</source>
+        <translation>Source image</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="112" />
+        <source>Target path</source>
+        <translation>Target path</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="113" />
+        <source>Result</source>
+        <translation>Result</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="114" />
+        <source>Note</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="148" />
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="151" />
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="171" />
+        <source>Inbox Transfer Ledger — %s</source>
+        <translation>Inbox Transfer Ledger — %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="172" />
+        <source>Inbox Transfer Ledger</source>
+        <translation>Inbox Transfer Ledger</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="177" />
+        <source>Transfers from this inbox (newest first):</source>
+        <translation>Transfers from this inbox (newest first):</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="181" />
+        <source>Inbox transfers (newest first, at most 200):</source>
+        <translation>Inbox transfers (newest first, at most 200):</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="203" />
+        <source>Inbox</source>
+        <translation>Inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="218" />
+        <source>Move</source>
+        <translation>Move</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="220" />
+        <source>Copy</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="226" />
+        <source>Moved</source>
+        <translation>Moved</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="228" />
+        <source>Copied</source>
+        <translation>Copied</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="230" />
+        <source>Skipped</source>
+        <translation>Skipped</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="232" />
+        <source>Failed</source>
+        <translation>Failed</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="266" />
+        <source>Could not load the transfer ledger: %s</source>
+        <translation>Could not load the transfer ledger: %s</translation>
+    </message>
+</context>
+  <context>
+    <name>InboxTransferDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="82" />
+        <source>Transfer to Project Dataset</source>
+        <translation>Transfer to Project Dataset</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="97" />
+        <source>Annotations, image tags, ownership and categories move with the image; categories are matched by name. The target dataset is not opened automatically, and the transfer ledger is not deleted automatically.</source>
+        <translation>Annotations, image tags, ownership and categories move with the image; categories are matched by name. The target dataset is not opened automatically, and the transfer ledger is not deleted automatically.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="110" />
+        <source>Target project dataset:</source>
+        <translation>Target project dataset:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="140" />
+        <source>Mode:</source>
+        <translation>Mode:</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="142" />
+        <source>Move (default) — remove the image from the inbox</source>
+        <translation>Move (default) — remove the image from the inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="145" />
+        <source>Copy — keep the source image in the inbox</source>
+        <translation>Copy — keep the source image in the inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="158" />
+        <source>If the target already has the same image, nothing is overwritten: you can skip the conflict or add the inbox image under a new unique name.</source>
+        <translation>If the target already has the same image, nothing is overwritten: you can skip the conflict or add the inbox image under a new unique name.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="174" />
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="177" />
+        <source>Transfer</source>
+        <translation>Transfer</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="207" />
+        <source>Selected inbox images: %d</source>
+        <translation>Selected inbox images: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="218" />
+        <source>Selected inbox images (%d): %s</source>
+        <translation>Selected inbox images (%d): %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="228" />
+        <source>Target root: %s</source>
+        <translation>Target root: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="234" />
+        <source>Copy keeps the inbox image and adds a copy to the target; the ledger records the mode as copy.</source>
+        <translation>Copy keeps the inbox image and adds a copy to the target; the ledger records the mode as copy.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="241" />
+        <source>Move removes the image from the inbox after the target write succeeds; the ledger records the mode as move.</source>
+        <translation>Move removes the image from the inbox after the target write succeeds; the ledger records the mode as move.</translation>
     </message>
 </context>
 </TS>

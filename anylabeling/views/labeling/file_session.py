@@ -319,6 +319,976 @@ class FileSession:
         if refresh_categories is not None:
             refresh_categories()
 
+    # -- T31 import destination / inbox helpers ---------------------------
+    @staticmethod
+    def _path_key(path):
+        """Comparable absolute path key (case-insensitive on Windows)."""
+
+        if not path:
+            return ""
+        try:
+            return osp.normcase(osp.abspath(str(path)))
+        except (OSError, TypeError, ValueError):
+            return str(path)
+
+    def _is_image_path(self, filename):
+        if not filename:
+            return False
+        return str(filename).lower().endswith(
+            tuple(utils.get_supported_image_extensions())
+        )
+
+    def _registry(self):
+        """Return the injected dataset registry, or ``None``."""
+
+        provider = getattr(self.host, "dataset_registry", None)
+        if provider is None:
+            return None
+        try:
+            return provider() if callable(provider) else provider
+        except Exception:  # noqa: BLE001 - imports must still work
+            logger.exception("failed to access the dataset registry")
+            return None
+
+    def _platform_db_path(self):
+        """Platform database path for the ledger: registry first, then default."""
+
+        registry = self._registry()
+        try:
+            path = (
+                getattr(registry, "db_path", None)
+                if registry is not None
+                else None
+            )
+        except Exception:  # noqa: BLE001 - fall back to the default path
+            path = None
+        if path:
+            return str(path)
+        try:
+            from ...services.identity.session import default_database_path
+
+            return str(default_database_path())
+        except Exception:  # noqa: BLE001 - lookup must not break the dialog
+            logger.exception("failed to resolve the platform database path")
+            return None
+
+    def _operator_identity(self):
+        """Return ``(operator_id, operator_name)`` for the current session."""
+
+        service = getattr(self.host, "operator_service", None)
+        if service is None:
+            return None, ""
+        session = getattr(service, "session", None)
+        operator = (
+            getattr(session, "operator", None)
+            if session is not None
+            else None
+        )
+        if operator is None:
+            current = getattr(service, "current_operator_name", None)
+            name = ""
+            if callable(current):
+                try:
+                    name = str(current() or "")
+                except Exception:  # noqa: BLE001 - optional identity
+                    name = ""
+            return None, name
+        return (
+            getattr(operator, "id", None),
+            str(getattr(operator, "name", "") or ""),
+        )
+
+    def _current_dataset(self):
+        """Describe the open dataset, or ``None`` when no dataset is open."""
+
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            return None
+        root = str(Path(root).resolve())
+        name = ""
+        try:
+            row = repository.db.query_one(
+                "SELECT name FROM dataset ORDER BY id LIMIT 1"
+            )
+            if row is not None:
+                name = str(row["name"] or "")
+        except Exception:  # noqa: BLE001 - the folder name is a fine fallback
+            name = ""
+        return {
+            "kind": "current",
+            "name": name or Path(root).name,
+            "root": root,
+            "db_path": str(Path(root) / "xanylabeling.db"),
+        }
+
+    def _inbox_target(self):
+        """Read-only description of the default inbox (never materializes it)."""
+
+        from ...services.dataset.inbox import (
+            INBOX_DISPLAY_NAME,
+            inbox_db_path,
+            inbox_root,
+        )
+
+        try:
+            root = str(inbox_root())
+            db_path = str(inbox_db_path())
+        except Exception:  # noqa: BLE001 - reported when a target is chosen
+            logger.exception("failed to resolve the default inbox path")
+            root = db_path = ""
+        return {
+            "kind": "inbox",
+            "name": INBOX_DISPLAY_NAME,
+            "root": root,
+            "db_path": db_path,
+        }
+
+    def _project_targets(self, limit=10):
+        """Recent project datasets for the destination picker/transfer dialog."""
+
+        from ...services.dataset.inbox import list_project_datasets
+
+        registry = self._registry()
+        if registry is None:
+            return []
+        requested_limit = None
+        if limit is not None:
+            try:
+                requested_limit = int(limit)
+            except (TypeError, ValueError):
+                return []
+            if requested_limit <= 0:
+                return []
+        # ``list_project_datasets`` applies ``limit`` before the current
+        # dataset is excluded here; fetch one extra row so the picker still
+        # offers the requested number of *other* projects.
+        fetch_limit = (
+            requested_limit + 1
+            if requested_limit is not None
+            else None
+        )
+        try:
+            entries = list_project_datasets(registry, limit=fetch_limit)
+        except Exception:  # noqa: BLE001 - the picker degrades to current/inbox
+            logger.exception("failed to list project datasets")
+            return []
+        excluded = set()
+        for target in (self._current_dataset(), self._inbox_target()):
+            if not target:
+                continue
+            for key in (target.get("root"), target.get("db_path")):
+                value = self._path_key(key)
+                if value:
+                    excluded.add(value)
+        targets = []
+        seen = set()
+        for entry in entries or ():
+            root = str(entry.get("root_path") or "")
+            db_path = str(entry.get("db_path") or "")
+            if not root:
+                continue
+            keys = {
+                self._path_key(root),
+                self._path_key(db_path),
+            }
+            keys.discard("")
+            if keys & excluded:
+                continue
+            key = self._path_key(db_path or root)
+            if key in seen:
+                continue
+            seen.add(key)
+            targets.append(
+                {
+                    "kind": "project",
+                    "uuid": str(entry.get("uuid") or ""),
+                    "name": str(
+                        entry.get("display_name") or Path(root).name
+                    ),
+                    "root": root,
+                    "db_path": db_path,
+                    "last_opened_at": str(
+                        entry.get("last_opened_at") or ""
+                    ),
+                }
+            )
+            if requested_limit is not None and len(targets) >= requested_limit:
+                break
+        return targets
+
+    def _ask_import_destination(self, files):
+        """Show the unified destination picker; ``None`` means cancelled."""
+
+        from .widgets.import_destination_dialog import (
+            ImportDestinationDialog,
+        )
+
+        dialog = ImportDestinationDialog(
+            self.host,
+            files=files,
+            project_datasets=self._project_targets(limit=10),
+            current_dataset=self._current_dataset(),
+            inbox_target=self._inbox_target(),
+        )
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return None
+        target = dialog.selected_target()
+        return target or None
+
+    def _row_for_path(self, path):
+        target = self._path_key(path)
+        if not target:
+            return None
+        for candidate, row in getattr(
+            self.host, "fn_to_index", {}
+        ).items():
+            if self._path_key(candidate) == target:
+                return row
+        return None
+
+    def _select_and_load_row(self, row):
+        """Select a file-table row without triggering the load twice."""
+
+        filename = self.host._file_path_at(row)
+        if not filename:
+            return False
+        self.host._no_selection_slot = True
+        try:
+            self.host.file_list_widget.setCurrentRow(row)
+        finally:
+            self.host._no_selection_slot = False
+        return self.host.load_file(filename)
+
+    def _current_dataset_image(self, filename):
+        """Return the registered image row when ``filename`` is in the open dataset."""
+
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            return None
+        try:
+            relative = (
+                Path(str(filename))
+                .resolve()
+                .relative_to(Path(root).resolve())
+                .as_posix()
+            )
+        except (OSError, ValueError):
+            return None
+        try:
+            return repository.find_image(relative)
+        except Exception:  # noqa: BLE001 - treat as an external file
+            logger.exception("failed to look up image in the current dataset")
+            return None
+
+    def _open_current_dataset_image(self, image):
+        """Locate and load an image that is already registered in the open dataset."""
+
+        root = getattr(self.host, "dataset_root", None)
+        repository = getattr(self.host, "dataset_repository", None)
+        if not root or repository is None:
+            return False
+        canonical = str(Path(root) / str(image["rel_path"]))
+        row = self._row_for_path(canonical)
+        if row is None:
+            self._refresh_after_image_import()
+            row = self._row_for_path(canonical)
+        if row is None:
+            # The active search filter may hide the row; show the whole
+            # dataset instead of failing to locate an image that is open.
+            search_widget = getattr(self.host, "file_search", None)
+            if search_widget is not None and search_widget.text():
+                with QtCore.QSignalBlocker(search_widget):
+                    search_widget.clear()
+            self._load_database_folder(
+                Path(root),
+                repository,
+                load=False,
+                select_first=False,
+            )
+            row = self._row_for_path(canonical)
+        if row is None:
+            self.host.status(
+                self.host.tr(
+                    "The image is not in the current dataset list."
+                )
+            )
+            return False
+        return self._select_and_load_row(row)
+
+    def _open_image_with_destination(self, filename):
+        """Open one image: locate it in the current dataset or ask where to import it."""
+
+        if self._current_dataset() is not None:
+            image = self._current_dataset_image(filename)
+            if image is not None:
+                return self._open_current_dataset_image(image)
+        target = self._ask_import_destination([filename])
+        if target is None:
+            self.host.status(self.host.tr("Import cancelled."))
+            return False
+        if target.get("kind") == "current":
+            return self._import_into_current_dataset(
+                [filename], open_after=True
+            )
+        return self._import_into_target(
+            target, [filename], open_after=True
+        )
+
+    def open_external_file(self, filename):
+        """Route one opened file through the T31 rules.
+
+        Images go to the current dataset (when registered) or through the
+        destination dialog; label files and folders keep the legacy behaviour.
+        Callers are responsible for answering :meth:`may_continue` first.
+        """
+
+        if not filename:
+            return False
+        filename = str(filename)
+        if osp.isdir(filename):
+            return self.host.import_image_folder(filename)
+        if not self._is_image_path(filename):
+            return self.host.load_file(filename)
+        return self._open_image_with_destination(filename)
+
+    def _import_into_current_dataset(
+        self, files, *, open_after=True, offer_batch_tags=False
+    ):
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            self.host.status(
+                self.host.tr("Open a dataset before importing images.")
+            )
+            return False
+        self._import_images_into_dataset(
+            list(files),
+            offer_batch_tags=offer_batch_tags,
+            open_after=open_after,
+            confirm=False,
+        )
+        return True
+
+    def _open_dataset_target(
+        self, target_root, *, load=False, select_first=False
+    ):
+        """Open a dataset chosen in the destination dialog.
+
+        The entry point already answered the unsaved-changes question; the
+        dirty flag is cleared only around the switch so "Discard" does not
+        trigger a second prompt inside ``import_image_folder``.
+        """
+
+        root = str(target_root or "")
+        if not root:
+            return False
+        target_key = self._path_key(root)
+        current = getattr(self.host, "dataset_root", None)
+        if current and self._path_key(current) == target_key:
+            if not load:
+                return True
+            saved_dirty = bool(getattr(self.host, "dirty", False))
+            self.host.dirty = False
+            try:
+                self.host.import_image_folder(root, load=True)
+            except Exception:
+                if saved_dirty:
+                    self.host.dirty = True
+                raise
+            return True
+        saved_dirty = bool(getattr(self.host, "dirty", False))
+        self.host.dirty = False
+        try:
+            self.host.import_image_folder(
+                root, load=load, select_first=select_first
+            )
+        except Exception:
+            if saved_dirty:
+                self.host.dirty = True
+            raise
+        after = getattr(self.host, "dataset_root", None)
+        if after and self._path_key(after) == target_key:
+            return True
+        if saved_dirty:
+            self.host.dirty = True
+        return False
+
+    def _import_into_target(
+        self, target, files, *, open_after=True, offer_batch_tags=False
+    ):
+        """Switch to (or materialize) the chosen target and import there."""
+
+        kind = str(target.get("kind") or "")
+        root = str(target.get("root") or "")
+        if kind == "current":
+            return self._import_into_current_dataset(
+                files,
+                open_after=open_after,
+                offer_batch_tags=offer_batch_tags,
+            )
+        if kind == "inbox":
+            from ...services.dataset.inbox import ensure_default_inbox
+
+            try:
+                info = ensure_default_inbox(
+                    registry=self._registry(), app_version=__version__
+                )
+            except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+                logger.exception("failed to prepare the default inbox")
+                self.host.error_message(
+                    self.host.tr("Import Images"),
+                    self.host.tr("Could not prepare the inbox: %s") % exc,
+                )
+                return False
+            root = str(getattr(info, "root", "") or root)
+        elif kind == "project":
+            target_db = str(target.get("db_path") or "")
+            if target_db and not osp.isfile(target_db):
+                self.host.error_message(
+                    self.host.tr("Import Images"),
+                    self.host.tr(
+                        "The destination dataset is no longer available: %s"
+                    )
+                    % root,
+                )
+                return False
+        else:
+            self.host.error_message(
+                self.host.tr("Import Images"),
+                self.host.tr("Unknown import destination."),
+            )
+            return False
+        if not osp.isdir(root):
+            self.host.error_message(
+                self.host.tr("Import Images"),
+                self.host.tr(
+                    "The destination folder does not exist: %s"
+                )
+                % root,
+            )
+            return False
+        if not self._open_dataset_target(
+            root, load=False, select_first=False
+        ):
+            self.host.status(
+                self.host.tr(
+                    "Could not open the destination dataset: %s"
+                )
+                % root
+            )
+            return False
+        return self._import_into_current_dataset(
+            files,
+            open_after=open_after,
+            offer_batch_tags=offer_batch_tags,
+        )
+
+    def import_external_files(self, files, *, check_continue=True):
+        """Unified entry for drag & drop and ``Import Files…``."""
+
+        supported = []
+        seen = set()
+        for raw in files or ():
+            if not raw:
+                continue
+            path = str(raw)
+            if not self._is_image_path(path):
+                continue
+            key = self._path_key(path)
+            if key in seen:
+                continue
+            seen.add(key)
+            supported.append(path)
+        if not supported:
+            self.host.status(
+                self.host.tr("No supported image files were selected.")
+            )
+            return False
+        if check_continue and not self.host.may_continue():
+            return False
+        registered = []
+        remaining = []
+        if self._current_dataset() is not None:
+            for path in supported:
+                image = self._current_dataset_image(path)
+                if image is not None:
+                    registered.append(image)
+                else:
+                    remaining.append(path)
+        else:
+            remaining = supported
+        if not remaining:
+            # Every dropped/selected file is already in the open dataset:
+            # locate the first one instead of asking for a destination.
+            return self._open_current_dataset_image(registered[0])
+        target = self._ask_import_destination(remaining)
+        if target is None:
+            self.host.status(self.host.tr("Import cancelled."))
+            return False
+        if target.get("kind") == "current":
+            return self._import_into_current_dataset(
+                remaining, open_after=True
+            )
+        return self._import_into_target(
+            target, remaining, open_after=True
+        )
+
+    def open_inbox(self):
+        """Materialize (on first use) and open the default inbox dataset."""
+
+        if not self.host.may_continue():
+            return
+        from ...services.dataset.inbox import ensure_default_inbox
+
+        try:
+            info = ensure_default_inbox(
+                registry=self._registry(), app_version=__version__
+            )
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("failed to prepare the default inbox")
+            self.host.error_message(
+                self.host.tr("Open Inbox"),
+                self.host.tr("Could not open the inbox: %s") % exc,
+            )
+            return
+        root = str(getattr(info, "root", "") or "")
+        if not root:
+            self.host.error_message(
+                self.host.tr("Open Inbox"),
+                self.host.tr("Could not locate the inbox folder."),
+            )
+            return
+        try:
+            opened = self._open_dataset_target(
+                root, load=True, select_first=True
+            )
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("failed to open the inbox")
+            self.host.error_message(
+                self.host.tr("Open Inbox"),
+                self.host.tr("Could not open the inbox: %s") % exc,
+            )
+            return
+        if not opened:
+            self.host.status(
+                self.host.tr(
+                    "Could not open the inbox dataset: %s"
+                )
+                % root
+            )
+
+    def _load_inbox_transfers(self, source_db_path=None):
+        platform_db_path = self._platform_db_path()
+        if not platform_db_path:
+            return []
+        from ...services.dataset.inbox_transfer import list_transfers
+
+        return list_transfers(
+            platform_db_path=platform_db_path,
+            source_db_path=source_db_path,
+            limit=200,
+        )
+
+    def open_inbox_ledger(self):
+        """Show the inbox transfer ledger (filtered when the inbox is open)."""
+
+        from .widgets.inbox_ledger_dialog import InboxLedgerDialog
+
+        root = getattr(self.host, "dataset_root", None)
+        inbox_active = False
+        if root:
+            try:
+                from ...services.dataset.inbox import is_inbox_path
+
+                inbox_active = bool(is_inbox_path(root))
+            except Exception:  # noqa: BLE001 - show the unfiltered ledger
+                logger.exception("failed to check the inbox path")
+        source_db_path = None
+        filter_label = ""
+        if inbox_active and root:
+            source_db_path = str(Path(root) / "xanylabeling.db")
+            current = self._current_dataset()
+            filter_label = current["name"] if current else ""
+        dialog = InboxLedgerDialog(
+            self.host,
+            loader=lambda: self._load_inbox_transfers(
+                source_db_path=source_db_path
+            ),
+            filter_source_db_path=source_db_path,
+            filter_label=filter_label,
+        )
+        dialog.exec()
+
+    def _inbox_rows_for_paths(self, paths, repository, root):
+        """Map selected image paths to active inbox image rows."""
+
+        root_path = Path(root).resolve()
+        rows = []
+        seen = set()
+        for raw in paths or ():
+            if not raw:
+                continue
+            try:
+                resolved = Path(str(raw)).resolve()
+            except OSError:
+                resolved = Path(str(raw))
+            relative = None
+            try:
+                relative = resolved.relative_to(root_path).as_posix()
+            except ValueError:
+                text = str(raw).replace("\\", "/").lstrip("./")
+                relative = text or None
+            if not relative:
+                continue
+            image = repository.find_image(relative)
+            if image is None:
+                continue
+            image_id = int(image["id"])
+            if image_id in seen:
+                continue
+            seen.add(image_id)
+            rows.append(image)
+        return rows
+
+    def _ask_transfer_conflict_resolution(self, conflicts):
+        """Ask how to resolve target conflicts; returns skip/keep_source/cancel."""
+
+        count = len(conflicts)
+        box = QtWidgets.QMessageBox(self.host)
+        box.setWindowTitle(self.host.tr("Transfer to Project Dataset"))
+        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        box.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        box.setText(
+            self.host.tr(
+                "%d selected image(s) already exist in the target dataset."
+            )
+            % count
+        )
+        details = []
+        for conflict in conflicts[:5]:
+            detail = getattr(conflict, "conflict_detail", "") or ""
+            if detail:
+                details.append(str(detail))
+        informative = self.host.tr(
+            "Skipping conflicts keeps the existing target images and leaves "
+            "those inbox images in place. Keeping the source as a new copy "
+            "adds the inbox images under unique names (moved in Move mode, "
+            "copied in Copy mode); existing target images are never "
+            "overwritten."
+        )
+        if details:
+            informative = informative + "\n\n" + "\n".join(details)
+        box.setInformativeText(informative)
+        skip_button = box.addButton(
+            self.host.tr("Skip Conflicts"),
+            QtWidgets.QMessageBox.ButtonRole.AcceptRole,
+        )
+        keep_button = box.addButton(
+            self.host.tr("Keep Source as New Copy"),
+            QtWidgets.QMessageBox.ButtonRole.ActionRole,
+        )
+        cancel_button = box.addButton(
+            self.host.tr("Cancel"),
+            QtWidgets.QMessageBox.ButtonRole.RejectRole,
+        )
+        box.setDefaultButton(cancel_button)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is skip_button:
+            return "skip"
+        if clicked is keep_button:
+            return "keep_source"
+        return "cancel"
+
+    def _show_transfer_summary(self, report):
+        """Report the outcome of an inbox transfer to the operator."""
+
+        moved = int(getattr(report, "moved", 0) or 0)
+        copied = int(getattr(report, "copied", 0) or 0)
+        skipped = int(getattr(report, "skipped", 0) or 0)
+        failed = int(getattr(report, "failed", 0) or 0)
+        ledger = int(getattr(report, "ledger_count", 0) or 0)
+        target_name = str(getattr(report, "target_name", "") or "")
+        lines = []
+        if target_name:
+            lines.append(
+                self.host.tr("Target dataset: %s") % target_name
+            )
+        lines.extend(
+            [
+                self.host.tr("Moved: %d") % moved,
+                self.host.tr("Copied: %d") % copied,
+                self.host.tr("Skipped conflicts: %d") % skipped,
+                self.host.tr("Failed: %d") % failed,
+                self.host.tr("Ledger entries: %d") % ledger,
+            ]
+        )
+        errors = []
+        for result in getattr(report, "results", None) or ():
+            if str(getattr(result, "status", "")) != "error":
+                continue
+            source = (
+                getattr(result, "source_rel_path", "")
+                or getattr(result, "target_rel_path", "")
+                or getattr(result, "source", "")
+            )
+            message = str(getattr(result, "error", "") or "")
+            errors.append(
+                "%s: %s" % (source, message) if message else str(source)
+            )
+        if errors:
+            lines.append("")
+            lines.append(self.host.tr("Errors:"))
+            lines.extend(errors[:8])
+            if len(errors) > 8:
+                lines.append(
+                    self.host.tr("… and %d more") % (len(errors) - 8)
+                )
+        text = "\n".join(lines)
+        title = self.host.tr("Transfer to Project Dataset")
+        if failed:
+            QtWidgets.QMessageBox.warning(self.host, title, text)
+        else:
+            QtWidgets.QMessageBox.information(self.host, title, text)
+        summary = self.host.tr(
+            "Transfer finished: moved %(moved)d, copied %(copied)d, "
+            "skipped %(skipped)d, failed %(failed)d, ledger %(ledger)d."
+        ) % {
+            "moved": moved,
+            "copied": copied,
+            "skipped": skipped,
+            "failed": failed,
+            "ledger": ledger,
+        }
+        self.host.status(summary)
+        return report
+
+    def _refresh_inbox_after_transfer(self):
+        """Refresh the inbox list, keeping the current image or its neighbour."""
+
+        repository = getattr(self.host, "dataset_repository", None)
+        root = getattr(self.host, "dataset_root", None)
+        if repository is None or not root:
+            return
+        old_list = list(self.image_list)
+        current = self.host.filename
+        search_widget = getattr(self.host, "file_search", None)
+        search_text = (
+            search_widget.text() if search_widget is not None else ""
+        )
+        self._load_database_folder(
+            Path(root),
+            repository,
+            load=False,
+            pattern=search_text or None,
+            select_first=False,
+        )
+        if self.host.file_list_widget.count() == 0:
+            self.host.reset_state()
+            self.host.set_clean()
+            self.host.toggle_actions(False)
+            self.host.update_browse_actions()
+            self.host.status(self.host.tr("The inbox is empty."))
+            return
+        desired = None
+        if current is not None and self._row_for_path(current) is not None:
+            desired = str(current)
+        else:
+            try:
+                index = old_list.index(current) if current else -1
+            except ValueError:
+                index = -1
+            if index >= 0:
+                candidates = list(range(index + 1, len(old_list))) + list(
+                    range(index - 1, -1, -1)
+                )
+                for candidate in candidates:
+                    path = old_list[candidate]
+                    if self._row_for_path(path) is not None:
+                        desired = path
+                        break
+        if desired is None:
+            desired = self.host._file_path_at(0)
+        row = self._row_for_path(desired)
+        if row is not None:
+            self._select_and_load_row(row)
+
+    def transfer_inbox_images(self, paths):
+        """Move/copy selected inbox images into a project dataset (T31)."""
+
+        root = getattr(self.host, "dataset_root", None)
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None or not root:
+            self.host.status(
+                self.host.tr("Open the inbox before transferring images.")
+            )
+            return
+        from ...services.dataset.inbox import (
+            is_inbox_path,
+            list_project_datasets,
+        )
+
+        if not is_inbox_path(root):
+            self.host.status(
+                self.host.tr(
+                    "Transferring images is available in the inbox only."
+                )
+            )
+            return
+        if not self.host.may_continue():
+            return
+        rows = self._inbox_rows_for_paths(paths, repository, root)
+        if not rows:
+            self.host.status(
+                self.host.tr("Select inbox images to transfer.")
+            )
+            return
+        try:
+            entries = list_project_datasets(
+                self._registry(), limit=None
+            )
+        except Exception:  # noqa: BLE001 - reported as "no target"
+            logger.exception("failed to list project datasets")
+            entries = []
+        projects = []
+        seen = set()
+        for entry in entries or ():
+            db_path = str(entry.get("db_path") or "")
+            root_path = str(entry.get("root_path") or "")
+            key = self._path_key(db_path or root_path)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            projects.append(
+                {
+                    "uuid": str(entry.get("uuid") or ""),
+                    "db_path": db_path,
+                    "root_path": root_path,
+                    "display_name": str(
+                        entry.get("display_name") or ""
+                    ),
+                    "last_opened_at": str(
+                        entry.get("last_opened_at") or ""
+                    ),
+                }
+            )
+        if not projects:
+            QtWidgets.QMessageBox.information(
+                self.host,
+                self.host.tr("Transfer to Project Dataset"),
+                self.host.tr(
+                    "No project dataset is available yet. Create or open a "
+                    "project dataset, then try the transfer again."
+                ),
+            )
+            return
+
+        from .widgets.inbox_transfer_dialog import InboxTransferDialog
+
+        dialog = InboxTransferDialog(
+            self.host,
+            targets=projects,
+            selected_count=len(rows),
+            selected_names=[
+                str(row.get("rel_path") or "") for row in rows
+            ],
+        )
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            self.host.status(self.host.tr("Transfer cancelled."))
+            return
+        target = dialog.selected_target()
+        mode = dialog.selected_mode()
+        if not target:
+            return
+        target_db_path = str(target.get("db_path") or "")
+        if not target_db_path:
+            root_path = str(target.get("root_path") or "")
+            target_db_path = str(
+                Path(root_path) / "xanylabeling.db"
+            ) if root_path else ""
+        source_db_path = str(Path(root) / "xanylabeling.db")
+        image_ids = [int(row["id"]) for row in rows]
+
+        from ...services.dataset.inbox_transfer import (
+            execute_inbox_transfer,
+            plan_inbox_transfer,
+        )
+
+        def build_plan(policy):
+            return plan_inbox_transfer(
+                source_db_path=source_db_path,
+                target_db_path=target_db_path,
+                image_ids=image_ids,
+                mode=mode,
+                conflict_policy=policy,
+            )
+
+        try:
+            plan = build_plan("skip")
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("failed to plan the inbox transfer")
+            self.host.error_message(
+                self.host.tr("Transfer to Project Dataset"),
+                self.host.tr(
+                    "Could not plan the transfer: %s"
+                )
+                % exc,
+            )
+            return
+        if plan.conflicts:
+            choice = self._ask_transfer_conflict_resolution(
+                plan.conflicts
+            )
+            if choice == "keep_source":
+                try:
+                    plan = build_plan("keep_source")
+                except Exception as exc:  # noqa: BLE001
+                    logger.exception(
+                        "failed to plan the inbox transfer with keep_source"
+                    )
+                    self.host.error_message(
+                        self.host.tr("Transfer to Project Dataset"),
+                        self.host.tr(
+                            "Could not plan the transfer: %s"
+                        )
+                        % exc,
+                    )
+                    return
+            elif choice != "skip":
+                self.host.status(self.host.tr("Transfer cancelled."))
+                return
+
+        operator_id, operator_name = self._operator_identity()
+        platform_db_path = self._platform_db_path()
+        self.host.status(
+            self.host.tr("Transferring images to the project dataset…")
+        )
+        QtWidgets.QApplication.setOverrideCursor(
+            Qt.CursorShape.WaitCursor
+        )
+        try:
+            report = execute_inbox_transfer(
+                plan,
+                operator_id=operator_id,
+                operator_name=operator_name,
+                platform_db_path=platform_db_path,
+            )
+        except Exception as exc:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("inbox transfer failed")
+            self.host.error_message(
+                self.host.tr("Transfer to Project Dataset"),
+                self.host.tr("The transfer failed: %s") % exc,
+            )
+            self._refresh_inbox_after_transfer()
+            return
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self._refresh_inbox_after_transfer()
+        self._show_transfer_summary(report)
+        return report
+
     def import_project_dialog(self):
         """Import X-AnyLabeling JSON files into a dataset DB, then open it."""
 
@@ -1178,7 +2148,10 @@ class FileSession:
 
     def load_recent(self, filename):
         if self.host.may_continue():
-            self.host.load_file(filename)
+            if self._is_image_path(filename):
+                self._open_image_with_destination(filename)
+            else:
+                self.host.load_file(filename)
 
     def load_recent_dir(self, dirpath):
         self.host.import_image_folder(dirpath)
@@ -1266,8 +2239,12 @@ class FileSession:
             filters,
         )
         if filename:
+            if self._is_image_path(filename) or osp.isdir(filename):
+                # Images go through the T31 destination flow instead of
+                # clearing the list and falling back to JSON mode.
+                return self.host.open_external_file(filename)
             self.host._clear_file_list()
-            self.host.load_file(filename)
+            return self.host.load_file(filename)
 
     def change_output_dir_dialog(self, _value=False):
         if getattr(self.host, "dataset_repository", None) is not None:
@@ -1626,7 +2603,9 @@ class FileSession:
         )
         files = [str(file) for file in files if file]
         if files:
-            self.host.import_dropped_image_files(files)
+            # ``may_continue`` was already answered before the file picker;
+            # do not ask twice when the operator chose "Discard".
+            self.host.import_external_files(files, check_continue=False)
 
     def import_images_dialog(self):
         """Import selected image files into the currently open dataset."""
@@ -1764,7 +2743,11 @@ class FileSession:
         return False
 
     def _import_images_into_dataset(
-        self, source_paths, offer_batch_tags=False
+        self,
+        source_paths,
+        offer_batch_tags=False,
+        open_after=False,
+        confirm=True,
     ):
         from ...services.dataset.image_import import ImageImportOptions
         from ...services.dataset.import_job import (
@@ -1797,7 +2780,11 @@ class FileSession:
             progress,
             on_finished=lambda plan: (
                 self._continue_image_import_after_scan(
-                    plan, options, offer_batch_tags
+                    plan,
+                    options,
+                    offer_batch_tags,
+                    open_after=open_after,
+                    confirm=confirm,
                 )
             ),
             on_failed=self._on_image_import_scan_failed,
@@ -1884,7 +2871,7 @@ class FileSession:
         return runner
 
     def _continue_image_import_after_scan(
-        self, plan, options, offer_batch_tags
+        self, plan, options, offer_batch_tags, open_after=False, confirm=True
     ):
         """Confirm, review duplicates and start the background execution."""
 
@@ -1907,7 +2894,7 @@ class FileSession:
             )
             return
 
-        if not self._confirm_image_import(plan):
+        if confirm and not self._confirm_image_import(plan):
             return
         if plan.conflicts:
             plan = self._resolve_image_import_conflicts(plan)
@@ -1937,15 +2924,17 @@ class FileSession:
             job,
             progress,
             on_finished=lambda report: self._finish_image_import(
-                report, offer_batch_tags
+                report, offer_batch_tags, open_after=open_after
             ),
             on_cancelled=lambda report: self._finish_image_import(
-                report, offer_batch_tags
+                report, offer_batch_tags, open_after=open_after
             ),
             on_failed=self._on_image_import_execute_failed,
         )
 
-    def _finish_image_import(self, report, offer_batch_tags=False):
+    def _finish_image_import(
+        self, report, offer_batch_tags=False, open_after=False
+    ):
         for error in report.errors:
             logger.warning("Image import failed: %s", error)
         if report.backup_path:
@@ -1953,6 +2942,8 @@ class FileSession:
 
         if report.imported_images:
             self._refresh_after_image_import()
+        if open_after and report.imported_rel_paths:
+            self._open_imported_image(report.imported_rel_paths[0])
         self.host.status(
             self.host.tr(
                 "Imported %(imported)d images into the current dataset "
@@ -2195,6 +3186,33 @@ class FileSession:
             self.host.toggle_actions(True)
             self.host.update_browse_actions()
 
+    def _open_imported_image(self, rel_path):
+        """Open the first image imported into the current dataset (T31)."""
+
+        repository = getattr(self.host, "dataset_repository", None)
+        dataset_root = getattr(self.host, "dataset_root", None)
+        if repository is None or not dataset_root or not rel_path:
+            return False
+        absolute = str(Path(dataset_root) / str(rel_path))
+        row = self._row_for_path(absolute)
+        if row is None:
+            # A search filter may hide the newly imported image; show the
+            # whole dataset instead of leaving the operator on a stale view.
+            search_widget = getattr(self.host, "file_search", None)
+            if search_widget is not None and search_widget.text():
+                with QtCore.QSignalBlocker(search_widget):
+                    search_widget.clear()
+            self._load_database_folder(
+                Path(dataset_root),
+                repository,
+                load=False,
+                select_first=False,
+            )
+            row = self._row_for_path(absolute)
+        if row is None:
+            return False
+        return self._select_and_load_row(row)
+
     def open_folder_dialog(self, _value=False, dirpath=None):
         if not self.host.may_continue():
             return
@@ -2372,47 +3390,9 @@ class FileSession:
         ]
 
     def import_dropped_image_files(self, image_files):
-        if getattr(self.host, "dataset_repository", None) is not None:
-            self.host.status(
-                self.host.tr(
-                    "Adding files is not available in dataset mode yet; "
-                    "use the dataset import/sync entry."
-                )
-            )
-            return
-        extensions = utils.get_supported_image_extensions()
+        """Drag & drop entry: route to the unified external-file import."""
 
-        self.host.filename = None
-        valid_files = []
-        rows = []
-        for file in image_files:
-            if file in self.host.image_list or not file.lower().endswith(
-                tuple(extensions)
-            ):
-                continue
-            valid_files.append(file)
-            label_file = osp.splitext(file)[0] + ".json"
-            if self.host.output_dir:
-                label_file_without_path = osp.basename(label_file)
-                label_file = self.host.output_dir + "/" + label_file_without_path
-            rows.append((file, label_file))
-
-        self.host.files.update_import_times(valid_files)
-        for file, label_file in rows:
-            self.host.files.append_row(file, label_file)
-        self.host.file_list_widget.fill_name_column()
-
-        if len(self.host.image_list) > 1:
-            self.host.actions.open_next_image.setEnabled(True)
-            self.host.actions.open_prev_image.setEnabled(True)
-            self.host.actions.open_next_unchecked_image.setEnabled(True)
-            self.host.actions.open_prev_unchecked_image.setEnabled(True)
-
-        self.host.toggle_actions(True)
-        self.host.open_next_image()
-
-        if valid_files and self.host._config.get("exif_scan_enabled", True):
-            self.host.async_exif_scanner.start_scan(valid_files)
+        return self.import_external_files(image_files)
 
     def import_image_folder(
         self, dirpath, pattern=None, load=True, auto_db=True, select_first=True

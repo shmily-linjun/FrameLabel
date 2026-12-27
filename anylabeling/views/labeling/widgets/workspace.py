@@ -806,10 +806,17 @@ def restore_session_state(host, filename, output_file, output_dir, config):
         Qt.Orientation.Vertical: {},
     }  # key=filename, value=scroll_value
 
+    startup_file = None
+    startup_is_dir = False
     if filename is not None and osp.isdir(filename):
         host.import_image_folder(filename, load=False)
-    else:
-        host.filename = filename
+        startup_file = host.filename
+        startup_is_dir = True
+    elif filename is not None:
+        # A single startup image goes through the T31 destination flow; do
+        # not keep a half-loaded filename when the operator cancels it.
+        startup_file = str(filename)
+        host.filename = None
 
     if config["file_search"]:
         host.file_search.setText(config["file_search"])
@@ -833,8 +840,15 @@ def restore_session_state(host, filename, output_file, output_dir, config):
 
     # Since loading the file may take some time,
     # make sure it runs in the background.
-    if host.filename is not None:
-        host.queue_event(functools.partial(host.load_file, host.filename))
+    if startup_file is not None:
+        if startup_is_dir:
+            host.queue_event(
+                functools.partial(host.load_file, startup_file)
+            )
+        else:
+            host.queue_event(
+                functools.partial(host.open_external_file, startup_file)
+            )
 
     # Callbacks:
     host.zoom_widget.valueChanged.connect(host.set_zoom)

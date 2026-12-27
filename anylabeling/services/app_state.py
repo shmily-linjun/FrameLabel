@@ -1,10 +1,11 @@
 """Machine-scoped application state database (fork.53).
 
 One SQLite file per user holds the operator accounts, the known-dataset
-registry and the registry audit events.  Before fork.53 the file was called
-``operators.db``; it was renamed to ``platform.db`` because it now stores
-dataset state as well (see :mod:`anylabeling.services.identity.session` for the
-path and the migration of the old file).
+registry, the registry audit events and the inbox transfer ledger (T31).
+Before fork.53 the file was called ``operators.db``; it was renamed to
+``platform.db`` because it now stores dataset state as well (see
+:mod:`anylabeling.services.identity.session` for the path and the migration of
+the old file).
 
 The schema version is stored as text in ``meta.schema_version`` (not
 ``PRAGMA user_version``).  Every statement is idempotent
@@ -18,8 +19,9 @@ from __future__ import annotations
 import sqlite3
 
 #: Bumped when the app-state schema changes.  ``"2"`` added the dataset
-#: registry and its audit table (fork.53).
-APP_SCHEMA_VERSION = "2"
+#: registry and its audit table (fork.53); ``"3"`` added the inbox transfer
+#: ledger (T31, design doc §4.2.4).
+APP_SCHEMA_VERSION = "3"
 
 APP_SCHEMA_STATEMENTS = (
     """
@@ -77,6 +79,50 @@ APP_SCHEMA_STATEMENTS = (
     """
     CREATE INDEX IF NOT EXISTS ix_dataset_registry_event_uuid
         ON dataset_registry_event(uuid, id)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS inbox_transfer (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transfer_uuid TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        operator_id INTEGER REFERENCES operator(id) ON DELETE SET NULL,
+        operator_name TEXT NOT NULL DEFAULT '',
+        source_dataset_uuid TEXT NOT NULL DEFAULT '',
+        source_db_path TEXT NOT NULL DEFAULT '',
+        source_image_id INTEGER NOT NULL DEFAULT 0,
+        source_rel_path TEXT NOT NULL DEFAULT '',
+        source_file_name TEXT NOT NULL DEFAULT '',
+        content_sha256 TEXT NOT NULL DEFAULT '',
+        target_dataset_uuid TEXT NOT NULL DEFAULT '',
+        target_db_path TEXT NOT NULL DEFAULT '',
+        target_image_id INTEGER NOT NULL DEFAULT 0,
+        target_rel_path TEXT NOT NULL DEFAULT '',
+        mode TEXT NOT NULL CHECK (mode IN ('move', 'copy')),
+        result TEXT NOT NULL DEFAULT 'moved'
+            CHECK (result IN ('moved', 'copied')),
+        note TEXT NOT NULL DEFAULT '',
+        details_json TEXT NOT NULL DEFAULT '{}'
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_inbox_transfer_source
+        ON inbox_transfer(source_db_path COLLATE NOCASE, id)
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_inbox_transfer_target
+        ON inbox_transfer(target_db_path COLLATE NOCASE, id)
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_inbox_transfer_source_image
+        ON inbox_transfer(
+            source_db_path COLLATE NOCASE, source_image_id
+        )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_inbox_transfer_target_image
+        ON inbox_transfer(
+            target_db_path COLLATE NOCASE, target_image_id
+        )
     """,
 )
 

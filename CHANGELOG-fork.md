@@ -6,6 +6,33 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.115 — 2026-12-27
+
+T31：默认收件箱、统一导入去向与收件箱→项目数据集转移台账（MVP）。收件箱是普通数据集库（`xanylabeling.db`），不改变 T29 的 SQLite 唯一存储边界；不建 `checked`，不做 30 天提醒/自动清理/训练级血缘。
+
+### 默认收件箱与导入去向（T31）
+
+- 新增 Qt-free `services/dataset/inbox.py`：默认收件箱位于工作目录下 `xanylabeling_data/inbox`；`ensure_default_inbox()` 在**首次使用或 Open Inbox 时**物化空数据集并登记（`收件箱`），**启动不物化、不自动打开**（设计书允许“首次启动或首次使用时物化”；取消导入不会创建收件箱）。`list_project_datasets()` 返回按最近打开排序的项目数据集（排除收件箱/缺失/非 active）。
+- 新增统一去向弹窗 `ImportDestinationDialog`：无数据集时默认收件箱，已打开数据集时当前数据集置顶并默认；列最近 10 个项目数据集；取消无文件/库/登记/列表/JSON 副作用。新图默认 `split='none'`，训练物化不纳入，除非用户显式设 split。
+- 入口统一：`Open File`、`Open Recent` 单图、启动 `--filename`、拖入、`Import Files…`（File 菜单新增）对图片走去向；已在当前数据集注册的图片直接定位，不清列表、不写 JSON；当前数据集根内未注册图按外部文件处理。显式 `Import Images into Current Dataset` 与 `Import Folder into Current Dataset` 保持直接导入当前数据集。目录打开/切换仍走既有的建库/切库流程。
+- 修复了“无数据集单图静默落入 JSON 列表/JSON 模式”的入口；JSON 标签文件读取与 JSON 兼容模式其余路径本批未退出（归 T29）。
+
+### 收件箱→项目数据集转移与台账（T31）
+
+- 新增 Qt-free `services/dataset/inbox_transfer.py`：用户显式选中收件箱图片后，经文件列表右键 `Transfer to Project Dataset…` 选择目标项目数据集与模式；**默认 Move**，可勾选 **Copy（保留原件副本）**；切换目标不自动打开目标数据集。
+- 目标写入只在该图目标写入成功后移除来源（Move）：目标强制 `split='none'`，保留标注对象（shape uuid、属性、review_status、group/score/source 等）、tags、relations、flags、description、extra、editor/modified_at、source_label 来源；类别按名称对齐（不覆盖目标既有拼写/颜色）；`extra["inbox_transfer"]` 记录转移 UUID、来源数据集/DB/图片/路径、模式与时间，目标可追溯。Move 硬删来源活动行与源文件（不走回收站）；Copy 保留来源。
+- 冲突不静默覆盖：目标已有同路径/同 SHA-256 图片时确认——**跳过冲突（保留目标）**、**将来源保留为新副本**（唯一名称，保留目标且不丢来源）或取消；逐图原子，任一失败回滚该图目标/台账/源状态，不丢图、不留半截目标；部分失败继续其他图并汇总。
+- 台账存机器级 `platform.db` 新表 `inbox_transfer`（`APP_SCHEMA_VERSION` 2→3，幂等升级；不改数据集库 schema）；记录转移 UUID、时间、操作员、来源/目标数据集与 DB、源图片 ID/rel_path/文件名/SHA、目标图片 ID/路径、模式、结果、备注/明细；不自动清理，彻底删除仍需显式操作。新增 `Inbox Transfer Ledger…` 菜单与只读 `InboxLedgerDialog`（收件箱打开时按该来源过滤，最多 200 条）。
+- 新增 File 菜单 `Import Files…`、`Open Inbox`、`Inbox Transfer Ledger…`；收件箱文件列表右键新增转移入口。转移当前为 **GUI 线程同步执行**（WaitCursor，MVP；未做后台线程/进度取消）。
+
+### 验证
+
+- 核心服务：`test_inbox.py + test_inbox_transfer.py + test_identity/test_operator_store.py + tests/test_dataset_db` **163 passed**（新用例 31 个）；`tests/test_evaluation + tests/test_architecture` **112 passed**；UI `test_inbox_flows.py + test_file_dialogs.py` **45 passed**。
+- 合并定向：`test_inbox_flows + test_file_dialogs + test_inbox + test_inbox_transfer + test_operator_store + test_evaluation + test_architecture` **210 passed / 3 subtests**；`tests/test_i18n` **18 passed**；`python anylabeling/app.py version` → `4.3.2+fork.115`。
+- i18n：新增 90 条文案进入四语言 `.ts`，`zh_CN`/`en_US` 完成翻译；`ja_JP`/`ko_KR` 回退英文（未翻译 994 条）；重新编译 `.qm`（`--no-resources`，未重建 `resources.py`）。
+- 全量组合 `tests/test_labeling tests/test_widgets tests/test_dataset_db` 由 UI 代理运行得到 **659 passed / 7 failed**；7 条经单独复现确认是 HEAD 既有问题（`test_label_widget_metrics` 窗口标题 fake host、视频分类导入错误、`test_upload_shape_attributes` Windows `NamedTemporaryFile` 权限、亮度调节节流定时、字体硬编码计数 140>136），本轮未改相关模块。
+- **未执行**：全仓 pytest、真实桌面/鼠标交互、打包、`black`/`flake8`；转移大文件/大量图片性能未压测。
+
 ## 4.3.2+fork.114 — 2026-12-27
 
 T30：外部 CSV 预测结果独立进入模型评估（首期检测 + 分割）。复用既有评估三表，不改数据库 schema；CSV 只作评估预测输入，不写标注/JSON/`import_session`。

@@ -908,10 +908,16 @@ class FileListController:
         paths = [self.path_at(row) for row in targets]
         paths = [path for path in paths if path]
         multi = len(paths) > 1
+        inbox_active = False
+        if repository is not None and getattr(host, "dataset_root", None):
+            from anylabeling.services.dataset.inbox import is_inbox_path
+
+            inbox_active = bool(is_inbox_path(host.dataset_root))
         split_actions = {}
         copy_name_action = None
         copy_path_action = None
         tags_action = None
+        transfer_action = None
         move_action = None
         thumbnail_action = None
         remove_action = None
@@ -957,6 +963,11 @@ class FileListController:
             tags_action = menu.addAction(
                 utils.new_icon("tag", "svg"), host.tr("Set Tags…")
             )
+            if inbox_active:
+                transfer_action = menu.addAction(
+                    utils.new_icon("folder-tree", "svg"),
+                    host.tr("Transfer to Project Dataset…"),
+                )
             menu.addSeparator()
             move_action = menu.addAction(
                 utils.new_icon("folder-tree", "svg"),
@@ -1000,6 +1011,9 @@ class FileListController:
             host.show_trash_dialog()
             return
         if not targets:
+            return
+        if transfer_action is not None and chosen is transfer_action:
+            host.transfer_inbox_images(paths)
             return
         if chosen is copy_name_action:
             host.copy_file_path(

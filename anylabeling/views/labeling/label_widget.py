@@ -1884,10 +1884,9 @@ class LabelingWidget(LabelDialog):
 
     # QT Overload
     def dropEvent(self, event):
-        if not self.may_continue():
-            event.ignore()
-            return
         items = [i.toLocalFile() for i in event.mimeData().urls()]
+        # ``import_dropped_image_files`` -> ``import_external_files`` answers
+        # ``may_continue`` once before asking for a destination.
         self.import_dropped_image_files(items)
 
     def load_recent(self, filename):
@@ -1911,6 +1910,9 @@ class LabelingWidget(LabelDialog):
     # File
     def open_file(self, _value=False):
         return FileSession(self).open_file(_value)
+
+    def open_external_file(self, filename):
+        return FileSession(self).open_external_file(filename)
 
     def change_output_dir_dialog(self, _value=False):
         return FileSession(self).change_output_dir_dialog(_value)
@@ -2030,6 +2032,11 @@ class LabelingWidget(LabelDialog):
     def import_files_dialog(self):
         return FileSession(self).import_files_dialog()
 
+    def import_external_files(self, files, *, check_continue=True):
+        return FileSession(self).import_external_files(
+            files, check_continue=check_continue
+        )
+
     def import_images_dialog(self):
         return FileSession(self).import_images_dialog()
 
@@ -2047,6 +2054,15 @@ class LabelingWidget(LabelDialog):
 
     def open_dataset_center(self):
         return FileSession(self).open_dataset_center()
+
+    def open_inbox(self):
+        return FileSession(self).open_inbox()
+
+    def open_inbox_ledger(self):
+        return FileSession(self).open_inbox_ledger()
+
+    def transfer_inbox_images(self, paths):
+        return FileSession(self).transfer_inbox_images(paths)
 
     def close_dataset(self):
         return FileSession(self).close_dataset()

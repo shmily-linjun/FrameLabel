@@ -102,7 +102,9 @@ def test_cancel_returns_empty_values(app, monkeypatch):
     assert choose_open_files(None, "t") == []
 
 
-def test_open_file_uses_the_helper(app, monkeypatch):
+def test_open_file_label_uses_the_helper(app, monkeypatch):
+    """A label file keeps the legacy path (T31 routes images separately)."""
+
     from anylabeling.views.labeling import file_session as module
 
     host = QtWidgets.QWidget()
@@ -117,7 +119,7 @@ def test_open_file_uses_the_helper(app, monkeypatch):
         module,
         "choose_open_file",
         lambda parent, title, directory, filters: (
-            seen.update(title=title, filters=filters) or "C:/a.png"
+            seen.update(title=title, filters=filters) or "C:/a.json"
         ),
     )
     try:
@@ -125,8 +127,35 @@ def test_open_file_uses_the_helper(app, monkeypatch):
     finally:
         host.deleteLater()
         app.processEvents()
-    assert loaded == ["C:/a.png"]
+    assert loaded == ["C:/a.json"]
     assert ".json" in seen["filters"]
+
+
+def test_open_file_image_routes_to_external_helper(app, monkeypatch):
+    """Images go through ``open_external_file`` (T31 destination flow)."""
+
+    from anylabeling.views.labeling import file_session as module
+
+    host = QtWidgets.QWidget()
+    host.filename = ""
+    host.last_open_dir = ""
+    host.may_continue = lambda: True
+    routed = []
+    host.open_external_file = routed.append
+    host.load_file = lambda filename: (_ for _ in ()).throw(
+        AssertionError("load_file must not be called for images")
+    )
+    monkeypatch.setattr(
+        module,
+        "choose_open_file",
+        lambda parent, title, directory, filters: "C:/a.png",
+    )
+    try:
+        module.FileSession(host).open_file()
+    finally:
+        host.deleteLater()
+        app.processEvents()
+    assert routed == ["C:/a.png"]
 
 
 def test_save_file_dialog_uses_the_helper(app, monkeypatch):

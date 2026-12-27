@@ -10184,6 +10184,206 @@ Reset the label as {}.</source>
         <source>Import</source>
         <translation>导入</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="81" />
+        <source>Import Files…</source>
+        <translation>导入文件…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="85" />
+        <source>Import image files into a dataset or the inbox</source>
+        <translation>将图片文件导入数据集或收件箱</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="88" />
+        <source>Open Inbox</source>
+        <translation>打开收件箱</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="92" />
+        <source>Open the default inbox dataset</source>
+        <translation>打开默认收件箱数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="95" />
+        <source>Inbox Transfer Ledger…</source>
+        <translation>收件箱转移台账…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="99" />
+        <source>Review transfers from the inbox to project datasets</source>
+        <translation>查看从收件箱到项目数据集的转移记录</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="969" />
+        <source>Transfer to Project Dataset…</source>
+        <translation>转移到项目数据集…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="613" />
+        <source>The image is not in the current dataset list.</source>
+        <translation>图片不在当前数据集列表中。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="742" />
+        <source>Could not prepare the inbox: %s</source>
+        <translation>无法准备收件箱：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="751" />
+        <source>The destination dataset is no longer available: %s</source>
+        <translation>目标数据集已不可用：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="760" />
+        <source>Unknown import destination.</source>
+        <translation>未知的导入目标。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="766" />
+        <source>The destination folder does not exist: %s</source>
+        <translation>目标文件夹不存在：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="776" />
+        <source>Could not open the destination dataset: %s</source>
+        <translation>无法打开目标数据集：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="806" />
+        <source>No supported image files were selected.</source>
+        <translation>未选择受支持的图片文件。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="853" />
+        <source>Could not open the inbox: %s</source>
+        <translation>无法打开收件箱：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="860" />
+        <source>Could not locate the inbox folder.</source>
+        <translation>无法定位收件箱文件夹。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="876" />
+        <source>Could not open the inbox dataset: %s</source>
+        <translation>无法打开收件箱数据集：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="960" />
+        <source>Transfer to Project Dataset</source>
+        <translation>转移到项目数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="964" />
+        <source>%d selected image(s) already exist in the target dataset.</source>
+        <translation>目标数据集中已存在 %d 张所选图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="974" />
+        <source>Skipping conflicts keeps the existing target images and leaves those inbox images in place. Keeping the source as a new copy adds the inbox images under unique names (moved in Move mode, copied in Copy mode); existing target images are never overwritten.</source>
+        <translation>跳过冲突会保留目标中已有图片，并让这些收件箱图片留在原处。保留来源为新副本会用唯一名称添加收件箱图片（移动模式下移出，复制模式下复制）；目标中已有图片永远不会被覆盖。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="985" />
+        <source>Skip Conflicts</source>
+        <translation>跳过冲突</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="989" />
+        <source>Keep Source as New Copy</source>
+        <translation>将来源保留为新副本</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1017" />
+        <source>Target dataset: %s</source>
+        <translation>目标数据集：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1021" />
+        <source>Moved: %d</source>
+        <translation>已移动：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1022" />
+        <source>Copied: %d</source>
+        <translation>已复制：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1023" />
+        <source>Skipped conflicts: %d</source>
+        <translation>跳过冲突：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1024" />
+        <source>Failed: %d</source>
+        <translation>失败：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1025" />
+        <source>Ledger entries: %d</source>
+        <translation>台账记录：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1043" />
+        <source>Errors:</source>
+        <translation>错误：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1047" />
+        <source>… and %d more</source>
+        <translation>…以及另外 %d 条</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1055" />
+        <source>Transfer finished: moved %(moved)d, copied %(copied)d, skipped %(skipped)d, failed %(failed)d, ledger %(ledger)d.</source>
+        <translation>转移完成：移动 %(moved)d，复制 %(copied)d，跳过 %(skipped)d，失败 %(failed)d，台账 %(ledger)d。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1093" />
+        <source>The inbox is empty.</source>
+        <translation>收件箱为空。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1125" />
+        <source>Open the inbox before transferring images.</source>
+        <translation>请先打开收件箱再转移图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1135" />
+        <source>Transferring images is available in the inbox only.</source>
+        <translation>仅可在收件箱中转移图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1145" />
+        <source>Select inbox images to transfer.</source>
+        <translation>请选择要转移的收件箱图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1181" />
+        <source>No project dataset is available yet. Create or open a project dataset, then try the transfer again.</source>
+        <translation>尚无可用的项目数据集。请先创建或打开项目数据集，然后重试转移。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1199" />
+        <source>Transfer cancelled.</source>
+        <translation>转移已取消。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1234" />
+        <source>Could not plan the transfer: %s</source>
+        <translation>无法规划转移：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1266" />
+        <source>Transferring images to the project dataset…</source>
+        <translation>正在将图片转移到项目数据集…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1282" />
+        <source>The transfer failed: %s</source>
+        <translation>转移失败：%s</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -18188,6 +18388,265 @@ If not, please manually modify the `Name` field value.</source>
         <location filename="..\..\views\labeling\widgets\external_prediction_import_dialog.py" line="425" />
         <source>No valid predictions were found. Evaluate every target image with 0 predictions?</source>
         <translation>未找到有效预测。是否以 0 条预测评估所有目标图片？</translation>
+    </message>
+</context>
+  <context>
+    <name>ImportDestinationDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="69" />
+        <source>Import Destination</source>
+        <translation>导入目标</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="84" />
+        <source>New images default to split "none", so training ignores them until you assign a split. Importing does not open the inbox automatically, and cancelling changes nothing.</source>
+        <translation>新图片默认 split 为 "none"，在分配 split 前训练会忽略它们。导入不会自动打开收件箱，取消不会产生任何改动。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="96" />
+        <source>Choose a destination:</source>
+        <translation>选择导入目标：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="122" />
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="125" />
+        <source>Import Here</source>
+        <translation>导入到此</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="217" />
+        <source>Current dataset: %s</source>
+        <translation>当前数据集：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="219" />
+        <source>Default Inbox</source>
+        <translation>默认收件箱</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="220" />
+        <source>Project dataset: %s</source>
+        <translation>项目数据集：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="259" />
+        <source>No images selected.</source>
+        <translation>未选择图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="261" />
+        <source>Images to import (%d): %s</source>
+        <translation>待导入图片（%d）：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="266" />
+        <source>Images to import (%d): %s … (%d more)</source>
+        <translation>待导入图片（%d）：%s …（另有 %d 张）</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\import_destination_dialog.py" line="281" />
+        <source>Dataset database: %s</source>
+        <translation>数据集数据库：%s</translation>
+    </message>
+</context>
+  <context>
+    <name>InboxLedgerDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="88" />
+        <source>No inbox transfers have been recorded yet. Transfers you make from the inbox to a project dataset will be listed here.</source>
+        <translation>尚未记录任何收件箱转移。从收件箱转移到项目数据集的记录会显示在这里。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="106" />
+        <source>Time</source>
+        <translation>时间</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="107" />
+        <source>Operator</source>
+        <translation>操作员</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="108" />
+        <source>Mode</source>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="109" />
+        <source>Source dataset</source>
+        <translation>来源数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="110" />
+        <source>Target dataset</source>
+        <translation>目标数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="111" />
+        <source>Source image</source>
+        <translation>来源图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="112" />
+        <source>Target path</source>
+        <translation>目标路径</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="113" />
+        <source>Result</source>
+        <translation>结果</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="114" />
+        <source>Note</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="148" />
+        <source>Refresh</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="151" />
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="171" />
+        <source>Inbox Transfer Ledger — %s</source>
+        <translation>收件箱转移台账 — %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="172" />
+        <source>Inbox Transfer Ledger</source>
+        <translation>收件箱转移台账</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="177" />
+        <source>Transfers from this inbox (newest first):</source>
+        <translation>来自该收件箱的转移（最新在前）：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="181" />
+        <source>Inbox transfers (newest first, at most 200):</source>
+        <translation>收件箱转移（最新在前，最多 200 条）：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="203" />
+        <source>Inbox</source>
+        <translation>收件箱</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="218" />
+        <source>Move</source>
+        <translation>移动</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="220" />
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="226" />
+        <source>Moved</source>
+        <translation>已移动</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="228" />
+        <source>Copied</source>
+        <translation>已复制</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="230" />
+        <source>Skipped</source>
+        <translation>已跳过</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="232" />
+        <source>Failed</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_ledger_dialog.py" line="266" />
+        <source>Could not load the transfer ledger: %s</source>
+        <translation>无法加载转移台账：%s</translation>
+    </message>
+</context>
+  <context>
+    <name>InboxTransferDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="82" />
+        <source>Transfer to Project Dataset</source>
+        <translation>转移到项目数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="97" />
+        <source>Annotations, image tags, ownership and categories move with the image; categories are matched by name. The target dataset is not opened automatically, and the transfer ledger is not deleted automatically.</source>
+        <translation>标注、图片标签、归属和类别会随图片一起转移；类别按名称匹配。目标数据集不会自动打开，转移台账也不会自动删除。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="110" />
+        <source>Target project dataset:</source>
+        <translation>目标项目数据集：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="140" />
+        <source>Mode:</source>
+        <translation>模式：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="142" />
+        <source>Move (default) — remove the image from the inbox</source>
+        <translation>移动（默认）— 从收件箱移出图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="145" />
+        <source>Copy — keep the source image in the inbox</source>
+        <translation>复制 — 在收件箱保留源图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="158" />
+        <source>If the target already has the same image, nothing is overwritten: you can skip the conflict or add the inbox image under a new unique name.</source>
+        <translation>如果目标已存在同一张图片，不会覆盖任何内容：可以跳过冲突，或为收件箱图片使用新的唯一名称添加。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="174" />
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="177" />
+        <source>Transfer</source>
+        <translation>转移</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="207" />
+        <source>Selected inbox images: %d</source>
+        <translation>已选收件箱图片：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="218" />
+        <source>Selected inbox images (%d): %s</source>
+        <translation>已选收件箱图片（%d）：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="228" />
+        <source>Target root: %s</source>
+        <translation>目标根目录：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="234" />
+        <source>Copy keeps the inbox image and adds a copy to the target; the ledger records the mode as copy.</source>
+        <translation>复制会保留收件箱图片并在目标添加副本；台账记录模式为 copy。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="241" />
+        <source>Move removes the image from the inbox after the target write succeeds; the ledger records the mode as move.</source>
+        <translation>移动会在目标写入成功后从收件箱移除图片；台账记录模式为 move。</translation>
     </message>
 </context>
 </TS>

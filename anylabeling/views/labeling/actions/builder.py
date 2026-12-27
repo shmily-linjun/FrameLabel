@@ -77,6 +77,27 @@ def build_actions(host):  # noqa: C901
         None,
         host.tr("Import X-AnyLabeling JSON files into a dataset database"),
     )
+    import_files = action(
+        host.tr("Import Files…"),
+        host.import_files_dialog,
+        None,
+        "import-export",
+        host.tr("Import image files into a dataset or the inbox"),
+    )
+    open_inbox = action(
+        host.tr("Open Inbox"),
+        host.open_inbox,
+        None,
+        "open",
+        host.tr("Open the default inbox dataset"),
+    )
+    inbox_ledger = action(
+        host.tr("Inbox Transfer Ledger…"),
+        host.open_inbox_ledger,
+        None,
+        "list-checks",
+        host.tr("Review transfers from the inbox to project datasets"),
+    )
     dataset_center = action(
         host.tr("Dataset Center…"),
         host.open_dataset_center,
@@ -1493,6 +1514,9 @@ def build_actions(host):  # noqa: C901
         new_empty_dataset=new_empty_dataset,
         open_yolo_dataset=open_yolo_dataset,
         import_project=import_project,
+        import_files=import_files,
+        open_inbox=open_inbox,
+        inbox_ledger=inbox_ledger,
         dataset_center=dataset_center,
         show_trash=show_trash,
         close=close,

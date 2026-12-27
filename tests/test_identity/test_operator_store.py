@@ -172,7 +172,7 @@ class TestAccountDatabaseLocation(unittest.TestCase):
             )
         )
 
-    def test_schema_has_registry_tables_and_version_two(self):
+    def test_schema_has_registry_tables_and_version_three(self):
         with tempfile.TemporaryDirectory() as directory:
             target = os.path.join(directory, "platform.db")
             store = OperatorStore(target)
@@ -195,7 +195,84 @@ class TestAccountDatabaseLocation(unittest.TestCase):
             self.assertIn("operator", tables)
             self.assertIn("dataset_registry", tables)
             self.assertIn("dataset_registry_event", tables)
-            self.assertEqual(version, "2")
+            self.assertIn("inbox_transfer", tables)
+            self.assertEqual(version, "3")
+
+    def test_schema_upgrades_version_two_database_in_place(self):
+        """A v2 platform DB keeps operators/registry and gains the ledger."""
+        import sqlite3
+
+        from anylabeling.services.app_state import (
+            APP_SCHEMA_STATEMENTS,
+            ensure_app_schema,
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = os.path.join(directory, "platform.db")
+            old_statements = [
+                statement
+                for statement in APP_SCHEMA_STATEMENTS
+                if "inbox_transfer" not in statement
+            ]
+            connection = sqlite3.connect(target)
+            try:
+                for statement in old_statements:
+                    connection.execute(statement)
+                connection.execute(
+                    "INSERT INTO operator (name, name_key, password_hash, "
+                    "password_salt, password_iterations, created_at) "
+                    "VALUES ('张三', '张三', 'h', 's', 1, '2026-01-01')"
+                )
+                connection.execute(
+                    "INSERT INTO dataset_registry (uuid, db_path, "
+                    "display_name, root_path, created_at) "
+                    "VALUES ('u1', 'C:/ds/xanylabeling.db', 'Demo', "
+                    "'C:/ds', '2026-01-01')"
+                )
+                connection.execute(
+                    "INSERT OR REPLACE INTO meta (key, value) "
+                    "VALUES ('schema_version', '2')"
+                )
+                connection.commit()
+                ensure_app_schema(connection)
+                ensure_app_schema(connection)
+                tables = {
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+                version = connection.execute(
+                    "SELECT value FROM meta WHERE key = 'schema_version'"
+                ).fetchone()[0]
+                operators = connection.execute(
+                    "SELECT name FROM operator"
+                ).fetchall()
+                registry = connection.execute(
+                    "SELECT uuid, display_name FROM dataset_registry"
+                ).fetchall()
+                indexes = {
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master "
+                        "WHERE type = 'index' AND tbl_name = 'inbox_transfer'"
+                    )
+                }
+            finally:
+                connection.close()
+            self.assertIn("inbox_transfer", tables)
+            self.assertEqual(version, "3")
+            self.assertEqual([row[0] for row in operators], ["张三"])
+            self.assertEqual(
+                [(row[0], row[1]) for row in registry],
+                [("u1", "Demo")],
+            )
+            self.assertTrue(
+                {
+                    "ix_inbox_transfer_source",
+                    "ix_inbox_transfer_target",
+                }.issubset(indexes)
+            )
 
     def test_migrates_previous_operators_database(self):
         with tempfile.TemporaryDirectory() as directory:
