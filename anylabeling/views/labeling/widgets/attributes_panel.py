@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (
 
 from ....services.auto_labeling.types import AutoLabelingMode
 from .. import utils
+from ..annotation_editor import AnnotationEditor
 from ..label_file import LabelFile, LabelFileError
 from ..schema import CHECKED_FIELD
 from ..utils.label_text import measure_text_width as _measure_text_width
@@ -502,12 +503,6 @@ class AttributesPanel:
             self.host.scroll_area.setVisible(False)
 
     def save_attributes(self, _shapes):
-        filename = osp.splitext(self.host.image_path)[0] + ".json"
-        if self.host.output_dir:
-            label_file_without_path = osp.basename(filename)
-            filename = osp.join(self.host.output_dir, label_file_without_path)
-        label_file = LabelFile()
-
         # Get current shapes
         # Excluding auto labeling special shapes
         shapes = [
@@ -530,6 +525,18 @@ class AttributesPanel:
         signature, allowed = self.host._prepare_attribution(shapes, flags)
         if not allowed:
             return False
+
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is not None:
+            return self._save_database_attributes(
+                repository, shapes, flags, signature
+            )
+
+        filename = osp.splitext(self.host.image_path)[0] + ".json"
+        if self.host.output_dir:
+            label_file_without_path = osp.basename(filename)
+            filename = osp.join(self.host.output_dir, label_file_without_path)
+        label_file = LabelFile()
         try:
             image_path = osp.relpath(self.host.image_path, osp.dirname(filename))
             image_data = (
@@ -565,3 +572,19 @@ class AttributesPanel:
                 self.host.tr("Error saving label data"), self.host.tr("<b>%s</b>") % e
             )
             return False
+
+    def _save_database_attributes(
+        self, repository, shapes, flags, signature
+    ):
+        saved = AnnotationEditor(self.host).save_database_labels(
+            repository, shapes, flags, signature
+        )
+        if not saved:
+            return False
+        self.host.canvas.store_shapes(
+            label=self.host.tr("Edit object attributes")
+        )
+        self.host.actions.undo.setEnabled(
+            self.host.canvas.is_shape_restorable
+        )
+        return True

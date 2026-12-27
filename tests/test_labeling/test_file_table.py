@@ -15,7 +15,6 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtTest import QTest
 
 from anylabeling import config as app_config
-from anylabeling.app_info import __version__
 from anylabeling.resources import resources  # noqa: F401
 from anylabeling.views.labeling.file_list.constants import (
     FILE_COL_IMPORT_TIME,
@@ -30,7 +29,11 @@ from anylabeling.views.labeling.settings.schema import load_template_config
 from anylabeling.views.labeling.utils.dataset_statistics import (
     StatisticsFilter,
 )
-from anylabeling.views.labeling.utils.file_meta import SPLIT_NONE, SPLIT_TRAIN
+from anylabeling.views.labeling.utils.file_meta import (
+    SPLIT_KEYS,
+    SPLIT_NONE,
+    SPLIT_TRAIN,
+)
 from anylabeling.views.labeling.widgets.label_manager import REFRESH_DELAY_MS
 from anylabeling.views.mainwindow import MainWindow
 
@@ -127,6 +130,31 @@ def _wait_until(predicate, timeout_ms=5000):
     return bool(predicate())
 
 
+def _context_split_choice(widget, row, monkeypatch):
+    """Open the row context menu and return the checked Split action."""
+
+    captured = {}
+
+    def fake_exec(menu, *args, **kwargs):
+        for action in menu.actions():
+            submenu = action.menu()
+            entries = submenu.actions() if submenu is not None else [action]
+            for entry in entries:
+                if (
+                    entry.isCheckable()
+                    and entry.data() in SPLIT_KEYS
+                    and entry.isChecked()
+                ):
+                    captured["split"] = entry.data()
+        return None
+
+    monkeypatch.setattr(QtWidgets.QMenu, "exec", fake_exec)
+    table = widget.file_list_widget
+    table.itemAt = lambda point: table.item(row, FILE_COL_NAME)
+    widget.files.pop_context_menu(QtCore.QPoint(0, 0))
+    return captured.get("split")
+
+
 def test_file_paths_survive_annotation_status_roles(window, tmp_path):
     """Regression: the path must not be overwritten by the checked state."""
     widget = window.labeling_widget.view
@@ -140,9 +168,11 @@ def test_file_paths_survive_annotation_status_roles(window, tmp_path):
     }
     assert actual == expected
     assert widget._file_item_by_path(str(third)) is not None
+    # DB mode has no image-level checked field; the legacy JSON checked value
+    # is not imported as a review fact (T29).  The path must still be intact.
     assert widget._file_item_annotation_checked(
         widget._file_item_by_path(str(third))
-    ) is True  # "failed" counts as checked
+    ) is False
 
 
 def test_file_table_columns_rows_and_visibility(window, tmp_path):
@@ -186,7 +216,7 @@ def test_file_table_columns_rows_and_visibility(window, tmp_path):
     assert widget._config["file_list"]["column_widths"]["4"] == 77
 
 
-def test_import_time_is_persisted_in_sidecar(window, tmp_path):
+def test_import_time_is_persisted_in_database(window, tmp_path):
     widget = window.labeling_widget.view
     images, first, _second, _third = _make_dataset(tmp_path)
     widget.import_image_folder(str(images))
@@ -195,12 +225,26 @@ def test_import_time_is_persisted_in_sidecar(window, tmp_path):
         first_row, FILE_COL_IMPORT_TIME
     ).text()
     sidecar = images / ".xanylabeling_import_time.json"
-    assert sidecar.is_file()
-    data = json.loads(sidecar.read_text(encoding="utf-8"))
-    assert first.name in data["import_time"]
+    # DB mode keeps the import timestamp in the dataset database instead of
+    # the legacy sidecar.
+    assert not sidecar.exists()
+    repository = widget.dataset_repository
+    first_db = next(
+        row
+        for row in repository.image_summaries()
+        if row["rel_path"] == first.name
+    )
+    assert first_db["imported_at"]
 
-    # Re-importing keeps the original timestamp instead of the file mtime.
+    # Re-importing keeps the original database timestamp.
     widget.import_image_folder(str(images))
+    repository = widget.dataset_repository
+    first_again = next(
+        row
+        for row in repository.image_summaries()
+        if row["rel_path"] == first.name
+    )
+    assert first_again["imported_at"] == first_db["imported_at"]
     assert (
         widget.file_list_widget.item(
             widget.fn_to_index[str(first)], FILE_COL_IMPORT_TIME
@@ -268,31 +312,35 @@ def test_sorting_keeps_row_mapping_and_navigation_consistent(window, tmp_path):
     assert widget._file_path_at(0) == str(first)
 
 
-def test_split_action_writes_json_and_preserves_existing_keys(
+def test_split_action_writes_database_and_preserves_existing_keys(
     window, tmp_path
 ):
     widget = window.labeling_widget.view
     images, first, second, _third = _make_dataset(tmp_path)
     widget.import_image_folder(str(images))
+    repository = widget.dataset_repository
+    assert repository is not None
 
     second_row = widget.fn_to_index[str(second)]
     widget.set_file_split(second_row, SPLIT_TRAIN)
-    second_json = second.with_suffix(".json")
-    assert second_json.is_file()
-    data = json.loads(second_json.read_text(encoding="utf-8"))
-    assert data["split"] == SPLIT_TRAIN
-    assert data["shapes"] == []
-    assert data["version"] == __version__
+    assert repository.find_image("second.png")["split"] == SPLIT_TRAIN
+    # DB mode stores the split in SQLite; no JSON sidecar is created.
+    assert not second.with_suffix(".json").exists()
     table = widget.file_list_widget
     assert table.item(second_row, FILE_COL_SPLIT).text() == "Train"
 
     first_row = widget.fn_to_index[str(first)]
+    first_json = first.with_suffix(".json")
+    before = first_json.read_text(encoding="utf-8")
     widget.set_file_split(first_row, SPLIT_NONE)
-    first_data = json.loads(
-        first.with_suffix(".json").read_text(encoding="utf-8")
+    assert repository.find_image("first.png")["split"] == SPLIT_NONE
+    loaded = repository.load_annotation(
+        repository.find_image("first.png")["id"]
     )
-    assert first_data["split"] == SPLIT_NONE
-    assert len(first_data["shapes"]) == 3
+    assert loaded.split == SPLIT_NONE
+    assert len(loaded.shapes) == 3
+    # The imported JSON sidecar is input only and stays untouched.
+    assert first_json.read_text(encoding="utf-8") == before
 
 
 def test_row_removal_only_affects_the_list(window, tmp_path, monkeypatch):
@@ -781,7 +829,7 @@ def test_shift_arrow_extends_selection_without_opening(window, tmp_path):
     assert widget.filename == str(first)
 
 
-def test_batch_split_applies_to_all_selected_rows(window, tmp_path):
+def test_batch_split_updates_database_rows(window, tmp_path):
     app = QtWidgets.QApplication.instance()
     widget = window.labeling_widget.view
     images, first, second, third = _make_dataset(tmp_path)
@@ -792,16 +840,104 @@ def test_batch_split_applies_to_all_selected_rows(window, tmp_path):
     table.selectAll()
     app.processEvents()
     assert len(table.selected_rows()) == 3
+    repository = widget.dataset_repository
+    source_sidecars = {
+        image: image.with_suffix(".json").read_text(encoding="utf-8")
+        for image in (first, third)
+    }
 
     widget.files.set_split_rows(table.selected_rows(), SPLIT_TRAIN)
 
     for image in (first, second, third):
-        data = json.loads(
-            image.with_suffix(".json").read_text(encoding="utf-8")
+        assert repository.find_image(image.name)["split"] == SPLIT_TRAIN
+    assert not second.with_suffix(".json").exists()
+    for image, before in source_sidecars.items():
+        assert (
+            image.with_suffix(".json").read_text(encoding="utf-8") == before
         )
-        assert data["split"] == SPLIT_TRAIN
     for row in range(3):
         assert table.item(row, FILE_COL_SPLIT).text() == "Train"
+
+
+def test_db_row_refresh_reads_split_and_counts_from_database(
+    window, tmp_path, monkeypatch
+):
+    from anylabeling.views.labeling.file_list import (
+        controller as controller_module,
+    )
+
+    widget = window.labeling_widget.view
+    images, first, _second, _third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    table = widget.file_list_widget
+    repository = widget.dataset_repository
+    first_row = widget.fn_to_index[str(first)]
+    first_id = repository.find_image("first.png")["id"]
+
+    # Make the database authoritative value differ from the imported sidecar.
+    repository.set_split(first_id, "test")
+    first_json = first.with_suffix(".json")
+    stale = json.loads(first_json.read_text(encoding="utf-8"))
+    stale["split"] = "val"
+    first_json.write_text(json.dumps(stale), encoding="utf-8")
+
+    def fail_json(*args, **kwargs):
+        raise AssertionError("DB mode must not read the JSON sidecar")
+
+    monkeypatch.setattr(controller_module, "read_file_meta", fail_json)
+    monkeypatch.setattr(controller_module, "read_import_time", fail_json)
+
+    widget.files.refresh_row(first_row)
+    assert table.item(first_row, FILE_COL_SPLIT).text() == "Test"
+    assert table.item(first_row, FILE_COL_SHAPES).text() == "3"
+    assert table.item(first_row, FILE_COL_IMPORT_TIME).text() != "—"
+    assert (
+        table.item(first_row, FILE_COL_NAME).checkState()
+        == QtCore.Qt.CheckState.Checked
+    )
+
+    # A changed stored annotation is reflected by refresh_row/apply_row_state.
+    annotation = repository.load_annotation(first_id)
+    annotation.shapes = annotation.shapes[:1]
+    repository.save_annotation(first_id, annotation)
+    widget.files.apply_row_state(first_row)
+    assert table.item(first_row, FILE_COL_SHAPES).text() == "1"
+    widget.files.refresh_row(first_row)
+    assert table.item(first_row, FILE_COL_SPLIT).text() == "Test"
+    assert table.item(first_row, FILE_COL_SHAPES).text() == "1"
+
+    # build_row_cells() also takes metadata from the database when none is
+    # given.
+    cells = widget.files.build_row_cells(str(first))
+    assert cells[FILE_COL_SHAPES].text() == "1"
+    assert cells[FILE_COL_SPLIT].text() == "Test"
+
+    # The Split context menu reads the current value from the database too.
+    assert _context_split_choice(widget, first_row, monkeypatch) == "test"
+
+
+def test_json_mode_row_refresh_still_reads_sidecar(
+    window, tmp_path, monkeypatch
+):
+    widget = window.labeling_widget.view
+    images, first, _second, _third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images), auto_db=False)
+    assert widget.dataset_repository is None
+    table = widget.file_list_widget
+    first_row = widget.fn_to_index[str(first)]
+    first_json = first.with_suffix(".json")
+    data = json.loads(first_json.read_text(encoding="utf-8"))
+    data["split"] = "test"
+    data["shapes"] = data["shapes"][:1]
+    first_json.write_text(json.dumps(data), encoding="utf-8")
+
+    widget.files.refresh_row(first_row)
+    assert table.item(first_row, FILE_COL_SPLIT).text() == "Test"
+    assert table.item(first_row, FILE_COL_SHAPES).text() == "1"
+    cells = widget.files.build_row_cells(str(first))
+    assert cells[FILE_COL_SPLIT].text() == "Test"
+    assert cells[FILE_COL_SHAPES].text() == "1"
+    assert _context_split_choice(widget, first_row, monkeypatch) == "test"
 
 
 def test_batch_trash_moves_files_to_the_recycle_bin(

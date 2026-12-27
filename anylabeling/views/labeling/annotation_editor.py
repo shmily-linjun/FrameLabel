@@ -323,7 +323,9 @@ class AnnotationEditor:
             return False
         repository = getattr(self.host, "dataset_repository", None)
         if repository is not None:
-            return self._save_database_labels(repository, shapes, flags, signature)
+            return self.save_database_labels(
+                repository, shapes, flags, signature
+            )
         try:
             image_path = osp.relpath(self.host.image_path, osp.dirname(filename))
             image_data = (
@@ -360,7 +362,17 @@ class AnnotationEditor:
             )
             return False
 
-    def _save_database_labels(self, repository, shapes, flags, signature):
+    def save_database_labels(self, repository, shapes, flags, signature):
+        """Persist one image's annotation to the dataset database.
+
+        The caller passes the exact ``shapes``/``flags`` payload to write
+        (auto-labeling helper shapes already removed), so the attribute panel
+        can save the canvas shapes even when ``host.label_list`` is not in
+        sync.  Attribution stamped into ``host.other_data`` is persisted, and
+        the baseline, save icon and file-row/statistics/classes/tag refreshes
+        are shared by both save entry points.
+        """
+
         image_id = getattr(self.host, "dataset_image_id", None)
         if image_id is None:
             self.host.error_message(
@@ -409,6 +421,13 @@ class AnnotationEditor:
         if notify_tags is not None:
             notify_tags()
         return True
+
+    def _save_database_labels(self, repository, shapes, flags, signature):
+        """Compatibility alias for the pre-``save_database_labels`` name."""
+
+        return self.save_database_labels(
+            repository, shapes, flags, signature
+        )
 
     def new_shape(self):
         """Pop-up and give focus to the label editor.

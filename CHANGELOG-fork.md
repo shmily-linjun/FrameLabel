@@ -6,6 +6,28 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.113 — 2026-12-27
+
+T29 第一阶段（Batch 1）DB 写穿止血，并补录 T29/收件箱/CSV 规划决策与文档勘误。本批不改数据库 schema、不移除 JSON 兼容模式；T29 其余批次进行中。
+
+### T29 Batch 1：DB 模式写穿
+
+- `AttributesPanel.save_attributes()`：DB 模式不再写 `<image>.json`，改为经共享的 `AnnotationEditor.save_database_labels(repository, shapes, flags, signature)` 写入当前数据集，保留属性/flags/tags/description/split/relations/extra/归属与审核对象字段；不再替换 `host.label_file` 为 `LabelFile`；JSON 模式保持原行为。
+- `utils/batch.py`：`save_auto_labeling_result()` 增加 DB 分支，replace/追加、tags/flags/description/relations/source/归属与旧对象字段写库；批量 worker 使用独立 SQLite 连接（GUI 线程复用宿主连接），避免跨线程使用同一连接；DB 模式无 `checked`，状态跳过禁用并告警。JSON 模式保持原行为。
+- `FileListController`：DB 模式的 `build_row_cells`/`apply_row_state`/`refresh_row` 与 Split 右键当前值改读数据集行/库，不再读 JSON sidecar；JSON 模式保持原行为。
+- `checked`：DB 模式已有状态跳过禁用继续；JSON-only `checked` 入口保留到后续 T29 批次，用户已确认不建 DB checked、后续做 `asset.state`；本批不改 schema/checked 代码，仅把 1 条 DB 测试对旧 checked 的期待改为“不再导入为审核事实”。
+- 测试：`test_label_widget_attributes.py` 新增真实 DB 写穿/失败/未注册图/字段保留用例；新增 `tests/test_auto_labeling/test_batch_db_auto_labeling.py`（11 条，含真实 QThread）；`test_file_table.py` 的 split/import-time 用例迁 DB，新增 DB/JSON 行刷新与 Split 上下文用例。
+- **定向回归**（本机 conda 环境 + `QT_QPA_PLATFORM=offscreen`）：属性/批处理/Split 组合 **152 passed / 20 subtests**；另 `test_auto_labeling + test_i18n + test_check_status + test_label_manager` **164 passed / 3 failed / 6 subtests**，3 条失败均为既有 Windows 环境基线（symlink 权限 1、`NamedTemporaryFile` 权限 2）；`test_app_info + test_i18n + test_architecture` **26 passed**；`python anylabeling/app.py version` → `4.3.2+fork.113`。**未跑全量 pytest、真实桌面交互、导出/训练、打包、`black`/`flake8`。****定向回归**：`test_file_table + test_label_widget_attributes + test_annotation_undo + test_relations + test_batch_db_auto_labeling + test_batch_range + test_image_tags + test_classification_flags + test_multitask_batch_ai + test_ui_adapter + test_architecture` **152 passed / 20 subtests**；`test_auto_labeling + test_i18n + test_check_status + test_label_manager` **164 passed / 3 failed / 6 subtests**，3 条失败为既有环境基线（Windows symlink 权限 1、Windows NamedTemporaryFile 权限 2）。未跑全量 pytest、真实桌面交互、导出/训练/打包。
+
+### T29/T30–T33 规划决策与文档
+
+- T29 范围扩大：导出全面 DB 化（VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM 当前仍读 JSON sidecar；YOLO 4 格式与 tlabel 已读 DB）、共享工作区 VQA/图像分类/Chatbot 入库、移除 JSON-only checked；点云/PPOCR/视频分类独立 sidecar 不纳入。
+- T31 默认收件箱/默认数据集：方案 A，始终存在不自动打开；无数据集单图入口弹窗选择去向；转入项目数据集默认 `split='none'`；默认移动 + 轻量转出台账 + 可选保留副本；不自动删除；30 天提醒后置 T32；长期资产层。
+- T30 外部 CSV 预测评估：对象行、检测像素 xyxy/分割 points、首期检测+分割、confidence 可选缺失 AP/mAP 显示 `—`、当前 scope、复用评估三表不改 schema、Source 下拉+导入 CSV；只读不写标注/JSON。排期 Batch 1→T30→T29 其余。
+- T32 图级 `asset.state`/triage + 30 天提醒；T33 训练运行/图片级血缘。
+- 文档：设计书 v1.98（§4.2.3 更新、新增 §4.2.4 收件箱/转移、§4.2.5 CSV、§3.2/§6.3/§6.7/§6.8 交叉引用）；开始.md T29 状态/新任务/收件箱规则；勘误用户手册与结构报告“DB 模式导出直接读库”的过度声明；CHANGELOG 本批；报告新增验证与自检。
+- 版本升至 `4.3.2+fork.113`；本批为 T29 进行中的第一交付，T29 其余批次与 T30/T31 未完成。
+
 ## 4.3.2+fork.112 — 2026-12-25
 
 单一职责 / MVC 重构批次（后端严格 Qt-free、共享推理后端、后台导入、格式适配器、Canvas 拆分阶段 1–4、评估控制器）。不改数据库 schema、不改变既有 UI 文案与快捷键、不改变 CLI 任务名与输出格式；`services/` 与 `core/` 不再 import PyQt6/PySide6 或 `views.*`（新增架构守卫测试）。

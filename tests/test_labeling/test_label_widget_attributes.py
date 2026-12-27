@@ -1,16 +1,29 @@
 import gc
 import os
+import shutil
+from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
+import uuid
+
+import pytest
+from PIL import Image
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PyQt6 import QtCore, QtWidgets
 
+    from anylabeling.services.auto_labeling.types import AutoLabelingMode
+    from anylabeling.services.dataset.codec import ImageAnnotation
+    from anylabeling.services.dataset.connection import DatasetDatabase
+    from anylabeling.services.dataset.repository import DatasetRepository
     from anylabeling.views.labeling.label_widget import LabelingWidget
+    from anylabeling.views.labeling.operator.gate import OperatorGate
+    from anylabeling.views.labeling.relations import RelationController
     from anylabeling.views.labeling.shape import Shape
+    from anylabeling.views.labeling.status import DocumentStatus
 
     PYQT_AVAILABLE = True
 except Exception:
@@ -110,6 +123,8 @@ class TestLabelWidgetAttributes(unittest.TestCase):
         self.assertNotIn("locked", saved_shape)
         self.assertEqual(saved_shape["direction"], 0.25)
         self.assertEqual(saved_shape["custom"], "value")
+        self.assertIs(widget.label_file, label_file_class.return_value)
+        label_file_class.return_value.save.assert_called_once()
 
     def test_update_attributes_does_not_save_unchanged_shape(self):
         shape = SimpleNamespace(
@@ -464,3 +479,380 @@ class TestLabelWidgetAttributes(unittest.TestCase):
         self.assertEqual(combo.toolTip(), "")
         widget.save_attributes.assert_called_once_with([shape])
         canvas.update.assert_called_once_with()
+
+
+# -- dataset database write-through --------------------------------------
+
+
+@pytest.fixture
+def dataset_tmp():
+    root = (
+        Path(__file__).resolve().parents[2]
+        / "temporary"
+        / "p0"
+        / f"attributes-db-{uuid.uuid4().hex[:10]}"
+    )
+    root.mkdir(parents=True)
+    try:
+        yield root
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.fixture
+def qt_app():
+    if not PYQT_AVAILABLE:
+        pytest.skip("PyQt6 is required for label widget attribute tests")
+    app = QtWidgets.QApplication.instance()
+    if app is None:
+        app = QtWidgets.QApplication([])
+    return app
+
+
+def _flag_widget(flags):
+    widget = QtWidgets.QListWidget()
+    for key, checked in flags.items():
+        item = QtWidgets.QListWidgetItem(key)
+        item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(
+            QtCore.Qt.CheckState.Checked
+            if checked
+            else QtCore.Qt.CheckState.Unchecked
+        )
+        widget.addItem(item)
+    return widget
+
+
+class _FakeOperatorService:
+    def __init__(self, name="tester"):
+        self.session = SimpleNamespace(
+            operator_name=name, is_logged_in=True
+        )
+
+
+class _AttributesHost:
+    """Real repository/attribution with the UI callbacks mocked."""
+
+    def __init__(
+        self,
+        repository,
+        image_id,
+        image_path,
+        canvas,
+        flag_widget,
+        other_data,
+        label_file,
+        *,
+        label_list=None,
+    ):
+        self.dataset_repository = repository
+        self.dataset_image_id = image_id
+        self.dataset_root = str(Path(image_path).parent.parent)
+        self.image_path = str(image_path)
+        self.output_dir = None
+        self.canvas = canvas
+        self.flag_widget = flag_widget
+        self.other_data = other_data
+        self.label_file = label_file
+        # Deliberately stale: the attribute panel must save its own shapes.
+        self.label_list = label_list or []
+        self.actions = SimpleNamespace(save=Mock(), undo=Mock())
+        self.operator_gate = OperatorGate(self, _FakeOperatorService())
+        self.label_manager_widget = SimpleNamespace(invalidate=Mock())
+        self._update_file_row_after_save = Mock()
+        self._refresh_statistics_if_visible = Mock()
+        self._on_tags_persisted = Mock()
+        self.error_message = Mock()
+        self.image = SimpleNamespace(
+            height=Mock(return_value=48), width=Mock(return_value=64)
+        )
+        self.image_data = None
+        self._config = {"store_data": False}
+
+    def tr(self, text):
+        return text
+
+    def _prepare_attribution(self, shapes, flags):
+        return self.operator_gate.prepare_attribution(shapes, flags)
+
+    def _relation_data_for_shapes(self, shapes):
+        return RelationController(self)._relation_data_for_shapes(shapes)
+
+    def _annotation_checked(self):
+        return DocumentStatus(self)._annotation_checked()
+
+
+def _make_attribute_save_state(root):
+    database = DatasetDatabase.create(
+        root / "xanylabeling.db", name="attributes"
+    )
+    repository = DatasetRepository(database)
+    image_path = root / "images" / "image.png"
+    image_path.parent.mkdir(parents=True)
+    Image.new("RGB", (64, 48), (10, 20, 30)).save(image_path)
+    image_id = repository.add_image(
+        "images/image.png", width=64, height=48, split="train"
+    )
+    repository.save_annotation(
+        image_id,
+        ImageAnnotation(
+            shapes=[
+                {
+                    "label": "car",
+                    "shape_type": "rectangle",
+                    "points": [[10, 10], [50, 10], [50, 50], [10, 50]],
+                    "group_id": 1,
+                    "difficult": False,
+                    "flags": {"occluded": False},
+                    "description": "old",
+                    "attributes": {"color": "red"},
+                    "review_status": "pending",
+                    "shape_id": "car-shape",
+                }
+            ],
+            flags={"blurry": False},
+            tags=["old"],
+            description="old description",
+            split="train",
+        ),
+    )
+
+    car = Shape(
+        label="car",
+        shape_type="rectangle",
+        flags={"occluded": True},
+        group_id=7,
+        description="vehicle",
+        difficult=True,
+        attributes={"color": "blue"},
+        kie_linking=[[1, 2]],
+    )
+    car.points = [
+        QtCore.QPointF(10, 10),
+        QtCore.QPointF(50, 10),
+        QtCore.QPointF(50, 50),
+        QtCore.QPointF(10, 50),
+    ]
+    car.other_data = {
+        "review_status": "missed",
+        "shape_id": "car-shape",
+        "source": "model",
+        "source_model": "yolo",
+        "custom_field": "kept",
+    }
+    car.close()
+
+    person = Shape(
+        label="person",
+        shape_type="polygon",
+        flags={"blurry": False},
+        description="",
+        difficult=False,
+        attributes={"age": "adult"},
+    )
+    person.points = [
+        QtCore.QPointF(100, 10),
+        QtCore.QPointF(150, 10),
+        QtCore.QPointF(125, 60),
+    ]
+    person.other_data = {
+        "review_status": "false_positive",
+        "shape_id": "person-shape",
+    }
+    person.close()
+
+    helper = Shape(label=AutoLabelingMode.ADD, shape_type="point")
+    helper.points = [QtCore.QPointF(1, 1)]
+
+    relations = [
+        {
+            "subject_id": "car-shape",
+            "object_id": "person-shape",
+            "label": "near",
+            "score": None,
+        },
+        {
+            "subject_id": "car-shape",
+            "object_id": "missing-shape",
+            "label": "dangling",
+            "score": None,
+        },
+    ]
+    flags = {"blurry": True, "reviewed": False}
+    other_data = {
+        "tags": ["defect", "blur"],
+        "description": "image description",
+        "split": "val",
+        "relations": relations,
+        "vqaData": {"question": "q"},
+        "checked": True,
+    }
+    canvas = SimpleNamespace(
+        shapes=[car, person, helper],
+        relations=relations,
+        store_shapes=Mock(),
+        is_shape_restorable=True,
+    )
+    stale = Shape(label="stale", shape_type="rectangle")
+    stale.points = [
+        QtCore.QPointF(0, 0),
+        QtCore.QPointF(1, 0),
+        QtCore.QPointF(1, 1),
+        QtCore.QPointF(0, 1),
+    ]
+    label_file = object()
+    host = _AttributesHost(
+        repository=repository,
+        image_id=image_id,
+        image_path=image_path,
+        canvas=canvas,
+        flag_widget=_flag_widget(flags),
+        other_data=other_data,
+        label_file=label_file,
+        label_list=[SimpleNamespace(shape=lambda: stale)],
+    )
+    return SimpleNamespace(
+        database=database,
+        repository=repository,
+        image_id=image_id,
+        image_path=image_path,
+        host=host,
+        shapes=[car, person, helper],
+        flags=flags,
+        relations=relations,
+        label_file=label_file,
+    )
+
+
+@pytest.mark.skipif(
+    not PYQT_AVAILABLE,
+    reason="PyQt6 is required for label widget attribute tests",
+)
+def test_save_attributes_writes_through_dataset_database(
+    dataset_tmp, qt_app
+):
+    state = _make_attribute_save_state(dataset_tmp)
+    try:
+        assert LabelingWidget.save_attributes(state.host, state.shapes)
+
+        # Database mode must never write the legacy JSON sidecar.
+        assert not state.image_path.with_suffix(".json").exists()
+        assert not list(state.image_path.parent.glob("*.json"))
+        assert state.host.label_file is state.label_file
+
+        loaded = state.repository.load_annotation(state.image_id)
+        shapes_by_label = {shape["label"]: shape for shape in loaded.shapes}
+        # The auto-labeling helper shape is excluded.
+        assert set(shapes_by_label) == {"car", "person"}
+
+        car = shapes_by_label["car"]
+        assert car["shape_id"] == "car-shape"
+        assert car["attributes"] == {"color": "blue"}
+        assert car["flags"] == {"occluded": True}
+        assert car["difficult"] is True
+        assert car["group_id"] == 7
+        assert car["description"] == "vehicle"
+        assert car["review_status"] == "missed"
+        assert car["kie_linking"] == [[1, 2]]
+        assert car["source"] == "model"
+        assert car["source_model"] == "yolo"
+        assert car["custom_field"] == "kept"
+
+        person = shapes_by_label["person"]
+        assert person["shape_id"] == "person-shape"
+        assert person["attributes"] == {"age": "adult"}
+        assert person["flags"] == {"blurry": False}
+        assert person["difficult"] is False
+        assert person["group_id"] is None
+        assert person["review_status"] == "false_positive"
+
+        assert loaded.flags == state.flags
+        assert loaded.tags == ["defect", "blur"]
+        assert loaded.description == "image description"
+        assert loaded.split == "val"
+        assert loaded.relations == [
+            {
+                "subject_id": "car-shape",
+                "object_id": "person-shape",
+                "label": "near",
+                "score": None,
+            }
+        ]
+        assert loaded.extra == {"vqaData": {"question": "q"}}
+        assert loaded.editor == "tester"
+        assert loaded.modified_at
+
+        host = state.host
+        assert host.other_data["author"] == "tester"
+        assert host.other_data["checked"] is True
+        assert host.operator_gate.baseline is not None
+        host.actions.save.setIcon.assert_called_once()
+        host._update_file_row_after_save.assert_called_once_with(2)
+        host._refresh_statistics_if_visible.assert_called_once_with()
+        host.label_manager_widget.invalidate.assert_called_once_with()
+        host._on_tags_persisted.assert_called_once_with()
+        host.canvas.store_shapes.assert_called_once_with(
+            label="Edit object attributes"
+        )
+        host.actions.undo.setEnabled.assert_called_once_with(True)
+        host.error_message.assert_not_called()
+    finally:
+        state.database.close()
+
+
+@pytest.mark.skipif(
+    not PYQT_AVAILABLE,
+    reason="PyQt6 is required for label widget attribute tests",
+)
+def test_save_attributes_database_failure_reports_error(
+    dataset_tmp, qt_app, monkeypatch
+):
+    state = _make_attribute_save_state(dataset_tmp)
+    try:
+        def fail_save(*args, **kwargs):
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(state.repository, "save_annotation", fail_save)
+
+        assert not LabelingWidget.save_attributes(
+            state.host, state.shapes
+        )
+        state.host.error_message.assert_called_once_with(
+            "Error saving label data", "<b>database is locked</b>"
+        )
+        assert not state.image_path.with_suffix(".json").exists()
+        assert state.host.label_file is state.label_file
+        state.host.canvas.store_shapes.assert_not_called()
+        state.host.actions.undo.setEnabled.assert_not_called()
+        state.host._update_file_row_after_save.assert_not_called()
+        assert state.host.operator_gate.baseline is None
+        assert state.repository.load_annotation(
+            state.image_id
+        ).tags == ["old"]
+    finally:
+        state.database.close()
+
+
+@pytest.mark.skipif(
+    not PYQT_AVAILABLE,
+    reason="PyQt6 is required for label widget attribute tests",
+)
+def test_save_attributes_database_requires_registered_image(
+    dataset_tmp, qt_app
+):
+    state = _make_attribute_save_state(dataset_tmp)
+    try:
+        state.host.dataset_image_id = None
+
+        assert not LabelingWidget.save_attributes(
+            state.host, state.shapes
+        )
+        state.host.error_message.assert_called_once_with(
+            "Error saving label data",
+            "Current image is not registered in the dataset.",
+        )
+        assert not state.image_path.with_suffix(".json").exists()
+        state.host.canvas.store_shapes.assert_not_called()
+        state.host.actions.undo.setEnabled.assert_not_called()
+    finally:
+        state.database.close()

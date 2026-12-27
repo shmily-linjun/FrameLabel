@@ -37,6 +37,8 @@ reports an extending press through ``selection_only_gesture()`` and
 import os
 import os.path as osp
 import shutil
+from datetime import datetime
+from pathlib import Path
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
@@ -50,6 +52,7 @@ from ..utils.batch_tags import (
     apply_image_tags,
 )
 from ..utils.file_meta import (
+    FileMeta,
     SPLIT_KEYS,
     SPLIT_NONE,
     ensure_import_times,
@@ -88,6 +91,18 @@ from anylabeling.views.file_dialogs import choose_directory
 # constant tells `scripts/translation_scan.py` which context to use
 # (see docs/dev/CODE_STRUCTURE_REPORT.md).
 TR_CONTEXT = "LabelingWidget"
+
+
+def _imported_at_timestamp(value):
+    """Convert a database ``imported_at`` timestamp to a POSIX timestamp."""
+
+    if not isinstance(value, str) or not value:
+        return 0.0
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return moment.timestamp()
+    except (OSError, OverflowError, TypeError, ValueError):
+        return 0.0
 
 
 class FileListController:
@@ -228,16 +243,181 @@ class FileListController:
         }.get(split, host.tr("None"))
 
     # ------------------------------------------------------------------
+    # Database row metadata
+    # ------------------------------------------------------------------
+    def _db_relative_path(self, file):
+        root = getattr(self.host, "dataset_root", None)
+        if not root or not file:
+            return None
+        try:
+            return (
+                Path(file)
+                .resolve()
+                .relative_to(Path(root).resolve())
+                .as_posix()
+            )
+        except (TypeError, ValueError):
+            return None
+
+    def _db_file_meta(self, file):
+        """Read one row's metadata from the dataset database.
+
+        Returns ``None`` when the image is not part of the open dataset or
+        cannot be resolved to a database row.
+        """
+
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            return None
+        relative = self._db_relative_path(file)
+        if not relative:
+            return None
+        import_time = self._import_times.get(file)
+        image = repository.find_image(relative)
+        if image is None:
+            return FileMeta(
+                False,
+                False,
+                0,
+                SPLIT_NONE,
+                0.0 if import_time is None else import_time,
+            )
+        annotation = repository.load_annotation(int(image["id"]))
+        if import_time is None:
+            import_time = _imported_at_timestamp(image.get("imported_at"))
+        split = image.get("split")
+        if split not in SPLIT_KEYS:
+            split = SPLIT_NONE
+        return FileMeta(
+            True,
+            False,
+            len(annotation.shapes),
+            split,
+            import_time or 0.0,
+            tuple(annotation.tags),
+            str(annotation.editor or image.get("editor") or ""),
+        )
+
+    def _db_meta_or_default(self, file):
+        try:
+            meta = self._db_file_meta(file)
+        except Exception as error:  # noqa: BLE001 - keep the table usable
+            logger.warning(
+                "Failed to read row metadata from the dataset database: %s",
+                error,
+            )
+            meta = None
+        if meta is not None:
+            return meta
+        return FileMeta(
+            False,
+            False,
+            0,
+            SPLIT_NONE,
+            self._import_times.get(file, 0.0),
+        )
+
+    def _row_split(self, row):
+        """Return the split currently shown in a row (row cache)."""
+
+        item = self.table.item(row, FILE_COL_SPLIT)
+        if item is None:
+            return None
+        key = item.data(FILE_SORT_ROLE)
+        if isinstance(key, int) and 0 <= key < len(SPLIT_KEYS):
+            return SPLIT_KEYS[key]
+        return None
+
+    def _row_meta_from_cells(self, row, path):
+        """Build metadata from the visible cells as a last-resort fallback."""
+
+        name_item = self.table.item(row, FILE_COL_NAME)
+        exists = (
+            name_item is not None
+            and name_item.checkState() == QtCore.Qt.CheckState.Checked
+        )
+        checked = (
+            name_item.data(QtCore.Qt.ItemDataRole.UserRole)
+            if name_item is not None
+            else False
+        )
+        shapes_item = self.table.item(row, FILE_COL_SHAPES)
+        shape_count = 0
+        if shapes_item is not None:
+            try:
+                shape_count = int(shapes_item.text())
+            except (TypeError, ValueError):
+                shape_count = 0
+        split = self._row_split(row)
+        if split is None:
+            split = SPLIT_NONE
+        return FileMeta(
+            exists,
+            checked,
+            shape_count,
+            split,
+            self._import_times.get(path, 0.0),
+        )
+
+    def _meta_for_row(self, row, path):
+        """Read row metadata from the active store, never JSON in DB mode."""
+
+        if getattr(self.host, "dataset_repository", None) is None:
+            return read_file_meta(path, self.label_file_for(path))
+        try:
+            meta = self._db_file_meta(path)
+        except Exception as error:  # noqa: BLE001 - fall back to visible cells
+            logger.warning(
+                "Failed to read row metadata from the dataset database: %s",
+                error,
+            )
+            meta = None
+        if meta is None:
+            meta = self._row_meta_from_cells(row, path)
+        return meta
+
+    def _split_for_path(self, path, row=None):
+        """Read the split of a row from the active store (DB or JSON mode)."""
+
+        repository = getattr(self.host, "dataset_repository", None)
+        if repository is None:
+            return read_file_meta(path, self.label_file_for(path)).split
+        split = None
+        try:
+            relative = self._db_relative_path(path)
+            if relative:
+                image = repository.find_image(relative)
+                if image is not None:
+                    split = image.get("split")
+        except Exception as error:  # noqa: BLE001 - fall back to row cache
+            logger.warning(
+                "Failed to read split from the dataset database: %s", error
+            )
+            split = None
+        if split not in SPLIT_KEYS and row is not None:
+            split = self._row_split(row)
+        if split not in SPLIT_KEYS:
+            split = SPLIT_NONE
+        return split
+
+    # ------------------------------------------------------------------
     # Row construction and refresh
     # ------------------------------------------------------------------
     def build_row_cells(self, file, label_file=None, meta=None):
+        repository = getattr(self.host, "dataset_repository", None)
         if meta is None:
-            if label_file is None:
-                label_file = self.label_file_for(file)
-            meta = read_file_meta(file, label_file)
+            if repository is not None:
+                meta = self._db_meta_or_default(file)
+            else:
+                if label_file is None:
+                    label_file = self.label_file_for(file)
+                meta = read_file_meta(file, label_file)
         import_time = self._import_times.get(file)
         if import_time is None:
-            import_time = read_import_time(file)
+            if repository is not None:
+                import_time = meta.import_time or 0.0
+            else:
+                import_time = read_import_time(file)
 
         name_item = FileTableItem(file, sort_key=osp.basename(file).lower())
         name_item.setData(FILE_PATH_ROLE, file)
@@ -331,7 +511,7 @@ class FileListController:
             return
         if shape_count is None:
             path = self.path_at(row)
-            meta = read_file_meta(path, self.label_file_for(path))
+            meta = self._meta_for_row(row, path)
             shape_count = meta.shape_count
         shapes_item.setText(str(shape_count))
         shapes_item.setData(FILE_SORT_ROLE, shape_count)
@@ -368,7 +548,7 @@ class FileListController:
         path = self.path_at(row)
         if not path:
             return
-        meta = read_file_meta(path, self.label_file_for(path))
+        meta = self._meta_for_row(row, path)
         name_item = self.table.item(row, FILE_COL_NAME)
         if name_item is not None:
             name_item.setCheckState(
@@ -760,7 +940,7 @@ class FileListController:
             split_group = QtGui.QActionGroup(split_menu)
             split_group.setExclusive(True)
             splits = {
-                read_file_meta(path, self.label_file_for(path)).split
+                self._split_for_path(path, self.row_of(path))
                 for path in paths
             }
             current_split = splits.pop() if len(splits) == 1 else None

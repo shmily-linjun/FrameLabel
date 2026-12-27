@@ -1,6 +1,7 @@
 import base64
 import json
 import os.path as osp
+import threading
 from pathlib import Path
 from PIL import Image
 
@@ -25,6 +26,7 @@ from anylabeling.app_info import __version__
 from anylabeling.services.identity.attribution import (
     AUTHOR_FIELD,
     AUTHOR_NONE,
+    format_timestamp,
     stamp_attribution,
 )
 from anylabeling.views.labeling.utils.theme import get_theme
@@ -39,6 +41,10 @@ from anylabeling.services.auto_labeling.remote_context import (
     RemoteServerContext,
 )
 from anylabeling.services.auto_labeling.provenance import tag_auto_shapes
+from anylabeling.services.dataset.codec import ImageAnnotation
+from anylabeling.services.dataset.connection import DatasetDatabase
+from anylabeling.services.dataset.errors import DatasetNotFoundError
+from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.schema import IMAGE_TAGS_FIELD
 from anylabeling.views.labeling.shape import Shape
@@ -104,6 +110,86 @@ def _count_images_with_existing_annotations(app, image_paths):
         except Exception:  # noqa: BLE001 - unreadable annotation is not a target
             continue
     return affected
+
+
+def _is_gui_thread():
+    """Return whether the caller runs on the widget/GUI thread."""
+
+    app = QApplication.instance()
+    if app is not None:
+        return QThread.currentThread() == app.thread()
+    return threading.current_thread() is threading.main_thread()
+
+
+def _open_batch_repository(host):
+    """Return ``(repository, owned_database)`` usable from this thread.
+
+    ``DatasetDatabase`` connections are created with sqlite's default
+    same-thread check.  Batch inference runs in ``BatchProcessingThread`` (a
+    ``QThread``), so a worker must never touch the repository owned by the GUI
+    thread.  Workers therefore receive an independent connection to the same
+    database file; the caller closes it through the returned
+    ``owned_database``.  GUI-thread callers reuse the host repository and own
+    nothing.
+    """
+
+    host_repository = getattr(host, "dataset_repository", None)
+    if host_repository is None:
+        return None, None
+    if _is_gui_thread():
+        return host_repository, None
+    database = getattr(host_repository, "db", None)
+    path = getattr(database, "path", None)
+    if not path:
+        raise RuntimeError(
+            "dataset repository is not backed by a database file"
+        )
+    worker_database = DatasetDatabase.open(path)
+    try:
+        worker_repository = DatasetRepository(worker_database)
+    except Exception:
+        worker_database.close()
+        raise
+    return worker_repository, worker_database
+
+
+def _relative_to_dataset_root(image_file, dataset_root):
+    """Return ``image_file`` relative to the dataset root as a POSIX path."""
+
+    if not dataset_root:
+        raise ValueError(
+            "dataset root is not available for dataset database mode"
+        )
+    try:
+        return (
+            Path(image_file)
+            .resolve()
+            .relative_to(Path(dataset_root).resolve())
+            .as_posix()
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"image is outside the dataset root: {image_file}"
+        ) from exc
+
+
+def _load_existing_shapes_for(host, image_file, repository=None):
+    """Load skip-detection shapes from the active store for this thread."""
+
+    owned_database = None
+    if repository is None:
+        repository, owned_database = _open_batch_repository(host)
+    try:
+        if repository is None:
+            return load_existing_shapes(image_file)
+        return load_existing_shapes(
+            image_file,
+            repository=repository,
+            dataset_root=getattr(host, "dataset_root", None),
+        )
+    finally:
+        if owned_database is not None:
+            owned_database.close()
 
 
 class BatchRangeDialog(QDialog):
@@ -374,17 +460,60 @@ def get_image_size(image_path):
         return img.size
 
 
-def load_existing_shapes(image_file):
+def _load_existing_shapes_from_database(
+    image_file, repository, dataset_root
+):
+    """Load skip-detection shapes from the dataset database."""
+
+    relative = _relative_to_dataset_root(image_file, dataset_root)
+    image = repository.find_image(relative)
+    if image is None:
+        logger.warning(
+            "Image is not registered in the dataset; no existing shapes "
+            "for %s",
+            image_file,
+        )
+        return None
+    try:
+        annotation = repository.load_annotation(int(image["id"]))
+        existing_shapes = []
+        for shape_data in annotation.shapes:
+            shape = Shape()
+            shape.load_from_dict(shape_data, close=False)
+            if shape.shape_type in ["rectangle", "rotation", "polygon"]:
+                shape.selected = True
+                existing_shapes.append(shape)
+        return existing_shapes if existing_shapes else None
+    except Exception as e:  # noqa: BLE001 - surfaced to the batch caller
+        logger.error(
+            "Failed to load existing shapes from the dataset database "
+            f"for '{image_file}': {e}"
+        )
+        raise
+
+
+def load_existing_shapes(image_file, repository=None, dataset_root=None):
     """
-    Loads existing shapes from the JSON file for skip detection.
+    Loads existing shapes for skip detection.
+
+    In dataset database mode (``repository`` is given) the stored annotation
+    is read from the dataset database; the JSON sidecar is not touched.
+    Without a repository the legacy JSON sidecar is read.
 
     Args:
         image_file (str): The path to the image file.
+        repository: The active dataset repository in DB mode, else None.
+        dataset_root (str): The dataset root used to resolve ``image_file``
+            to a database row in DB mode.
 
     Returns:
-        list: A list of Shape objects loaded from the JSON file, or None if
-              the file does not exist or contains no shapes.
+        list: A list of Shape objects, or None if no stored annotation shapes
+              exist.
     """
+    if repository is not None:
+        return _load_existing_shapes_from_database(
+            image_file, repository, dataset_root
+        )
     label_file = osp.splitext(image_file)[0] + ".json"
     if not osp.exists(label_file):
         return None
@@ -479,37 +608,200 @@ def _reset_auto_labeling_tracker(self):
     model_manager.set_auto_labeling_reset_tracker()
 
 
-def save_auto_labeling_result(self, image_file, auto_labeling_result):
+def _operator_name(host):
+    """Return the active operator name, or ``""`` when none is logged in."""
+
+    service = getattr(host, "operator_service", None)
+    if service is None:
+        gate = getattr(host, "operator_gate", None)
+        service = getattr(gate, "service", None)
+    session = getattr(service, "session", None)
+    name = (
+        getattr(session, "operator_name", "")
+        if session is not None
+        else ""
+    )
+    return name if isinstance(name, str) else ""
+
+
+def _shape_relation_ids(shapes):
+    return {
+        shape.get("shape_id")
+        for shape in shapes
+        if isinstance(shape, dict) and shape.get("shape_id")
+    }
+
+
+def _merge_auto_labeling_relations(
+    existing, auto_labeling_result, shapes
+):
+    """Keep relations whose endpoints survive and append incoming ones."""
+
+    valid_ids = _shape_relation_ids(shapes)
+
+    def valid(relation):
+        return (
+            isinstance(relation, dict)
+            and relation.get("subject_id") in valid_ids
+            and relation.get("object_id") in valid_ids
+        )
+
+    relations = [
+        dict(relation)
+        for relation in (existing.relations or ())
+        if valid(relation)
+    ]
+    incoming = getattr(auto_labeling_result, "relations", None)
+    if incoming is not None:
+        for relation in incoming:
+            if valid(relation):
+                relations.append(dict(relation))
+    return relations
+
+
+def _prepare_auto_labeling_payload(host, auto_labeling_result):
+    if auto_labeling_result is None:
+        new_shapes = []
+        new_description = ""
+        new_tags = None
+        new_flags = None
+        replace = True
+    else:
+        auto_labeling = getattr(host, "auto_labeling_widget", None)
+        model_manager = getattr(auto_labeling, "model_manager", None)
+        model_config = getattr(model_manager, "loaded_model_config", None)
+        tag_auto_shapes(auto_labeling_result.shapes, model_config)
+        new_shapes = [
+            shape.to_dict() for shape in auto_labeling_result.shapes
+        ]
+        new_description = auto_labeling_result.description
+        new_tags = getattr(auto_labeling_result, "tags", None)
+        new_flags = getattr(auto_labeling_result, "flags", None)
+        replace = auto_labeling_result.replace
+    auto_panel = getattr(host, "auto_labeling_widget", None)
+    if getattr(auto_panel, "initial_preserve_annotations_state", False):
+        # The panel's safe default is authoritative even when an adapter
+        # hard-codes replace=True in its result.
+        replace = False
+    return new_shapes, new_description, new_tags, new_flags, replace
+
+
+def _save_auto_labeling_result_to_database(
+    host, image_file, auto_labeling_result, repository
+):
+    """Write one auto-labeling result into the dataset database."""
+
+    new_shapes, new_description, new_tags, new_flags, replace = (
+        _prepare_auto_labeling_payload(host, auto_labeling_result)
+    )
+    relative = _relative_to_dataset_root(
+        image_file, getattr(host, "dataset_root", None)
+    )
+    image = repository.find_image(relative)
+    if image is None:
+        raise DatasetNotFoundError(
+            f"image is not registered in the dataset: {relative}"
+        )
+    image_id = int(image["id"])
+    existing = repository.load_annotation(image_id)
+
+    new_description = str(new_description or "")
+    shapes = (
+        list(new_shapes)
+        if replace
+        else list(existing.shapes) + list(new_shapes)
+    )
+    description = (
+        new_description
+        if replace
+        else (existing.description or "") + new_description
+    )
+    if new_tags is not None:
+        tags = normalize_image_tags(
+            new_tags, f"auto labeling result for {image_file}"
+        )
+    else:
+        tags = list(existing.tags)
+    flags = dict(existing.flags or {})
+    if new_flags is not None:
+        flags.update(new_flags)
+    relations = _merge_auto_labeling_relations(
+        existing, auto_labeling_result, shapes
+    )
+    # Machine-generated results count as a content change made by the
+    # operator who started the run.  Without an operator, record the honest
+    # sentinel instead of a stale name (same contract as the JSON path).
+    operator_name = _operator_name(host)
+    if operator_name:
+        editor = operator_name
+        modified_at = format_timestamp()
+    else:
+        editor = AUTHOR_NONE
+        modified_at = ""
+    annotation = ImageAnnotation(
+        shapes=shapes,
+        flags=flags,
+        tags=tags,
+        description=description,
+        split=existing.split,
+        relations=relations,
+        extra=dict(existing.extra or {}),
+        editor=editor,
+        modified_at=modified_at,
+    )
+    repository.save_annotation(
+        image_id,
+        annotation,
+        editor=editor,
+        modified_at=modified_at,
+    )
+    return image_id
+
+
+def save_auto_labeling_result(
+    self, image_file, auto_labeling_result, *, repository=None
+):
+    """Save one auto-labeling result to the active annotation store.
+
+    In dataset database mode the result is written through the dataset
+    repository and no JSON sidecar is read or written.  ``repository`` lets a
+    batch worker pass the independent connection it opened for its own thread;
+    GUI-thread callers can omit it.  Database write failures are logged and
+    re-raised instead of being reported as a successful save.
+    """
+
+    host_repository = getattr(self, "dataset_repository", None)
+    if repository is not None or host_repository is not None:
+        owned_database = None
+        try:
+            if repository is None:
+                repository, owned_database = _open_batch_repository(self)
+            if repository is None:
+                raise RuntimeError(
+                    "dataset database repository is not available"
+                )
+            _save_auto_labeling_result_to_database(
+                self, image_file, auto_labeling_result, repository
+            )
+            return
+        except Exception as e:
+            logger.error(
+                "Failed to save auto labeling result for image file "
+                f"'{image_file}': {str(e)}"
+            )
+            raise
+        finally:
+            if owned_database is not None:
+                owned_database.close()
+
     try:
         label_file = osp.splitext(image_file)[0] + ".json"
         if self.output_dir:
             label_file = osp.join(self.output_dir, osp.basename(label_file))
 
-        if auto_labeling_result is None:
-            new_shapes = []
-            new_description = ""
-            new_tags = None
-            new_flags = None
-            replace = True
-        else:
-            auto_labeling = getattr(self, "auto_labeling_widget", None)
-            model_manager = getattr(auto_labeling, "model_manager", None)
-            model_config = getattr(
-                model_manager, "loaded_model_config", None
-            )
-            tag_auto_shapes(auto_labeling_result.shapes, model_config)
-            new_shapes = [
-                shape.to_dict() for shape in auto_labeling_result.shapes
-            ]
-            new_description = auto_labeling_result.description
-            new_tags = getattr(auto_labeling_result, "tags", None)
-            new_flags = getattr(auto_labeling_result, "flags", None)
-            replace = auto_labeling_result.replace
-        auto_panel = getattr(self, "auto_labeling_widget", None)
-        if getattr(auto_panel, "initial_preserve_annotations_state", False):
-            # The panel's safe default is authoritative even when an adapter
-            # hard-codes replace=True in its result.
-            replace = False
+        new_shapes, new_description, new_tags, new_flags, replace = (
+            _prepare_auto_labeling_payload(self, auto_labeling_result)
+        )
 
         if osp.exists(label_file):
             with io_open(label_file, "r") as f:
@@ -625,7 +917,12 @@ class BatchProcessingThread(QThread):
         total_images = len(self.image_list)
         start_index = self.image_index
         image_count = total_images - start_index
+        repository = None
+        worker_database = None
         try:
+            # The host repository belongs to the GUI thread.  A worker must
+            # open its own SQLite connection to the same database file.
+            repository, worker_database = _open_batch_repository(self.app)
             while (
                 self.image_index < total_images
                 and not self.app.cancel_processing
@@ -652,7 +949,9 @@ class BatchProcessingThread(QThread):
                         self.model_type in _SKIP_DET_MODELS
                         and self.skip_detection
                     ):
-                        existing_shapes = load_existing_shapes(image_file)
+                        existing_shapes = _load_existing_shapes_for(
+                            self.app, image_file, repository=repository
+                        )
                     result = self.app.auto_labeling_widget.model_manager.predict_shapes(
                         self.app.image,
                         image_file,
@@ -660,7 +959,12 @@ class BatchProcessingThread(QThread):
                         existing_shapes=existing_shapes,
                     )
 
-                save_auto_labeling_result(self.app, image_file, result)
+                if repository is not None:
+                    save_auto_labeling_result(
+                        self.app, image_file, result, repository=repository
+                    )
+                else:
+                    save_auto_labeling_result(self.app, image_file, result)
                 self.image_index += 1
                 completed = self.image_index - start_index
                 self.progress_updated.emit(
@@ -674,6 +978,14 @@ class BatchProcessingThread(QThread):
             self.app.image_index = self.image_index
             self.error_occurred.emit(str(e))
         finally:
+            if worker_database is not None:
+                try:
+                    worker_database.close()
+                except Exception as error:  # noqa: BLE001
+                    logger.warning(
+                        "Failed to close batch dataset connection: %s",
+                        error,
+                    )
             _reset_auto_labeling_tracker(self.app)
 
 
@@ -823,7 +1135,9 @@ def process_next_image(self, progress_dialog, batch=True):
                     model_type in _SKIP_DET_MODELS
                     and self.auto_labeling_widget.button_skip_detection.isChecked()
                 ):
-                    existing_shapes = load_existing_shapes(image_file)
+                    existing_shapes = _load_existing_shapes_for(
+                        self, image_file
+                    )
 
                 auto_labeling_result = (
                     self.auto_labeling_widget.model_manager.predict_shapes(
@@ -1009,6 +1323,17 @@ def run_all_images(self):
     allow_skip = config["type"] not in _BATCH_PROCESSING_VIDEO_MODELS
     if config["type"] == "remote_server":
         allow_skip = config["model"].get_batch_processing_mode() != "video"
+    database_mode = getattr(self, "dataset_repository", None) is not None
+    if database_mode and allow_skip:
+        # The dataset database has no review ("checked") state.  Reading a
+        # JSON sidecar to skip images would either skip everything ("pending")
+        # or ignore stale statuses, so status skipping is disabled and the
+        # selected range is processed in full.
+        logger.warning(
+            "Status skipping is unavailable in dataset database mode; "
+            "processing the full selected range."
+        )
+        allow_skip = False
     statuses = [
         self.file_list_widget.item(index).data(Qt.ItemDataRole.UserRole)
         for index in range(len(self.image_list))
