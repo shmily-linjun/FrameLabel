@@ -492,6 +492,8 @@ EvaluationPanel.run_evaluation()                 # 面板负责收集任务、�
   ─► panel._load_latest_run()                     # 画布只读叠加 + 文件表“推理”列
   ─► EvaluationWindow.refresh()                   # 各模型最新完成评估的只读对比
 
+- **评估输入边界（2026-12-27 复核）**：模型下拉只取模型库中 `is_custom_model=True` 且任务兼容（detect/segment/pose/classify）的自定义模型；真值来自当前打开数据集库中**已保存**的标注（`annotation_object` 及分类 flags），不读 JSON 兼容模式，也没有独立的真值文件入口；当前画布未保存改动不会自动保存参与。外部模型须先导入模型库、外部标注须先转成数据集库；外部预测结果文件暂无独立输入，也没有 CLI 评估入口。完整说明见设计书 §6.8、目标输入契约见 §6.2。
+
 搜索（P2/fork.30）：
 FileSession._load_database_folder(pattern=...)
   ─► parse_search_query() → SearchQuery
@@ -1140,6 +1142,8 @@ classDiagram
 
 结论先行：**当前是 Qt 桌面应用中的“分层 + 局部 MVC / 宿主回调控制器”，不是严格 MVC；后端（`core/` + `services/`）的依赖方向与单一职责基本符合，视图层的变更边界仍未闭环。** `core/`（8 文件/1040 行）与 `services/`（329 文件）保持 Qt-free、0 import `views`；格式、推理会话、评估引擎、训练内核与数据集存储已有可独立测试的 Qt-free 边界。但标注会话的 Model（`filename`/`label_file`/`shapes`/`other_data`/`dirty`）仍由 `LabelingWidget` 持有，多项“文件系统 + 数据库”变更与评估 run 准备仍由 View/Widget 执行。**就“标注、训练、评估解耦，可维护、可测试、可移交”的目标而言：后端边界达标，视图层数据变更边界是当前主要架构债。**
 
+按用户 2026-12-27 的新口径，“上帝类”不做单一标签判断：`Canvas`（4409 行/246 方法）是**职责集中 + 代码量最大**的双高风险点；`LabelingWidget`（2101 行/329 方法，232 个单语句方法每次新建控制器）按职责主要是宿主状态集中点，但**代码量已长**，不能因“多是转发”而豁免拆分评估；详见 §13.2。`EvaluationPanel` 的 run 准备、数据集变更的 FS+DB 事务、隐式 `host` 契约是当前最值得优先处理的三类视图层债。
+
 | 模块/层次 | 当前事实（2026-12-27） | 单一职责判断 | MVC 位置判断 |
 |---|---|---|---|
 | 应用入口与配置 | `app.py` 负责 CLI 分发与组装；`config.py` 用模块级 `current_config_file`/`_work_directory` 保存全局状态；`SettingsController` 负责设置校验与延迟保存；`anylabeling/__init__.py` 延迟导出 CLI/check 助手，`import anylabeling` 不加载 `views` | `SettingsController` 职责清晰；`config.py` 仍是传统应用级配置门面；`anylabeling/__init__.py` 副作用减少但静态 SCC 仍因函数内 import 保留 | 入口不是 MVC 核心；配置全局状态继续保留，新增状态不宜再挂全局 |
@@ -1157,7 +1161,7 @@ classDiagram
 
 - **维护/调试者：** `views/labeling` 中 26 个类在初始化中持有 `self.host`，按类去重共 322 个宿主属性/方法名（各类合计 585 个“类-属性”组合；`FileSession` 100 个/43 处 `getattr`、`ObjectEditor` 45 个、`AnnotationEditor` 39 个），无 `Protocol`/ABC；`LabelingWidget` 的 269 个单语句方法中有 232 个按调用新建控制器（15 个控制器被反复构造），有实例状态的 `FileSession` 靠回调引用保活。改宿主属性名只会在运行时报 `AttributeError`，测试边界并未因拆分而根本改善。
 - **现场操作员：** 删除/恢复/移动的备份、回滚、审计分散在窗口/对话框/文件列表控制器；不同入口必须复制同一不变量。类别批量重命名的 JSON 路径仍直接 `json.dump`，不写 `author`/`modified_at`，与归属契约不一致。评估运行前的读库与建 run 在 GUI 线程（合理推断：大库可能卡顿）。
-- **产品/最终用户：** DB 已是主路径，但 JSON sidecar 仍影响归属、上传、导出、类别编辑和专项工作区；它究竟是“继续一等支持的输入”还是“只做兼容层”尚未定，这决定 `LabelFile`/XLABEL JSON 是迁到 `services/formats` 还是冻结。当前外部预测结果文件也没有独立评估入口（评估仍由模型库 + 数据集库真值驱动）。
+- **产品/最终用户：** 用户 2026-12-27 已定：SQLite 是唯一内部标注存储，XLABEL JSON/LabelFile 与其他标注格式只作输入兼容层；对外导出/训练物化保留并只读数据库；专项工作区 sidecar 暂不纳入（设计书 §4.2.3、[开始.md](../开始.md) T29）。当前代码仍保留 JSON 兼容模式与 JSON 写路径，属于待清理实现差距，不再作为功能扩展方向。当前外部预测结果文件也没有独立评估入口：评估只接受“模型库里的自定义兼容模型 + 当前打开的数据集库中已保存的标注（作为真值）”，由评估引擎自行推理生成预测，不能直接导入一份外部预测结果文件（流程见 §5.12）。
 - **架构师：** 后端 Qt-free 与训练/评估/格式的服务边界是真实收益；下一步不应做“把控制器都搬出 views”的包结构运动，而应先解决视图内 FS+DB 事务、评估 run 准备下沉、宿主契约显式化三件事。
 
 **fork.112 已解决的具体架构债：**
@@ -1174,7 +1178,7 @@ classDiagram
 3. **宿主契约/控制器生命周期显式化：** 为 `host` 定义 `Protocol`/ABC 或可测试的必需属性清单；明确“每次调用新建的控制器必须无状态”，把 `FileSession` 的导入运行器状态移入持有型控制器。
 4. **收口视图侧零散绕过：** `DatasetPanel` 的 registry 只读查询下沉 `RegistryStore.list_read_only()`；`LabelManagerPanel` JSON 写盘纳入服务化/归属；给 `core.Shape`/视图 `Shape` 的序列化加 parity 测试。
 5. **Canvas 阶段 5（收益下降）：** 事件/历史/视口对象化、`paintEvent`/`_paint_groups`/`_paint_rotation_handles`/`render_visualization` 仍在 Canvas；当前已 8 模块拆分，除非出现具体需求，不建议作为下一批首要任务。
-6. **格式/CLI/JSON 按待办推进：** 非 YOLO 格式与 `LabelConverter` 其余方法、`views/common/converter.py`、上传/导出编排、DB/JSON Source/Sink、YOLO 双 profile 统一等按 T4/T10/T25 推进；`LabelFile`/XLABEL 先定去留。
+6. **格式/CLI 与 JSON 兼容层退出：** XLABEL JSON/`LabelFile`/JSON 兼容模式按设计书 §4.2.3 与 T29 退出内部存储（只保留输入兼容）；对外导出与训练物化保留且只读数据库，非 YOLO 格式、`LabelConverter` 其余方法、`views/common/converter.py`、上传/导出编排、YOLO 双 profile 统一等按 T4/T10/T25 推进。专项工作区 sidecar 暂不纳入。
 7. **验证缺口：** 真实桌面交互、真实推理/训练/导出、打包与全量测试未在本次复核执行；本次重跑 `tests/test_architecture` 6 passed（2.69s），其余未执行。
 
 ## 11. 新人上手路径
@@ -1289,7 +1293,7 @@ classDiagram
 - **类别顺序只在 DB 模式可调整（fork.31/fork.38/fork.40/fork.85）**：`category.sort_index` 是导出顺序权威；`move_up_button`/`move_down_button` 只有存在 `dataset_repository` 时才启用，`set_category_order()` 只重写该列并把未知/重复名视为失败。纯 JSON 目录没有顺序权威，不要为它伪造一个会话内顺序。DB 模式的 YOLO（hbb/obb/seg）、COCO（rectangle/polygon）、DOTA、MOT/MOTS/ODVG 导出必须走 `export.py::_dataset_category_names()`，用与“类别”页相同的 `category_counts()`（含 0 对象类别）顺序创建 `LabelConverter(classes=...)`，不得再弹 `classes.txt`；YOLO/COCO Pose 仍需关键点 YAML。**类别 `status` 不得参与排序/过滤**：导出/训练前只对“非启用类别仍有对象”给出提示（`non_enabled_category_counts()` + `_warn_non_enabled_categories()`），否则 class id 会整体偏移。
 - **右侧栏最小宽度受页面 `sizeHint` 影响（fork.23）**：`build_workspace()` 用 `sizeHint * 0.8` 计算最小宽度，五列表格原本会把 220 抬到 315；`LabelManagerPanel` 覆盖了 `sizeHint()`/`minimumSizeHint()` 让表格横向滚动，改列数或控件时要重新验证侧栏可拖窄。
 - **T8 两阶段后 `label_widget.py` 为 2184 行**（`LabelingWidget` 2101 行、329 个方法，其中 269 个去掉 docstring 后为单语句方法；fork.112 在 `closeEvent` 增补了 `evaluation_panel.shutdown()` 7 行；fork.31 删除了图片标签按钮、文件表标签列相关委托，fork.32–fork.34 又加入批量标签、切页/统计与标签库入口，后续评估/模型库入口继续增加）；剩余实现是窗口外壳/Qt 事件/缩略图/UI 密度与控制器委托，继续拆的收益递减，且需要处理 `eventFilter`、`resizeEvent`、`closeEvent` 与 UI 密度的联动。
-- **按用户口径登记为上帝类的仍只有 `Canvas`**（`Canvas` 类 4340 行/246 方法，文件 4409 行；已完成阶段 1–4 的 8 模块拆分，但事件/历史/选择/视口与分组/旋转绘制仍集中）；1000–2000 行级类（PPOCR 编辑器、PointCloud/Video/Ultralytics 对话框等）按用户 2026-11-19 口径不登记为上帝类，只按普通维护风险对待。`LabelingWidget` 2101 行已超过 2000 行，但以 269 个单语句转发为主，是否按行数登记需在口径中明确；本轮按职责而非行数处置，见 §10.5。
+- **“上帝类”/拆分评估改为用户 2026-12-27 确认的多维口径**（职责/契约 × 代码量 × 状态所有权 × 修改影响/可测试性，见 [开始.md](../开始.md) §三第 10 条）：不再用单一阈值或“是/否”标签。`Canvas`（类 4340 行/246 方法，文件 4409 行；8 模块已拆，事件/历史/选择/视口与分组旋转仍集中）按代码量和职责都应继续关注；`LabelingWidget`（类 2101 行/329 方法，269 个单语句方法，232 个每次新建控制器）主要是宿主状态集中点，但代码量已长，按新口径仍应评估进一步收敛/拆分，不能仅凭“转发多”豁免。PPOCR 编辑器、PointCloud/Video/Ultralytics 对话框等仍按普通维护风险逐个评估，不按 1000–2000 行阈值自动豁免。
 - **视图层仍直接执行“文件系统 + 数据库”多步变更（2026-12-27 复核）**：`TrashDialog`（restore 先移动文件再改 DB、失败回滚；purge 删文件）、`DatasetCenterWindow`（删除含二次登录/`VACUUM INTO`/`shutil.rmtree`/`mark_deleted`+事件）、`FileListController.move_rows_to_folder()`、`FileSession.move_images_to_trash()`/JSON 删除、`LabelManagerPanel` 的 JSON 类别重写各自持有不变量与回滚；新增入口若不抽取共享服务，会复制出不一致的删除/恢复/归属行为。`DatasetPanel._registry_entries_read_only()` 在 RegistryStore 只读打不开时直接 `sqlite3` 读 `platform.db`。详见 §10.5。
 - **评估 run 准备仍在 GUI 线程（2026-12-27 复核）**：`EvaluationPanel.run_evaluation()` 逐张 `repository.load_annotation()`、组 tasks、算 snapshot hash 并 `store.create_run()`；`EvaluationController` 只接 worker 生命周期与逐图/完成落库。大库上的卡顿是合理推断（未实测）；如把准备下沉，应保持 run 记录与快照语义不变。详见 §10.5。
 - **SAM 类模型在 CPU 上仍是内存大户**：单次编码约 5 GB 峰值（ViT-L float 实测 5.31 GB），fork.20 的串行锁只消除并发双份峰值；页面文件不足或其它程序占用过多时仍可能 OOM。`_ON_NEXT_FILES_CHANGED_MODELS` 中尚未接入锁的适配器（`segment_anything_2`、`grounding_sam2`、`yolov8_sam2`、`efficientvit_sam`、`geco` 等）遇到同类报错时按 §5.3 方式处理。
@@ -1360,7 +1364,7 @@ classDiagram
 - fork.63 的训练视图层（`services/auto_training/ultralytics/dataset_view.py` 的 `DatasetSnapshot`/`inspect_dataset()`/`dataset_entries()`，`training_view.py` 的 `ClassMappingPlan`/`build_training_view()`/`class_map.yaml` 记录）与配套用例 `tests/test_auto_training/test_dataset_view.py`、`test_training_view.py`；
 - 核心类表当前 46 个数据行（合并单元格内 53 个类名条目；2026-12-27 复核，新增 `TrainingWindow`/`DatasetPanel`/`EvaluationPanel`/`EvaluationStore`/`EvaluationWorker`/`DatasetCenterWindow`/`RegistryStore`）：原 28 类（18 类进入总览图，fork.4 的 2 个身份类与 fork.7 的 2 个窗口类见 §5.6/§5.7，T8 的主要拆分类见 §5.11/§8）；T3 的 `DatasetDatabase`/`DatasetRepository`/`ImageAnnotation`/`DatabaseLabelFile`/`TrashDialog` 见 §5.12/§8（P1–P3a 已接读写/搜索/统计/类别/导入/回收站，不计入原 28 类的引用排名）；
 - 最终统计排除生成文件，依赖循环及扇入/扇出已按同一范围复核。
-- **2026-12-27 静态一致性复核（不升版、不改代码）**：以 HEAD `66d9773` 重算 590 个非生成文件/AST/依赖/SCC/规模，核对 464 个本地 Markdown 链接与 45 个 `#L` 锚点；修复 4 个越界锚点（Canvas 拆分后旧行号）、多处 fork.112 未同步的数字/调用链/依赖边与 T14 过期条目。结果：0 断链、0 越界；`services/` 329 个文件 0 Qt/0 views；SCC 5 个/12 文件；`tests` 223 个 `.py`；i18n 四语言各 3351 条、ja/ko 842 条 unfinished。**本轮验证**：重跑 `tests/test_architecture` **6 passed**（2.69s）、`python anylabeling/app.py version` → `4.3.2+fork.112`、`git diff --check` 通过；**未重跑其余 pytest/真实桌面/模型/打包**。
+- **2026-12-27 静态一致性复核（不升版、不改代码）**：以 HEAD `66d9773` 重算 590 个非生成文件/AST/依赖/SCC/规模，核对 466 个本地 Markdown 链接与 45 个 `#L` 锚点；修复 4 个越界锚点（Canvas 拆分后旧行号）、多处 fork.112 未同步的数字/调用链/依赖边与 T14 过期条目。结果：0 断链、0 越界；`services/` 329 个文件 0 Qt/0 views；SCC 5 个/12 文件；`tests` 223 个 `.py`；i18n 四语言各 3351 条、ja/ko 842 条 unfinished。**本轮验证**：重跑 `tests/test_architecture` **6 passed**（2.69s）、`python anylabeling/app.py version` → `4.3.2+fork.112`、`git diff --check` 通过；**未重跑其余 pytest/真实桌面/模型/打包**。
 
 ### 未覆盖及原因
 
@@ -1605,8 +1609,10 @@ classDiagram
 
 **文档自检（2026-12-25，fork.112 后）：**按当前工作树（`anylabeling` 591 Python / 非生成 590、`tests` 223）更新 §1.1、§4 模块表、§6.1 依赖图、§8 类表（新增 `EvaluationController`/`EvaluationEngine`/`InferenceSession`/`ImportJob`/`ImportJobRunner` 行）、§10.1–§10.5、§16 验证与 §17；§10.1 的 SCC 数字以 `temporary/audit-20261224/graph3.out` 为准（5 个分量/12 文件/最大 3）；行号锚点仅保留稳定入口，迁移后的 Qt 控制器以 `views/labeling/model_manager.py` 与 `views/labeling/evaluation_controller.py` 为准；`docs/user/{zh_cn,en}/custom_model.md` 的“新增模型”说明改为注册表机制；`docs/dev/自动标注与模型评估-讨论稿.md` 的旧 `model_manager` 路径改为新路径并标注 fork.112 迁移。用户未提交的两份文档（`Windows-CPU打包与安装包教程.md`、`工业机器视觉数据平台-设计书.md`）未修改。
 
-**文档自检（2026-12-27，fork.112 一致性与 MVC/SRP 复核）：**以 HEAD `66d9773` 的代码为最终证据，2026-12-27 仅做静态核对，不改代码、不升 fork 版本。统计复核：`git ls-files` 跟踪 `anylabeling` Python 591 个（排除生成 `resources.py` 后非生成 590）、`tests` 223 个；另有 10 个被忽略 `.py`（build 8、`setup.py`、`auto_labeling_ui.py`）不计入；916 个类定义/833 个唯一类名；590 个非生成文件中 424 个有内部依赖；`services/` 329 文件 0 Qt/0 views；`views→services` 46 文件；`core` 8 文件/1040 行；SCC 5 个/12 文件（最大 3）；核心类表 46 个数据行/53 个类名条目；四语言 `.ts` 各 3351 条、`ja_JP`/`ko_KR` 各 842 条 unfinished。链接复核：464 个本地 Markdown 链接（419 个无锚点 + 45 个 `#L` 锚点），**0 断链、0 越界**；此前 4 个越界锚点均在 `canvas.py` 拆分后失效，已改为 `Canvas.finalise()` 当前行号。
+**文档自检（2026-12-27，fork.112 一致性与 MVC/SRP 复核）：**以 HEAD `66d9773` 的代码为最终证据，2026-12-27 仅做静态核对，不改代码、不升 fork 版本。统计复核：`git ls-files` 跟踪 `anylabeling` Python 591 个（排除生成 `resources.py` 后非生成 590）、`tests` 223 个；另有 10 个被忽略 `.py`（build 8、`setup.py`、`auto_labeling_ui.py`）不计入；916 个类定义/833 个唯一类名；590 个非生成文件中 424 个有内部依赖；`services/` 329 文件 0 Qt/0 views；`views→services` 46 文件；`core` 8 文件/1040 行；SCC 5 个/12 文件（最大 3）；核心类表 46 个数据行/53 个类名条目；四语言 `.ts` 各 3351 条、`ja_JP`/`ko_KR` 各 842 条 unfinished。链接复核：466 个本地 Markdown 链接（421 个无锚点 + 45 个 `#L` 锚点），**0 断链、0 越界**；此前 4 个越界锚点均在 `canvas.py` 拆分后失效，已改为 `Canvas.finalise()` 当前行号。
 
 本次主要勘误：① 当前规模/行号：`label_widget.py` 2177→2184、`LabelingWidget` 2094→2101、`closeEvent` 76→83，`FileSession` 2414→2503（最长流程改为 `_load_image_common` 179 行），`ModelManager` 1009/42→1088/44，`EvaluationPanel` 966/48→984/49，`EvaluationController` 128→154 行，`core` 1036→1040 行，`DatasetCenterWindow` 用文件 1357 行/类 1245 行，`RegistryStore` 用文件 519 行/类 413 行，`canvas_cuboid` 28→25 个模块级函数。② 当前事实：`Canvas` 的 labels/shapes/degrees 主循环已随 `paint_canvas` 迁入 `CanvasRenderer`（旧报告误写为仍在 Canvas）；评估链路补上 `EvaluationController`/`EvaluationEngine`，并明确 Panel 仍负责读真值、组任务与 `create_run`；`FileSession` 后台化只覆盖“导入图片/文件夹到当前数据集”；图片导入已改为 ImportJob 扫描+执行两段；`dataset` schema `user_version` 从 1 更正为 4；类别批量删除改为确认后连对象软删；合并疑似重复改为 SHA-256、列名 `content_sha256`；`LabelConverter` YOLO 方法写全名；`yolo_dataset` 反向依赖 T14 标为已修正；`TODO/FIXME/deprecated/临时处理` 由 41 处更正为 38 处；文件对话框“全部经 helper”改为仍有 4 处直接 `QFileDialog`；`label_categories` 更正为视图层模块而非 Qt-free；`ModelManager`/Canvas 行号与新旧引用计数按 HEAD 重算。③ 依赖/职责：`§10.2` 的 `shape` 扇入 16→19、`actions/builder` 2/5、`widgets/__init__` 12/0；`§6.1` 修正 `MGR→PROV`、`EVALENGINE→DB`、`KERNEL→CORE` 等失实边并补 `EVALSTORE`/`AUX`；`§10.5` 按多角色复核重写，明确“Train 最接近 MVC、评估只补齐一半、数据集变更多步事务仍在 View、T8 控制器并非全部无状态”，并给出 `host`/控制器生命周期证据（26 个类、322 个宿主属性/方法名、585 个类-属性组合；269 个单语句方法中 232 个每次新建控制器）。
 
-**本轮实际验证**：`tests/test_architecture` **6 passed**（2.69s）、`python anylabeling/app.py version` → `4.3.2+fork.112`、`git diff --check` 通过、报告 464 个本地链接/45 个 `#L` 锚点 0 断链 0 越界。**未重跑**：其余 pytest、真实桌面交互、模型推理/训练/导出、打包、`black`/`flake8`；§16 中的各版本测试通过数、失败数、性能数据均为当时快照，本次未重新验证。顶部 fork.N 历史条目与 §16 验证日志按用户要求保留为历史快照；当前结构以正文 §1–§17 与本节为准。开始本轮时工作区已有用户未提交的 `Windows-CPU打包与安装包教程.md` 与 `工业机器视觉数据平台-设计书.md`；前者本轮未改动、保留原有 WIP，后者本轮只对被明确证伪的当前状态/事实做最小勘误（升至 v1.96），其原有 WIP 一并保留；按用户决定，两者随本批文档提交（见对应文档与 CHANGELOG）。
+**2026-12-27 后续决策补充（不改代码、未升 fork 版本）：** ① 用户确认 SQLite 为唯一内部标注存储；XLABEL JSON/`LabelFile` 与其他标注格式只作输入兼容层；对外导出与训练物化保留但只读数据库；专项工作区 sidecar 暂不纳入。目标契约、分阶段迁移方案与验收写入设计书 §4.2.3，待办登记为 T29；当前代码仍保留的 JSON 兼容模式/写路径是待清理差距，不是目标。② “上帝类”评估改为多维口径（职责/契约 × 代码量 × 状态所有权 × 修改影响/可测试性），写入开始.md §三第 10 条与 T8；§10.5/§13.2 据此更新。③ 明确当前评估输入边界：模型库自定义兼容模型 + 当前数据集库已保存标注真值；外部预测结果无独立入口（设计书 §6.8 与报告 §5.12）。设计书内容版本 v1.96→v1.97。
+
+**本轮实际验证**：`tests/test_architecture` **6 passed**（2.69s）、`python anylabeling/app.py version` → `4.3.2+fork.112`、`git diff --check` 通过、报告 466 个本地链接/45 个 `#L` 锚点 0 断链 0 越界。**未重跑**：其余 pytest、真实桌面交互、模型推理/训练/导出、打包、`black`/`flake8`；§16 中的各版本测试通过数、失败数、性能数据均为当时快照，本次未重新验证。顶部 fork.N 历史条目与 §16 验证日志按用户要求保留为历史快照；当前结构以正文 §1–§17 与本节为准。开始本轮时工作区已有用户未提交的 `Windows-CPU打包与安装包教程.md` 与 `工业机器视觉数据平台-设计书.md`；前者本轮未改动、保留原有 WIP，后者先做最小勘误（v1.96）并随上一批文档提交，后续再按用户 2026-12-27 决策补 §4.2.3（v1.97）；原 WIP 一并保留。
