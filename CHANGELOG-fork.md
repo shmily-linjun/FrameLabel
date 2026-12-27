@@ -21,9 +21,9 @@
 
 ### 共享推理与 MVC 控制器
 
-- `ModelManager`/`GenericWorker` 从 `services/auto_labeling/` 迁入 `views/labeling/model_manager.py`（1009 行/42 方法）与 `worker.py`；原 376 行 `_get_model_class` if 链替换为 `services/inference/registry.py`（AST 抽取的 93 个模型类型映射，懒加载、支持扩展注册/注销）；测试 import 路径同步更新。旧 Qt 服务路径不保留会重新引入 Qt 的兼容别名（纯模块 shim 除外）。
+- `ModelManager`/`GenericWorker` 从 `services/auto_labeling/` 迁入 `views/labeling/model_manager.py`（1088 行/44 方法）与 `worker.py`；原 376 行 `_get_model_class` if 链替换为 `services/inference/registry.py`（AST 抽取的 93 个模型类型映射，懒加载、支持扩展注册/注销）；测试 import 路径同步更新。旧 Qt 服务路径不保留会重新引入 Qt 的兼容别名（纯模块 shim 除外）。
 - 新增 `services/inference/session.py`（`InferenceSession`：配置解析、模型构造、参数、预测、输入尺寸、卸载、加载耗时）；`ModelManager` 与评估引擎共用它。`ModelManager.predict_shapes()` 在视图边界完成 `QImage`→numpy 与 `core.Shape`→视图 `Shape` 转换，适配器输出不再泄漏到画布/交接层。
-- `services/evaluation/runner.py` 重写为 Qt-free `EvaluationEngine`（`InferenceSession` + `core.image`）；QThread 适配移至 `views/labeling/evaluation_worker.py`；新增 `views/labeling/evaluation_controller.py` 管理 worker 生命周期与 `EvaluationStore` 写入；`EvaluationPanel` 只连信号更新摘要/刷新（保留 `_worker`/`_pending_run_id` 只读兼容属性）。
+- `services/evaluation/runner.py` 重写为 Qt-free `EvaluationEngine`（`InferenceSession` + `core.image`）；QThread 适配移至 `views/labeling/evaluation_worker.py`；新增 `views/labeling/evaluation_controller.py` 管理 worker 生命周期与逐图/完成结果写入 `EvaluationStore`；`EvaluationPanel` 仍负责读真值、构造任务、`store.create_run`，并通过信号更新摘要/刷新（保留 `_worker`/`_pending_run_id` 只读兼容属性）。
 - `tests/test_evaluation/test_evaluation_panel.py` 的模型注入改为 patch `services.inference.session.get_model_class`。
 
 ### 文件导入后台任务
@@ -47,16 +47,17 @@
 
 ### Canvas 拆分（阶段 1–4）
 
-- `Canvas` 7059 → **4409 行**（保留全部原 242 个方法签名与 30 个信号；现 246 方法含 4 个 property；新增 30 个工具状态兼容 property）：阶段 1/2 抽出 `canvas_geometry.py`（裁剪/线段/邻点/命中，381 行）、`canvas_cuboid.py`（28 个 cuboid 几何方法，467 行）、`canvas_mask.py`（掩码/轮廓/魔术棒算法，260 行）、`canvas_evaluation.py`（`EvaluationOverlay`，59 行）、`canvas_relations.py`（关系布局/绘制，290 行）；阶段 3 抽出 `canvas_brush.py`（`BrushEditTool`，1035 行/38 方法：target/基线/undo-redo/punch/hole/overlay）与 `canvas_magic_wand.py`（`MagicWandTool`，160 行/10 方法）；阶段 4 抽出 `canvas_renderer.py`（`CanvasRenderer`，894 行/12 方法：`paint_canvas` 346 行编排 + compare-left/loading/KIE/masks/grid/crosshair/attributes/compare-split 8 pass）。
-- 关系 `relations`/`selected_relation`/`preview_relation` 身份不变；评估层仍独立于 `shapes`、隐藏不清空；掩码版本 bump/缓存清理保留在 Canvas 包装；事件分发仍在 Canvas，`_brush_mouse_release` 等实例 monkeypatch 语义保持；工具/renderer 经 host 适配器访问 Canvas 并绕回兼容包装；翻译改为显式 `QCoreApplication.translate("Canvas", ...)`；新增类级 `_read_only=False` 修复 `Canvas.__new__` 测试夹具，5 个 cuboid 基线失败消失。新模块不 import `canvas`（`tests/test_canvas/test_canvas_helpers.py` 10 例守护）。
+- `Canvas` 7059 → **4409 行**（保留全部原 242 个方法签名与 30 个信号；现 246 个直接方法定义含 4 个 `@property` 名的 7 个访问器；新增 30 个工具状态兼容 property）：阶段 1/2 抽出 `canvas_geometry.py`（裁剪/线段/邻点/命中，381 行）、`canvas_cuboid.py`（25 个模块级 cuboid 几何函数，467 行）、`canvas_mask.py`（掩码/轮廓/魔术棒算法，260 行）、`canvas_evaluation.py`（`EvaluationOverlay`，59 行）、`canvas_relations.py`（关系布局/绘制，290 行）；阶段 3 抽出 `canvas_brush.py`（`BrushEditTool`，1035 行/38 方法：target/基线/undo-redo/punch/hole/overlay）与 `canvas_magic_wand.py`（`MagicWandTool`，160 行/10 方法）；阶段 4 抽出 `canvas_renderer.py`（`CanvasRenderer`，894 行/12 方法：`paint_canvas` 346 行编排，含 shapes/degrees 与 labels/text 主循环 + compare-left/loading/KIE/masks/grid/crosshair/attributes/compare-split 8 pass）。
+- 关系 `relations`/`selected_relation`/`preview_relation` 身份不变；评估层仍独立于 `shapes`、隐藏不清空；掩码版本 bump/缓存清理保留在 Canvas 包装；事件分发仍在 Canvas，`_brush_mouse_release` 等实例 monkeypatch 语义保持；工具/renderer 经 host 对象与 `__getattr__` 转发访问 Canvas 并绕回兼容包装；翻译改为显式 `QCoreApplication.translate("Canvas", ...)`；新增类级 `_read_only=False` 修复 `Canvas.__new__` 测试夹具，5 个 cuboid 基线失败消失。新模块不 import `canvas`（`tests/test_canvas/test_canvas_helpers.py` 10 例守护）。
 - `tests/test_canvas` 346 passed / 1 failed（既有分组字体像素 `181 != 141`；基线 331/6）；Canvas+评估+相关 labeling/settings/widgets 组合 443 passed / 1 skipped / 1 failed / 92 subtests。
-- 阶段 5（历史/输入分发/视口对象化）与 `paintEvent`/labels/shapes/degrees 主流程、`_paint_groups`/`_paint_rotation_handles`/`render_visualization` 尚未继续拆；`Canvas` 仍是视图层最大类。
+- 阶段 5（历史/输入分发/视口对象化）与 `paintEvent`/`_paint_groups`/`_paint_rotation_handles`/`render_visualization` 尚未继续拆；labels/shapes/degrees 与标签/文本主循环已随 `paint_canvas` 迁入 `CanvasRenderer`；`Canvas` 仍是视图层最大类。
 
 ### 版本与文档
 
 - 版本升至 `4.3.2+fork.112`；`docs/dev/CODE_STRUCTURE_REPORT.md` 更新顶部结构摘要、§1.1 统计、§4 模块表、§6.1 依赖图、§8 类表、§10.1–§10.5、§16 验证与新增 §17；未修改用户未提交的 `docs/dev/Windows-CPU打包与安装包教程.md` 与 `docs/dev/工业机器视觉数据平台-设计书.md`。
 - 不新增翻译条目；`tests/test_i18n` 保持通过（远程服务文案恢复 `RemoteServer` 上下文）。
 - 审查后追加的安全/边界修复：`ModelManager` 图片转换移入模型检查后的 `try` 内、线程路径不再 GUI 线程重复解码、非 RGB32 QImage 先转 RGB32、`core.image.to_rgb_array` 增加 HEIC→PIL 回退；`core.Shape`→视图 `Shape` 显式复制 `cache_label/cache_description/selected/_closed` 等瞬时字段、视图→后端 `existing_shapes` 同样转 `core.Shape`；远程批量结束清理 `RemoteServerContext`、进度回调恢复 `processEvents`；评估关闭窗口时 `shutdown()`、运行中禁止重复启动与数据集刷新、store 异常兜底、超时 worker 安全脱离；`views/common/device_manager.py` 迁到 `core/device_manager.py`、`config.py` 用 `core.logging`；`views/labeling/widgets/__init__.py` 改惰性再导出、`config.py` 改 `import anylabeling.configs`，最终 SCC 从 fork.111 的 137 文件（最大 120）降至 **12 文件（最大 3）**；`shape.py` 改用 `core.geometry` 并新增 `distance_to_line`（修复 NumPy 2D cross 告警/异常）。
+- 2026-12-27 文档一致性复核（不升版、不改代码）：按 HEAD `66d9773` 修正结构报告与相关文档的过期数字/调用链/依赖边；`label_widget.py` 2184 行、`FileSession` 2503 行、`ModelManager` 1088/44、`EvaluationPanel` 984/49、`EvaluationController` 154/10、`Canvas` 4409 行/类 4340 行/246 方法、`canvas_cuboid` 25 个函数、`core` 1040 行、`Shape` 扇入 19、`ModelManager` 测试引用 21；`T14` 反向依赖标为已修正、`schema user_version=4`、类别删除改为连对象软删、图片导入改为后台扫描+执行、合并疑似重复改为 SHA-256/`content_sha256`、结构报告 §10.5 按多角色复核重写。同步勘误 `docs/开始.md`（设计书版本、T8 Canvas 规模、T3/T11 状态）、`docs/dev/工业机器视觉数据平台-设计书.md`（§4.7/§4.8/§6.6.3/§6.6.5 状态，升至 v1.96）、`docs/dev/自动标注与模型评估-讨论稿.md`（基线/historical 时点、自定义模型上限 50）、`docs/user/zh_cn/user_guide.md`（数据库模式与 JSON 兼容模式的行为区分）。**本轮验证**：重跑 `tests/test_architecture` **6 passed**、`python anylabeling/app.py version` 为 `4.3.2+fork.112`；其余测试未重跑；详见结构报告 §16 与文末自检。
 
 ### 验证
 

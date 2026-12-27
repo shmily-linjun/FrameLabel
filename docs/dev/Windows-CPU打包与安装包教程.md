@@ -1157,6 +1157,32 @@ setx TMP "%LOCALAPPDATA%\Temp"
 
 `setx` 只影响新开的终端/新启动的进程；已经打开的 Anaconda Prompt 需要重开。
 
+### 8.9 打开已有数据集提示“无法打开数据库”
+
+如果目标目录里已经存在 `xanylabeling.db`，程序不会重新创建，而是打开它。
+SQLite 打开读写库时会尝试在**同一目录**创建 `xanylabeling.db-wal` /
+`xanylabeling.db-shm`，因此目录必须可写；仅有数据库文件可读是不够的。
+
+排查：
+
+1. 关闭所有 `X-AnyLabeling.exe`（包括之前卡住的实例）：
+   ```bat
+   taskkill /IM X-AnyLabeling.exe /F
+   ```
+2. 在**普通 CMD/资源管理器**（不要用受限的沙箱/代理终端）里测试目录写权限：
+   ```bat
+   echo test > "E:\project\dataset\20261130-材料纹\images\.write_test"
+   del "E:\project\dataset\20261130-材料纹\images\.write_test"
+   ```
+   如果这里就“拒绝访问”，是 Windows 权限/只读目录问题，不是打包问题。
+3. 确认数据库文件没有被其他实例占用；确认 `xanylabeling.db` 及同目录
+   `-wal` / `-shm` 不是只读属性。
+4. 仍无法打开时，先备份数据库，再让程序按“无库目录”重建：
+   ```bat
+   ren "E:\project\dataset\20261130-材料纹\images\xanylabeling.db" xanylabeling.db.bak
+   ```
+   注意：重建只会从 JSON 标注导入；目录里只有 `.txt` 时不会自动转成数据库标注。
+
 ---
 
 ## 9. 一页速查（CPU 安装包）
