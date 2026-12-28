@@ -266,7 +266,7 @@ class UltralyticsConfigPage(QWidget):
         config_layout.addLayout(task_type_layout)
         parent_layout.addWidget(config_widget)
 
-    # -- basic/model settings -----------------------------------------
+    # -- data/output + model settings ---------------------------------
     def browse_project_dir(self):
         current = self.config_widgets["project"].text().strip()
         directory = choose_directory(
@@ -500,12 +500,21 @@ class UltralyticsConfigPage(QWidget):
             self.apply_environment_result()
 
     def init_basic_settings(self, parent_layout):
-        group = QGroupBox(self._tr("Basic Settings"))
-        layout = QFormLayout(group)
-        layout.setFieldGrowthPolicy(
+        """Create the ``Data & Output`` and ``Model`` section groups.
+
+        The shell-owned environment field is still bound here (its value is
+        part of the saved config), while the device selector now lives in the
+        ``Training`` group built by :meth:`init_train_settings`.
+        """
+
+        data_output_group = QGroupBox(self._tr("Data & Output"))
+        data_output_layout = QFormLayout(data_output_group)
+        data_output_layout.setFieldGrowthPolicy(
             QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow
         )
-        layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
+        data_output_layout.setRowWrapPolicy(
+            QFormLayout.RowWrapPolicy.DontWrapRows
+        )
 
         self.config_widgets["project"] = CustomLineEdit()
         selected_task_type = (
@@ -531,11 +540,13 @@ class UltralyticsConfigPage(QWidget):
         project_browse_btn.clicked.connect(self.browse_project_dir)
         project_layout.addWidget(self.config_widgets["project"])
         project_layout.addWidget(project_browse_btn)
-        layout.addRow(self._tr("Project:"), project_layout)
+        data_output_layout.addRow(self._tr("Project:"), project_layout)
 
         self.config_widgets["name"] = CustomLineEdit()
         self.config_widgets["name"].setText("exp")
-        layout.addRow(self._tr("Name:"), self.config_widgets["name"])
+        data_output_layout.addRow(
+            self._tr("Name:"), self.config_widgets["name"]
+        )
 
         # The environment field is shell-owned (one place for every framework);
         # the page only reads/writes the same widget so config save/load keeps
@@ -545,13 +556,23 @@ class UltralyticsConfigPage(QWidget):
             window, "env_edit", CustomLineEdit()
         )
 
-        model_layout = QHBoxLayout()
+        self.data_output_group = data_output_group
+        parent_layout.addWidget(data_output_group)
+
+        model_group = QGroupBox(self._tr("Model"))
+        model_layout = QFormLayout(model_group)
+        model_layout.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow
+        )
+        model_layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
+
+        model_row_layout = QHBoxLayout()
         self.config_widgets["model"] = CustomLineEdit()
         model_browse_btn = SecondaryButton(self._tr("Browse"))
         model_browse_btn.clicked.connect(self.browse_model_file)
-        model_layout.addWidget(self.config_widgets["model"])
-        model_layout.addWidget(model_browse_btn)
-        layout.addRow(self._tr("Model:"), model_layout)
+        model_row_layout.addWidget(self.config_widgets["model"])
+        model_row_layout.addWidget(model_browse_btn)
+        model_layout.addRow(self._tr("Model:"), model_row_layout)
 
         pose_config_layout = QHBoxLayout()
         self.config_widgets["pose_config"] = CustomLineEdit()
@@ -561,26 +582,15 @@ class UltralyticsConfigPage(QWidget):
         pose_config_layout.addWidget(pose_config_browse_btn)
 
         self.pose_config_label = QLabel(self._tr("Pose Config:"))
-        layout.addRow(self.pose_config_label, pose_config_layout)
+        model_layout.addRow(self.pose_config_label, pose_config_layout)
         self.pose_config_layout = pose_config_layout
 
         self.pose_config_label.setVisible(False)
         self.config_widgets["pose_config"].setVisible(False)
         pose_config_browse_btn.setVisible(False)
 
-        device_layout = QHBoxLayout()
-        self.config_widgets["device"] = CustomComboBox()
-        self.device_checkboxes = QWidget()
-        self.device_checkboxes.setVisible(False)
-        self.config_widgets["device"].currentTextChanged.connect(
-            self.on_device_changed
-        )
-        device_layout.addWidget(self.config_widgets["device"])
-        device_layout.addWidget(self.device_checkboxes)
-        layout.addRow(self._tr("Device:"), device_layout)
-        self.apply_environment_result()
-
-        parent_layout.addWidget(group)
+        self.model_group = model_group
+        parent_layout.addWidget(model_group)
 
     def _on_project_edited(self, _text):
         """Stop overriding the project path once the operator types in it."""
@@ -627,12 +637,28 @@ class UltralyticsConfigPage(QWidget):
             )
 
     def init_train_settings(self, parent_layout):
-        group = QGroupBox(self._tr("Train Settings"))
-        layout = QVBoxLayout(group)
+        """Create the Training group and the top-level Advanced section."""
 
-        # Basic settings
-        basic_group = QGroupBox(self._tr("Basic"))
-        basic_layout = QHBoxLayout(basic_group)
+        training_group = QGroupBox(self._tr("Training"))
+        layout = QVBoxLayout(training_group)
+
+        # Device selector, moved out of the old "Basic Settings" group.
+        device_layout = QHBoxLayout()
+        device_layout.addWidget(QLabel(self._tr("Device:")))
+        self.config_widgets["device"] = CustomComboBox()
+        self.device_checkboxes = QWidget()
+        self.device_checkboxes.setVisible(False)
+        self.config_widgets["device"].currentTextChanged.connect(
+            self.on_device_changed
+        )
+        device_layout.addWidget(self.config_widgets["device"])
+        device_layout.addWidget(self.device_checkboxes)
+        device_layout.addStretch()
+        layout.addLayout(device_layout)
+
+        # Training hyper-parameters (formerly a "Basic" sub-group; flattened
+        # into the Training group, the widgets and keys are unchanged).
+        basic_layout = QHBoxLayout()
         basic_layout.addWidget(QLabel(self._tr("Epochs:")))
         self.config_widgets["epochs"] = CustomSpinBox()
         self.config_widgets["epochs"].setRange(1, 10000)
@@ -670,9 +696,15 @@ class UltralyticsConfigPage(QWidget):
         basic_layout.addWidget(self.config_widgets["single_cls"])
 
         basic_layout.addStretch()
-        layout.addWidget(basic_group)
+        layout.addLayout(basic_layout)
 
-        # Advanced settings
+        self.training_group = training_group
+        parent_layout.addWidget(training_group)
+        # The device widget now exists: apply the probe state like before.
+        self.apply_environment_result()
+
+        # Advanced settings: a top-level collapsible block (not nested in
+        # Training), with the same header/content layout as RF-DETR.
         advanced_container = QWidget()
         advanced_container_layout = QVBoxLayout(advanced_container)
         advanced_container_layout.setContentsMargins(0, 0, 0, 0)
@@ -682,7 +714,7 @@ class UltralyticsConfigPage(QWidget):
         header_layout.setContentsMargins(0, 0, 0, 0)
         header_layout.setSpacing(5)
 
-        advanced_label = QLabel(self._tr("Advanced Settings"))
+        advanced_label = QLabel(self._tr("Advanced"))
         advanced_label.setStyleSheet("font-weight: bold;")
         header_layout.addWidget(advanced_label)
 
@@ -1045,8 +1077,9 @@ class UltralyticsConfigPage(QWidget):
         advanced_layout.addWidget(ckpt_group)
 
         advanced_container_layout.addWidget(self.advanced_content_widget)
-        layout.addWidget(advanced_container)
-        parent_layout.addWidget(group)
+        self.advanced_container = advanced_container
+        self.advanced_header_label = advanced_label
+        parent_layout.addWidget(advanced_container)
 
     # -- config import/export -----------------------------------------
     def load_config_to_ui(self, config, skip=()):

@@ -735,7 +735,7 @@ yolo_dataset/
      - 也可以直接双击“训练类别”单元格改名、勾选/取消“参与训练”列的复选框；
      - 映射只在本次训练生效，不改动数据集自身的标注与类别页；实际生效的映射会写入训练视图目录下的 `class_map.yaml`。
 3. “划分比例”只在数据集没有 `train/val` 划分时才生效（例如导出时全部落在 `none`）；已划分的数据集会禁用该滑块并显示现有划分数量，不会重划。
-4. 任务类型、模型、设备与训练参数在“配置”页设置。
+4. 任务类型、模型、设备与训练参数在“配置”页设置；两框架配置页统一为 **数据与输出 / 模型 / 训练参数 / 高级** 四个分区（见 [4.1.6 训练配置页分区](#416-训练配置页分区fork124)）。
    - **项目（Project）** 是训练运行的输出根目录（Ultralytics 会在它下面建 `名称` 子目录）。可以直接输入/粘贴路径，也可以点这一行右侧的 **浏览** 选择文件夹；选过之后切换任务类型不会再把它改回默认目录。**名称（Name）** 是本次运行的子目录名。
 
 > 未选择数据源路径时无法进入下一步。库模式不支持“分类（Classify）”任务，分类请用文件夹来源；库模式引用的图片若已被删除，训练前会中止并列出缺失文件名。训练启动后的图片成员/模型血缘记录与查询见 [4.1.3 训练运行与图片级血缘](#413-训练运行与图片级血缘fork121)。
@@ -817,6 +817,22 @@ T10 起，`上传` 菜单里的 **COCO（检测/分割/关键点）、VOC（检�
 - **只有 ONNX 会注册为自动标注模型**：ONNX 导出完成后沿用原流程（写自动标注配置并加载到自动标注面板）；选择其它格式时，导出文件正常生成并记入训练血缘（T33 的导出模型路径），但不会写自动标注配置/加载模型，日志提示“仅 ONNX 导出会注册为自动标注”，不会弹“应用错误”。
 - 导出中仍保持原有按钮行为（可停止）；格式在点击导出时确定，运行中再改下拉框不会改变已启动的导出；完成事件携带的格式优先。
 - 旧的一次性 `Export Settings` 对话框（`ExportFormatDialog`）保留代码但无入口；以动作条下拉框为准。
+
+#### 4.1.6 训练配置页分区（fork.124）
+
+Ultralytics 与 RF-DETR 的“配置”页统一为四个顶层分区，顺序固定：**数据与输出 → 模型 → 训练参数 → 高级**。本次仅整理分区标题与控件归属，**不改变任何参数、默认值、校验、训练/导出/血缘行为**。
+
+| 分区 | Ultralytics（YOLO） | RF-DETR |
+| --- | --- | --- |
+| **数据与输出** | Project（输出根目录，带浏览）、Name | Dataset directory、Output directory（带浏览） |
+| **模型** | Model（权重/模型名，带浏览）、Pose Config（仅姿态任务，带浏览） | Task（Segment/Detect）、Model variant、Resolution 与提示 |
+| **训练参数** | Device（含 CUDA 多选）、Epochs、Batch、Image Size、Workers、Single Class | Device、Epochs、Batch size、Gradient accumulation、Learning rate、Encoder learning rate、Early stopping + Patience |
+| **高级** | 可折叠：Training Strategy、Learning Rate、Warmup Parameters、Augmentation Settings、Regularization、Loss Weights、Checkpoint and Validation（及效率预设按钮） | 可折叠：Training Strategy（EMA、TensorBoard）、Model（Backbone、Resume） |
+
+- Ultralytics 的 **Task Type** 按钮条保留在四个分区**之前**（仍是独立任务选择条，不属于某一区）。
+- “高级”沿用原有“加粗标题 + 折叠按钮 + 隐藏内容”样式，初始折叠，点击展开/收起；两页一致。
+- 旧标题 `Basic Settings`、`Train Settings`、`Basic`（Ultralytics）与 `Dataset`、`Advanced Settings`（RF-DETR）不再出现；旧翻译条目保留在语言包中但不再显示。
+- 任务切换后 Pose Config 显隐、Project 默认目录跟随任务、环境探测/Device 选项、CUDA 选择、配置预设导入/导出、设置持久化、训练启动/导出格式（4.1.5）/训练血缘（4.1.3）等行为与之前完全相同。
 
 ### 4.2 VOC标签
 

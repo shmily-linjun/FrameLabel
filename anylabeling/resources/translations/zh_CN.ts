@@ -13630,7 +13630,7 @@ The main application remains available.</source>
     <message>
         <location filename="..\..\views\training\rfdetr_dialog.py" line="102" />
         <source>Training</source>
-        <translation>训练</translation>
+        <translation>训练参数</translation>
     </message>
     <message>
         <location filename="..\..\views\training\rfdetr_dialog.py" line="106" />
@@ -13731,6 +13731,16 @@ The main application remains available.</source>
         <location filename="..\..\views\training\rfdetr_dialog.py" line="291" />
         <source>Select Output Directory</source>
         <translation>选择输出目录</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="64" />
+        <source>Data &amp; Output</source>
+        <translation>数据与输出</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="183" />
+        <source>Advanced</source>
+        <translation>高级</translation>
     </message>
 </context><context>
     <name>RelationController</name>
@@ -18272,6 +18282,26 @@ If not, please manually modify the `Name` field value.</source>
         <location filename="..\..\views\training\ultralytics_page.py" line="1347" />
         <source>Select a dataset database (xanylabeling.db) first.</source>
         <translation>请先选择数据集库（xanylabeling.db）。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="510" />
+        <source>Data &amp; Output</source>
+        <translation>数据与输出</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="562" />
+        <source>Model</source>
+        <translation>模型</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="642" />
+        <source>Training</source>
+        <translation>训练参数</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="717" />
+        <source>Advanced</source>
+        <translation>高级</translation>
     </message>
 </context>
   <context>

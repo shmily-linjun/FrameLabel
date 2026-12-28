@@ -6,6 +6,43 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.124 — 2026-12-28
+
+T20：训练配置页分区标题/顺序统一（纯整理）。Ultralytics 与 RF-DETR 配置页统一为 **数据与输出（Data & Output）→ 模型（Model）→ 训练参数（Training）→ 高级（Advanced）** 四个顶层分区；仅移动控件/分组与标题，不改任何参数、默认值、校验、训练/导出/血缘行为。
+
+### Ultralytics 配置页
+
+- `Data & Output`：Project（输出根目录 + 浏览）与 Name；`_on_project_edited`、默认 project 跟随任务/浏览保留；环境字段仍绑定 shell `env_edit`。
+- `Model`：Model（+浏览）与 Pose Config（+浏览；仅姿态任务显示，原 `pose_config_label`/`pose_config_layout` 显隐保留）。
+- `Training`：Device（含 CUDA 多选/`on_device_changed`/`apply_environment_result`，创建 device 后调用环境应用）+ Epochs、Batch、Image Size、Workers、Single Class（原 `Basic` 子组取消、直接平铺）。
+- `Advanced`：顶层可折叠块（加粗标题 `Advanced` + 折叠按钮 + 隐藏内容），保留原 7 个高级子组（Training Strategy/Learning Rate/Warmup Parameters/Augmentation Settings/Regularization/Loss Weights/Checkpoint and Validation）与效率预设按钮；初始折叠、展开/收起不变。
+- **Task Type 按钮条保留在四区之前**（独立任务选择条，不并入 Model）；旧 `Basic Settings`/`Train Settings`/`Basic` 标题从可见 UI 移除。
+- `init_basic_settings`（创建 Data & Output + Model，绑定 env）与 `init_train_settings`（创建 Training + Advanced）保留可调用；`_build_ui` 顺序为任务条 → 四区；`config_widgets` 50 个 key/默认值与全部行为不变。
+
+### RF-DETR 配置页
+
+- `Dataset` 组标题 → `Data & Output`；`Model`、`Training` 保持；`Advanced Settings` 折叠标题 → `Advanced`；顺序不变。
+- 新增组属性 `data_output_group`/`model_group`/`training_group`/`advanced_container`/`advanced_header_label`；保留 `advanced_content_widget`/`advanced_group`/`advanced_toggle_btn`/`toggle_advanced_settings`；高级内局部 `Model` 组改名 `advanced_model_group`（可见标题仍 `Model`：Backbone/Resume），不覆盖顶层属性。
+- 字段/默认值/`collect_args`/`validate_args`/`collect_settings`/`apply_settings`/resume 随 Advanced 显隐/环境/导出（T21）均不变。
+
+### i18n / 文档 / 版本
+
+- i18n：+6 条（`UltralyticsDialog`：Data & Output/Model/Training/Advanced；`RFDETRConfigPage`：Data & Output/Advanced；zh：数据与输出/模型/训练参数/高级）；另将 `RFDETRConfigPage` 既有 `Training` 译文统一为“训练参数”；四语言各 **3627** 条，ja/ko 各 **1118** 条 unfinished；`.qm` 重编；旧 `Basic Settings`/`Train Settings`/`Basic`/`Dataset`/`Advanced Settings` 未使用串保留不 prune。
+- 设计书 v2.09（T20 记录 §6.6、状态/变更日志）；`开始.md` T20 完成、下一步 T23/T26/T27/T28 与 T1/T4/T5/T6；用户手册新增 4.1.6 训练配置页分区 + 4.1.1 引用；结构报告 606 应用文件/253 测试/942 类/859 唯一/50 核心类行/65 类名/`services/` 336；本 CHANGELOG；版本 fork.124。
+- 新增 `tests/test_auto_training/test_config_sections.py` 11 项：两页四区标题/顺序、旧标题消失、Advanced 折叠、控件归属、`config_widgets` keys/默认值、env/device、pose/project、load/save、preset、RF collect/settings。
+
+### 测试与验证
+
+- `tests/test_auto_training`（含新 11 项）→ **250 passed / 3 failed**（既有环境：`test_dialog.py::test_data_tab_loads_a_dataset_and_exposes_the_mapping`、`test_environment.py::test_expand_training_path_supports_tilde_and_unicode`、`test_trainer.py::test_stop_training_terminates_silent_process_immediately`；HEAD 同样失败）。
+- `tests/test_auto_training + tests/test_architecture + tests/test_i18n + tests/test_app_info.py` → **276 passed / 3 failed**（i18n 18、arch 6、app_info；T21 导出选择器/T33 血缘/T31/T32/T10/T29 相关测试全过）。
+- `tests/test_auto_labeling/test_model_persistence.py` 1 passed；`git diff --check`、`py_compile` 通过；`app.py version` → `4.3.2+fork.124`。
+- **未执行**：真实训练/真实桌面、全仓单进程 pytest、打包、`black`/`flake8`；labeling/T10 等未改模块未重跑（T20 仅两配置页 + i18n/测试；T21/T29 回归已由 T20 代理/上一轮覆盖）。
+
+### 已知边界与遗留
+
+- 纯整理：Task Type 仍为四区之前的独立条（不是分区）；旧标题 i18n 串保留未用（不 prune）；不新增/删除参数；高级子组结构（RF 内 `Model` 子组）保留；视觉样式两页高级块一致（加粗标题+折叠按钮+隐藏内容，不加最外层 QGroupBox）。
+- 其余遗留：T23/T26/T27/T28、T1/T4/T5/T6；T29 收尾遗留（旧 `.ts` 未使用串、英文手册冻结、点云/PPOCR/视频分类独立 sidecar）；T33/T10/T21 边界见前版；`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5。
+
 ## 4.3.2+fork.123 — 2026-12-28
 
 T21（恢复多格式导出选择器）+ T29 收尾（移除主应用 Save As/Change Output Dir 死动作、CLI/文档清理）。T21 让训练窗口按框架能力选择导出格式（Ultralytics 14 种、RF-DETR 仅 ONNX）；非 ONNX 导出不误注册自动标注、仍记录 T33 导出路径。T29 收尾后主应用不再有 Save As/Change Output Dir 菜单/动作/快捷键/设置；`--output` 仅保留在 `convert` 转换子命令。

@@ -61,7 +61,8 @@ class RFDETRConfigPage(QWidget):
         page = QWidget()
         outer = QVBoxLayout(page)
 
-        dataset_group = QGroupBox(self.tr("Dataset"))
+        dataset_group = QGroupBox(self.tr("Data & Output"))
+        self.data_output_group = dataset_group
         dataset_form = QFormLayout(dataset_group)
         self.dataset_dir_label = QLabel(self.tr("Not selected"))
         self.dataset_dir_label.setWordWrap(True)
@@ -78,6 +79,7 @@ class RFDETRConfigPage(QWidget):
         outer.addWidget(dataset_group)
 
         model_group = QGroupBox(self.tr("Model"))
+        self.model_group = model_group
         model_form = QFormLayout(model_group)
         self.task_combo = QComboBox()
         self.task_combo.addItems([self.tr("Segment"), self.tr("Detect")])
@@ -100,6 +102,7 @@ class RFDETRConfigPage(QWidget):
         outer.addWidget(model_group)
 
         train_group = QGroupBox(self.tr("Training"))
+        self.training_group = train_group
         train_form = QFormLayout(train_group)
         self.device_combo = QComboBox()
         for device in rfdetr_config.DEVICE_OPTIONS:
@@ -169,6 +172,7 @@ class RFDETRConfigPage(QWidget):
 
         # Advanced settings: same collapsible header/button style as YOLO.
         advanced_container = QWidget()
+        self.advanced_container = advanced_container
         advanced_container_layout = QVBoxLayout(advanced_container)
         advanced_container_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -176,7 +180,8 @@ class RFDETRConfigPage(QWidget):
         header_layout = QHBoxLayout(header_widget)
         header_layout.setContentsMargins(0, 0, 0, 0)
         header_layout.setSpacing(5)
-        advanced_label = QLabel(self.tr("Advanced Settings"))
+        advanced_label = QLabel(self.tr("Advanced"))
+        self.advanced_header_label = advanced_label
         advanced_label.setStyleSheet("font-weight: bold;")
         header_layout.addWidget(advanced_label)
         self.advanced_toggle_btn = QPushButton()
@@ -210,18 +215,18 @@ class RFDETRConfigPage(QWidget):
         strategy_form.addRow("", self.tensorboard_check)
         advanced_content_layout.addWidget(strategy_group)
 
-        model_group = QGroupBox(self.tr("Model"))
-        model_form = QFormLayout(model_group)
+        advanced_model_group = QGroupBox(self.tr("Model"))
+        advanced_model_form = QFormLayout(advanced_model_group)
         self.backbone_label = QLabel()
         self.backbone_label.setWordWrap(True)
         self.backbone_label.setStyleSheet(qss_font(FONT_SMALL))
-        model_form.addRow(self.tr("Backbone"), self.backbone_label)
+        advanced_model_form.addRow(self.tr("Backbone"), self.backbone_label)
         self.resume_edit = QLineEdit()
         self.resume_edit.setPlaceholderText(
             self.tr("Optional checkpoint (.pth/.ckpt) to resume from")
         )
-        model_form.addRow(self.tr("Resume"), self.resume_edit)
-        advanced_content_layout.addWidget(model_group)
+        advanced_model_form.addRow(self.tr("Resume"), self.resume_edit)
+        advanced_content_layout.addWidget(advanced_model_group)
 
         advanced_container_layout.addWidget(
             self.advanced_content_widget

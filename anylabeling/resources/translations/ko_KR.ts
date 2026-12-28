@@ -13670,6 +13670,16 @@ The main application remains available.</source>
         <source>Select Output Directory</source>
         <translation type="unfinished" />
     </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="64" />
+        <source>Data &amp; Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\rfdetr_dialog.py" line="183" />
+        <source>Advanced</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>RelationController</name>
     <message>
@@ -18209,6 +18219,26 @@ If not, please manually modify the `Name` field value.</source>
     <message>
         <location filename="..\..\views\training\ultralytics_page.py" line="1347" />
         <source>Select a dataset database (xanylabeling.db) first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="510" />
+        <source>Data &amp; Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="562" />
+        <source>Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="642" />
+        <source>Training</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\ultralytics_page.py" line="717" />
+        <source>Advanced</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
