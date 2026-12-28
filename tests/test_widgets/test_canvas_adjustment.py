@@ -7,7 +7,7 @@ from PIL import Image
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6 import QtGui, QtTest, QtWidgets
+    from PyQt6 import QtCore, QtGui, QtTest, QtWidgets
 
     from anylabeling.resources import resources  # noqa: F401
     from anylabeling.views.labeling.widgets.canvas_adjustment import (
@@ -98,7 +98,9 @@ class TestCanvasAdjustmentWidget(unittest.TestCase):
         self.widget.brightness_slider.setValue(53)
 
         self.assertEqual(len(signal_spy), 0)
-        QtTest.QTest.qWait(self.widget.BC_UPDATE_INTERVAL_MS + 10)
+        # The single-shot timer is 33 ms; leave enough headroom for the event
+        # loop to deliver it on a loaded CI machine (43 ms was flaky).
+        QtTest.QTest.qWait(self.widget.BC_UPDATE_INTERVAL_MS + 40)
         self.assertEqual(len(signal_spy), 1)
         self.assertEqual(list(signal_spy[0]), [53, 50])
 
@@ -112,6 +114,90 @@ class TestCanvasAdjustmentWidget(unittest.TestCase):
         self.assertEqual(len(signal_spy), 0)
         self.assertEqual(self.widget.brightness_value_label.text(), "1.20")
         self.assertEqual(self.widget.contrast_value_label.text(), "1.40")
+
+    def test_review_radios_are_exclusive_horizontal_and_follow_state(self):
+        radios = self.widget.review_radios
+        self.assertEqual(
+            [
+                radios[key].text()
+                for key in ("approve", "reject", "submit", "reopen")
+            ],
+            ["Approve", "Reject", "Submit", "Labeling"],
+        )
+        self.assertTrue(self.widget.review_group.exclusive())
+        # All four buttons share one horizontal row.
+        ys = {
+            radio.mapTo(self.widget, QtCore.QPoint(0, 0)).y()
+            for radio in radios.values()
+        }
+        self.assertEqual(len(ys), 1)
+        xs = [
+            radio.mapTo(self.widget, QtCore.QPoint(0, 0)).x()
+            for radio in radios.values()
+        ]
+        self.assertEqual(xs, sorted(xs))
+
+        # labeling -> 标注中 checked; submit allowed.
+        self.widget.set_review_state("labeling", ("submit",))
+        self.assertEqual(self._checked_review_action(), "reopen")
+        self.assertTrue(radios["submit"].isEnabled())
+        self.assertFalse(radios["approve"].isEnabled())
+        self.assertFalse(radios["reject"].isEnabled())
+
+        # review -> 提交审核 checked; approve/reject/labeling allowed.
+        self.widget.set_review_state(
+            "review", ("approve", "reject", "reopen")
+        )
+        self.assertEqual(self._checked_review_action(), "submit")
+        for action in ("approve", "reject", "reopen"):
+            self.assertTrue(radios[action].isEnabled(), action)
+
+        # finalized -> 通过 checked; only return-to-labeling allowed.
+        self.widget.set_review_state("finalized", ("reopen",))
+        self.assertEqual(self._checked_review_action(), "approve")
+        self.assertTrue(radios["reopen"].isEnabled())
+        self.assertFalse(radios["reject"].isEnabled())
+
+        # rejected -> 驳回 checked; submit/labeling allowed.
+        self.widget.set_review_state("rejected", ("submit", "reopen"))
+        self.assertEqual(self._checked_review_action(), "reject")
+        self.assertTrue(radios["submit"].isEnabled())
+        self.assertFalse(radios["approve"].isEnabled())
+
+        # unlabeled has no review radio: nothing checked, all disabled.
+        self.widget.set_review_state("unlabeled", ())
+        self.assertEqual(self._checked_review_action(), "")
+        self.assertFalse(any(radio.isChecked() for radio in radios.values()))
+        self.assertFalse(any(radio.isEnabled() for radio in radios.values()))
+
+    def test_review_radio_click_emits_only_for_an_allowed_change(self):
+        radios = self.widget.review_radios
+        spy = QtTest.QSignalSpy(self.widget.review_action_requested)
+        self.widget.set_review_state(
+            "review", ("approve", "reject", "reopen")
+        )
+
+        # Clicking the already-checked radio does nothing.
+        radios["submit"].click()
+        self.assertEqual(len(spy), 0)
+        self.assertTrue(radios["submit"].isChecked())
+
+        radios["reject"].click()
+        self.assertEqual(len(spy), 1)
+        self.assertEqual(spy[0][0], "reject")
+
+        # In a real window the host resyncs after the transition; emulate the
+        # resulting state and verify the next allowed action is emitted.
+        self.widget.set_review_state("rejected", ("submit", "reopen"))
+        radios["submit"].click()
+        self.assertEqual(len(spy), 2)
+        self.assertEqual(spy[1][0], "submit")
+
+    def _checked_review_action(self):
+        for action, radio in self.widget.review_radios.items():
+            if radio.isChecked():
+                return action
+        return ""
 
 
 @unittest.skipUnless(

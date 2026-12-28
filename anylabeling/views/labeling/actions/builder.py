@@ -137,11 +137,11 @@ def build_actions(host):  # noqa: C901
         host.tr("Reject the selected images"),
     )
     triage_reopen = action(
-        host.tr("Reopen"),
+        host.tr("Return to Labeling"),
         host.triage_reopen,
         None,
         "rotate-ccw-clock",
-        host.tr("Reopen the selected images for labeling"),
+        host.tr("Return the selected images to labeling"),
     )
     triage_reminder = action(
         host.tr("Review Reminder (30 days)…"),

@@ -1023,7 +1023,7 @@ def test_context_menu_has_training_history_and_keeps_existing_entries(
         "Submit for Review",
         "Approve and Finalize",
         "Reject",
-        "Reopen",
+        "Return to Labeling",
     ]
     # Inbox-only transfer entry is still absent for a project dataset.
     assert "Transfer to Project Dataset…" not in captured["entries"]

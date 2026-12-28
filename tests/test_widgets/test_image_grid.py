@@ -77,7 +77,23 @@ class TestImageGrid(unittest.TestCase):
                 self.assertFalse(restored.grid_labels.isChecked())
                 restored.grid_size.setValue(75)
                 restored.grid_labels.setChecked(True)
-                grid_row = restored.content_widget.layout().itemAt(3).layout()
+                # Find the image-grid row by its slider (fork.127 prepended the
+                # review radio row, so positional indices shifted).
+                grid_row = next(
+                    restored.content_widget.layout().itemAt(index).layout()
+                    for index in range(
+                        restored.content_widget.layout().count()
+                    )
+                    if restored.content_widget.layout()
+                    .itemAt(index)
+                    .layout() is not None
+                    and restored.content_widget.layout()
+                    .itemAt(index)
+                    .layout()
+                    .itemAt(1)
+                    .widget()
+                    is restored.grid_opacity
+                )
                 self.assertIs(grid_row.itemAt(1).widget(), restored.grid_opacity)
                 reset = grid_row.itemAt(3).widget()
                 reset.click()

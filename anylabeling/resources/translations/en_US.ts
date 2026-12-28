@@ -1343,6 +1343,46 @@ Example: person.car.bicycle</translation>
         <source>Expand adjustments</source>
         <translation>Expand adjustments</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="261" />
+        <source>Approve</source>
+        <translation>Approve</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="262" />
+        <source>Reject</source>
+        <translation>Reject</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="263" />
+        <source>Submit</source>
+        <translation>Submit</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="264" />
+        <source>Labeling</source>
+        <translation>Labeling</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="267" />
+        <source>Approve and finalize the current image</source>
+        <translation>Approve and finalize the current image</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="270" />
+        <source>Reject the current image</source>
+        <translation>Reject the current image</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="271" />
+        <source>Submit the current image for review</source>
+        <translation>Submit the current image for review</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="272" />
+        <source>Return the current image to labeling (clear the review decision)</source>
+        <translation>Return the current image to labeling (clear the review decision)</translation>
+    </message>
 </context><context>
     <name>ChatMessage</name>
     <message>
@@ -10606,6 +10646,31 @@ Reset the label as {}.</translation>
         <location filename="..\..\views\labeling\shape_commands.py" line="121" />
         <source>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</source>
         <translation>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="140" />
+        <source>Return to Labeling</source>
+        <translation>Return to Labeling</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="144" />
+        <source>Return the selected images to labeling</source>
+        <translation>Return the selected images to labeling</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="152" />
+        <source>Review</source>
+        <translation>Review</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="295" />
+        <source>Review: %s</source>
+        <translation>Review: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="913" />
+        <source>return to labeling</source>
+        <translation>return to labeling</translation>
     </message>
 </context><context>
     <name>MainWindow</name>

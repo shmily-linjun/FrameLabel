@@ -64,6 +64,7 @@ from ..utils.file_meta import (
     normalize_state,
 )
 from ..utils.style import get_file_table_style
+from ..utils.theme import get_theme
 from ..utils.thumbnail import THUMBNAIL_SIZE, ThumbnailLoader
 from .tags_dialog import BatchTagsDialog
 from .constants import (
@@ -148,7 +149,7 @@ class FileListController:
                 host.tr("Import Time"),
                 host.tr("Inference"),
                 host.tr("Split"),
-                host.tr("State"),
+                host.tr("Review"),
             ]
         )
         table.setSelectionBehavior(
@@ -265,10 +266,33 @@ class FileListController:
             "rejected": host.tr("Rejected"),
         }.get(normalize_state(state), host.tr("Unlabeled"))
 
+    def state_color(self, state):
+        """Return the review-state text colour (``None`` = default text).
+
+        T32/fork.127: approved/finalized is green, rejected is red, pending review
+        is amber/yellow; labeling and unlabeled keep the default black/white
+        table text so "returned to labeling" is visually distinct from the
+        three review decisions.
+        """
+
+        theme = get_theme()
+        return {
+            "finalized": QtGui.QColor(theme["success_text"]),
+            "rejected": QtGui.QColor(theme["error_text"]),
+            "review": QtGui.QColor(theme["warning_text"]),
+        }.get(normalize_state(state))
+
+    def _apply_state_color(self, item, state):
+        color = self.state_color(state)
+        if color is None:
+            item.setData(QtCore.Qt.ItemDataRole.ForegroundRole, None)
+        else:
+            item.setForeground(QtGui.QBrush(color))
+
     def _state_tooltip(self, meta):
         """State (and editor, when known) shown on the state/name cells."""
         host = self.host
-        tooltip = host.tr("State: %s") % self.state_text(meta.state)
+        tooltip = host.tr("Review: %s") % self.state_text(meta.state)
         if meta.editor:
             tooltip += "\n" + host.tr("Editor: %s") % meta.editor
         return tooltip
@@ -501,6 +525,7 @@ class FileListController:
             self.state_text(state), sort_key=STATE_KEYS.index(state)
         )
         state_item.setToolTip(self._state_tooltip(meta))
+        self._apply_state_color(state_item, state)
         cells = [
             name_item,
             shapes_item,
@@ -557,6 +582,20 @@ class FileListController:
             return
         state_item.setText(self.state_text(state))
         state_item.setData(FILE_SORT_ROLE, STATE_KEYS.index(state))
+        self._apply_state_color(state_item, state)
+        # Keep the bottom-left review radios in step when the open image's
+        # state changes through a file-list refresh (content save, batch
+        # action, triage action...).
+        path = self.path_at(row)
+        current = getattr(self.host, "image_path", None) or getattr(
+            self.host, "filename", None
+        )
+        if path and current and osp.normcase(
+            osp.abspath(str(path))
+        ) == osp.normcase(osp.abspath(str(current))):
+            sync = getattr(self.host, "sync_review_controls", None)
+            if callable(sync):
+                sync()
 
     def apply_row_state(self, row, shape_count=None, state=None):
         """Update the object-count and triage-state cells for ``row``.
@@ -1046,9 +1085,9 @@ class FileListController:
                     ),
                     (
                         "reopen",
-                        host.tr("Reopen"),
+                        host.tr("Return to Labeling"),
                         host.tr(
-                            "Reopen the selected images for labeling"
+                            "Return the selected images to labeling"
                         ),
                     ),
                 ):

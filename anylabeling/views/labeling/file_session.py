@@ -910,8 +910,67 @@ class FileSession:
             "submit": host.tr("submit for review"),
             "approve": host.tr("approve"),
             "reject": host.tr("reject"),
-            "reopen": host.tr("reopen"),
+            "reopen": host.tr("return to labeling"),
         }.get(action, str(action))
+
+    def current_triage_state(self):
+        """Return the open image's T32 review state (``unlabeled`` fallback)."""
+
+        host = self.host
+        repository = getattr(host, "dataset_repository", None)
+        root = getattr(host, "dataset_root", None)
+        current = getattr(host, "image_path", None) or getattr(
+            host, "filename", None
+        )
+        if repository is None or not root or not current:
+            return "unlabeled"
+        try:
+            relative = self._triage_relative_path(
+                current, Path(str(root)).resolve()
+            )
+            image = repository.find_image(relative) if relative else None
+        except (OSError, TypeError, ValueError):
+            image = None
+        if not image or not image.get("state"):
+            return "unlabeled"
+        return normalize_state(image.get("state"))
+
+    def sync_review_controls(self):
+        """Sync the bottom-left review radios with the open image's state."""
+
+        widget = getattr(self.host, "canvas_adjustment", None)
+        if widget is None:
+            return
+        from ...services.dataset import triage
+
+        state = self.current_triage_state()
+        try:
+            allowed = triage.allowed_actions(state)
+        except triage.TriageError:
+            allowed = ()
+        widget.set_review_state(state, allowed)
+
+    def apply_current_review_action(self, action):
+        """Apply one review radio action to the open image only.
+
+        Explicitly targets the current image (not the multi-selected file-list
+        rows) and always resyncs the radios afterwards so a cancelled login or
+        a rejected transition never leaves a stale checked radio behind.
+        """
+
+        host = self.host
+        if action not in self._TRIAGE_TARGET_STATES:
+            raise ValueError(f"unknown triage action: {action!r}")
+        current = getattr(host, "image_path", None) or getattr(
+            host, "filename", None
+        )
+        if not current:
+            host.status(host.tr("No dataset image is open."))
+            self.sync_review_controls()
+            return None
+        changes = self.apply_triage_action(action, [str(current)])
+        self.sync_review_controls()
+        return changes
 
     def _refresh_triage_rows(self, paths):
         """Re-read the state column of every affected file-table row."""
@@ -1027,6 +1086,8 @@ class FileSession:
             return None
         changes = list(changes or [])
         self._refresh_triage_rows(target_paths)
+        if hasattr(self.host, "sync_review_controls"):
+            self.host.sync_review_controls()
         if not changes:
             return changes
 
@@ -2446,6 +2507,8 @@ class FileSession:
         # Reveal the adjustment panel now that an image is loaded.
         self.host.canvas_adjustment.show()
         self.host._position_canvas_adjustment()
+        if hasattr(self.host, "sync_review_controls"):
+            self.host.sync_review_controls()
 
         if self.host.compare_view_manager.is_active():
             self.host.compare_view_manager.load_compare_for_file(self.host.filename)
@@ -2552,6 +2615,8 @@ class FileSession:
         if self.host.save_labels(target):
             self.host.add_recent_file(target)
             self.host.set_clean()
+            if hasattr(self.host, "sync_review_controls"):
+                self.host.sync_review_controls()
             return True
         return False
 
@@ -2575,6 +2640,8 @@ class FileSession:
         self.host.canvas.setEnabled(False)
         self.host._clear_file_list()
         self._close_dataset()
+        if hasattr(self.host, "sync_review_controls"):
+            self.host.sync_review_controls()
         self.host.status(self.host.tr("Dataset closed"))
 
     def close_file(self, _value=False):
@@ -2584,6 +2651,8 @@ class FileSession:
         self.host.set_clean()
         self.host.toggle_actions(False)
         self.host.canvas.setEnabled(False)
+        if hasattr(self.host, "sync_review_controls"):
+            self.host.sync_review_controls()
 
     def get_label_file(self):
         if self.host.label_file:

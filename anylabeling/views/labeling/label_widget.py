@@ -2047,6 +2047,15 @@ class LabelingWidget(LabelDialog):
     def apply_triage_action(self, action, paths=None):
         return FileSession(self).apply_triage_action(action, paths)
 
+    def current_triage_state(self):
+        return FileSession(self).current_triage_state()
+
+    def sync_review_controls(self):
+        return FileSession(self).sync_review_controls()
+
+    def on_review_action_requested(self, action):
+        return FileSession(self).apply_current_review_action(action)
+
     def triage_submit(self):
         return self.apply_triage_action("submit")
 

@@ -117,8 +117,9 @@ _REMOVED_TOKENS = {
         "status_changed",
         "status_buttons",
         "set_status",
-        "RADIO",
-        "QRadioButton",
+        # fork.127 reintroduces review radios (T32 ``image_file.state``), not
+        # the removed JSON ``checked``/Pending-Passed-Failed controls; the
+        # legacy status API tokens above stay banned.
     ),
     "views/labeling/widgets/workspace.py": (
         "set_annotation_checked",

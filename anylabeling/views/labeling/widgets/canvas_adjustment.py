@@ -8,6 +8,11 @@ underlying image are displayed:
   dialog (slider 0-150, displayed as a 0.00-3.00 factor, neutral 1.00).
 - ``Contrast``   : contrast of the image, same range/mapping as brightness.
 
+It also carries the current image's review radio group (T32/fork.127, fork.127):
+通过 / 驳回 / 提交审核 / 标注中.  The group only emits the requested review
+action; the host (``FileSession``/``LabelingWidget``) applies the T32 triage
+transition, enforces the login gate and calls :meth:`set_review_state` again.
+
 The widget only emits signals; the actual rendering is handled by the owner
 (:class:`LabelingWidget`), which reuses the brightness/contrast processor so
 that 16-bit grayscale images keep working.
@@ -141,7 +146,7 @@ class GridSettingsPopup(QtWidgets.QFrame):
 
 
 class CanvasAdjustmentWidget(QtWidgets.QWidget):
-    """Three-slider panel for label opacity, image brightness and contrast."""
+    """Sliders for display adjustments plus the current image's review radios."""
 
     # Emitted when the opacity slider changes. Value is in range 0-100.
     opacity_changed = QtCore.pyqtSignal(int)
@@ -150,6 +155,9 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
     brightness_contrast_changed = QtCore.pyqtSignal(int, int)
     geometry_changed = QtCore.pyqtSignal()
     grid_changed = QtCore.pyqtSignal(bool, int, str, int, bool)
+    # Emitted (action = submit/approve/reject/reopen) when the operator clicks
+    # a review radio button that would change the current image's state.
+    review_action_requested = QtCore.pyqtSignal(str)
 
     SLIDER_WIDTH = 90
     BC_UPDATE_INTERVAL_MS = 33
@@ -163,6 +171,29 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
     BC_MIN = 0
     BC_MAX = 150
     BC_DEFAULT = 50  # 50 / 50 == 1.00 (neutral)
+
+    #: Review radio actions in display order.  ``reopen`` is labelled
+    #: "Labeling" / "标注中": it clears the review decision and returns the
+    #: image to labeling (the historical "Reopen" action was renamed in
+    #: fork.127 to avoid the ambiguous "重新打开" wording).
+    REVIEW_CHOICES = (
+        ("approve", "Approve", "Approve and finalize the current image"),
+        ("reject", "Reject", "Reject the current image"),
+        ("submit", "Submit", "Submit the current image for review"),
+        (
+            "reopen",
+            "Labeling",
+            "Return the current image to labeling "
+            "(clear the review decision)",
+        ),
+    )
+    #: Triage state -> radio action that is checked for that state.
+    REVIEW_STATE_ACTIONS = {
+        "finalized": "approve",
+        "rejected": "reject",
+        "review": "submit",
+        "labeling": "reopen",
+    }
 
     _LABEL_CSS = (
         "QLabel { color: #333; font-size: 11px; background: transparent; }"
@@ -178,6 +209,8 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         super().__init__(parent)
         self.setObjectName("canvas_adjustment")
         self._collapsed = False
+        self._review_state = "unlabeled"
+        self._checked_review_action = ""
         self.setProperty("collapsed", False)
         # A bare QWidget ignores stylesheet background/border unless it is
         # told to paint a styled background; without this the translucent
@@ -211,6 +244,57 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(5)
         self.content_widget.setLayout(content_layout)
+
+        # Review state radios (T32/fork.127): checked = current state, clicking
+        # another allowed radio requests that triage action for this image.
+        review_row = QtWidgets.QHBoxLayout()
+        review_row.setContentsMargins(0, 0, 0, 0)
+        review_row.setSpacing(6)
+        self.review_group = QtWidgets.QButtonGroup(self)
+        self.review_group.setExclusive(True)
+        self.review_radios = {}
+        for action, _label, _tooltip in self.REVIEW_CHOICES:
+            # Literal tr() calls keep pylupdate6/translation_scan aware of the
+            # four labels and tooltips; a dynamic self.tr(label) would be
+            # invisible to the extractor.
+            label_text = {
+                "approve": self.tr("Approve"),
+                "reject": self.tr("Reject"),
+                "submit": self.tr("Submit"),
+                "reopen": self.tr("Labeling"),
+            }[action]
+            tip_text = {
+                "approve": self.tr(
+                    "Approve and finalize the current image"
+                ),
+                "reject": self.tr("Reject the current image"),
+                "submit": self.tr("Submit the current image for review"),
+                "reopen": self.tr(
+                    "Return the current image to labeling "
+                    "(clear the review decision)"
+                ),
+            }[action]
+            radio = QtWidgets.QRadioButton(label_text)
+            radio.setObjectName(f"review_{action}")
+            radio.setProperty("review_action", action)
+            radio.setToolTip(tip_text)
+            radio.setAccessibleName(label_text)
+            radio.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            radio.setSizePolicy(
+                QtWidgets.QSizePolicy.Policy.Maximum,
+                QtWidgets.QSizePolicy.Policy.Fixed,
+            )
+            radio.setFixedHeight(18)
+            radio.clicked.connect(
+                lambda checked, a=action: self._on_review_radio_clicked(
+                    a, checked
+                )
+            )
+            self.review_group.addButton(radio)
+            self.review_radios[action] = radio
+            review_row.addWidget(radio)
+        review_row.addStretch()
+        content_layout.addLayout(review_row)
 
         self.opacity_slider, self.opacity_value_label, self.opacity_pin = (
             self._build_row(
@@ -330,6 +414,7 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
 
         self.setLayout(layout)
         self.adjustSize()
+        self.set_review_state("unlabeled", ())
 
         self._bc_update_timer = QtCore.QTimer(self)
         self._bc_update_timer.setSingleShot(True)
@@ -441,6 +526,36 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         #canvas_adjustment QSlider::sub-page:horizontal {{
             background: {primary};
             border-radius: 2px;
+        }}
+        #canvas_adjustment QRadioButton {{
+            color: #333;
+            background: transparent;
+            spacing: 4px;
+        }}
+        #canvas_adjustment QRadioButton:disabled {{
+            color: #9a9a9e;
+        }}
+        #canvas_adjustment QRadioButton::indicator {{
+            width: 12px;
+            height: 12px;
+            border-radius: 7px;
+            border: 1px solid #8e8e93;
+            background: #ffffff;
+        }}
+        #canvas_adjustment QRadioButton::indicator:hover {{
+            border-color: {primary};
+        }}
+        #canvas_adjustment QRadioButton::indicator:checked {{
+            border: 1px solid {primary};
+            background: {primary};
+        }}
+        #canvas_adjustment QRadioButton::indicator:unchecked:disabled {{
+            border-color: #c7c7cc;
+            background: #f2f2f7;
+        }}
+        #canvas_adjustment QRadioButton::indicator:checked:disabled {{
+            border-color: #b8d8fb;
+            background: #b8d8fb;
         }}
         """
 
@@ -558,6 +673,48 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         self.brightness_contrast_changed.emit(
             self.brightness_slider.value(), self.contrast_slider.value()
         )
+
+    # -- review radios (T32/fork.127) --------------------------------------
+    def _on_review_radio_clicked(self, action, checked):
+        """Request a triage action; the host re-syncs the checked state."""
+
+        if not checked or action == self._checked_review_action:
+            return
+        self.review_action_requested.emit(action)
+
+    def set_review_state(self, state, allowed_actions=()):
+        """Show ``state`` and which review actions are currently allowed.
+
+        The radio matching the current state stays checked and clickable (so
+        the selected item does not look disabled); other radios are enabled
+        only when the T32 state machine allows that transition.  ``unlabeled``
+        has no review state yet, so nothing is checked and every radio is
+        disabled until the image has annotation content.
+        """
+
+        state = str(state or "unlabeled")
+        checked_action = self.REVIEW_STATE_ACTIONS.get(state, "")
+        allowed = set(allowed_actions or ())
+        self._review_state = state
+        self._checked_review_action = checked_action
+        # QRadioButton inside an exclusive QButtonGroup refuses to clear the
+        # currently checked button; release exclusivity for the update, then
+        # restore it with exactly the target radio checked.
+        self.review_group.setExclusive(False)
+        for radio in self.review_radios.values():
+            radio.setChecked(False)
+        if checked_action:
+            self.review_radios[checked_action].setChecked(True)
+        self.review_group.setExclusive(True)
+        for action, radio in self.review_radios.items():
+            radio.blockSignals(True)
+            radio.setEnabled(action in allowed or action == checked_action)
+            radio.blockSignals(False)
+
+    def review_state(self):
+        """Return the state last passed to :meth:`set_review_state`."""
+
+        return self._review_state
 
     def _toggle_collapsed(self):
         self.grid_popup.hide()

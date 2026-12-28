@@ -291,7 +291,7 @@ def test_file_table_state_column_layout(window):
         "Import Time",
         "Inference",
         "Split",
-        "State",
+        "Review",
     ]
     assert not table.isColumnHidden(FILE_COL_STATE)
     assert table.columnWidth(FILE_COL_STATE) == 76
@@ -477,13 +477,13 @@ def test_file_table_state_column_refreshes_and_sorts(window, tmp_path):
         "third.png": "Labeling",
     }
     assert widget.files._db_file_meta(str(first)).state == "review"
-    # The name tooltip carries the state and editor, never the old checked
-    # wording; the state cell carries the same details.
+    # The name tooltip carries the review state and editor, never the old
+    # checked wording; the review cell carries the same details.
     first_row = widget.fn_to_index[str(first)]
     tooltip = table.item(first_row, FILE_COL_NAME).toolTip()
-    assert "State: Pending Review" in tooltip
+    assert "Review: Pending Review" in tooltip
     assert "Check" not in tooltip
-    assert "State: Pending Review" in table.item(
+    assert "Review: Pending Review" in table.item(
         first_row, FILE_COL_STATE
     ).toolTip()
 
@@ -1173,7 +1173,7 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
         # T32: without a dataset the state column falls back to "Unlabeled".
         assert cells[FILE_COL_STATE].text() == "Unlabeled"
         assert cells[FILE_COL_STATE].data(FILE_SORT_ROLE) == 0
-        assert "State: Unlabeled" in cells[FILE_COL_NAME].toolTip()
+        assert "Review: Unlabeled" in cells[FILE_COL_NAME].toolTip()
         assert (
             cells[FILE_COL_NAME].checkState()
             == QtCore.Qt.CheckState.Unchecked
@@ -1395,7 +1395,7 @@ def test_file_table_has_no_tags_column(window, tmp_path):
         "Import Time",
         "Inference",
         "Split",
-        "State",
+        "Review",
     ]
     # Tags are still image metadata; the attributes editor owns them.
     assert widget.image_tags_widget.tags == ["defect", "blur"]

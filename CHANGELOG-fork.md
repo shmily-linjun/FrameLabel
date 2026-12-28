@@ -6,6 +6,56 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.127 — 2026-12-28
+
+T32 审核 UI 优化（用户反馈，fork.127）：文件表“状态”列更名为“审核”并按审核结果着色；画布左下角显示调整面板新增四个并排审核单选（通过/驳回/提交审核/标注中）；把有歧义的“重新打开/Reopen”统一改为“退回标注/Return to Labeling”（状态仍为“标注中”）。不改 DB 状态机/schema/审计/导出。
+
+### 1. 文件表“审核”列与颜色
+
+- 第 6 列标题：`State` → `Review`（zh `审核`）；tooltip `State: %s` → `Review: %s`（zh `审核：%s`）；`name` 列 tooltip 同步。列宽/排序/位置（第 6 列、索引 5）不变。
+- 状态文字颜色（只影响显示，读取主题 `success_text`/`warning_text`/`error_text`，浅/深色均可读）：
+  - `finalized` 已定稿（通过）→ **绿色**；
+  - `rejected` 已驳回 → **红色**；
+  - `review` 待审核（提交审核）→ **黄色/琥珀色**；
+  - `labeling` 标注中、`unlabeled` 未标注 → **默认黑/白色**（清除自定义前景色）。
+- 行构建与刷新（`_apply_state_item`）都应用颜色；选择高亮行为不变。
+
+### 2. 画布左下角审核单选
+
+- `CanvasAdjustmentWidget`（显示调整面板）顶部新增一行四个并排 `QRadioButton`：**通过 / 驳回 / 提交审核 / 标注中**（en `Approve` / `Reject` / `Submit` / `Labeling`；动作 key `approve`/`reject`/`submit`/`reopen`），互斥 `QButtonGroup`，自绘小圆点指示器（12px），窄面板仍约 274px 宽（原 280px 风格）。
+- 语义：单选表示**当前图片的审核状态**：`finalized`→“通过”选中、`rejected`→“驳回”选中、`review`→“提交审核”选中、`labeling`→“标注中”选中；`unlabeled` 四个都不选中且全部禁用。选中项保持可点击（不置灰）；其它项仅在 T32 `allowed_actions(state)` 允许时启用（如 review 时通过/驳回/标注中可点，finalized 仅标注中可点）。
+- 行为：点击可用单选 → `review_action_requested(action)` → `FileSession.apply_current_review_action` 复用 `apply_triage_action(action, [当前图])`（只作用于**当前打开图片**，不作用文件表多选行；登录门禁、非法/混合保护、审计、状态刷新沿用 T32），随后按 DB 实际状态 `sync_review_controls`（取消登录/失败即回退选中项）。
+- 同步点：`load_file`（含显示面板）、`_save_file`（内容保存自动改状态）、`apply_triage_action`、文件表当前行状态刷新、`close_dataset`/`close_file` 均同步；`current_triage_state` 以当前图 DB `state` 为准，无库/无图回退 `unlabeled`。
+- 旧 `status_changed`/`status_buttons`/`set_status`（JSON checked 时代 API）仍不恢复；`test_checked_removed` 仅放开 `QRadioButton` 源码 token（旧 API token 仍禁）。
+
+### 3. 措辞优化：“重新打开/Reopen”→“退回标注/Return to Labeling”
+
+- 说明：用户看到的“重新打开/从新打开”实际是 T32 的 **`reopen` 动作**（撤销审核决定、把图片退回标注中），**不是文件表状态**；文件表状态一直是 `标注中`。为消除歧义：
+  - 菜单/右键动作：`Reopen` → `Return to Labeling`（zh `退回标注`），tooltip `Return the selected images to labeling`（zh `将所选图片退回标注`）；
+  - 状态栏非法提示动词：`return to labeling`（zh `退回标注`）；
+  - 左下角第四个单选标为 **标注中**（结果状态），点击即“退回标注”（从 review/finalized/rejected 回到 labeling）；`labeling` 下该单选选中且不触发动作（与 `allowed_actions("labeling")` 一致）；
+  - 不再在用户界面出现“重新打开/Reopen”。内部 action key `triage_reopen`/`reopen`、DB 状态值 `labeling`、审计 reason `reopen` 与 SQL 不变。
+- 状态 5 个不变（未标注/标注中/待审核/已定稿/已驳回）；四个单选只覆盖四种审核结果/标注中；“未标注”没有对应单选（需先有标注内容）。
+
+### 4. i18n / 文档 / 版本
+
+- i18n +13（en/zh 已译，ja/ko 未译）：`LabelingWidget`：Return to Labeling→退回标注、Return the selected images to labeling→将所选图片退回标注、Review→审核、Review: %s→审核：%s、return to labeling→退回标注；`CanvasAdjustmentWidget`：Approve→通过、Reject→驳回、Submit→提交审核、Labeling→标注中，及 4 条 tooltip（通过并定稿当前图片/驳回当前图片/提交当前图片审核/退回标注中（撤销审核决定））；四语言 **3641** 条，ja/ko 各 **1132** 条 unfinished；`.qm` 重编；旧 `State`/`State: %s`/`Reopen`/`Reopen the selected images for labeling` 等未使用串保留不 prune。
+- 设计书 v2.12（T32 审核 UI 优化记录、T32 UI 描述、§4.2.4/状态、变更日志）；`开始.md` T32 行追加 fork.127、版本 v2.12；用户手册 2.9/1.x 文件表/3.2 面板更新（列名、颜色、四单选、退回标注、未标注/批量边界）；结构报告 607 应用文件/255 测试/944 类/861 唯一/50 核心类行/65 类名/337 `services/`；本 CHANGELOG；版本 fork.127。
+
+### 测试与验证
+
+- `tests/test_widgets/test_canvas_adjustment.py`：新增 2 项（四单选文本/互斥/同排/状态映射与启用；点击仅对允许转移发信号，checked 项点击不发；用真实 Qt 信号）；原 33ms 定时器节流测试等待 43→73ms 以消除既有偶发（定时器仍为 33ms）。
+- `tests/test_labeling/test_triage_actions.py`：新增 3 项（`state_color` 映射；单选驱动 labeling→review（黄）→finalized（绿）→labeling（默认）→review→rejected（红），含状态文本/审计/仅当前图；unlabeled 全禁用、多选只改当前图、登录取消回退且 checked 复位）；更新列名/菜单（`Return to Labeling`）/tooltip（`Review:`）/右键菜单断言。
+- `tests/test_labeling/test_file_table.py`：列名 `Review`、tooltip `Review:`、无库 fallback；`test_training_lineage_dialog.py` 右键菜单 `Return to Labeling`；`test_checked_removed.py` 放开 `QRadioButton` token（旧 checked API 仍禁）。
+- 复核：`tests/test_labeling` 全量 **544 passed / 4 failed / 54 subtests**（4 条为既有基线：`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3；新增 3 条 triage 用例全过）；`tests/test_widgets` 全量 **137 passed / 1 failed**（既有 `test_font_tokens` 139>136 基线，未新增硬编码字号；`test_image_grid` 因审核单选行改变了内容布局索引，改为按 `grid_opacity` 定位）；`test_canvas_adjustment + test_checked_removed + test_file_table + test_triage_actions + test_training_lineage_dialog + test_i18n + test_architecture` **139 passed / 2 subtests**；`test_i18n + test_architecture + test_canvas_adjustment + test_image_grid` **38 passed / 2 subtests**；`app.py version` → `4.3.2+fork.127`；`git diff --check` 通过；offscreen 渲染（中文/英文/多种状态）人工核对单选布局与颜色；未跑真实桌面/`black`/`flake8`。
+
+### 已知边界
+
+- 四选一不包含“未标注”；`unlabeled` 需先有标注内容（自动/显式保存后变 `标注中`）。
+- 左下角单选只作用于当前图片；批量审核仍用菜单/右键选中行；颜色用主题 success/warning/error 文本色（黄色为琥珀/`warning_text`，非纯亮黄，保证可读）；选中行的高亮样式优先于自定义前景色（Qt 表格行为）。
+- 旧 `State`/`Reopen` 等未使用翻译串保留不 prune；英文/ja/ko 手册仍冻结（仅中文用户手册持续维护）。
+- 其它遗留：T26（Delete/Ctrl+D 作用域需先定语义）、T28（图片分析仅登记未授权）、T1/T4/T5/T6、T12；T23/T27/... 边界见前版；`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5。
+
 ## 4.3.2+fork.126 — 2026-12-28
 
 T23：训练多会话隔离（T22 遗留，训练侧）。每次打开 Ultralytics / RF-DETR 训练窗口都会新建独立会话：设置、DB 物化视图、默认 run 目录、日志、导出/自动标注注册与 T33 血缘各窗口独立；Ultralytics 的全局训练/导出管理器改为每控制器实例，多窗口可真正同时训练/导出并各自接收日志/事件。T12（多窗口打开不同数据集）仍待办；本版不做。

@@ -148,6 +148,9 @@ def build_canvas_view(host):
     host.canvas_adjustment.geometry_changed.connect(
         host._position_canvas_adjustment
     )
+    host.canvas_adjustment.review_action_requested.connect(
+        host.on_review_action_requested
+    )
     # Hidden until an image is loaded (shown at the end of load_file).
     host.canvas_adjustment.hide()
 

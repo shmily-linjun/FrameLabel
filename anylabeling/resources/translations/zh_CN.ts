@@ -1342,6 +1342,46 @@ Example: person.car.bicycle</source>
         <source>Expand adjustments</source>
         <translation>展开调整面板</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="261" />
+        <source>Approve</source>
+        <translation>通过</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="262" />
+        <source>Reject</source>
+        <translation>驳回</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="263" />
+        <source>Submit</source>
+        <translation>提交审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="264" />
+        <source>Labeling</source>
+        <translation>标注中</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="267" />
+        <source>Approve and finalize the current image</source>
+        <translation>通过并定稿当前图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="270" />
+        <source>Reject the current image</source>
+        <translation>驳回当前图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="271" />
+        <source>Submit the current image for review</source>
+        <translation>提交当前图片审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="272" />
+        <source>Return the current image to labeling (clear the review decision)</source>
+        <translation>退回标注中（撤销审核决定）</translation>
+    </message>
 </context><context>
     <name>ChatMessage</name>
     <message>
@@ -10603,6 +10643,31 @@ Reset the label as {}.</source>
         <location filename="..\..\views\labeling\shape_commands.py" line="121" />
         <source>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</source>
         <translation>带孔对象不能与矩形一起合并；请取消选中矩形后重试。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="140" />
+        <source>Return to Labeling</source>
+        <translation>退回标注</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="144" />
+        <source>Return the selected images to labeling</source>
+        <translation>将所选图片退回标注</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="152" />
+        <source>Review</source>
+        <translation>审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="295" />
+        <source>Review: %s</source>
+        <translation>审核：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="913" />
+        <source>return to labeling</source>
+        <translation>退回标注</translation>
     </message>
 </context><context>
     <name>MainWindow</name>

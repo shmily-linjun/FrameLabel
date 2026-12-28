@@ -1343,6 +1343,46 @@ Example: person.car.bicycle</source>
         <source>Expand adjustments</source>
         <translation>조정 패널 펼치기</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="261" />
+        <source>Approve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="262" />
+        <source>Reject</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="263" />
+        <source>Submit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="264" />
+        <source>Labeling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="267" />
+        <source>Approve and finalize the current image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="270" />
+        <source>Reject the current image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="271" />
+        <source>Submit the current image for review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\canvas_adjustment.py" line="272" />
+        <source>Return the current image to labeling (clear the review decision)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>ChatMessage</name>
     <message>
@@ -10545,6 +10585,31 @@ Reset the label as {}.</source>
     <message>
         <location filename="..\..\views\labeling\shape_commands.py" line="121" />
         <source>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="140" />
+        <source>Return to Labeling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="144" />
+        <source>Return the selected images to labeling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="152" />
+        <source>Review</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="295" />
+        <source>Review: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="913" />
+        <source>return to labeling</source>
         <translation type="unfinished"></translation>
     </message>
 </context><context>
