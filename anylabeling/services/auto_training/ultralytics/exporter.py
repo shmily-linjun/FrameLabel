@@ -188,7 +188,17 @@ def get_export_validator(export_format):
 
 
 class ExportManager:
-    def __init__(self):
+    """Run one Ultralytics export process.
+
+    The UI creates one manager per training window (T23) with that window's
+    session ``data_directory``; the module-level singleton returned by
+    :func:`get_export_manager` remains for external/legacy callers.
+    """
+
+    def __init__(self, data_directory=""):
+        #: Session root used for the external worker's ``data_directory``
+        #: payload path; empty means the shared base root.
+        self.data_directory = data_directory or ""
         self.is_exporting = False
         self.callbacks = []
         self.export_thread = None
@@ -242,7 +252,9 @@ class ExportManager:
             "export",
             args={"format": export_format},
             paths={
-                "data_directory": get_trainer_root_dir(),
+                "data_directory": (
+                    self.data_directory or get_trainer_root_dir()
+                ),
                 "weights_path": weights_path,
             },
             options={"auto_install_packages": self.auto_install_packages},
@@ -471,6 +483,8 @@ _export_manager = None
 
 
 def get_export_manager() -> ExportManager:
+    """Legacy process-wide manager; UI windows never share it (T23)."""
+
     global _export_manager
     if _export_manager is None:
         _export_manager = ExportManager()
@@ -480,5 +494,7 @@ def get_export_manager() -> ExportManager:
 def export_model(
     project_path: str, export_format: str = "onnx"
 ) -> Tuple[bool, str]:
+    """Legacy module API (shared manager); the UI calls a window's manager."""
+
     manager = get_export_manager()
     return manager.start_export(project_path, export_format)

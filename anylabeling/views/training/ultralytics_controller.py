@@ -4,7 +4,8 @@ The shared shell (:class:`views.training.training_window.TrainingWindow`) owns
 the window, the data tab, the train log and the action bar.  This module owns
 everything framework-specific that is *not* the config form:
 
-* the ``TrainingManager`` / ``ExportManager`` singletons and their redirectors;
+* one ``TrainingManager`` / ``ExportManager`` pair per training window and
+  its redirectors (T23: windows no longer share the process-wide singletons);
 * the QObject adapter that exposes the shell's six signals;
 * the environment manager instance shared with the config page;
 * settings persistence helpers and the run state (project path, best weights);
@@ -30,10 +31,14 @@ from anylabeling.views.training.widgets.ultralytics_widgets.style import (
     get_ultralytics_dialog_style,
 )
 
-from ...services.auto_training.ultralytics._io import load_config
+from ...services.auto_training.ultralytics._io import (
+    load_config,
+    load_config_from_file,
+)
 from ...services.auto_training.ultralytics.config import (
     DEFAULT_WINDOW_TITLE,
     configure_trainer_root_dir,
+    get_settings_config_path,
 )
 from ...services.auto_training.ultralytics.environment import (
     EnvironmentManager,
@@ -46,17 +51,18 @@ from ...services.auto_training.ultralytics.export_auto_labeling import (
     create_auto_labeling_config,
 )
 from ...services.auto_training.ultralytics.exporter import (
-    get_export_manager,
+    ExportManager,
 )
 from ...services.auto_training.ultralytics.general import (
     resolve_prepared_dataset,
 )
 from ...services.auto_training.ultralytics.trainer import (
-    get_training_manager,
+    TrainingManager,
 )
 from ...services.auto_training.ultralytics.validators import (
     validate_basic_config,
 )
+from ...services.training.runtime.session import TrainingSessionRegistry
 from .redirectors import (
     ExportEventRedirector,
     ExportLogRedirector,
@@ -147,7 +153,7 @@ class UltralyticsController(TrainingFrameworkController):
     default_export_format = DEFAULT_EXPORT_FORMAT
     supports_preview = True
 
-    def __init__(self):
+    def __init__(self, session=None):
         super().__init__()
         self.window = None
         self.page = None
@@ -162,7 +168,22 @@ class UltralyticsController(TrainingFrameworkController):
         self._current_args = {}
         self._args_error = ""
 
-        saved_config = load_config()
+        # T23 (fork.126): one session per window.  The primary window of a
+        # framework (the first one, or a new one opened after the previous
+        # primary was released) keeps the historical base paths; additional
+        # windows get <base>/sessions/session-NN-<id>.  Direct construction
+        # without a session (tests, legacy callers) stays on primary paths.
+        self.session = session or TrainingSessionRegistry().standalone(
+            "ultralytics"
+        )
+        self.training_data_directory = self.session.training_data_directory
+        self.default_project_dir = self.session.default_project_dir
+        self.settings_path = self.session.settings_path
+        # The global root stays on the shared base: only the base-weight cache
+        # (<base>/weights) is shared across windows (T23 boundary).
+        configure_trainer_root_dir(resolve_training_data_directory(None))
+
+        saved_config = self.load_session_config()
         self.saved_config = saved_config
         self.saved_basic_config = saved_config.get("basic", {}) or {}
         if "env" in self.saved_basic_config:
@@ -172,12 +193,16 @@ class UltralyticsController(TrainingFrameworkController):
         self.training_python_setting = configured_python
         self.external_environment = bool(configured_python)
         self.training_python = resolve_training_python(configured_python)
-        self.training_data_directory = resolve_training_data_directory(None)
         self.auto_install_packages = True
-        configure_trainer_root_dir(self.training_data_directory)
 
-        self.training_manager = get_training_manager()
-        self.export_manager = get_export_manager()
+        # T23: one manager pair per window, bound to this session's root.
+        self.training_manager = TrainingManager(
+            data_directory=self.training_data_directory,
+            settings_path=self.settings_path,
+        )
+        self.export_manager = ExportManager(
+            data_directory=self.training_data_directory
+        )
         self.training_manager.configure_environment(
             configured_python,
             self.auto_install_packages,
@@ -216,6 +241,34 @@ class UltralyticsController(TrainingFrameworkController):
         self.environment_manager.persistent_callbacks = [
             self.event_redirector.emit_training_event
         ]
+
+    # -- session settings ----------------------------------------------
+    def load_session_config(self):
+        """Read the saved config belonging to this window's session.
+
+        The primary window uses the historical base ``settings.json`` through
+        :func:`load_config` (keeping the existing tests/monkeypatches valid);
+        an additional window reads only its own ``settings.json`` and never
+        inherits what the primary window saved (T23).
+        """
+
+        session = getattr(self, "session", None)
+        settings_path = getattr(self, "settings_path", "") or ""
+        if session is not None and not getattr(session, "primary", True):
+            if not settings_path:
+                return {}
+            return load_config_from_file(settings_path) or {}
+        if settings_path:
+            try:
+                own_path = os.path.abspath(settings_path)
+                base_path = os.path.abspath(get_settings_config_path())
+            except OSError:
+                own_path = base_path = ""
+            if own_path and os.path.normcase(own_path) != os.path.normcase(
+                base_path
+            ):
+                return load_config_from_file(own_path) or {}
+        return load_config() or {}
 
     # -- translation / log --------------------------------------------
     def _tr(self, text):
@@ -269,7 +322,7 @@ class UltralyticsController(TrainingFrameworkController):
             self.page.external_environment = bool(value)
             self.page.training_python = resolve_training_python(value)
             self._apply_training_environment(value, bool(value))
-        saved = load_config()
+        saved = self.load_session_config()
         basic = saved.get("basic", {})
         try:
             panel = getattr(parent, "data_panel", None)

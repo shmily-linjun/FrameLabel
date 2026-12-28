@@ -12,6 +12,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt
 
 from ...config import save_config
+from ...services.training.runtime.session import TrainingSessionRegistry
 from ...views.training import RFDETRDialog, UltralyticsDialog
 from . import utils
 from .logger import logger
@@ -49,46 +50,250 @@ class SpecialWorkspaces:
             return
         if mode != "ultralytics":
             return
-
-        try:
-            if self.host.training_dialog is None:
-                self.host.training_dialog = UltralyticsDialog(self.host)
-                self.host.training_dialog.destroyed.connect(
-                    self.host.on_training_dialog_destroyed
-                )
-                self.host.attach_training_window(
-                    self.host.training_dialog
-                )
-            self.host.training_dialog.showNormal()
-            self.host.training_dialog.raise_()
-            self.host.training_dialog.activateWindow()
-        except Exception as e:
-            self.host.error_message(
-                "Start Error", f"Failed to start training dialog: {str(e)}"
-            )
+        self._open_training_window(
+            framework="ultralytics",
+            attr="training_dialog",
+            dialog_factory=UltralyticsDialog,
+        )
 
     def _open_rfdetr_training(self):
+        self._open_training_window(
+            framework="rfdetr",
+            attr="rfdetr_dialog",
+            dialog_factory=RFDETRDialog,
+        )
+
+    # -- training sessions (T23, fork.126) -----------------------------
+    def _session_registry(self):
+        """The host's session registry, created on first training window."""
+
+        registry = getattr(self.host, "_training_session_registry", None)
+        if registry is None:
+            registry = TrainingSessionRegistry()
+            self.host._training_session_registry = registry
+        return registry
+
+    def _open_training_window(self, framework, attr, dialog_factory):
+        """Allocate a session, build and show a fresh window for it.
+
+        Every call creates a new window: T22 allowed background training, T23
+        makes the settings/materialization/run roots independent per window.
+        A failure before the window is tracked releases the session so no
+        active slot leaks.
+        """
+
+        session = None
+        window = None
         try:
-            if self.host.rfdetr_dialog is None:
-                self.host.rfdetr_dialog = RFDETRDialog(self.host)
-                self.host.rfdetr_dialog.destroyed.connect(
-                    self.host.on_rfdetr_dialog_destroyed
-                )
-                self.host.attach_training_window(self.host.rfdetr_dialog)
-            self.host.rfdetr_dialog.showNormal()
-            self.host.rfdetr_dialog.raise_()
-            self.host.rfdetr_dialog.activateWindow()
+            session = self._session_registry().allocate(framework)
+            window = dialog_factory(self.host, session=session)
+            window.training_session = session
+            setattr(self.host, attr, window)
+            self._connect_training_destroyed(window, session, framework)
+            self.host.attach_training_window(window)
+            self.host._last_training_window = window
+            window.showNormal()
+            window.raise_()
+            window.activateWindow()
         except Exception as e:
-            logger.error(f"Failed to start RF-DETR training dialog: {e}")
-            self.host.error_message(
-                "Start Error", f"Failed to start RF-DETR dialog: {str(e)}"
+            self._rollback_training_window(
+                framework, attr, window=window, session=session
             )
+            if framework == "rfdetr":
+                logger.error(f"Failed to start RF-DETR training dialog: {e}")
+                self.host.error_message(
+                    "Start Error",
+                    f"Failed to start RF-DETR dialog: {str(e)}",
+                )
+            else:
+                self.host.error_message(
+                    "Start Error",
+                    f"Failed to start training dialog: {str(e)}",
+                )
 
-    def on_rfdetr_dialog_destroyed(self, _dialog=None):
-        self.host.rfdetr_dialog = None
+    def _connect_training_destroyed(self, window, session, framework):
+        """Release the captured session when the window is really destroyed.
 
-    def on_training_dialog_destroyed(self, _dialog=None):
-        self.host.training_dialog = None
+        The lambda captures the window and its session *before* Qt tears the
+        object down; reading ``window.training_session`` inside the destroyed
+        handler would touch an already-deleted QObject.
+        """
+
+        handler_name = (
+            "on_training_dialog_destroyed"
+            if framework == "ultralytics"
+            else "on_rfdetr_dialog_destroyed"
+        )
+        host = self.host
+
+        def _on_destroyed(_object=None, _window=window, _session=session):
+            try:
+                handler = getattr(host, handler_name, None)
+                if callable(handler):
+                    try:
+                        handler(_window, _session)
+                    except TypeError:
+                        # Compatibility with hosts that still take one arg.
+                        handler(_window)
+                else:
+                    getattr(
+                        SpecialWorkspaces(host), handler_name
+                    )(_window, _session)
+            except Exception as error:  # noqa: BLE001 - Qt teardown safety
+                logger.warning(
+                    f"Failed to release the {framework} training window: "
+                    f"{error}"
+                )
+
+        window.destroyed.connect(_on_destroyed)
+
+    def _rollback_training_window(
+        self, framework, attr, window=None, session=None
+    ):
+        """Undo a partially created window/session after an exception."""
+
+        registry = getattr(self.host, "_training_session_registry", None)
+        if session is not None and registry is not None:
+            try:
+                registry.release(session)
+            except Exception as error:  # noqa: BLE001 - best effort
+                logger.warning(
+                    f"Failed to release the {framework} training session: "
+                    f"{error}"
+                )
+        if window is None:
+            return
+        self._remove_training_window(window)
+        try:
+            if getattr(self.host, attr, None) is window:
+                setattr(
+                    self.host,
+                    attr,
+                    self._last_training_window_for(framework),
+                )
+        except Exception:  # noqa: BLE001 - host may be partially built
+            pass
+        try:
+            window.close()
+        except Exception as error:  # noqa: BLE001 - best effort
+            logger.warning(
+                f"Failed to close the failed training window: {error}"
+            )
+        try:
+            window.deleteLater()
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+
+    # -- window bookkeeping --------------------------------------------
+    @staticmethod
+    def _window_framework(window):
+        """Framework key of a tracked window; never touches a dead QObject."""
+
+        try:
+            session = getattr(window, "training_session", None)
+            framework = (
+                getattr(session, "framework", "")
+                if session is not None
+                else ""
+            )
+            if framework:
+                return str(framework)
+            controller = getattr(window, "controller", None)
+            return str(getattr(controller, "key", "") or "")
+        except RuntimeError:
+            return ""
+
+    def _last_training_window_for(self, framework):
+        windows = getattr(self.host, "_training_windows", None)
+        if not isinstance(windows, (list, tuple)):
+            return None
+        for window in reversed(windows):
+            if self._window_framework(window) == framework:
+                return window
+        return None
+
+    def _remove_training_window(self, window):
+        if window is None:
+            return
+        windows = getattr(self.host, "_training_windows", None)
+        if isinstance(windows, list):
+            try:
+                windows[:] = [item for item in windows if item is not window]
+            except Exception:  # noqa: BLE001 - best effort
+                pass
+        if getattr(self.host, "_last_training_window", None) is window:
+            remaining = windows if isinstance(windows, list) else []
+            try:
+                self.host._last_training_window = (
+                    remaining[-1] if remaining else None
+                )
+            except Exception:  # noqa: BLE001 - best effort
+                pass
+
+    def _on_training_window_destroyed(
+        self, framework, window=None, session=None
+    ):
+        """Release one session and keep the host's references in sync.
+
+        Handles the Qt signal path (window + captured session), direct calls
+        with one window, and legacy no-argument calls (fall back to the last
+        window/session of the framework).  Other windows and other frameworks
+        are never touched.
+        """
+
+        attr = (
+            "training_dialog"
+            if framework == "ultralytics"
+            else "rfdetr_dialog"
+        )
+        host = self.host
+        windows = getattr(host, "_training_windows", None)
+        tracked = list(windows) if isinstance(windows, (list, tuple)) else []
+        if window is None:
+            window = getattr(host, attr, None)
+            if window is None:
+                window = self._last_training_window_for(framework)
+        if session is None and window is not None:
+            try:
+                session = getattr(window, "training_session", None)
+            except RuntimeError:
+                session = None
+        registry = getattr(host, "_training_session_registry", None)
+        if session is None and registry is not None:
+            active = registry.active(framework)
+            if active:
+                session = active[-1]
+                if window is None:
+                    for candidate in tracked:
+                        try:
+                            if (
+                                getattr(candidate, "training_session", None)
+                                is session
+                            ):
+                                window = candidate
+                                break
+                        except RuntimeError:
+                            continue
+        if session is not None and registry is not None:
+            try:
+                registry.release(session)
+            except Exception as error:  # noqa: BLE001 - destroy must not fail
+                logger.warning(
+                    f"Failed to release the {framework} training session: "
+                    f"{error}"
+                )
+        self._remove_training_window(window)
+        setattr(host, attr, self._last_training_window_for(framework))
+
+    def on_rfdetr_dialog_destroyed(self, _dialog=None, _session=None):
+        self._on_training_window_destroyed(
+            "rfdetr", window=_dialog, session=_session
+        )
+
+    def on_training_dialog_destroyed(self, _dialog=None, _session=None):
+        self._on_training_window_destroyed(
+            "ultralytics", window=_dialog, session=_session
+        )
 
     def overview(self):
         if getattr(self.host, "dataset_repository", None) is None:

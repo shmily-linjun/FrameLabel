@@ -40,6 +40,7 @@ from ...services.auto_training.rfdetr.export_auto_labeling import (
     create_rfdetr_auto_labeling_config,
     trained_class_names,
 )
+from ...services.training.runtime.session import TrainingSessionRegistry
 from .rfdetr_manager import RFDETRTrainingManager
 from .framework import DEFAULT_EXPORT_FORMAT, TrainingFrameworkController
 from .training_window import TrainingWindow
@@ -70,7 +71,12 @@ class RFDETRConfigPage(QWidget):
         dataset_form.addRow(
             self.tr("Dataset directory"), self.dataset_dir_label
         )
-        self.output_edit = QLineEdit(rfdetr_config.get_default_project_dir())
+        # T23: the default runs root belongs to this window's session; the
+        # legacy framework default remains the fallback for controller stubs.
+        default_output_dir = (
+            getattr(self.controller, "default_project_dir", "") or ""
+        ) or rfdetr_config.get_default_project_dir()
+        self.output_edit = QLineEdit(default_output_dir)
         output_row = QHBoxLayout()
         output_row.addWidget(self.output_edit, 1)
         self.output_btn = QPushButton(self.tr("Browse"))
@@ -451,7 +457,14 @@ class RFDETRController(TrainingFrameworkController):
     default_export_format = DEFAULT_EXPORT_FORMAT
     supports_preview = True
 
-    def __init__(self):
+    def __init__(self, session=None):
+        # T23: each RF-DETR window gets its own session (settings file,
+        # default runs root); omitting it keeps the historical base paths.
+        self.session = session or TrainingSessionRegistry().standalone(
+            "rfdetr"
+        )
+        self.settings_path = self.session.settings_path
+        self.default_project_dir = self.session.default_project_dir
         self.page = None
 
     def preview_images(self, limit=6):
@@ -542,14 +555,26 @@ class RFDETRController(TrainingFrameworkController):
         )
 
 
-def RFDETRDialog(parent=None):
-    """Backwards-compatible factory: build the shell with the RF-DETR page."""
+def RFDETRDialog(parent=None, session=None):
+    """Backwards-compatible factory: build the shell with the RF-DETR page.
 
-    return TrainingWindow(
-        RFDETRController(),
-        settings_path=rfdetr_config.get_settings_config_path(),
+    ``session`` (T23) isolates settings and default runs per window; omitting
+    it keeps the historical base paths.
+    """
+
+    controller = RFDETRController(session=session)
+    settings_path = (
+        session.settings_path
+        if session is not None
+        else controller.settings_path
+    )
+    window = TrainingWindow(
+        controller,
+        settings_path=settings_path,
         parent=parent,
     )
+    window.training_session = session or controller.session
+    return window
 
 
 __all__ = ["RFDETRConfigPage", "RFDETRController", "RFDETRDialog"]

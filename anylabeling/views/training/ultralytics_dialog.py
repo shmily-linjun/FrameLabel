@@ -7,24 +7,33 @@ config page lives in ``ultralytics_page`` and the framework wiring in
 name so existing imports keep working.
 """
 
-from ...services.auto_training.ultralytics.config import (
-    DEFAULT_WINDOW_SIZE,
-    get_settings_config_path,
-)
+from ...services.auto_training.ultralytics.config import DEFAULT_WINDOW_SIZE
 from .ultralytics_controller import (
     UltralyticsController,
     UltralyticsTrainingWindow,
 )
 
 
-def UltralyticsDialog(parent=None):
-    """Build the shell with the Ultralytics config page and controller."""
+def UltralyticsDialog(parent=None, session=None):
+    """Build the shell with the Ultralytics config page and controller.
 
+    ``session`` (T23) selects the window's settings/materialization/run root;
+    omitting it keeps the historical primary (base) paths.  Every call builds
+    a fresh window so several training sessions can run side by side.
+    """
+
+    controller = UltralyticsController(session=session)
+    settings_path = (
+        session.settings_path
+        if session is not None
+        else controller.settings_path
+    )
     window = UltralyticsTrainingWindow(
-        UltralyticsController(),
-        settings_path=get_settings_config_path(),
+        controller,
+        settings_path=settings_path,
         parent=parent,
     )
+    window.training_session = session or controller.session
     window.setMinimumSize(*DEFAULT_WINDOW_SIZE)
     return window
 

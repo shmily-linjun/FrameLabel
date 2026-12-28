@@ -33,9 +33,21 @@ def save_config(config: Dict[str, Any]) -> bool:
     Returns:
         bool: True if save successful, False otherwise
     """
+    return save_config_to_file(config, get_settings_config_path())
+
+
+def save_config_to_file(config: Dict[str, Any], file_path: str) -> bool:
+    """Write a config dictionary to an explicit settings path (T23).
+
+    Each training session owns its ``settings.json``; this helper writes that
+    file while :func:`save_config` keeps the legacy base-root path.
+    """
+
     try:
-        ensure_config_dir()
-        with open(get_settings_config_path(), "w", encoding="utf-8") as f:
+        config_dir = os.path.dirname(file_path)
+        if config_dir and not os.path.exists(config_dir):
+            os.makedirs(config_dir)
+        with open(file_path, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=2)
         return True
     except Exception:

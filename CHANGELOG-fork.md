@@ -6,6 +6,48 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.126 — 2026-12-28
+
+T23：训练多会话隔离（T22 遗留，训练侧）。每次打开 Ultralytics / RF-DETR 训练窗口都会新建独立会话：设置、DB 物化视图、默认 run 目录、日志、导出/自动标注注册与 T33 血缘各窗口独立；Ultralytics 的全局训练/导出管理器改为每控制器实例，多窗口可真正同时训练/导出并各自接收日志/事件。T12（多窗口打开不同数据集）仍待办；本版不做。
+
+### 会话模型与目录
+
+- 新增 Qt-free `services/training/runtime/session.py`：`TrainingSession`（`session_id/framework/ordinal/root/settings_path/training_data_directory/default_project_dir/primary/label`）与 `TrainingSessionRegistry`（`allocate/release/active/standalone/base_root`；每框架 `ordinal` 自增、全部释放后归零；`base_roots`/`base_root_resolver` 可注入）。
+- **primary**：base 槽位空闲时的会话（首个窗口；或 primary 已释放而仍有 non-primary 活跃时的下一个窗口）。`root=<base>`、`settings.json`、物化/默认 `runs` 与旧版完全一致；任何时刻最多一个活跃 primary。
+- **non-primary**：`root=<base>/sessions/session-NN-<uuid8>/`，独立 `settings.json`、`views`/`datasets`、默认 `runs`；标题追加 ` [S2]`/`[S3]`（语言无关，0 新翻译串）。primary 释放后若仍有 non-primary 活跃，新窗口可再拿 base，与仍活跃的会话目录不冲突。
+- `standalone(framework)` 供直接构造的 controller/窗口使用（不注册、不占用序号），保持 `UltralyticsDialog(host)`/`RFDETRDialog(host)` 旧路径；旧 settings 持久化继续走 base。
+
+### 隔离实现
+
+- **管理器**：`UltralyticsController` 不再调用全局 `get_training_manager()`/`get_export_manager()`，改为每窗口新建 `TrainingManager(data_directory=<会话根>, settings_path=<会话 settings>)` 与 `ExportManager(data_directory=<会话根>)`；`callbacks`/`is_training`/`is_exporting`/进程/线程/日志重定向均按窗口独立。`get_training_manager()`/`get_export_manager()`/`export_model()` 保留兼容（外部 API/旧测试），UI 不共用。
+- **全局根**：`configure_trainer_root_dir` 恒为 base（不随会话切换），`resolve_training_model_path`/`get_training_weights_dir` 共享 `<base>/weights` 缓存（有意避免并发竞态）；外部 payload 的 `weights_directory` 仍 base，`data_directory` 用各自会话根（`TrainingManager`/`ExportManager` 新增 `data_directory`；`_create_payload`/`_external_export_worker` 使用）。
+- **控制器/页面**：`UltralyticsController(session=None)`/`RFDETRController(session=None)` 增加 `session/default_project_dir/settings_path/training_data_directory`；Ultralytics 默认 Project 用 controller `default_project_dir`（task 子目录、browse、`_auto_project` 行为不变）；RF-DETR 默认 Output directory 用 controller `default_project_dir`；`get_training_args` 的 `dest_root=training_data_directory` 使物化视图落各自会话根。`UltralyticsDialog(parent=None, session=None)`/`RFDETRDialog(parent=None, session=None)` 工厂支持会话并设置 `window.training_session`。
+- **设置**：primary 走既有 base `settings.json`（`load_config()` 兼容既有 monkeypatch）；non-primary 只读写自己的 `<会话根>/settings.json`，不继承 primary 上次保存值；`UltralyticsController.load_session_config()` 按会话读取；`UltralyticsConfigPage` 保存当前配置到本会话 settings（`_io.save_config_to_file` 新增，`save_config` 兼容保留）；训练运行目录内 `settings.json` 复制本会话 settings（`TrainingManager(settings_path=...)`；旧构造仍 base）。
+- **日志/导出/血缘**：日志落盘/读取按本窗口 `current_project_path/logs`；`current_project_path`/`exported_onnx_path`/`register_export` 与 T33 lineage 各窗口独立；导出 ONNX 的自动标注配置写到各自 run 目录。
+- **RF-DETR**：`create_manager` 已每窗口新建 `RFDETRTrainingManager`；settings/default output 隔离；仍不物化 DB 视图（T19 缺口保持）。
+
+### 多窗口生命周期
+
+- `SpecialWorkspaces`：`start_training("ultralytics"/"rfdetr")` **每次**分配会话、新建窗口并 `destroyed` 回调捕获 window+session；失败回滚 `release` 会话并走既有错误提示；`training_dialog`/`rfdetr_dialog` 仅作“该框架最新窗口”兼容引用，不再复用；`_last_training_window` 更新。
+- destroyed：仅释放自身 session、从 `_training_windows` 移除、按框架重建 attr 为剩余最后窗口或 None；跨框架不误伤；重复回调幂等；无参旧调用回退最后窗口；不释放隐藏（未销毁）窗口的会话。
+- `LabelingWidget`：`has_active_training` 遍历所有窗口；`closeEvent` 两阶段（任一窗口 `prepare_for_application_close()` 拒绝 → ignore 且不关闭任何训练窗口；全部同意后逐个 `close()` 再继续视频/点云/设置保存）；`show_training_window` 聚焦 last/最后窗口，目标已是当前前台且多窗口时循环下一个；`_active_training_window`/`_stop_active_training` 基于全部列表；`attach_training_window`/状态栏保持。
+- 既有 `test_training_window_is_modeless_and_reused` 改为 `test_every_start_creates_a_modeless_window_with_its_own_session`（每次新建、会话/根不同、销毁释放、全部释放后重新 primary）。
+
+### 测试与验证
+
+- 新增 `tests/test_auto_training/test_training_sessions.py` **30** 用例：registry（primary/追加/释放复用/归零/跨框架/standalone/路径唯一）；双控制器 manager 实例与 callbacks 独立、外部 payload `data_directory` 分会话根、weights 共享 base；run state/`exported_onnx_path`/日志/`register_export` 互不覆盖；真实双 Ultralytics/RF 窗口 settings 路径、默认 project/output、标题、互不加载/覆盖；无 split 数据集强制物化到各自 session `views`；`collect_args` 各自 run；双窗口并行启动/完成/导出与 T33 lineage run 独立；宿主 busy/两阶段退出/聚焦循环/停止/destroyed 回退/attach；失败回滚。
+- `tests/test_auto_training`：**280 passed / 3 failed**（HEAD 同样 3 条既有环境失败：`test_dialog.py::test_data_tab_loads_a_dataset_and_exposes_the_mapping`、`test_environment.py::test_expand_training_path_supports_tilde_and_unicode`、`test_trainer.py::test_stop_training_terminates_silent_process_immediately`；基线 250/3）。
+- `tests/test_auto_training + tests/test_architecture + tests/test_i18n + tests/test_config + tests/test_settings`：**376 passed / 1 skipped / 9 subtests / 3 failed**（同上 3 条；i18n/arch/config/settings 全过；0 新翻译串）。
+- `tests/test_labeling` 全量：**541 passed / 4 failed / 54 subtests**（既有基线：`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3；T29/T31/T32/T33/T10/T27 回归）。
+- 定向批（`test_training_lineage_dialog`/`test_json_mode_exit`/`test_auto_labeling_finish`/`test_union_holes`/`test_pointcloud/test_integration`）：**60 passed / 4 subtests**。
+- `git diff --check`、`compileall` 通过；行宽 ≤79（环境无 flake8/black）；`app.py version` → `4.3.2+fork.126`。
+- **未执行**：真实训练/真实导出/外进程、真实桌面任务栏目视、打包、`black`/`flake8`。
+
+### 已知边界与遗留
+
+- T23：**T12 多窗口打开不同数据集未做**（所有训练窗口共享宿主数据集中心/当前 DB）；non-primary 初始不继承 primary 上次数据集（数据页默认、需各自选）；weights 缓存共享 base；显式同 Project/输出目录仍走既有“目录已存在/已有模型”确认、无跨窗口锁；自动标注面板 last-loaded（先导出后导出会替换面板模型；血缘/配置各记各的）；RF-DETR 不物化；普通关窗隐藏保留会话、`sessions/` 目录长期可能累积（仅写设置/物化时创建）；状态栏“停止训练”按可见忙→首个忙→最后窗口选择目标；旧 `UltralyticsDialog(host)`/`RFDETRDialog(host)` 仍等价 primary 且不注册窗口。
+- 其余遗留：T26（Delete/Ctrl+D 作用域，需先定义文件表焦点语义）、T28（图片分析，仅登记未授权）、T1/T4/T5/T6、T12；T29 收尾遗留（旧 `.ts` 未使用串、英文手册冻结、点云/PPOCR/视频分类独立 sidecar）；T33/T10/T21/T20/T27 边界见前版；`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5。
+
 ## 4.3.2+fork.125 — 2026-12-28
 
 T27：孔洞几何的导入侧与合并补齐（fork.95 遗留）。用户已确认“主库存 `outer+holes`、导出零宽开缝”；本次让 YOLO-seg 零宽开缝、COCO RLE 带孔、Mask 内环在导入时还原为真实孔洞，并让“合并选中对象”保留孔（或对无法安全合并的组合明确拒绝），不再静默填实。导出侧/`holes_to_slit`/DB schema 未改。

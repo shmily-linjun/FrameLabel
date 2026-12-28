@@ -78,6 +78,31 @@ from anylabeling.views.file_dialogs import choose_directory
 _set_label_list_item_lock = set_item_locked
 
 
+def _training_window_candidates(host):
+    """Every live training window once, in creation order (T23).
+
+    ``_training_windows`` is the source of truth for parallel windows; the
+    historical ``training_dialog`` / ``rfdetr_dialog`` attributes are kept as
+    a compatibility fallback for hosts (and tests) that never called
+    ``attach_training_window``.
+    """
+
+    windows = []
+
+    def add(window):
+        if window is None:
+            return
+        if any(window is existing for existing in windows):
+            return
+        windows.append(window)
+
+    for window in getattr(host, "_training_windows", None) or []:
+        add(window)
+    for attr in ("training_dialog", "rfdetr_dialog"):
+        add(getattr(host, attr, None))
+    return windows
+
+
 
 
 class LabelingWidget(LabelDialog):
@@ -153,6 +178,8 @@ class LabelingWidget(LabelDialog):
         self._settings_dialog = None
         self.training_dialog = None
         self.rfdetr_dialog = None
+        self._training_windows = []
+        self._last_training_window = None
         self.pointcloud_window = None
         self._settings_runtime_applier = SettingsRuntimeApplier(self)
         self._auto_switch_signal_connected = False
@@ -755,8 +782,10 @@ class LabelingWidget(LabelDialog):
             QWidget,
         )
 
-        windows = getattr(self, "_training_windows", [])
-        if window not in windows:
+        windows = getattr(self, "_training_windows", None)
+        if not isinstance(windows, list):
+            windows = []
+        if not any(existing is window for existing in windows):
             windows.append(window)
             window.state_changed.connect(self._on_training_state)
         self._training_windows = windows
@@ -785,7 +814,7 @@ class LabelingWidget(LabelDialog):
             self.training_status_widget = container
 
     def _active_training_window(self):
-        windows = getattr(self, "_training_windows", [])
+        windows = _training_window_candidates(self)
         for window in windows:
             if window.isVisible() and window.is_busy():
                 return window
@@ -829,29 +858,51 @@ class LabelingWidget(LabelDialog):
         widget.setVisible(True)
 
     def show_training_window(self):
-        windows = getattr(self, "_training_windows", [])
-        target = getattr(self, "_last_training_window", None)
-        if target is None and windows:
-            target = windows[-1]
-        if target is not None:
-            target.focus_window()
-        else:
+        windows = _training_window_candidates(self)
+        if not windows:
             self.status(self.tr("No training window is open"))
+            return
+        target = getattr(self, "_last_training_window", None)
+        if target is None or not any(target is window for window in windows):
+            target = windows[-1]
+        elif len(windows) > 1 and self._foreground_training_window() is target:
+            # Repeated "Show Training Window"/status-bar clicks cycle through
+            # the parallel windows; the first call focuses the last window, as
+            # before (T23).
+            index = next(
+                index
+                for index, window in enumerate(windows)
+                if window is target
+            )
+            target = windows[(index + 1) % len(windows)]
+        self._last_training_window = target
+        target.focus_window()
+
+    def _foreground_training_window(self):
+        """The application's active top-level window (T23 cycling hook)."""
+
+        app = QtWidgets.QApplication.instance()
+        if app is None:
+            return None
+        return app.activeWindow()
 
     def has_active_training(self, exclude=None):
-        for attr in ("training_dialog", "rfdetr_dialog"):
-            window = getattr(self, attr, None)
-            if window is None or window is exclude:
+        for window in _training_window_candidates(self):
+            if window is exclude:
                 continue
             if getattr(window, "is_busy", lambda: False)():
                 return True
         return False
 
-    def on_training_dialog_destroyed(self, _dialog=None):
-        return SpecialWorkspaces(self).on_training_dialog_destroyed(_dialog)
+    def on_training_dialog_destroyed(self, _dialog=None, _session=None):
+        return SpecialWorkspaces(self).on_training_dialog_destroyed(
+            _dialog, _session
+        )
 
-    def on_rfdetr_dialog_destroyed(self, _dialog=None):
-        return SpecialWorkspaces(self).on_rfdetr_dialog_destroyed(_dialog)
+    def on_rfdetr_dialog_destroyed(self, _dialog=None, _session=None):
+        return SpecialWorkspaces(self).on_rfdetr_dialog_destroyed(
+            _dialog, _session
+        )
 
     # Tools
     def overview(self):
@@ -1735,13 +1786,13 @@ class LabelingWidget(LabelDialog):
             if not self.pointcloud_window.can_close():
                 event.ignore()
                 return
-        for attr in ("training_dialog", "rfdetr_dialog"):
-            window = getattr(self, attr, None)
-            if window is None:
-                continue
+        # T23: every parallel training window must approve the exit before any
+        # of them is closed; one refusal leaves all of them untouched.
+        for window in _training_window_candidates(self):
             if not window.prepare_for_application_close():
                 event.ignore()
                 return
+        for window in _training_window_candidates(self):
             window.close()
         if event.isAccepted() and hasattr(self, "video_classifier_window"):
             if self.video_classifier_window is not None:

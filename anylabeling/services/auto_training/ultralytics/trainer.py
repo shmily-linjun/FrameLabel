@@ -37,7 +37,21 @@ TRAINING_WORKER_EVENT_PREFIX = "__XANYLABELING_TRAIN_EVENT__="
 
 
 class TrainingManager:
-    def __init__(self):
+    """Run one Ultralytics training process.
+
+    The UI creates one manager per training window (T23) with that window's
+    session ``data_directory``; the module-level singleton returned by
+    :func:`get_training_manager` remains for external/legacy callers and falls
+    back to the shared trainer root.
+    """
+
+    def __init__(self, data_directory="", settings_path=""):
+        #: Session root used for the worker's ``data_directory`` payload path.
+        #: Empty means the shared base root (legacy singleton behaviour).
+        self.data_directory = data_directory or ""
+        #: Session settings file copied into the run directory; empty means
+        #: the historical base ``settings.json``.
+        self.settings_path = settings_path or ""
         self.training_process = None
         self.is_training = False
         self.callbacks = []
@@ -70,7 +84,9 @@ class TrainingManager:
             "train",
             args=train_args,
             paths={
-                "data_directory": get_trainer_root_dir(),
+                "data_directory": (
+                    self.data_directory or get_trainer_root_dir()
+                ),
                 "weights_directory": get_training_weights_dir(),
             },
             options={"auto_install_packages": self.auto_install_packages},
@@ -171,8 +187,9 @@ class TrainingManager:
             and not os.path.exists(save_path)
         ):
             time.sleep(1)
-        if os.path.exists(save_path):
-            shutil.copy2(get_settings_config_path(), save_file)
+        source = self.settings_path or get_settings_config_path()
+        if os.path.exists(save_path) and os.path.isfile(source):
+            shutil.copy2(source, save_file)
 
     def start_training(self, train_args: Dict) -> Tuple[bool, str]:
         if self.is_training:
@@ -417,4 +434,6 @@ _training_manager = TrainingManager()
 
 
 def get_training_manager() -> TrainingManager:
+    """Legacy process-wide manager; UI windows never share it (T23)."""
+
     return _training_manager

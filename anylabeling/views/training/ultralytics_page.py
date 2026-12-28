@@ -44,7 +44,7 @@ from anylabeling.views.training.widgets.ultralytics_widgets.style import (
 from anylabeling.services.auto_training.ultralytics._io import (
     load_config,
     load_config_from_file,
-    save_config,
+    save_config_to_file,
 )
 from anylabeling.services.auto_training.ultralytics.config import (
     DEFAULT_TRAINING_CONFIG,
@@ -72,6 +72,18 @@ from anylabeling.views.file_dialogs import choose_directory, choose_open_file
 _TR_CONTEXT = "UltralyticsDialog"
 TRANSLATION_CONTEXT = "UltralyticsDialog"
 _MISSING = object()
+
+
+def _project_default_dir(page):
+    """Runs root for a window (T23: session-aware, legacy fallback).
+
+    Kept as a module helper because a few callers/tests exercise
+    ``init_basic_settings``/``apply_default_project`` on a bare namespace.
+    """
+
+    controller = getattr(page, "controller", None)
+    configured = getattr(controller, "default_project_dir", "") or ""
+    return configured or get_default_project_dir()
 
 
 class UltralyticsConfigPage(QWidget):
@@ -149,6 +161,19 @@ class UltralyticsConfigPage(QWidget):
         """Route page log lines through the controller onto the shell log."""
 
         self.controller.append_log(text)
+
+    def _load_saved_config(self):
+        """Saved config for this window's session (T23)."""
+
+        loader = getattr(self.controller, "load_session_config", None)
+        if callable(loader):
+            try:
+                return loader() or {}
+            except Exception as error:  # noqa: BLE001 - defaults are safe
+                logger.warning(
+                    f"Could not load the saved training config: {error}"
+                )
+        return load_config() or {}
 
     # -- UI ------------------------------------------------------------
     def _build_ui(self):
@@ -241,7 +266,7 @@ class UltralyticsConfigPage(QWidget):
             else "detect"
         )
         self.config_widgets["project"].setText(
-            os.path.join(get_default_project_dir(), task)
+            os.path.join(_project_default_dir(self), task)
         )
 
     def create_task_handler(self, task_type):
@@ -523,7 +548,7 @@ class UltralyticsConfigPage(QWidget):
             else "detect"
         )
         text_project = os.path.join(
-            get_default_project_dir(), selected_task_type
+            _project_default_dir(self), selected_task_type
         )
         self.config_widgets["project"].setText(text_project)
         self.config_widgets["project"].textEdited.connect(
@@ -1300,10 +1325,14 @@ class UltralyticsConfigPage(QWidget):
         return config
 
     def save_current_config(self):
+        path = (
+            getattr(self.controller, "settings_path", "") or ""
+        ) or get_settings_config_path()
         try:
-            save_config(self.get_current_config())
+            if not save_config_to_file(self.get_current_config(), path):
+                raise OSError(f"Could not write {path}")
             template = self._tr("Configuration saved successfully to %s")
-            msg_test = template % get_settings_config_path()
+            msg_test = template % path
             QMessageBox.information(self, self._tr("Success"), msg_test)
         except Exception as e:
             QMessageBox.warning(
@@ -1392,7 +1421,7 @@ class UltralyticsConfigPage(QWidget):
         return snapshot, ""
 
     def load_default_config(self):
-        config = load_config()
+        config = self._load_saved_config()
         # The dataset is picked in the "Data" tab, which the operator may have
         # used before opening this tab; restoring the saved path over it would
         # silently switch the training input.

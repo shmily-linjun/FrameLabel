@@ -68,6 +68,8 @@ class TrainingWindow(QWidget):
         super().__init__(None)
         self.controller = controller
         self.settings_path = settings_path
+        #: T23: the session this window owns (None for bare fake controllers).
+        self.training_session = getattr(controller, "session", None)
         self.training_manager = controller.create_manager()
         self.config_widgets = {}
         self.host = parent
@@ -83,7 +85,7 @@ class TrainingWindow(QWidget):
         self._settings = (
             load_training_settings(settings_path) if settings_path else {}
         )
-        self.setWindowTitle(controller.window_title)
+        self.setWindowTitle(self._window_title())
         # Top-level + explicit min/max/close buttons + taskbar entry.
         self.setWindowFlags(
             Qt.WindowType.Window
@@ -103,6 +105,29 @@ class TrainingWindow(QWidget):
         self._build_ui()
         self._connect_signals()
         self._restore_settings()
+
+    def _window_title(self):
+        """Controller title, plus the session label for additional windows.
+
+        The primary window keeps the historical title exactly; a second
+        training window adds ``[S2]``... so taskbar entries are distinguishable
+        without introducing a new translatable string (T23).
+        """
+
+        title = str(getattr(self.controller, "window_title", "") or "")
+        session = getattr(self, "training_session", None)
+        label = (
+            str(getattr(session, "label", "") or "")
+            if session is not None
+            else ""
+        )
+        if (
+            session is not None
+            and not getattr(session, "primary", False)
+            and label
+        ):
+            return f"{title} [{label}]".strip()
+        return title
 
     # -- translation ---------------------------------------------------
     def _tr(self, text):

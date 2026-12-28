@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
 
 import anylabeling.resources.resources  # noqa: F401
 from anylabeling.views.labeling.label_widget import LabelingWidget
+from anylabeling.views.labeling.special_workspaces import SpecialWorkspaces
 from anylabeling.views.training import ultralytics_controller as controller_module
 from anylabeling.views.training.ultralytics_controller import (
     UltralyticsController,
@@ -152,17 +153,29 @@ def test_application_close_stops_background_training(monkeypatch):
     assert controller._application_closing is True
 
 
-def test_training_window_is_modeless_and_reused(monkeypatch):
+def test_every_start_creates_a_modeless_window_with_its_own_session(
+    monkeypatch,
+):
+    """T23: every start makes a new window + session; destroy releases one."""
+
     actions = []
 
     class DestroyedSignal:
+        def __init__(self):
+            self.callbacks = []
+
         def connect(self, callback):
-            actions.append(("connected", callback))
+            self.callbacks.append(callback)
+
+        def emit(self, window):
+            for callback in list(self.callbacks):
+                callback(window)
 
     class TrainingDialog:
-        def __init__(self, _parent):
+        def __init__(self, _parent, session=None):
+            self.training_session = session
             self.destroyed = DestroyedSignal()
-            actions.append("created")
+            actions.append(("created", session))
 
         def showNormal(self):
             actions.append("shown")
@@ -179,19 +192,88 @@ def test_training_window_is_modeless_and_reused(monkeypatch):
     )
     widget = SimpleNamespace(
         training_dialog=None,
-        on_training_dialog_destroyed=lambda: None,
-        attach_training_window=lambda _window: None,
+        rfdetr_dialog=None,
+        _training_windows=[],
+        _last_training_window=None,
         error_message=lambda *_args: None,
     )
 
+    def attach(window):
+        if not any(
+            existing is window for existing in widget._training_windows
+        ):
+            widget._training_windows.append(window)
+
+    def on_destroyed(dialog=None, session=None):
+        SpecialWorkspaces(widget).on_training_dialog_destroyed(
+            dialog, session
+        )
+
+    widget.attach_training_window = attach
+    widget.on_training_dialog_destroyed = on_destroyed
+
     LabelingWidget.start_training(widget, "ultralytics")
     first_dialog = widget.training_dialog
+    first_session = first_dialog.training_session
     LabelingWidget.start_training(widget, "ultralytics")
+    second_dialog = widget.training_dialog
 
-    assert widget.training_dialog is first_dialog
-    assert actions.count("created") == 1
+    assert first_dialog is not second_dialog
+    assert widget.training_dialog is second_dialog
+    assert widget._training_windows == [first_dialog, second_dialog]
+    assert widget._last_training_window is second_dialog
     assert actions.count("shown") == 2
     assert "exec" not in actions
+    assert [
+        entry[0]
+        for entry in actions
+        if isinstance(entry, tuple) and entry[0] == "created"
+    ] == [
+        "created",
+        "created",
+    ]
+    registry = widget._training_session_registry
+    assert first_session.primary is True
+    assert first_session.root == registry.base_root("ultralytics")
+    assert first_session.settings_path == os.path.join(
+        first_session.root, "settings.json"
+    )
+    second_session = second_dialog.training_session
+    assert second_session.primary is False
+    assert second_session.label == "S2"
+    assert second_session.root != first_session.root
+    assert second_session.root.startswith(
+        os.path.join(first_session.root, "sessions")
+    )
+    assert second_session.settings_path != first_session.settings_path
+    assert (
+        second_session.training_data_directory
+        != first_session.training_data_directory
+    )
+    assert (
+        second_session.default_project_dir
+        != first_session.default_project_dir
+    )
+    assert registry.active("ultralytics") == [first_session, second_session]
+
+    # Destroying the first window removes/releases only its own session and
+    # keeps the still-open second window tracked as the current one.
+    first_dialog.destroyed.emit(first_dialog)
+    assert widget._training_windows == [second_dialog]
+    assert widget.training_dialog is second_dialog
+    assert registry.active("ultralytics") == [second_session]
+
+    second_dialog.destroyed.emit(second_dialog)
+    assert widget._training_windows == []
+    assert widget.training_dialog is None
+    assert registry.active("ultralytics") == []
+    assert widget._last_training_window is None
+
+    # Every window of the framework is gone: the next start is a primary again.
+    LabelingWidget.start_training(widget, "ultralytics")
+    third_dialog = widget.training_dialog
+    assert third_dialog.training_session.primary is True
+    assert third_dialog.training_session.root == first_session.root
 
 
 def test_load_latest_training_log_uses_newest_saved_file(tmp_path):
