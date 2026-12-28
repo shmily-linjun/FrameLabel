@@ -6,6 +6,47 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.123 — 2026-12-28
+
+T21（恢复多格式导出选择器）+ T29 收尾（移除主应用 Save As/Change Output Dir 死动作、CLI/文档清理）。T21 让训练窗口按框架能力选择导出格式（Ultralytics 14 种、RF-DETR 仅 ONNX）；非 ONNX 导出不误注册自动标注、仍记录 T33 导出路径。T29 收尾后主应用不再有 Save As/Change Output Dir 菜单/动作/快捷键/设置；`--output` 仅保留在 `convert` 转换子命令。
+
+### T21 训练导出格式选择器
+
+- **协议**（`services` 无改动；`views/training/framework.py`）：新增 `EXPORT_FORMAT_KEYS`（14 项，顺序同旧 `ExportFormatDialog`：onnx/torchscript/openvino/engine/coreml/saved_model/tflite/edgetpu/tfjs/paddle/mnn/ncnn/imx/rknn）与 `DEFAULT_EXPORT_FORMAT="onnx"`；`TrainingFrameworkController.export_formats=("onnx",)`、`default_export_format="onnx"`、`export_label="Export"`。
+- **控制器**：`UltralyticsController.export_formats=EXPORT_FORMAT_KEYS`、默认 ONNX；`start_export` 归一化并传递 `export_format`，`start_selected_export` 归一化选中格式后委托；`RFDETRController.export_formats=("onnx",)`、`export_label` 保持 `Export ONNX`，`start_export` 忽略额外 `export_format`（仅 ONNX；不定义 selected 包装，走壳回退）。
+- **壳**（`TrainingWindow`）：动作条 `stop_btn` 与 `export_btn` 之间新增 `export_format_combo`（tooltip `Export format`）；按控制器列表填充、默认选 `default_export_format`（不在列表取第一项）、`len>1` 显示/单格式隐藏；初始禁用，训练开始/失败/停止与导出按钮同步禁用，完成且 `best_weights` 非空时启用；`on_export_clicked` 读取选中格式 → `args["export_format"]`，有 `start_selected_export` 用之一，否则 `start_export`；失败仍弹既有 `Export` 错误；无权重不启动。
+- **非 ONNX 导出完成**：`_on_exported` 读取事件 `format`（缺失用当前选择/默认）：
+  - ONNX：保持原流程（`register_export` → 写自动标注配置 → 加载到自动标注面板 / 面板显示），`format` 缺失视为 ONNX（RF-DETR 与旧 manager 兼容）。
+  - 非 ONNX：**不调用** `register_export`/`create_auto_labeling_config`/`load_custom_model_config`，不弹 `Apply Error`；记录 `Exported model: ...` 并追加日志 `Exported format "%s" is not registered for automatic labeling; only ONNX exports are registered.`；仍 `_record_lineage_export(model_path, "")`（T33 保留导出模型路径，配置为空/保留旧值）；`model_path` 空仅日志返回。
+  - 事件 `format` 优先于选择器；导出中改选不影响已启动导出；导出进行中未单独锁选择器（跟随导出按钮既有行为）。
+- **i18n**：+16 条（`TrainingWindow`：`Export format`、14 个格式显示名 ONNX/TorchScript/OpenVINO/TensorRT/CoreML/TensorFlow SavedModel/TensorFlow Lite/TensorFlow Edge TPU/TensorFlow.js/PaddlePaddle/MNN/NCNN/IMX500/RKNN、非 ONNX 日志串；en/zh 已译，ja/ko 未译）；四语言各 **3621** 条，ja/ko 各 **1112** 条 unfinished；`.qm` 重编。
+- **边界**：非 ONNX 依赖对应导出包（缺依赖由 Ultralytics/导出器报错）；非 ONNX 不注册自动标注；旧 `ExportFormatDialog` 保留代码但无入口；格式选择不持久化（每次默认 ONNX）；事件 format 与选择器不一致时以事件为准；导出中可停止的既有行为未改。
+
+### T29 收尾：移除主应用 Save As / Change Output Dir
+
+- **动作/菜单**：`builder.py` 删除 `save_as`（Ctrl+Shift+S）、`change_output_dir` 定义与 actions 字段；`file_menu_actions` 移除 `save_as`；`on_shapes_present=(delete,)`；`menus.py` File 菜单移除两项，其余顺序不变；保留 `save`（Ctrl+S，DB-only）、`save_auto`、`save_with_image_data`。
+- **方法**：`LabelingWidget`/`FileSession` 删除 `save_file_as`、`save_file_dialog`、`change_output_dir_dialog` 及 “Save As is not available…/output directory is not available…” 提示；`close_file` 不再访问 `host.actions.save_as`；`save_file`/`_save_file` 不变；`views/file_dialogs.py` 通用 helper 保留。
+- **设置/快捷键**：`settings/schema.py` 删除 `shortcuts.save_as` 键、`save_as`/`save_to` 分类项与 “Save As”/“Save To” 翻译标记；`runtime_applier.py` 映射移除；`dialog.py` 两条说明移除；`xanylabeling_config.yaml` 删除 `save_as`/`save_to`；`Ctrl+Shift+S` 不再绑定主应用动作。
+- **旧配置容错**：旧 `.xanylabelingrc` 的 `save_as`/`save_to` 被忽略（`update_dict` 记 warning），不进入生效配置、再次保存不写回；其它快捷键/默认值保留；旧 `save_to` 占用键可重新分配；`SettingsController` 加载→校验→保存管线测试覆盖。
+- **保留**：点云工作区自己的 `save_as`/`_change_output_directory`；`convert --output`（仅格式转换）；`--output` 主应用仍拒绝；不恢复 JSON 模式。
+- **文档/CLI**：`cli.md`/`get_started.md` 移除主应用 `--output`、补 DB-only 说明、`--nodata` 标为兼容保留（不再写 JSON 图像数据）；用户手册更新旧动作提示（主应用动作已移除）、训练导出 4.1.5；`app.py --nodata` 帮助更新；英文手册冻结不更新；旧 `.ts` 未使用串保留不 prune；点云/PPOCR/视频分类独立 sidecar 不纳入。
+- **文档/版本**：设计书 v2.08（T29 收尾记录、T21 记录 §6.6、状态/变更日志）；`开始.md` T21 完成、T29 收尾完成、下一步 T20/T23/T26/T27/T28 与 T1/T4/T5/T6；结构报告 606 应用文件/252 测试/942 类/859 唯一/50 核心类行/65 类名/`services/` 336；用户手册 4.1.5/CLI 提示更新；本 CHANGELOG；版本 fork.123。
+
+### 测试与验证
+
+- `tests/test_auto_training`（含新增 `test_export_selector.py` 22）→ **239 passed / 3 failed**（既有环境：`test_dialog.py` 数据源/导出提示、`test_environment.py` 用户目录、`test_trainer.py` 进程终止；HEAD 同样失败）；`test_training_window.py`/`test_training_windows.py`/`test_rfdetr_dialog.py`/`test_training_window_lineage.py` 全过（T33 钩子无回归）。
+- `tests/test_labeling` 拆两半（27/26 文件）：**283 + 247 = 530 passed / 54 subtests / 4 failed**；4 条为既有基线（`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3）；T29 删除断言/旧配置容错/菜单/快捷键/文件对话框更新全部通过；T31/T32/T33/T10 回归通过。
+- `tests/test_config + tests/test_settings + tests/test_widgets/test_file_dialogs.py + tests/test_i18n + tests/test_architecture + tests/test_app_info.py` → **105 passed / 1 skipped / 9 subtests**（config 13、settings 含旧配置容错、file_dialogs、i18n 18、arch 6、app_info）。
+- `tests/test_dataset_db + tests/test_identity + tests/test_utils` → **667 passed / 135 subtests**（T10/T33/T32 无回归）。
+- `python anylabeling/app.py version` → `4.3.2+fork.123`；`git diff --check` 通过。
+- **未执行**：真实训练/真实多格式导出（缺依赖/GPU）、真实桌面、全仓单进程 pytest、打包、`black`/`flake8`；点云 `test_cuboids` 整文件 offscreen abort、`test_import_dialog` 6 失败、`test_autosave` 1 失败、`test_workspace_controls` 1 失败、`test_widgets/test_font_tokens` 139>136 等为 HEAD 既有环境基线（T29 代理在 HEAD 对照确认）。
+
+### 已知边界与遗留
+
+- T21：非 ONNX 依赖对应包；非 ONNX 不注册自动标注；格式选择不持久化；旧 `ExportFormatDialog` 无入口保留；导出中未单独锁选择器。
+- T29：旧 `.ts` 的 Save As/Save To/旧提示/格式不支持等未使用字符串保留（不显示、不 prune）；英文用户手册冻结；点云/PPOCR/视频分类独立 sidecar 不纳入；`--nodata` 等旧 JSON 选项仅兼容保留；`views/common/converter.py` CLI `convert` 仍是独立文件转换（`--output` 仅该子命令）。
+- 其余遗留：`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5；T33/T10 边界见前版；其余排期 T20/T23/T26/T27/T28、T1/T4/T5/T6 等。
+
 ## 4.3.2+fork.122 — 2026-12-28
 
 T10：非 YOLO 上传格式全部接入数据集数据库（T29 最终遗留）。COCO（检测/分割/关键点）、VOC（检测/分割）、DOTA、MOT、MMGD、Mask、ODVG、PPOCR（rec/kie）、VLM-R1 的上传不再被拒绝，也不写任何 JSON sidecar；直接写当前数据集全部活动图片的标注，支持“保留已有标注（追加）”与默认替换。YOLO 4 格式、tlabel、classes/attrs/flags 上传行为保持不变。

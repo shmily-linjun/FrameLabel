@@ -89,8 +89,6 @@ class SettingsRuntimeApplier:
             ),
             "shortcuts.open_paddleocr": self._widget.actions.open_paddleocr,
             "shortcuts.save": self._widget.actions.save,
-            "shortcuts.save_as": self._widget.actions.save_as,
-            "shortcuts.save_to": self._widget.actions.change_output_dir,
             "shortcuts.delete_file": self._widget.actions.delete_file,
             "shortcuts.delete_image_file": self._widget.actions.delete_image_file,
             "shortcuts.open_next": self._widget.actions.open_next_image,

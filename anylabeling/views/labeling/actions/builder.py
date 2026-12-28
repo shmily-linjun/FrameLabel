@@ -193,14 +193,6 @@ def build_actions(host):  # noqa: C901
         host.tr("Save labels to file"),
         enabled=False,
     )
-    save_as = action(
-        host.tr("Save As"),
-        host.save_file_as,
-        shortcuts["save_as"],
-        "save-as",
-        host.tr("Save labels to a different file"),
-        enabled=False,
-    )
     run_all_images = action(
         host.tr("Auto Run"),
         lambda: utils.run_all_images(host),
@@ -237,14 +229,6 @@ def build_actions(host):  # noqa: C901
         "columns-2",
         host.tr("Toggle split-screen compare view"),
         enabled=True,
-    )
-
-    change_output_dir = action(
-        host.tr("Change Output Dir"),
-        slot=host.change_output_dir_dialog,
-        shortcut=shortcuts["save_to"],
-        icon="open",
-        tip=host.tr("Change where annotations are loaded/saved"),
     )
 
     save_auto = action(
@@ -1505,9 +1489,7 @@ def build_actions(host):  # noqa: C901
     actions = utils.Struct(
         save_auto=save_auto,
         save_with_image_data=save_with_image_data,
-        change_output_dir=change_output_dir,
         save=save,
-        save_as=save_as,
         open=open_,
         open_video=openvideo,
         open_dir=opendir,
@@ -1662,7 +1644,6 @@ def build_actions(host):  # noqa: C901
             openvideo,
             opendir,
             save,
-            save_as,
             close,
         ),
         tool=(),
@@ -1740,7 +1721,7 @@ def build_actions(host):  # noqa: C901
             loop_select_labels,
             select_toggle_shapes,
         ),
-        on_shapes_present=(save_as, delete),
+        on_shapes_present=(delete,),
         hide_selected_polygons=hide_selected_polygons,
         show_hidden_polygons=show_hidden_polygons,
         group_selected_shapes=group_selected_shapes,

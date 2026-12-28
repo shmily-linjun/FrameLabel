@@ -17405,6 +17405,86 @@ Response preview:
         <source>A training or export task is still running. Stop it and exit?</source>
         <translation>トレーニングまたはエクスポートタスクが実行中です。停止して終了しますか？</translation>
     </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="201" />
+        <source>Export format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="252" />
+        <source>ONNX</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="253" />
+        <source>TorchScript</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="254" />
+        <source>OpenVINO</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="255" />
+        <source>TensorRT</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="256" />
+        <source>CoreML</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="257" />
+        <source>TensorFlow SavedModel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="258" />
+        <source>TensorFlow Lite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="259" />
+        <source>TensorFlow Edge TPU</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="260" />
+        <source>TensorFlow.js</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="261" />
+        <source>PaddlePaddle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="262" />
+        <source>MNN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="263" />
+        <source>NCNN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="264" />
+        <source>IMX500</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="265" />
+        <source>RKNN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\training\training_window.py" line="801" />
+        <source>Exported format "%s" is not registered for automatic labeling; only ONNX exports are registered.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
   <context>
     <name>TrashDialog</name>

@@ -15,6 +15,7 @@ import sys
 
 from PyQt6.QtCore import QCoreApplication, Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
+    QComboBox,
     QDialog,
     QFileDialog,
     QGroupBox,
@@ -195,14 +196,93 @@ class TrainingWindow(QWidget):
         self.start_btn.setToolTip(self._tr("Open the Train tab to start"))
         self.stop_btn = QPushButton(self._tr("Stop"))
         self.stop_btn.setEnabled(False)
+        self.export_format_combo = QComboBox()
+        self.export_format_combo.setObjectName("exportFormatCombo")
+        self.export_format_combo.setToolTip(self._tr("Export format"))
+        export_formats = self.export_format_options()
+        for export_format in export_formats:
+            self.export_format_combo.addItem(
+                self._export_format_display_name(export_format), export_format
+            )
+        default_format = self._default_export_format(export_formats)
+        default_index = self.export_format_combo.findData(default_format)
+        if default_index >= 0:
+            self.export_format_combo.setCurrentIndex(default_index)
+        # A single format means there is nothing to choose (e.g. RF-DETR's
+        # ONNX export): keep the item for ``selected_export_format`` but do
+        # not leave an empty-looking selector in the action bar.
+        self.export_format_combo.setVisible(len(export_formats) > 1)
+        self.export_format_combo.setEnabled(False)
         self.export_btn = QPushButton(self.controller.export_label)
         self.export_btn.setEnabled(False)
         self.close_btn = QPushButton(self._tr("Close"))
         bar.addWidget(self.start_btn)
         bar.addWidget(self.stop_btn)
+        bar.addWidget(self.export_format_combo)
         bar.addWidget(self.export_btn)
         bar.addWidget(self.close_btn)
         return bar
+
+    # -- export format selector (T21) ----------------------------------
+    def export_format_options(self):
+        """Format keys advertised by the controller, in selector order.
+
+        The shell never hard-codes a framework: ``controller.export_formats``
+        drives the selector (ONNX only when the controller declares nothing).
+        """
+
+        options = []
+        for key in getattr(self.controller, "export_formats", ()) or ():
+            key = str(key or "").strip().lower()
+            if key and key not in options:
+                options.append(key)
+        return tuple(options) or ("onnx",)
+
+    def _default_export_format(self, options=None):
+        options = tuple(options or self.export_format_options())
+        default = str(
+            getattr(self.controller, "default_export_format", "") or ""
+        ).strip().lower()
+        return default if default in options else options[0]
+
+    def _export_format_display_name(self, export_format):
+        """Translated label for one format key (literal calls keep i18n)."""
+
+        labels = {
+            "onnx": self._tr("ONNX"),
+            "torchscript": self._tr("TorchScript"),
+            "openvino": self._tr("OpenVINO"),
+            "engine": self._tr("TensorRT"),
+            "coreml": self._tr("CoreML"),
+            "saved_model": self._tr("TensorFlow SavedModel"),
+            "tflite": self._tr("TensorFlow Lite"),
+            "edgetpu": self._tr("TensorFlow Edge TPU"),
+            "tfjs": self._tr("TensorFlow.js"),
+            "paddle": self._tr("PaddlePaddle"),
+            "mnn": self._tr("MNN"),
+            "ncnn": self._tr("NCNN"),
+            "imx": self._tr("IMX500"),
+            "rknn": self._tr("RKNN"),
+        }
+        key = str(export_format or "").strip().lower()
+        return labels.get(key, key.upper())
+
+    def selected_export_format(self):
+        """The format key currently selected in the action bar."""
+
+        combo = getattr(self, "export_format_combo", None)
+        if combo is not None:
+            current = combo.currentData()
+            if current:
+                return str(current)
+        return self._default_export_format()
+
+    def _set_export_enabled(self, enabled):
+        """Keep the export button and its format selector in sync."""
+
+        enabled = bool(enabled)
+        self.export_btn.setEnabled(enabled)
+        self.export_format_combo.setEnabled(enabled)
 
     # -- wiring --------------------------------------------------------
     def _connect_signals(self):
@@ -439,12 +519,22 @@ class TrainingWindow(QWidget):
                 self, self._tr("Export"), self._tr("Train a model before exporting")
             )
             return
+        export_format = self.selected_export_format()
         args = dict(self._last_args or self.controller.collect_args())
         args["weights"] = self.best_weights
+        args["export_format"] = export_format
         python, external = self._training_environment()
-        started, message = self.controller.start_export(
-            self.training_manager, args, python, external
-        )
+        starter = getattr(self.controller, "start_selected_export", None)
+        if callable(starter):
+            started, message = starter(
+                self.training_manager, export_format, args, python, external
+            )
+        else:
+            # Controllers without a format-aware entry point (e.g. RF-DETR,
+            # which only exports ONNX) still receive the key in ``args``.
+            started, message = self.controller.start_export(
+                self.training_manager, args, python, external
+            )
         if not started:
             QMessageBox.warning(self, self._tr("Export"), message)
 
@@ -477,7 +567,7 @@ class TrainingWindow(QWidget):
         self._emit_state("running")
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
-        self.export_btn.setEnabled(False)
+        self._set_export_enabled(False)
         self._record_lineage_start()
 
     # -- training lineage (T33, fork.121) -----------------------------
@@ -649,7 +739,7 @@ class TrainingWindow(QWidget):
             self.metrics_panel.set_status(self._tr("Completed"))
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
-        self.export_btn.setEnabled(bool(self.best_weights))
+        self._set_export_enabled(bool(self.best_weights))
         self.append_log(
             self._tr("Training finished: %1").replace("%1", self.best_weights)
         )
@@ -662,6 +752,7 @@ class TrainingWindow(QWidget):
         self._emit_state("error", message=message)
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
+        self._set_export_enabled(False)
         self.append_log(message)
         self._finish_lineage("failed", error=str(message))
 
@@ -680,14 +771,39 @@ class TrainingWindow(QWidget):
             self.metrics_panel.set_status(self._tr("Stopped"))
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
+        self._set_export_enabled(False)
         self._finish_lineage("stopped")
 
+    def _exported_format(self, data):
+        """Format of an export event; older managers and RF-DETR omit it."""
+
+        value = str((data or {}).get("format") or "").strip().lower()
+        if value:
+            return value
+        return self.selected_export_format()
+
     def _on_exported(self, data):
+        data = data or {}
         model_path = data.get("model_path", "")
+        export_format = self._exported_format(data)
         self.append_log(
             self._tr("Exported model: %1").replace("%1", model_path)
         )
         if not model_path:
+            return
+        if export_format != "onnx":
+            # Only ONNX has an auto-labeling config writer.  Other formats
+            # are kept as artifacts: record the T33 lineage entry and log the
+            # limitation, but never call register_export (the ONNX-only
+            # writer would raise) or load the artifact into the panel.
+            self._record_lineage_export(model_path, "")
+            self.append_log(
+                self._tr(
+                    'Exported format "%s" is not registered for automatic '
+                    "labeling; only ONNX exports are registered."
+                )
+                % export_format
+            )
             return
         args = dict(self._last_args or self.controller.collect_args())
         try:

@@ -164,31 +164,21 @@ def test_open_file_image_routes_to_external_helper(app, monkeypatch):
     assert routed == ["C:/a.png"]
 
 
-def test_save_as_and_save_dialog_explain_database_only(app, monkeypatch):
-    from anylabeling.views.labeling import file_session as module
+def test_main_app_save_as_and_output_dir_apis_are_removed(app):
+    """T29 close: the DB-only main app no longer exposes these file actions.
 
-    host = QtWidgets.QWidget()
-    messages = []
-    host.tr = lambda text: text
-    host.status = lambda message, delay=5000: messages.append(message)
-    host.output_dir = "C:/out"
+    Point-cloud keeps its own ``save_as`` in ``pointcloud_dialog.py``; the
+    generic ``views.file_dialogs`` helpers above stay for the remaining
+    open/export/point-cloud dialogs.
+    """
 
-    def fail_dialog(*args, **kwargs):
-        raise AssertionError("Save As must not open a file dialog")
+    from anylabeling.views.labeling.file_session import FileSession
+    from anylabeling.views.labeling.label_widget import LabelingWidget
 
-    monkeypatch.setattr(
-        QtWidgets.QFileDialog, "getSaveFileName", fail_dialog
-    )
-    monkeypatch.setattr(
-        QtWidgets.QFileDialog, "getExistingDirectory", fail_dialog
-    )
-    try:
-        assert module.FileSession(host).save_file_dialog() == ""
-        assert module.FileSession(host).save_file_as() is False
-    finally:
-        host.deleteLater()
-        app.processEvents()
-    assert host.output_dir == "C:/out"
-    assert len(messages) == 2
-    assert all("Save As is not available" in message for message in messages)
-    assert all("dataset database" in message for message in messages)
+    for name in (
+        "save_file_as",
+        "save_file_dialog",
+        "change_output_dir_dialog",
+    ):
+        assert not hasattr(FileSession, name), name
+        assert not hasattr(LabelingWidget, name), name

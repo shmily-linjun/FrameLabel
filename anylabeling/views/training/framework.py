@@ -15,6 +15,33 @@ one controller + one menu entry.
 from PyQt6.QtWidgets import QWidget
 
 
+#: Export format keys the shell knows how to label (T21), in selector order.
+#: A framework controller advertises the subset it can produce through
+#: :attr:`TrainingFrameworkController.export_formats`; the shell renders one
+#: selector entry per key and passes the selected key to the controller as
+#: ``export_format``.  Keys follow Ultralytics' ``model.export(format=...)``
+#: names so the Ultralytics controller can advertise this tuple directly.
+EXPORT_FORMAT_KEYS = (
+    "onnx",
+    "torchscript",
+    "openvino",
+    "engine",
+    "coreml",
+    "saved_model",
+    "tflite",
+    "edgetpu",
+    "tfjs",
+    "paddle",
+    "mnn",
+    "ncnn",
+    "imx",
+    "rknn",
+)
+
+#: Export format selected unless the framework declares another default.
+DEFAULT_EXPORT_FORMAT = "onnx"
+
+
 class TrainingFrameworkController:
     """Base class for one training framework (YOLO, RF-DETR, ...)."""
 
@@ -24,6 +51,12 @@ class TrainingFrameworkController:
     window_title = ""
     #: Button label for the export action ("Export ONNX").
     export_label = "Export"
+    #: Format keys the framework can export, in selector order (T21).  The
+    #: shell hides the selector when only one format is listed and passes the
+    #: selected key to the export call as ``export_format``.
+    export_formats: tuple[str, ...] = (DEFAULT_EXPORT_FORMAT,)
+    #: Format preselected in the shell's selector.
+    default_export_format = DEFAULT_EXPORT_FORMAT
 
     # -- configuration page -------------------------------------------
     def prepare_window(self, window) -> None:

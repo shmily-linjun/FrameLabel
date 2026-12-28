@@ -63,7 +63,11 @@ from .redirectors import (
     TrainingEventRedirector,
     TrainingLogRedirector,
 )
-from .framework import TrainingFrameworkController
+from .framework import (
+    DEFAULT_EXPORT_FORMAT,
+    EXPORT_FORMAT_KEYS,
+    TrainingFrameworkController,
+)
 from .training_window import TrainingWindow
 from .ultralytics_page import UltralyticsConfigPage
 
@@ -136,6 +140,11 @@ class UltralyticsController(TrainingFrameworkController):
     key = "ultralytics"
     window_title = DEFAULT_WINDOW_TITLE
     export_label = QCoreApplication.translate(_TR_CONTEXT, "Export")
+    # T21: every format Ultralytics' ``model.export(format=...)`` can target
+    # (the same list the old ExportFormatDialog offered); the shell renders
+    # the selector from this declaration.
+    export_formats = EXPORT_FORMAT_KEYS
+    default_export_format = DEFAULT_EXPORT_FORMAT
     supports_preview = True
 
     def __init__(self):
@@ -575,8 +584,12 @@ class UltralyticsController(TrainingFrameworkController):
             configured_python, self.auto_install_packages
         )
         self.exported_onnx_path = None
+        export_format = (
+            str(args.get("export_format") or "").strip().lower()
+            or self.default_export_format
+        )
         ok, message = export_manager.start_export(
-            project_path, args.get("export_format", "onnx")
+            project_path, export_format
         )
         if not ok:
             self.append_log(f"Failed to start export: {message}")
@@ -585,8 +598,13 @@ class UltralyticsController(TrainingFrameworkController):
     def start_selected_export(
         self, manager, export_format, args, python, external
     ):
+        """Start an export of the format chosen in the shell selector (T21)."""
+
         args = dict(args or {})
-        args["export_format"] = export_format
+        args["export_format"] = (
+            str(export_format or "").strip().lower()
+            or self.default_export_format
+        )
         return self.start_export(manager, args, python, external)
 
     def on_export_button_clicked(self):

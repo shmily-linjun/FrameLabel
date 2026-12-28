@@ -1850,17 +1850,8 @@ class LabelingWidget(LabelDialog):
     def open_external_file(self, filename):
         return FileSession(self).open_external_file(filename)
 
-    def change_output_dir_dialog(self, _value=False):
-        return FileSession(self).change_output_dir_dialog(_value)
-
     def save_file(self, _value=False):
         return FileSession(self).save_file(_value)
-
-    def save_file_as(self, _value=False):
-        return FileSession(self).save_file_as(_value)
-
-    def save_file_dialog(self):
-        return FileSession(self).save_file_dialog()
 
     def _save_file(self, filename):
         return FileSession(self)._save_file(filename)

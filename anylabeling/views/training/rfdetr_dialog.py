@@ -41,7 +41,7 @@ from ...services.auto_training.rfdetr.export_auto_labeling import (
     trained_class_names,
 )
 from .rfdetr_manager import RFDETRTrainingManager
-from .framework import TrainingFrameworkController
+from .framework import DEFAULT_EXPORT_FORMAT, TrainingFrameworkController
 from .training_window import TrainingWindow
 
 _TR = "RFDETRDialog"
@@ -440,6 +440,10 @@ class RFDETRController(TrainingFrameworkController):
     key = "rfdetr"
     window_title = QCoreApplication.translate(_TR, "RF-DETR Training")
     export_label = QCoreApplication.translate(_TR, "Export ONNX")
+    # T21: RF-DETR only exports ONNX, so the shell hides the format selector
+    # and always passes ``export_format="onnx"``.
+    export_formats = (DEFAULT_EXPORT_FORMAT,)
+    default_export_format = DEFAULT_EXPORT_FORMAT
     supports_preview = True
 
     def __init__(self):
@@ -500,6 +504,8 @@ class RFDETRController(TrainingFrameworkController):
         )
 
     def start_export(self, manager, args, python, external):
+        # ``args["export_format"]`` is the shell's ONNX selection; the RF-DETR
+        # exporter has no format argument and always writes ONNX.
         return manager.start_export(
             args.get("class_name", ""),
             args.get("weights", ""),

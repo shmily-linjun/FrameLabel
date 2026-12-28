@@ -202,7 +202,10 @@ def main():
         "--nodata",
         dest="store_data",
         action="store_false",
-        help="stop storing image data to JSON file",
+        help=(
+            "legacy switch kept for compatibility; image data is no longer "
+            "written to JSON (annotations are stored in the dataset database)"
+        ),
         default=argparse.SUPPRESS,
     )
     parser.add_argument(

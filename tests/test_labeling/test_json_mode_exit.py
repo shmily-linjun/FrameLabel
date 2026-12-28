@@ -7,8 +7,8 @@ These tests pin the new boundary:
   explain that and never create a dataset/JSON-mode state;
 * ``import_image_folder`` no longer accepts ``auto_db`` and the main CLI no
   longer accepts ``--output``;
-* Save As / Change Output Dir only show hints (no dialog, no ``output_dir``
-  mutation);
+* Save As / Change Output Dir actions, menus, shortcuts and settings are
+  removed; the main app only saves to the dataset database;
 * legacy XLABEL folders and Import Project still build a database read-only;
 * DB save/attributes/delete-to-trash never create or rewrite source JSON;
 * T31 inbox/destination entry points keep working.
@@ -23,7 +23,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt6 import QtCore, QtTest, QtWidgets
+from PyQt6 import QtCore, QtGui, QtTest, QtWidgets
 
 from anylabeling import config as app_config
 from anylabeling.resources import resources  # noqa: F401
@@ -31,7 +31,12 @@ from anylabeling.services.dataset.inbox import inbox_root
 from anylabeling.views.labeling import file_session as file_session_module
 from anylabeling.views.labeling.file_session import FileSession
 from anylabeling.views.labeling.label_widget import LabelingWidget
-from anylabeling.views.labeling.settings.schema import load_template_config
+from anylabeling.views.labeling.settings.schema import (
+    SETTINGS_KEYS,
+    defaults_map,
+    fields_for_primary,
+    load_template_config,
+)
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.mainwindow import MainWindow
 from tests.test_labeling.db_ui_helpers import (
@@ -371,70 +376,136 @@ def test_main_cli_rejects_output_option(monkeypatch, capsys):
     )
 
 
-def _forbid_dialogs(monkeypatch):
-    def fail_dialog(*args, **kwargs):
-        raise AssertionError("file dialog must not open")
+_REMOVED_MAIN_APP_ACTIONS = ("save_as", "change_output_dir")
+_REMOVED_MAIN_APP_ACTION_TEXTS = ("Save As", "Change Output Dir")
+_REMOVED_MAIN_APP_METHODS = (
+    "save_file_as",
+    "save_file_dialog",
+    "change_output_dir_dialog",
+)
+_REMOVED_MAIN_APP_SHORTCUTS = ("save_as", "save_to")
+_REMOVED_MAIN_APP_SHORTCUT_TEXT = "Ctrl+Shift+S"
 
-    for name in (
-        "getOpenFileName",
-        "getExistingDirectory",
-        "getSaveFileName",
-    ):
-        monkeypatch.setattr(QtWidgets.QFileDialog, name, fail_dialog)
+# Tokens that only existed for the main-app Save As / Change Output Dir
+# actions.  Point-cloud keeps its own ``save_as`` in a separate module.
+_REMOVED_SOURCE_TOKENS = {
+    "views/labeling/actions/builder.py": (
+        "save_as",
+        "change_output_dir",
+        "Save As",
+        "Change Output Dir",
+        "Change where annotations are loaded/saved",
+        "save-as",
+    ),
+    "views/labeling/actions/menus.py": ("save_as", "change_output_dir"),
+    "views/labeling/label_widget.py": (
+        "save_file_as",
+        "save_file_dialog",
+        "change_output_dir_dialog",
+    ),
+    "views/labeling/file_session.py": (
+        "save_file_as",
+        "save_file_dialog",
+        "change_output_dir_dialog",
+        "Save As is not available",
+        "output directory is not available",
+    ),
+    "views/labeling/settings/schema.py": (
+        "save_as",
+        "save_to",
+        "Save As",
+        "Save To",
+    ),
+    "views/labeling/settings/runtime_applier.py": (
+        "save_as",
+        "save_to",
+        "change_output_dir",
+    ),
+    "views/labeling/settings/dialog.py": (
+        "save_as",
+        "save_to",
+        "Save labels to another file.",
+        "Change the output directory.",
+    ),
+    "configs/xanylabeling_config.yaml": (
+        "save_as",
+        "save_to",
+        "Ctrl+Shift+S",
+    ),
+}
 
 
-def test_save_as_and_change_output_dir_only_show_hints_without_dataset(
-    window, tmp_path, monkeypatch
-):
+def test_save_as_and_change_output_dir_are_removed(window):
+    """T29 close: the DB-only main app has no Save As or output directory."""
+
     view = window.labeling_widget.view
-    messages = []
-    monkeypatch.setattr(
-        view, "status", lambda message, delay=5000: messages.append(message)
-    )
-    _forbid_dialogs(monkeypatch)
-    sentinel = str(tmp_path / "keep-output")
-    view.output_dir = sentinel
+    actions = view.actions
 
-    assert view.save_file_as() is False
-    assert view.save_file_dialog() == ""
-    assert view.change_output_dir_dialog() is False
-    assert view.output_dir == sentinel
-    assert len(messages) == 3
-    assert all(
-        "Save As is not available" in messages[index]
-        and "dataset database" in messages[index]
-        for index in (0, 1)
+    # 1. No dead action, menu entry, method or shortcut binding remains.
+    for name in _REMOVED_MAIN_APP_ACTIONS:
+        assert not hasattr(actions, name), name
+    for name in _REMOVED_MAIN_APP_METHODS:
+        assert not hasattr(view, name), name
+        assert not hasattr(FileSession, name), name
+
+    file_menu_texts = [
+        action.text()
+        for action in view.menus.file.actions()
+        if not action.isSeparator()
+    ]
+    assert "Save" in file_menu_texts
+    assert "Save Automatically" in file_menu_texts
+    assert "Save With Image Data" in file_menu_texts
+    for text in _REMOVED_MAIN_APP_ACTION_TEXTS:
+        assert text not in file_menu_texts
+
+    window_action_texts = {
+        action.text() for action in window.findChildren(QtGui.QAction)
+    }
+    assert not (set(_REMOVED_MAIN_APP_ACTION_TEXTS) & window_action_texts)
+    bound_shortcuts = {
+        action.shortcut().toString()
+        for action in window.findChildren(QtGui.QAction)
+        if not action.shortcut().isEmpty()
+    }
+    assert _REMOVED_MAIN_APP_SHORTCUT_TEXT not in bound_shortcuts
+
+    # 2. The remaining registry order and the shape-present gate are intact.
+    assert actions.file_menu_actions == (
+        actions.open,
+        actions.open_video,
+        actions.open_dir,
+        actions.save,
+        actions.close,
     )
-    assert "output directory is not available" in messages[2]
-    assert "dataset database" in messages[2]
-    assert not list(tmp_path.glob("*.json"))
+    assert actions.on_shapes_present == (actions.delete,)
+
+    # 3. Shortcut config, template and settings schema no longer expose them.
+    shortcuts = view._config["shortcuts"]
+    for key in _REMOVED_MAIN_APP_SHORTCUTS:
+        assert key not in shortcuts, key
+    assert shortcuts["save"] == "Ctrl+S"
+    template = load_template_config()
+    for key in _REMOVED_MAIN_APP_SHORTCUTS:
+        assert key not in template["shortcuts"], key
+        assert f"shortcuts.{key}" not in SETTINGS_KEYS
+    defaults = defaults_map()
+    assert defaults["shortcuts.save"] == "Ctrl+S"
+    for key in _REMOVED_MAIN_APP_SHORTCUTS:
+        assert f"shortcuts.{key}" not in defaults
+    shortcut_labels = {
+        field.label for field in fields_for_primary("Shortcuts")
+    }
+    assert "Save" in shortcut_labels
+    assert not ({"Save As", "Save To"} & shortcut_labels)
 
 
-def test_save_as_and_change_output_dir_only_show_hints_in_dataset_mode(
-    window, tmp_path, monkeypatch
-):
-    view = window.labeling_widget.view
-    path = open_dataset_image(
-        window, tmp_path / "dataset", "image.png", login=True
-    )
-    messages = []
-    monkeypatch.setattr(
-        view, "status", lambda message, delay=5000: messages.append(message)
-    )
-    _forbid_dialogs(monkeypatch)
-    sentinel = str(tmp_path / "keep-output")
-    view.output_dir = sentinel
-    rows_before = view.file_list_widget.count()
-    shapes_before = load_annotation(view, path).shapes
-
-    assert view.save_file_as() is False
-    assert view.save_file_dialog() == ""
-    assert view.change_output_dir_dialog() is False
-    assert view.output_dir == sentinel
-    assert view.file_list_widget.count() == rows_before
-    assert load_annotation(view, path).shapes == shapes_before
-    assert len(messages) == 3
-    assert not list((tmp_path / "dataset").glob("*.json"))
+def test_save_as_and_change_output_dir_symbols_are_removed_from_sources():
+    source_root = Path(__file__).resolve().parents[2] / "anylabeling"
+    for relative_path, tokens in _REMOVED_SOURCE_TOKENS.items():
+        source = (source_root / relative_path).read_text(encoding="utf-8")
+        for token in tokens:
+            assert token not in source, f"{token!r} still in {relative_path}"
 
 
 def test_legacy_xlabel_folder_import_creates_dataset_without_rewriting_json(

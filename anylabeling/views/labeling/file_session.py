@@ -2511,17 +2511,6 @@ class FileSession:
             # rejected there with the input-only hint (no JSON fallback).
             return self.host.open_external_file(filename)
 
-    def change_output_dir_dialog(self, _value=False):
-        """Explain that annotations no longer live in an output directory."""
-
-        self.host.status(
-            self.host.tr(
-                "Changing the annotations output directory is not available: "
-                "annotations are stored in the dataset database."
-            )
-        )
-        return False
-
     def save_file(self, _value=False):
         """Save the open annotation to the dataset database (DB-only)."""
 
@@ -2538,24 +2527,6 @@ class FileSession:
             self.host.status(self.host.tr("No dataset image is open."))
             return False
         return self._save_file(getattr(self.host, "filename", None))
-
-    def save_file_as(self, _value=False):
-        self.host.status(
-            self.host.tr(
-                "Save As is not available: annotations are stored in the "
-                "dataset database."
-            )
-        )
-        return False
-
-    def save_file_dialog(self):
-        self.host.status(
-            self.host.tr(
-                "Save As is not available: annotations are stored in the "
-                "dataset database."
-            )
-        )
-        return ""
 
     def _save_file(self, filename):
         """Save the current dataset annotation; ``filename`` is ignored.
@@ -2613,7 +2584,6 @@ class FileSession:
         self.host.set_clean()
         self.host.toggle_actions(False)
         self.host.canvas.setEnabled(False)
-        self.host.actions.save_as.setEnabled(False)
 
     def get_label_file(self):
         if self.host.label_file:

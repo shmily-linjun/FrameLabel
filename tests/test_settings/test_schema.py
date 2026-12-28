@@ -24,13 +24,13 @@ except Exception:
 class TestSettingsSchema(unittest.TestCase):
 
     def test_field_count(self):
-        self.assertEqual(len(SETTING_FIELDS), 136)
+        self.assertEqual(len(SETTING_FIELDS), 134)
 
     def test_shortcut_and_non_shortcut_count(self):
         shortcut_fields = [
             field for field in SETTING_FIELDS if field.primary == "Shortcuts"
         ]
-        self.assertEqual(len(shortcut_fields), 78)
+        self.assertEqual(len(shortcut_fields), 76)
         self.assertEqual(len(SETTING_FIELDS) - len(shortcut_fields), 58)
 
     def test_defaults_cover_all_keys(self):
@@ -62,6 +62,7 @@ class TestSettingsSchema(unittest.TestCase):
             "model_directory",
             "logger_level",
             "shortcuts.open",
+            "shortcuts.save",
             "shortcuts.zoom_in",
             "shortcuts.add_point_to_edge",
             "shortcuts.create_magic_wand",
@@ -86,7 +87,7 @@ class TestSettingsSchema(unittest.TestCase):
         )
         self.assertEqual(len(SETTINGS_GENERAL_KEYS), 10)
         self.assertEqual(len(SETTINGS_SHAPE_KEYS), 9)
-        self.assertEqual(len(SETTINGS_SHORTCUT_KEYS_CORE), 22)
+        self.assertEqual(len(SETTINGS_SHORTCUT_KEYS_CORE), 21)
         for key in SETTINGS_GENERAL_KEYS:
             self.assertIn(key, SETTINGS_KEYS)
         for key in SETTINGS_SHAPE_KEYS:
@@ -112,7 +113,7 @@ class TestSettingsSchema(unittest.TestCase):
         self.assertIn("shape.line_width", shape_keys)
         self.assertEqual(
             len(shortcut_fields),
-            78,
+            76,
         )
         for key in SETTINGS_SHORTCUT_KEYS_CORE:
             self.assertIn(key, [field.key for field in shortcut_fields])
@@ -130,6 +131,23 @@ class TestSettingsSchema(unittest.TestCase):
         self.assertIn("canvas.magic_wand.luminance_weight", canvas_keys)
         self.assertIn("canvas.magic_wand.simplify_epsilon", canvas_keys)
         self.assertIn("canvas.magic_wand.opacity", canvas_keys)
+
+    def test_save_as_and_output_dir_shortcuts_are_removed(self):
+        """T29 close: only Save (Ctrl+S) remains for the DB-only save path."""
+
+        self.assertIn("shortcuts.save", SETTINGS_KEYS)
+        self.assertNotIn("shortcuts.save_as", SETTINGS_KEYS)
+        self.assertNotIn("shortcuts.save_to", SETTINGS_KEYS)
+
+        labels = {field.label for field in fields_for_primary("Shortcuts")}
+        self.assertIn("Save", labels)
+        self.assertNotIn("Save As", labels)
+        self.assertNotIn("Save To", labels)
+
+        defaults = defaults_map()
+        self.assertEqual(defaults["shortcuts.save"], "Ctrl+S")
+        self.assertNotIn("shortcuts.save_as", defaults)
+        self.assertNotIn("shortcuts.save_to", defaults)
 
     def test_visible_non_shortcut_fields_have_descriptions(self):
         fields = (

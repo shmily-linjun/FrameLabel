@@ -22,6 +22,8 @@ X-AnyLabeling 提供命令行界面，用于启动图形界面、查询系统信
 
 ## 1. 图形界面启动选项
 
+> **主应用不再接受 `--output`（fork.116/fork.123）**：打开图形界面后，标注统一写入当前数据集的 `xanylabeling.db`，不再把标注保存到独立输出目录，也不再写 `<image>.json`。`--output` 仅保留在 `convert` 格式转换子命令（见 §3），用于把标签转换为目标格式文件。主应用的 `Save As` / `Change Output Dir` 动作与快捷键也已在 fork.123 移除；`Ctrl+S` 仍保存到数据集数据库。
+
 ```bash
 # 常规启动
 xanylabeling
@@ -31,9 +33,6 @@ xanylabeling --filename /path/to/image.jpg
 
 # 打开指定的图像文件夹
 xanylabeling --filename /path/to/folder
-
-# 设置输出目录
-xanylabeling --output /path/to/output
 
 # 使用自定义配置文件
 xanylabeling --config /path/to/config.yaml
@@ -48,6 +47,8 @@ xanylabeling --no-auto-update-check
 xanylabeling --qt-image-allocation-limit 1024
 ```
 
+> `--output` 只属于 `convert` 子命令；不要把它传给图形界面。`--nodata` 为兼容保留，不再有 JSON 图像数据写入效果；`--work-dir` 影响工作目录（训练数据/收件箱等）位置。
+
 ## 2. 系统命令
 
 ### 2.1 显示帮助信息
@@ -61,9 +62,13 @@ xanylabeling --help
 - 输出
 
 ```bash
-usage: xanylabeling [-h] [--reset-config] [--logger-level {debug,info,warning,fatal,error}] [--no-auto-update-check] [--qt-platform QT_PLATFORM]
-                    [--qt-image-allocation-limit QT_IMAGE_ALLOCATION_LIMIT] [--filename [FILENAME]] [--output OUTPUT]
-                    [--config CONFIG] [--nodata] [--autosave] [--nosortlabels] [--flags FLAGS] [--labelflags LABEL_FLAGS] [--labels LABELS] [--validatelabel {exact}] [--keep-prev]
+usage: xanylabeling [-h] [--reset-config] [--logger-level {debug,info,warning,fatal,error}]
+                    [--no-auto-update-check] [--qt-platform QT_PLATFORM]
+                    [--qt-image-allocation-limit QT_IMAGE_ALLOCATION_LIMIT]
+                    [--filename [FILENAME]] [--config CONFIG] [--nodata]
+                    [--autosave] [--nosortlabels] [--flags FLAGS]
+                    [--labelflags LABEL_FLAGS] [--labels LABELS]
+                    [--validatelabel {exact}] [--keep-prev] [--work-dir WORK_DIR]
                     {help,checks,version,config,convert} ...
 
 positional arguments:
@@ -88,10 +93,8 @@ options:
                         Override Qt image allocation limit in MB. Qt default is 256 MB. Use 0 to disable the limit.
   --filename [FILENAME]
                         image or label filename; If a directory path is passed in, the folder will be loaded automatically
-  --output OUTPUT, -O OUTPUT, -o OUTPUT
-                        output file or directory (if it ends with .json it is recognized as file, else as directory)
   --config CONFIG       config file or yaml-format string (default: /home/cvhub/.xanylabelingrc)
-  --nodata              stop storing image data to JSON file
+  --nodata              legacy switch kept for compatibility; image data is no longer written to JSON (annotations are stored in the dataset database)
   --autosave            auto save
   --nosortlabels        stop sorting labels
   --flags FLAGS         comma separated list of flags OR file containing flags

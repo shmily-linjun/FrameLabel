@@ -309,8 +309,6 @@ def _settings_translation_markers() -> None:
     QCoreApplication.translate("SettingsDialog", "Open Video")
     QCoreApplication.translate("SettingsDialog", "Quit")
     QCoreApplication.translate("SettingsDialog", "Save")
-    QCoreApplication.translate("SettingsDialog", "Save As")
-    QCoreApplication.translate("SettingsDialog", "Save To")
     QCoreApplication.translate("SettingsDialog", "Switch Next Image")
     QCoreApplication.translate("SettingsDialog", "Switch Prev Image")
     QCoreApplication.translate("SettingsDialog", "Add Point To Edge")
@@ -389,7 +387,6 @@ SETTINGS_SHORTCUT_KEYS_CORE = (
     "shortcuts.open_dir",
     "shortcuts.open_video",
     "shortcuts.save",
-    "shortcuts.save_as",
     "shortcuts.close",
     "shortcuts.delete_file",
     "shortcuts.open_next",
@@ -1428,8 +1425,6 @@ def _shortcut_category_map() -> dict[str, tuple[str, ...]]:
             "open_video",
             "quit",
             "save",
-            "save_as",
-            "save_to",
             "open_next",
             "open_prev",
         ),

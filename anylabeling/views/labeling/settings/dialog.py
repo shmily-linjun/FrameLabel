@@ -1663,8 +1663,6 @@ class SettingsDialog(QtWidgets.QDialog):
             "shortcuts.open_video": self.tr("Open a video file."),
             "shortcuts.quit": self.tr("Quit the application."),
             "shortcuts.save": self.tr("Save labels to file."),
-            "shortcuts.save_as": self.tr("Save labels to another file."),
-            "shortcuts.save_to": self.tr("Change the output directory."),
             "shortcuts.open_next": self.tr("Open the next image."),
             "shortcuts.open_prev": self.tr("Open the previous image."),
         }

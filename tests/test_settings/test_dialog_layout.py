@@ -308,6 +308,28 @@ class TestSettingsDialogLayout(unittest.TestCase):
         self.assertEqual(bottom_margins.top(), 8)
         self.assertEqual(bottom_margins.bottom(), 8)
 
+    def test_shortcuts_page_omits_save_as_and_output_dir(self):
+        """T29 close: settings no longer exposes Save As / Save To rows."""
+
+        dialog = self._create_dialog()
+        dialog._render_primary("Shortcuts")
+        self.app.processEvents()
+
+        file_fields = {
+            field.key: field.label
+            for field in dialog._shortcut_fields_by_group["File"]
+        }
+        self.assertIn("shortcuts.save", file_fields)
+        self.assertEqual(file_fields["shortcuts.save"], "Save")
+        self.assertNotIn("shortcuts.save_as", file_fields)
+        self.assertNotIn("shortcuts.save_to", file_fields)
+        self.assertNotIn("Save As", file_fields.values())
+        self.assertNotIn("Save To", file_fields.values())
+        self.assertNotIn("Change Output Dir", file_fields.values())
+        self.assertIsNone(dialog._shortcut_usage_hint("shortcuts.save_as"))
+        self.assertIsNone(dialog._shortcut_usage_hint("shortcuts.save_to"))
+        self.assertIsNotNone(dialog._shortcut_usage_hint("shortcuts.save"))
+
     def test_last_primary_selection_keeps_all_navigation_visible(self):
         dialog = self._create_dialog()
         last_row = dialog._nav_items.index("Canvas")
