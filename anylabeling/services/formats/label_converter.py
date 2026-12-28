@@ -825,7 +825,11 @@ class LabelConverter:
             self.save_json(self.custom_data, output_file)
         return self.custom_data
 
-    def voc_to_custom(self, input_file, output_file, image_filename, mode):
+    def voc_to_custom(
+        self, input_file, output_file, image_filename, mode, *, write=True
+    ):
+        """Convert a VOC XML file; ``write=False`` returns the payload only."""
+
         self.reset()
 
         tree = ET.parse(input_file)
@@ -915,9 +919,20 @@ class LabelConverter:
 
             self.custom_data["shapes"].append(shape)
 
-        self.save_json(self.custom_data, output_file)
+        if write:
+            self.save_json(self.custom_data, output_file)
+        return self.custom_data
 
-    def coco_to_custom(self, input_file, output_dir_path, mode):
+    def coco_to_custom(
+        self, input_file, output_dir_path, mode, *, write=True
+    ):
+        """Convert a COCO JSON file into one XLABEL payload per image.
+
+        The payloads are returned in the source ``images`` order.  With
+        ``write=True`` (and only then) each payload is still written to
+        ``output_dir_path/<image stem>.json`` like the historical converter.
+        """
+
         data = self.read_json(input_file)
 
         if mode in ["rectangle", "polygon"]:
@@ -1102,6 +1117,7 @@ class LabelConverter:
                     }
                     total_info[dic_info["image_id"]]["shapes"].append(shape)
 
+        payloads = []
         for dic_info in total_info.values():
             self.reset()
             self.custom_data["shapes"] = dic_info["shapes"]
@@ -1109,13 +1125,20 @@ class LabelConverter:
             self.custom_data["imageHeight"] = dic_info["imageHeight"]
             self.custom_data["imageWidth"] = dic_info["imageWidth"]
 
-            output_file = osp.join(
-                output_dir_path,
-                osp.splitext(dic_info["imagePath"])[0] + ".json",
-            )
-            self.save_json(self.custom_data, output_file)
+            if write:
+                output_file = osp.join(
+                    output_dir_path,
+                    osp.splitext(dic_info["imagePath"])[0] + ".json",
+                )
+                self.save_json(self.custom_data, output_file)
+            payloads.append(self.custom_data)
+        return payloads
 
-    def dota_to_custom(self, input_file, output_file, image_file):
+    def dota_to_custom(
+        self, input_file, output_file, image_file, *, write=True
+    ):
+        """Convert a DOTA txt file; ``write=False`` returns the payload only."""
+
         self.reset()
         lines = self.read_lines(input_file)
         image_width, image_height = self.get_image_size(image_file)
@@ -1140,11 +1163,15 @@ class LabelConverter:
         self.custom_data["imagePath"] = osp.basename(image_file)
         self.custom_data["imageHeight"] = image_height
         self.custom_data["imageWidth"] = image_width
-        self.save_json(self.custom_data, output_file)
+        if write:
+            self.save_json(self.custom_data, output_file)
+        return self.custom_data
 
     def mask_to_custom(
-        self, input_file, output_file, image_file, mapping_table
+        self, input_file, output_file, image_file, mapping_table, *, write=True
     ):
+        """Convert a colour mask; ``write=False`` returns the payload only."""
+
         self.reset()
         results = self.get_contours_and_labels(input_file, mapping_table)
         for result in results:
@@ -1162,9 +1189,30 @@ class LabelConverter:
         self.custom_data["imagePath"] = os.path.basename(image_file)
         self.custom_data["imageHeight"] = image_height
         self.custom_data["imageWidth"] = image_width
-        self.save_json(self.custom_data, output_file)
+        if write:
+            self.save_json(self.custom_data, output_file)
+        return self.custom_data
 
-    def mot_to_custom(self, input_file, output_path, image_path):
+    def mot_to_custom(
+        self,
+        input_file,
+        output_path,
+        image_path,
+        *,
+        image_files=None,
+        write=True,
+    ):
+        """Convert a MOT ground-truth file into XLABEL payloads.
+
+        Without ``image_files`` the historical label-directory scan is kept
+        (payloads are written to ``output_path`` with ``write=True``).  The
+        database upload passes the target images as absolute paths via
+        ``image_files``: only those images are converted, ``imagePath`` is the
+        target path and a single unreadable image is skipped with a warning
+        (the caller reports it because the frame is present in the ground
+        truth).  With ``write=False`` no file is written.
+        """
+
         with open(input_file, "r", encoding="utf-8") as f:
             mot_data = [line.strip().split(",") for line in f]
 
@@ -1183,19 +1231,24 @@ class LabelConverter:
             else:
                 data_to_shape[frame_id].append(info)
 
-        file_list = os.listdir(image_path)
-        for file_name in file_list:
-            if file_name.endswith(".json"):
-                continue
+        if image_files is not None:
+            entries = [
+                (osp.basename(str(image_file)), str(image_file))
+                for image_file in image_files
+            ]
+        else:
+            entries = []
+            for file_name in os.listdir(image_path):
+                if file_name.endswith(".json"):
+                    continue
+                entries.append(
+                    (file_name, osp.join(image_path, file_name))
+                )
 
+        payloads = []
+        for file_name, image_file in entries:
             self.reset()
-            frame_id = osp.splitext(file_name.rsplit("_")[-1])[0]
-            if frame_id.isdigit():
-                frame_id = int(frame_id)
-            else:
-                match = re.search(r"\d+", frame_id)
-                frame_id = int(match.group()) if match else 0
-
+            frame_id = self._mot_frame_id(file_name)
             data = data_to_shape.get(frame_id, [])
             if not data:
                 logger.warning(
@@ -1203,8 +1256,16 @@ class LabelConverter:
                 )
                 continue
 
-            image_file = osp.join(image_path, file_name)
-            imageWidth, imageHeight = self.get_image_size(image_file)
+            try:
+                imageWidth, imageHeight = self.get_image_size(image_file)
+            except Exception as exc:  # noqa: BLE001 - reported by the caller
+                if image_files is None:
+                    raise
+                logger.warning(
+                    f"Frame {frame_id} ({file_name}) image could not be read, "
+                    f"skipping...: {exc}"
+                )
+                continue
 
             shapes = []
             for d in data:
@@ -1227,24 +1288,66 @@ class LabelConverter:
                 }
                 shapes.append(shape)
 
-            imagePath = file_name
-            if output_path != image_path:
+            if image_files is not None:
+                imagePath = image_file
+            elif output_path != image_path:
                 imagePath = osp.join(output_path, file_name)
+            else:
+                imagePath = file_name
             self.custom_data["imagePath"] = imagePath
             self.custom_data["imageWidth"] = imageWidth
             self.custom_data["imageHeight"] = imageHeight
             self.custom_data["shapes"] = shapes
 
-            output_file = osp.join(
-                output_path, osp.splitext(file_name)[0] + ".json"
-            )
-            self.save_json(self.custom_data, output_file)
+            if write:
+                output_file = osp.join(
+                    output_path, osp.splitext(file_name)[0] + ".json"
+                )
+                self.save_json(self.custom_data, output_file)
+            payloads.append(self.custom_data)
+        return payloads
 
-    def odvg_to_custom(self, input_file, output_path):
-        # Load od.json or od.jsonl
-        with jsonlines.open(input_file, "r") as reader:
-            od_data = list(reader)
-        # Save custom info
+    @staticmethod
+    def _read_odvg_records(input_file):
+        """Read ODVG records from JSONL or from a JSON object/array."""
+
+        with open(input_file, "r", encoding="utf-8") as f:
+            text = f.read()
+        if not text.strip():
+            return []
+        try:
+            loaded = json.loads(text)
+        except ValueError:
+            loaded = None
+            parsed = False
+        else:
+            parsed = True
+        if parsed:
+            if isinstance(loaded, dict):
+                return [loaded]
+            if isinstance(loaded, list):
+                return loaded
+            raise ValueError(
+                "ODVG JSON must be an object or an array of objects"
+            )
+        records = []
+        for line_number, line in enumerate(text.splitlines(), 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                records.append(json.loads(line))
+            except ValueError as exc:
+                raise ValueError(
+                    f"invalid ODVG JSON at line {line_number}: {exc}"
+                ) from exc
+        return records
+
+    def odvg_to_custom(self, input_file, output_path, *, write=True):
+        """Convert ODVG records; ``write=False`` returns the payloads only."""
+
+        od_data = self._read_odvg_records(input_file)
+        payloads = []
         for data in od_data:
             self.reset()
             shapes = []
@@ -1271,14 +1374,27 @@ class LabelConverter:
             self.custom_data["imageHeight"] = data["height"]
             self.custom_data["imageWidth"] = data["width"]
             self.custom_data["shapes"] = shapes
-            output_file = osp.join(
-                output_path, osp.splitext(data["filename"])[0] + ".json"
-            )
-            self.save_json(self.custom_data, output_file)
+            if write:
+                output_file = osp.join(
+                    output_path,
+                    osp.splitext(data["filename"])[0] + ".json",
+                )
+                self.save_json(self.custom_data, output_file)
+            payloads.append(self.custom_data)
+        return payloads
 
     def mmgd_to_custom(
-        self, input_file, output_file, image_file, labels, thresholds
+        self,
+        input_file,
+        output_file,
+        image_file,
+        labels,
+        thresholds,
+        *,
+        write=True,
     ):
+        """Convert an MMGD JSON file; ``write=False`` returns the payload."""
+
         self.reset()
         mmgd_data = self.read_json(input_file)
         required_keys = ["labels", "scores", "bboxes"]
@@ -1331,56 +1447,132 @@ class LabelConverter:
             }
             self.custom_data["shapes"].append(shape)
 
-        self.save_json(self.custom_data, output_file)
-
-    def ppocr_to_custom(self, input_file, output_path, image_path, mode):
-        if mode in ["rec", "kie"]:
-            with open(input_file, "r", encoding="utf-8") as f:
-                ocr_data = [line.strip().split("\t", 1) for line in f]
-
-        for data in ocr_data:
-            # init
-            self.reset()
-
-            # image
-            filename = osp.basename(data[0])
-            image_file = osp.join(image_path, filename)
-            imageWidth, imageHeight = self.get_image_size(image_file)
-            self.custom_data["imageHeight"] = imageHeight
-            self.custom_data["imageWidth"] = imageWidth
-            self.custom_data["imagePath"] = filename
-
-            # label
-            shapes = []
-            annotations = json.loads(data[1])
-            for annotation in annotations:
-                points = annotation["points"]
-                if len(points) == 4:
-                    shape_type = (
-                        "rectangle"
-                        if is_possible_rectangle(points)
-                        else "quadrilateral"
-                    )
-                else:
-                    shape_type = "polygon"
-                shape = {
-                    "label": annotation.get("label", "text"),
-                    "description": annotation["transcription"],
-                    "points": points,
-                    "group_id": annotation.get("id", None),
-                    "difficult": annotation.get("difficult", False),
-                    "kie_linking": annotation.get("linking", []),
-                    "shape_type": shape_type,
-                    "flags": {},
-                }
-                shapes.append(shape)
-            self.custom_data["shapes"] = shapes
-            output_file = osp.join(
-                output_path, osp.splitext(filename)[0] + ".json"
-            )
+        if write:
             self.save_json(self.custom_data, output_file)
+        return self.custom_data
 
-    def vlm_r1_ovd_to_custom(self, input_data, output_file, image_file):
+    @staticmethod
+    def _ppocr_shapes(annotation_text):
+        """Build the XLABEL shapes for one PPOCR Label.txt JSON value."""
+
+        shapes = []
+        annotations = json.loads(annotation_text)
+        for annotation in annotations:
+            points = annotation["points"]
+            if len(points) == 4:
+                shape_type = (
+                    "rectangle"
+                    if is_possible_rectangle(points)
+                    else "quadrilateral"
+                )
+            else:
+                shape_type = "polygon"
+            shape = {
+                "label": annotation.get("label", "text"),
+                "description": annotation["transcription"],
+                "points": points,
+                "group_id": annotation.get("id", None),
+                "difficult": annotation.get("difficult", False),
+                "kie_linking": annotation.get("linking", []),
+                "shape_type": shape_type,
+                "flags": {},
+            }
+            shapes.append(shape)
+        return shapes
+
+    def ppocr_to_custom(
+        self,
+        input_file,
+        output_path,
+        image_path,
+        mode,
+        *,
+        image_files=None,
+        write=True,
+    ):
+        """Convert a PPOCR ``Label.txt`` (rec or kie) into XLABEL payloads.
+
+        Without ``image_files`` the historical behaviour is kept: each line's
+        image is read from ``image_path`` and a JSON sidecar is written to
+        ``output_path``.  The database upload passes the target images via
+        ``image_files``: lines are matched by unique case-insensitive basename,
+        ``imagePath`` is the target path and an unreadable image or malformed
+        annotation only skips that target so the caller can report it.
+        ``mode`` accepts ``rec`` and ``kie``; both use the Label.txt line
+        format (``image<TAB>json``).
+        """
+
+        if mode not in ("rec", "kie"):
+            raise ValueError(f"unsupported PPOCR mode: {mode!r}")
+        with open(input_file, "r", encoding="utf-8") as f:
+            raw_lines = f.readlines()
+
+        if image_files is None:
+            payloads = []
+            for line in raw_lines:
+                data = line.strip().split("\t", 1)
+                # init
+                self.reset()
+
+                # image
+                filename = osp.basename(data[0])
+                image_file = osp.join(image_path, filename)
+                imageWidth, imageHeight = self.get_image_size(image_file)
+                self.custom_data["imageHeight"] = imageHeight
+                self.custom_data["imageWidth"] = imageWidth
+                self.custom_data["imagePath"] = filename
+
+                # label
+                self.custom_data["shapes"] = self._ppocr_shapes(data[1])
+                output_file = osp.join(
+                    output_path, osp.splitext(filename)[0] + ".json"
+                )
+                if write:
+                    self.save_json(self.custom_data, output_file)
+                payloads.append(self.custom_data)
+            return payloads
+
+        by_name = {}
+        for image_file in image_files:
+            image_file = str(image_file)
+            key = osp.basename(image_file).lower()
+            by_name.setdefault(key, []).append(image_file)
+        resolved = {
+            key: paths[0] for key, paths in by_name.items() if len(paths) == 1
+        }
+
+        payloads_by_target = {}
+        for line in raw_lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            data = stripped.split("\t", 1)
+            if len(data) != 2:
+                continue
+            target = resolved.get(osp.basename(data[0]).lower())
+            if target is None:
+                continue
+            try:
+                self.reset()
+                imageWidth, imageHeight = self.get_image_size(target)
+                self.custom_data["imageHeight"] = imageHeight
+                self.custom_data["imageWidth"] = imageWidth
+                self.custom_data["imagePath"] = target
+                self.custom_data["shapes"] = self._ppocr_shapes(data[1])
+            except Exception as exc:  # noqa: BLE001 - reported by the caller
+                logger.warning(
+                    f"Skipping PPOCR entry {data[0]} ({target}): {exc}"
+                )
+                payloads_by_target.pop(target, None)
+                continue
+            payloads_by_target[target] = self.custom_data
+        return list(payloads_by_target.values())
+
+    def vlm_r1_ovd_to_custom(
+        self, input_data, output_file, image_file, *, write=True
+    ):
+        """Convert a VLM-R1 OVD answer; ``write=False`` returns the payload."""
+
         self.reset()
         image_width, image_height = self.get_image_size(image_file)
         bbox_data = self.extract_bbox_answer(input_data)
@@ -1400,7 +1592,9 @@ class LabelConverter:
         self.custom_data["imagePath"] = osp.basename(image_file)
         self.custom_data["imageHeight"] = image_height
         self.custom_data["imageWidth"] = image_width
-        self.save_json(self.custom_data, output_file)
+        if write:
+            self.save_json(self.custom_data, output_file)
+        return self.custom_data
 
     #################################################
     #                Export Methods                 #

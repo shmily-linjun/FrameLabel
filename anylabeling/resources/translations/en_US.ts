@@ -10597,6 +10597,11 @@ Reset the label as {}.</translation>
         <source>Training History…</source>
         <translation>Training History…</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\utils\upload.py" line="134" />
+        <source>Skipped (no matching annotation): %d images.</source>
+        <translation>Skipped (no matching annotation): %d images.</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -16036,6 +16041,11 @@ You can download the models again in the new directory.</translation>
         <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="153" />
         <source>You are going to upload new labels to this task. Continue?</source>
         <translation>You are going to upload new labels to this task. Continue?</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\upload_dialogs.py" line="175" />
+        <source>Preserve existing annotations</source>
+        <translation>Preserve existing annotations</translation>
     </message>
 </context><context>
     <name>UploadFolderDialog</name>

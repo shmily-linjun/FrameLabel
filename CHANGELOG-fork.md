@@ -6,6 +6,45 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.122 — 2026-12-28
+
+T10：非 YOLO 上传格式全部接入数据集数据库（T29 最终遗留）。COCO（检测/分割/关键点）、VOC（检测/分割）、DOTA、MOT、MMGD、Mask、ODVG、PPOCR（rec/kie）、VLM-R1 的上传不再被拒绝，也不写任何 JSON sidecar；直接写当前数据集全部活动图片的标注，支持“保留已有标注（追加）”与默认替换。YOLO 4 格式、tlabel、classes/attrs/flags 上传行为保持不变。
+
+### 格式层（内存 payload）
+
+- **`services/formats/label_converter.py`**：9 个上传转换器增加 keyword-only `write=True`；`write=False` 时**不写任何文件**并返回内存 payload（单图 dict 或多图 list）：`voc_to_custom`、`coco_to_custom`、`dota_to_custom`、`mask_to_custom`、`mot_to_custom`、`odvg_to_custom`、`mmgd_to_custom`、`ppocr_to_custom`、`vlm_r1_ovd_to_custom`；默认 `write=True` 的既有 CLI/转换输出行为与字节不变。
+  - `mot_to_custom(..., image_files=None, write=True)` 与 `ppocr_to_custom(..., image_files=None, write=True)` 支持按目标图片列表生成 payload（MOT frame id 按文件名最后 `_` 后数字/首个数字；PPOCR 按唯一 basename 匹配、读实际目标图宽高；单图不可读/坏 JSON 跳过并 warning，由服务计入 failed）；无 `image_files` 保持原目录/源路径行为。
+  - `odvg_to_custom` 支持 `.jsonl`、单对象 `.json`、数组 `.json`（原 jsonlines 行为保留）；`coco_to_custom`/其余转换器返回 payload 与写入文件内容一致；`mask_to_custom` 仍 `RETR_EXTERNAL`（不保孔洞，T27 遗留）。
+- **`services/dataset/format_import.py`（新增，Qt-free，1094 行）**：`FormatImportResult(written, unmatched, no_annotation, failed)`（属性 `written_count/object_count/unmatched_count/failed_count/no_annotation_count`）与 `import_voc/import_dota/import_coco/import_mot/import_mask/import_mmgd/import_odvg/import_ppocr/import_vlm_r1`。
+  - **目标范围**：`repository.image_summaries()` 全部 active 图片（排除回收站；不依赖 UI 当前图/文件列表）；源按 rel/绝对路径/后缀/唯一 basename 匹配；VOC/DOTA/Mask/MMGD 按目标 `<stem>` 查标签文件（XML/TXT/PNG/JPG/JSON，大小写不敏感）；源有而数据集无 → `unmatched`；数据集无源 → `no_annotation`；单条失败不中止 → `failed`。
+  - **写库**：只经 `store_annotation`（`save_annotation` 自动建缺失类别；`preserve_existing=True` 追加合并并保留现有 flags/tags/描述/关系/extra，False 替换）；不写 JSON、不改源标签/图片、不新建图片、不写 T31 `inbox_transfer`/T33 `training_run*`（不创建 platform DB）；T32 状态随内容保存自动同步（与 YOLO 上传一致）。
+  - **文件级 vs 行级**：COCO/ODVG 坏 JSON/未知类别/RLE 等整文件失败 → `failed=[(input_file, reason)]`、无部分写入；MOT 坏 GT、classes/color_map 不可读、PPOCR/VLM 读失败同理；MMGD 未选标签/缺阈值/不匹配、非法 mode 在任何写库前抛 `ValueError`（UI 捕获为错误弹窗）；单图不可读/坏条目归入目标 `failed`。
+  - **格式语义**：VOC 矩形/多边形 + difficult；COCO rectangle/polygon/pose（ignore→difficult、多段 group_id、关键点 point）；DOTA 四点旋转框 + direction；MOT track id→group_id；Mask color_map 轮廓→多边形；MMGD classes+类别/阈值过滤、score 保留；ODVG `detection.instances` 类别/bbox；PPOCR `transcription`→description、`linking`→kie_linking、`id`→group_id；VLM-R1 bbox（`None` 答案写 0 对象）。
+- **边界**：VOC/DOTA/Mask/MMGD 按 `<stem>` 查找，两个 active 目标同名会共享同一标签（未按目录消歧）；匹配歧义进 `unmatched`；PPOCR KIE 仍按 `Label.txt` 行格式（`image\tjson`）解析（本应用自身 KIE 导出即该格式；文件选择器保留 `*.json`/`ppocr_kie.json` 旧文案）；Mask 不保孔洞、COCO RLE 不保孔洞/薄区域（T27）；COCO 源 image 无目标→unmatched，目标无 COCO→no_annotation；MOT GT frame 无目标→unmatched；ODVG 同目标第二条源记录→unmatched；PPOCR/VLM 坏行进 failed（源顺序），MOT/PPOCR 单目标失败原因写通用文案、具体异常在日志；外部标签仅保留格式支持字段（不新造协议）。
+
+### 上传 UI 与对话框
+
+- **`views/labeling/utils/upload.py`**：删除 `_reject_dataset_mode_upload`；9 个上传处理器改为真实 `format_import` 导入（VOC/DOTA/Mask/MMGD 文件夹对话框；MMGD 保留 classes 文件 + `UploadCategorySection` 类别/阈值；MOT/ODVG/PPOCR/VLM-R1/COCO 文件选择 + 带复选框确认）。公共上下文（无数据集 → `Open a dataset before importing images.`；**不要求当前图**）、统一汇总弹窗（`Uploaded: %d images, %d objects.`、`Skipped (not in the dataset): %d images.`、`Skipped (no matching annotation): %d images.`、`Failed: %d images.` + 前 5 条错误；空结果也提示，不静默）、异常捕获（`Error occurred while uploading annotations: ...` + 日志）；`_refresh_after_dataset_upload` 兼容无当前图（仍刷新文件表/统计/标签管理器，不调用 `load_file`）；不写 JSON/不保存当前标注/不使用旧线程/同步导入无进度条。
+- **`views/labeling/widgets/upload_dialogs.py`**：`UploadConfirmDialog.ask_annotations(preserve_existing, preserve_option=False)` 新增可选 `Preserve existing annotations` 复选框（`preserve_option=True` 时；默认不勾选=替换，勾选=合并；勾选实时切换合并/丢失文案）；`dialog.preserve_existing` 读取；旧 `ask_annotations(preserve)`（YOLO/tlabel 等）行为与文案逐字不变；文件夹格式继续用 `UploadFolderDialog(preserve_option=True)`。
+- **i18n**：+2 条（`LabelingWidget` `Skipped (no matching annotation): %d images.`、`UploadConfirmDialog` `Preserve existing annotations`；en/zh 已译，ja/ko 未译回退）；四语言各 **3605** 条，ja/ko 各 **1096** 条 unfinished；`.qm` 重编；translation scan 0 unresolved；旧“格式不支持”文案保留但不再使用。
+- **文档/版本**：设计书 v2.07（§4.6 上传契约 + T10 记录、§4.2.3 状态）；`开始.md` T10 完成、T29 剩余收尾；结构报告 606 应用文件/250 测试/942 类/859 唯一/50 核心类行/65 类名/483 链接/`services/` 336；用户手册新增 4.1.4 非 YOLO 上传写入数据库 + 4.1 提示更新；本 CHANGELOG；版本 fork.122。
+
+### 测试与验证
+
+- `tests/test_dataset_db`（含新增 `test_format_import.py` 23）→ **249 passed**；`tests/test_dataset_db + test_identity + test_architecture + test_i18n + test_app_info` → **297 passed / 3 subtests**（i18n/arch/identity 无回归）。
+- `tests/test_utils`（含新增 `test_label_converter_upload.py` 18、改造 `test_upload.py` 61）→ **396 passed / 132 subtests**；既有 `test_label_converter.py` 41、`test_label_converter_data.py` 37 全绿（默认 write 行为不变）。
+- `tests/test_labeling` 拆两半（27/26 文件）：**283 + 247 = 530 passed / 54 subtests / 4 failed**；4 条为既有基线（`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3）；新增 `test_non_yolo_upload_db.py` 18（9 格式真实 DB/图片/标签/对话框集成；preserve、全 active 范围、源文件未改、无新增 JSON、刷新、取消、软删排除）；`test_batch3a_boundaries.py` 8 passed（非 YOLO 拒绝用例改为 COCO 写库+DB-only 边界）。
+- `tests/test_auto_training` → **217 passed / 3 failed**（既有环境：dialog 数据源/导出提示、environment 用户目录、trainer 进程终止；与 T10 无关）。
+- `python anylabeling/app.py version` → `4.3.2+fork.122`；`git diff --check` 通过。
+- **未执行**：真实桌面模态对话框、真实第三方大数据集/性能、全仓单进程 pytest、打包、`black`/`flake8`。
+
+### 已知边界与遗留
+
+- 上传为**同步执行**（无进度条/取消）；大文件/大数据集可能短暂阻塞 UI；单条失败不中止但汇总仅前 5 条（完整日志）。
+- VOC/DOTA/Mask/MMGD 同名 stem 共享标签；COCO/ODVG 整文件失败不部分写入；PPOCR KIE 行格式；Mask/COCO 孔洞（T27）；MOT frame id 推断；MMGD 需 classes/阈值；ODVG 同目标重复只写第一条；VLM/PPOCR 坏行进 failed。
+- 不写 JSON、不改源、不新建图片、无 `author` 盖章（沿用导入归属契约）；不写 T31/T33；T32 状态自动同步（与 YOLO 上传一致）；上传不要求登录。
+- **遗留（非 T10）**：T29 收尾（`Save As`/`Change Output Dir` 菜单提示动作、CLI `convert`、旧 `.ts`/cli/get_started/英文手册、点云/PPOCR/视频分类独立 sidecar）；`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5；其余排期任务（T20/T21/T23/T26/T27/T28、T1/T4/T5/T6 等）。
+
 ## 4.3.2+fork.121 — 2026-12-27
 
 T33：训练运行/图片级血缘（机器级 `platform.db` 台账）+ 只读查询对话框。真实训练开始时记录实际训练输入的图片成员、划分、内容/标签 SHA-256、成员快照哈希与模型/导出/数据集关联；支持“图片是否参与过训练/哪次训练”和“某次训练用了哪些图片”；不改训练数据契约与训练物化视图，与 T31 转出台账、T32 triage 解耦。同步修复 fork.120 文档/翻译遗留（T32 已随 fork.120 提交；远程同步见下）。

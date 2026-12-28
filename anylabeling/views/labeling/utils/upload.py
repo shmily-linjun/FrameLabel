@@ -5,6 +5,7 @@ import yaml
 
 from PyQt6 import QtWidgets
 
+from anylabeling.services.dataset import format_import
 from anylabeling.services.dataset.annotation_import import (
     OUTCOME_SKIPPED,
     OUTCOME_WRITTEN,
@@ -14,6 +15,7 @@ from anylabeling.views.labeling.label_converter import LabelConverter
 from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.widgets import Popup
 from anylabeling.views.labeling.widgets.upload_dialogs import (
+    UploadCategorySection,
     UploadConfirmDialog,
     UploadFolderDialog,
     UploadProgressDialog,
@@ -41,88 +43,553 @@ from anylabeling.views.file_dialogs import choose_open_file
 TR_CONTEXT = "LabelingWidget"
 
 
-def _reject_dataset_mode_upload(host):
-    """Refuse an upload that cannot be stored in the dataset database.
+def _dataset_upload_context(host):
+    """Return ``(repository, dataset_root)`` for an import, else warn.
 
-    T29 Batch 3a removed every JSON sidecar write from this module.  Uploads
-    without a dataset database are rejected explicitly, and the formats that
-    do not have a database importer yet keep the documented "not supported"
-    popup instead of silently writing ``<image>.json``.
+    The non-YOLO uploads target every active image of the open dataset, so
+    neither a current image nor an output directory is required.  Without a
+    dataset there is nowhere to store the result: warn and write nothing
+    (T29 removed the JSON sidecar fallback).
     """
 
-    if getattr(host, "dataset_repository", None) is None:
+    repository = getattr(host, "dataset_repository", None)
+    dataset_root = getattr(host, "dataset_root", None)
+    if repository is None or not dataset_root:
         popup = Popup(
             host.tr("Open a dataset before importing images."),
             host,
             icon=new_icon_path("warning", "svg"),
         )
         popup.show_popup(host, position="center")
-        return True
+        return None
+    return repository, dataset_root
+
+
+def _initial_annotation_dir(host, dataset_root):
+    """Best starting folder for the annotation-folder picker.
+
+    The historical dialogs started at ``dirname(dirname(image))`` (for
+    ``<root>/images/<split>/<file>`` that is the dataset root).  Without a
+    current image, or when the image sits directly in the dataset root, start
+    at the dataset root instead of its parent.
+    """
+
+    root = str(dataset_root)
+    filename = getattr(host, "filename", None)
+    if filename:
+        image_dir = osp.dirname(str(filename))
+        if osp.abspath(image_dir) != osp.abspath(root):
+            parent = osp.dirname(image_dir)
+            if parent and osp.isdir(parent):
+                return parent
+    return root
+
+
+def _report_dataset_upload_error(host, error):
+    """Show a failed import as an error popup and log the full exception."""
+
+    message = f"Error occurred while uploading annotations: {error}"
+    logger.error(message)
     popup = Popup(
-        host.tr(
-            "This annotation format cannot be imported into a dataset yet.\n"
-            "Dataset import currently supports YOLO detection, segmentation, "
-            "OBB and pose uploads only."
-        ),
+        message,
         host,
-        icon=new_icon_path("warning", "svg"),
+        icon=new_icon_path("error", "svg"),
     )
     popup.show_popup(host, position="center")
-    return True
 
 
-def upload_vlm_r1_ovd_annotation(self):
-    """Refuse the former JSON upload (T29); no database importer yet."""
+def _refresh_after_dataset_upload(host, written):
+    """Refresh the table, statistics and canvas after a database upload."""
 
-    _reject_dataset_mode_upload(self)
-
-
-def upload_ppocr_annotation(self, mode):
-    """Refuse the former JSON upload (T29); no database importer yet."""
-
-    _reject_dataset_mode_upload(self)
-
-
-def upload_odvg_annotation(self):
-    """Refuse the former JSON upload (T29); no database importer yet."""
-
-    _reject_dataset_mode_upload(self)
-
-
-def upload_mmgd_annotation(self, LABEL_OPACITY):
-    """Refuse the former JSON upload (T29); no database importer yet."""
-
-    _reject_dataset_mode_upload(self)
+    files = getattr(host, "files", None)
+    for image_path, shape_count in written:
+        if files is None:
+            break
+        row = files.row_of(image_path)
+        if row is not None:
+            files.apply_row_state(row, shape_count)
+    if files is not None:
+        files.invalidate_label_manager()
+    refresh = getattr(host, "_refresh_statistics_if_visible", None)
+    if refresh is not None:
+        refresh()
+    filename = getattr(host, "filename", None)
+    load_file = getattr(host, "load_file", None)
+    if filename and load_file is not None:
+        load_file(filename)
 
 
-def upload_mot_annotation(self, LABEL_OPACITY):
-    """Refuse the former JSON upload (T29); no database importer yet."""
+def _format_import_summary(host, result, title=None):
+    """Show the outcome of a non-YOLO database import and refresh the view.
 
-    _reject_dataset_mode_upload(self)
+    ``title`` only names the format in the warning log; the popup reuses the
+    YOLO upload wording (Uploaded / Skipped / Failed / First errors).
+    """
+
+    lines = [
+        host.tr("Uploaded: %d images, %d objects.")
+        % (result.written_count, result.object_count),
+        host.tr("Skipped (not in the dataset): %d images.")
+        % result.unmatched_count,
+        host.tr("Skipped (no matching annotation): %d images.")
+        % result.no_annotation_count,
+        host.tr("Failed: %d images.") % result.failed_count,
+    ]
+    if result.failed:
+        lines.append("")
+        lines.append(host.tr("First errors:"))
+        lines.extend(
+            f"{key}: {reason}" for key, reason in result.failed[:5]
+        )
+        logger.warning(
+            "%s upload finished with errors: %s",
+            title or "Annotation",
+            result.failed,
+        )
+    _refresh_after_dataset_upload(host, result.written)
+    popup = Popup(
+        "\n".join(lines),
+        host,
+        icon=new_icon_path(
+            "copy-green" if result.written else "error", "svg"
+        ),
+    )
+    popup.show_popup(host, position="center")
 
 
-def upload_mask_annotation(self, LABEL_OPACITY):
-    """Refuse the former JSON upload (T29); no database importer yet."""
+def _run_dataset_import(host, title, importer):
+    """Run one importer, reporting exceptions without aborting the UI."""
 
-    _reject_dataset_mode_upload(self)
+    try:
+        result = importer()
+    except Exception as error:  # noqa: BLE001 - shown to the operator
+        _report_dataset_upload_error(host, error)
+        return None
+    _format_import_summary(host, result, title=title)
+    return result
 
 
-def upload_dota_annotation(self):
-    """Refuse the former JSON upload (T29); no database importer yet."""
+def _folder_from_dialog(host, dialog):
+    """Return the chosen annotation folder, or warn when it does not exist."""
 
-    _reject_dataset_mode_upload(self)
+    folder = dialog.folder().strip()
+    if not osp.isdir(folder):
+        popup = Popup(
+            host.tr("Label folder does not exist: %s") % folder,
+            host,
+            icon=new_icon_path("error", "svg"),
+        )
+        popup.show_popup(host, position="center")
+        return None
+    return folder
 
 
-def upload_coco_annotation(self, mode):
-    """Refuse the former JSON upload (T29); no database importer yet."""
+def _confirm_file_import(host):
+    """Confirm a file-based import and return ``(accepted, preserve)``.
 
-    _reject_dataset_mode_upload(self)
+    The confirmation carries the optional "Preserve existing annotations"
+    checkbox; unchecked (the default) replaces the stored annotations.
+    """
+
+    dialog = UploadConfirmDialog(host)
+    accepted = dialog.ask_annotations(False, preserve_option=True)
+    return bool(accepted), bool(dialog.preserve_existing)
 
 
 def upload_voc_annotation(self, mode):
-    """Refuse the former JSON upload (T29); no database importer yet."""
+    """Import Pascal VOC XML annotations into the dataset database."""
 
-    _reject_dataset_mode_upload(self)
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    dialog = UploadFolderDialog(
+        self,
+        initial_path=_initial_annotation_dir(self, dataset_root),
+        placeholder=self.tr(
+            "Please select a folder containing annotation files"
+        ),
+        preserve_option=True,
+    )
+    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        return
+    label_dir = _folder_from_dialog(self, dialog)
+    if label_dir is None:
+        return
+    preserve_existing = dialog.preserve_existing
+    if not UploadConfirmDialog(self).ask_annotations(preserve_existing):
+        return
+
+    _run_dataset_import(
+        self,
+        "VOC",
+        lambda: format_import.import_voc(
+            repository,
+            dataset_root,
+            label_dir,
+            mode,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_dota_annotation(self):
+    """Import DOTA oriented-box ``.txt`` annotations into the database."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    dialog = UploadFolderDialog(
+        self,
+        initial_path=_initial_annotation_dir(self, dataset_root),
+        placeholder=self.tr(
+            "Please select a folder containing annotation files"
+        ),
+        preserve_option=True,
+    )
+    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        return
+    label_dir = _folder_from_dialog(self, dialog)
+    if label_dir is None:
+        return
+    preserve_existing = dialog.preserve_existing
+    if not UploadConfirmDialog(self).ask_annotations(preserve_existing):
+        return
+
+    _run_dataset_import(
+        self,
+        "DOTA",
+        lambda: format_import.import_dota(
+            repository,
+            dataset_root,
+            label_dir,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_mask_annotation(self, LABEL_OPACITY):
+    """Import mask PNG annotations and their color map into the database."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    color_map_file = choose_open_file(
+        self,
+        self.tr("Select a specific color_map file"),
+        "",
+        "Attribute Files (*.json);;All Files (*)",
+    )
+    if not color_map_file:
+        return
+
+    dialog = UploadFolderDialog(
+        self,
+        initial_path=_initial_annotation_dir(self, dataset_root),
+        placeholder=self.tr(
+            "Please select a folder containing annotation files"
+        ),
+        preserve_option=True,
+    )
+    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        return
+    label_dir = _folder_from_dialog(self, dialog)
+    if label_dir is None:
+        return
+    preserve_existing = dialog.preserve_existing
+    if not UploadConfirmDialog(self).ask_annotations(preserve_existing):
+        return
+
+    _run_dataset_import(
+        self,
+        "Mask",
+        lambda: format_import.import_mask(
+            repository,
+            dataset_root,
+            color_map_file,
+            label_dir,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_mmgd_annotation(self, LABEL_OPACITY):
+    """Import MM-Grounding-DINO JSON annotations into the database.
+
+    The operator still picks the classes file and the per-category score
+    thresholds (``UploadCategorySection``); only the destination changed
+    from JSON sidecars to the dataset database.
+    """
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    classes_file = choose_open_file(
+        self,
+        self.tr("Select a specific classes file"),
+        "",
+        "Classes Files (*.txt);;All Files (*)",
+    )
+    if not classes_file:
+        return
+    try:
+        classes = read_classes_file(classes_file)
+    except OSError as error:
+        popup = Popup(
+            self.tr("Error reading classes file: %s") % str(error),
+            self,
+            icon=new_icon_path("error", "svg"),
+        )
+        popup.show_popup(self, position="center")
+        return
+    if not classes:
+        popup = Popup(
+            self.tr("No class names found in: %s") % classes_file,
+            self,
+            icon=new_icon_path("error", "svg"),
+        )
+        popup.show_popup(self, position="center")
+        return
+
+    section = UploadCategorySection(classes)
+
+    def build_categories(dialog):
+        dialog.body.addWidget(section)
+
+    dialog = UploadFolderDialog(
+        self,
+        initial_path=_initial_annotation_dir(self, dataset_root),
+        placeholder=self.tr(
+            "Please select a folder containing annotation files"
+        ),
+        preserve_option=True,
+        extra_builder=build_categories,
+    )
+    if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        return
+    selected = section.selected()
+    if not selected:
+        popup = Popup(
+            self.tr("Please select at least one category!"),
+            self,
+            icon=new_icon_path("warning", "svg"),
+        )
+        popup.show_popup(self, position="center")
+        return
+    label_dir = _folder_from_dialog(self, dialog)
+    if label_dir is None:
+        return
+    labels = [name for name, _threshold in selected]
+    thresholds = {name: threshold for name, threshold in selected}
+    preserve_existing = dialog.preserve_existing
+    if not UploadConfirmDialog(self).ask_annotations(preserve_existing):
+        return
+
+    _run_dataset_import(
+        self,
+        "MM-GD",
+        lambda: format_import.import_mmgd(
+            repository,
+            dataset_root,
+            classes_file,
+            label_dir,
+            labels,
+            thresholds,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_mot_annotation(self, LABEL_OPACITY):
+    """Import MOT ``gt.txt`` trajectories into the database."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    classes_file = choose_open_file(
+        self,
+        self.tr("Select a specific classes file"),
+        "",
+        "Classes Files (*.txt);;All Files (*)",
+    )
+    if not classes_file:
+        return
+    gt_file = choose_open_file(
+        self,
+        self.tr("Select a specific gt file"),
+        "",
+        "Gt Files (*.txt);;All Files (*)",
+    )
+    if not gt_file:
+        return
+
+    accepted, preserve_existing = _confirm_file_import(self)
+    if not accepted:
+        return
+
+    _run_dataset_import(
+        self,
+        "MOT",
+        lambda: format_import.import_mot(
+            repository,
+            dataset_root,
+            classes_file,
+            gt_file,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_odvg_annotation(self):
+    """Import ODVG JSON/JSONL annotations into the database."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    input_file = choose_open_file(
+        self,
+        self.tr("Select a specific OD file"),
+        "",
+        "OD Files (*.json *.jsonl);;All Files (*)",
+    )
+    if not input_file:
+        return
+
+    accepted, preserve_existing = _confirm_file_import(self)
+    if not accepted:
+        return
+
+    _run_dataset_import(
+        self,
+        "ODVG",
+        lambda: format_import.import_odvg(
+            repository,
+            dataset_root,
+            input_file,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_ppocr_annotation(self, mode):
+    """Import PPOCR recognition or KIE annotations into the database."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    if mode == "rec":
+        file_filter = "Attribute Files (*.txt);;All Files (*)"
+        title = self.tr("Select a custom annotation file (Label.txt)")
+    elif mode == "kie":
+        file_filter = "Attribute Files (*.json);;All Files (*)"
+        title = self.tr(
+            "Select a custom annotation file (ppocr_kie.json)"
+        )
+    else:
+        _report_dataset_upload_error(
+            self, ValueError(f"unsupported PPOCR mode: {mode!r}")
+        )
+        return
+
+    input_file = choose_open_file(self, title, "", file_filter)
+    if not input_file:
+        return
+
+    accepted, preserve_existing = _confirm_file_import(self)
+    if not accepted:
+        return
+
+    _run_dataset_import(
+        self,
+        "PPOCR",
+        lambda: format_import.import_ppocr(
+            repository,
+            dataset_root,
+            input_file,
+            mode,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_vlm_r1_ovd_annotation(self):
+    """Import VLM-R1 OVD JSONL annotations into the database."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    input_file = choose_open_file(
+        self,
+        self.tr("Select a custom vlm_r1_ovd annotation file"),
+        "",
+        "Attribute Files (*.jsonl);;All Files (*)",
+    )
+    if not input_file:
+        return
+
+    accepted, preserve_existing = _confirm_file_import(self)
+    if not accepted:
+        return
+
+    _run_dataset_import(
+        self,
+        "VLM-R1",
+        lambda: format_import.import_vlm_r1(
+            repository,
+            dataset_root,
+            input_file,
+            preserve_existing=preserve_existing,
+        ),
+    )
+
+
+def upload_coco_annotation(self, mode):
+    """Import COCO detection, segmentation or pose annotations."""
+
+    context = _dataset_upload_context(self)
+    if context is None:
+        return
+    repository, dataset_root = context
+
+    input_file = choose_open_file(
+        self,
+        self.tr("Select a custom coco annotation file"),
+        "",
+        "Attribute Files (*.json);;All Files (*)",
+    )
+    if not input_file:
+        return
+
+    accepted, preserve_existing = _confirm_file_import(self)
+    if not accepted:
+        return
+
+    _run_dataset_import(
+        self,
+        "COCO",
+        lambda: format_import.import_coco(
+            repository,
+            dataset_root,
+            input_file,
+            mode,
+            preserve_existing=preserve_existing,
+        ),
+    )
 
 
 def _dataset_class_source(host):
@@ -187,23 +654,6 @@ def _class_source_text(host, source):
     if source.kind == SOURCE_DATASET:
         return host.tr("Classes: %d from the dataset categories") % count
     return host.tr("Classes: %d from %s") % (count, source.path)
-
-
-def _refresh_after_dataset_upload(host, written):
-    """Refresh the table, statistics and canvas after a database upload."""
-
-    files = getattr(host, "files", None)
-    for image_path, shape_count in written:
-        if files is None:
-            break
-        row = files.row_of(image_path)
-        if row is not None:
-            files.apply_row_state(row, shape_count)
-    if files is not None:
-        files.invalidate_label_manager()
-    host._refresh_statistics_if_visible()
-    if host.filename:
-        host.load_file(host.filename)
 
 
 def upload_yolo_annotation(self, mode, LABEL_OPACITY):

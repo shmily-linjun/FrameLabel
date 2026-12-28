@@ -114,7 +114,15 @@ class TLabelUploadDialog(BaseDialog):
 
 
 class UploadConfirmDialog(QtWidgets.QMessageBox):
-    """Warning shown before existing annotations are overwritten."""
+    """Warning shown before existing annotations are overwritten.
+
+    The historical call ``ask_annotations(preserve_existing)`` keeps its
+    message and behaviour.  File-based uploads pass ``preserve_option=True``
+    to add an unchecked "Preserve existing annotations" switch; after the
+    dialog is accepted the caller reads the operator's choice from
+    :attr:`preserve_existing`.  Unchecked means the new annotations replace
+    the stored ones (the historical default), checked means they are merged.
+    """
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -125,8 +133,18 @@ class UploadConfirmDialog(QtWidgets.QMessageBox):
             | QtWidgets.QMessageBox.StandardButton.Ok
         )
         self.setStyleSheet(get_msg_box_style())
+        self._preserve_checkbox = None
+        self._preserve_existing = False
 
-    def ask_annotations(self, preserve_existing) -> bool:
+    @property
+    def preserve_existing(self) -> bool:
+        """Whether the operator asked to merge with the stored annotations."""
+
+        if self._preserve_checkbox is not None:
+            return bool(self._preserve_checkbox.isChecked())
+        return self._preserve_existing
+
+    def _apply_annotation_message(self, preserve_existing):
         if preserve_existing:
             self.setText(
                 self.tr("New annotations will be merged with existing ones")
@@ -145,6 +163,24 @@ class UploadConfirmDialog(QtWidgets.QMessageBox):
                     "Continue?"
                 )
             )
+
+    def ask_annotations(
+        self, preserve_existing, preserve_option=False
+    ) -> bool:
+        """Confirm an upload; optionally let the operator choose merging."""
+
+        self._preserve_existing = bool(preserve_existing)
+        if preserve_option:
+            checkbox = QtWidgets.QCheckBox(
+                self.tr("Preserve existing annotations")
+            )
+            checkbox.setChecked(self._preserve_existing)
+            checkbox.toggled.connect(self._apply_annotation_message)
+            self.setCheckBox(checkbox)
+            self._preserve_checkbox = checkbox
+        else:
+            self._preserve_checkbox = None
+        self._apply_annotation_message(self._preserve_existing)
         return self.exec() == QtWidgets.QMessageBox.StandardButton.Ok
 
     def ask_labels(self) -> bool:

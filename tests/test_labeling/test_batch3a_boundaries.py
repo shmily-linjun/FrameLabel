@@ -2,10 +2,13 @@
 
 The dataset database is the only annotation store: file metadata, split,
 tags, search, statistics, category rewrites and YOLO uploads must not read or
-write ``<image>.json`` sidecars.  These tests pin the cross-module boundaries
-with real temporary databases and legacy sidecars on disk; UI-level coverage
-(controller rows, ``_tag_library_source``, the label-manager panel migrations)
-lives in ``test_file_table.py`` / ``test_label_manager.py``.
+write ``<image>.json`` sidecars.  T10 extended the upload boundary to the
+non-YOLO formats: COCO (and the other formats) store their objects in the
+database and never read or rewrite a sidecar.  These tests pin the
+cross-module boundaries with real temporary databases and legacy sidecars on
+disk; UI-level coverage (controller rows, ``_tag_library_source``, the
+label-manager panel migrations) lives in ``test_file_table.py`` /
+``test_label_manager.py``.
 """
 
 import hashlib
@@ -37,13 +40,6 @@ from anylabeling.views.labeling.widgets.statistics_table import StatisticsTable
 
 AUTHOR = "alice"
 STAMP = "2026-11-23T10:00:00+08:00"
-
-NO_DATASET_MESSAGE = "Open a dataset before importing images."
-UNSUPPORTED_DB_MESSAGE = (
-    "This annotation format cannot be imported into a dataset yet.\n"
-    "Dataset import currently supports YOLO detection, segmentation, "
-    "OBB and pose uploads only."
-)
 
 
 @pytest.fixture()
@@ -547,28 +543,93 @@ def test_yolo_upload_stores_annotation_in_database_without_json(
         database.close()
 
 
-def test_non_yolo_upload_is_rejected_in_dataset_mode_without_json(tmp_path):
+def test_non_yolo_upload_stores_annotation_in_database_without_json(
+    tmp_path, qt_app
+):
+    """T10: a non-YOLO upload writes the database and no JSON sidecar.
+
+    The legacy ``<image>.json`` next to the dataset image and the COCO input
+    are read-only sources: both keep their hashes and no new JSON appears.
+    """
+
     root = tmp_path
+    image = _write_image(root / "images" / "a.jpg")
     legacy_sidecar = root / "image.json"
     legacy_sidecar.write_text(
         json.dumps({"shapes": [{"label": "legacy"}]}), encoding="utf-8"
     )
-    before = _sha256(legacy_sidecar)
+    legacy_before = _sha256(legacy_sidecar)
+    coco_file = root / "coco.json"
+    coco_file.write_text(
+        json.dumps(
+            {
+                "images": [
+                    {
+                        "id": 1,
+                        "width": 100,
+                        "height": 80,
+                        "file_name": "a.jpg",
+                    }
+                ],
+                "annotations": [
+                    {
+                        "id": 1,
+                        "image_id": 1,
+                        "category_id": 1,
+                        "bbox": [10, 10, 20, 20],
+                        "segmentation": [],
+                        "ignore": 0,
+                    }
+                ],
+                "categories": [{"id": 1, "name": "person"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    coco_before = _sha256(coco_file)
 
-    database, repository = _make_repository(root, name="non-yolo-reject")
+    database, repository = _make_repository(root, name="non-yolo-upload")
     try:
-        host = SimpleNamespace(
-            dataset_repository=repository,
-            tr=lambda text: text,
+        image_id = repository.add_image(
+            "images/a.jpg", width=100, height=80
         )
-        with mock.patch.object(upload_module, "Popup") as popup:
-            upload_module.upload_coco_annotation(host, "detect")
+        widget = _make_upload_host(image, repository, root)
+        confirm = mock.Mock()
+        confirm.ask_annotations.return_value = True
+        confirm.preserve_existing = False
 
+        with (
+            mock.patch.object(
+                upload_module,
+                "choose_open_file",
+                return_value=str(coco_file),
+            ),
+            mock.patch.object(
+                upload_module, "UploadConfirmDialog", return_value=confirm
+            ),
+            mock.patch.object(upload_module, "Popup") as popup,
+        ):
+            upload_module.upload_coco_annotation(widget, "rectangle")
+
+        annotation = repository.load_annotation(image_id)
+        assert [shape["label"] for shape in annotation.shapes] == ["person"]
+        assert annotation.shapes[0]["shape_type"] == "rectangle"
+        assert len(annotation.shapes) == 1
         popup.assert_called_once()
-        assert popup.call_args.args[0] == UNSUPPORTED_DB_MESSAGE
-        popup.return_value.show_popup.assert_called_once()
+        message = popup.call_args.args[0]
+        assert "Uploaded: 1 images, 1 objects." in message
+        assert "Skipped (no matching annotation): 0 images." in message
+        widget.files.invalidate_label_manager.assert_called_once()
+        widget.load_file.assert_called_once_with(str(image))
+        widget.file_list_widget.close()
+        widget.close()
+        qt_app.processEvents()
     finally:
         database.close()
 
-    assert _sha256(legacy_sidecar) == before
-    assert sorted(root.rglob("*.json")) == [legacy_sidecar]
+    # Neither source file was rewritten and no sidecar was created.
+    assert _sha256(legacy_sidecar) == legacy_before
+    assert _sha256(coco_file) == coco_before
+    assert sorted(root.rglob("*.json")) == sorted(
+        [legacy_sidecar, coco_file]
+    )
