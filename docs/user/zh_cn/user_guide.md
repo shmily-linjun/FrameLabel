@@ -518,6 +518,36 @@ X-AnyLabeling 默认开启自动保存功能，用户在初次启动界面时，
 
 **已知边界：** 审计的“只追加”由服务/API 层保证（无数据库触发器）；提醒不覆盖“已驳回”图片；打开收件箱后不会自动再次弹提醒（可随时从菜单打开）；文件表“审核”列 + 审核菜单/右键 + 左下角审核单选是状态展示与操作入口，状态栏不重复显示；`未标注` 没有对应单选选中态，但四个单选均可点（可直接设为通过/驳回/提交审核/标注中）；左下角单选只改当前图片，批量请用菜单/右键选中行；颜色使用主题的 success/warning/error 文本色（浅/深色可读），未选中行的“已定稿/已驳回/待审核”颜色不改变行选择高亮；界面直接选择状态时每次变化写一条 `image_state_audit`（from→to），不再自动补写中间的“提交审核”记录；内容编辑自动回到“标注中/未标注”的规则不变。
 
+### 2.10 项目文件（.xalp）与双击打开
+
+每个数据集文件夹可以有一个项目清单文件 **`<文件夹名>.xalp`**（例如 `images/images.xalp`），与 `xanylabeling.db` 放在同一目录。它像 Visual Studio 的 `.sln` 一样用于标识/打开项目，本身不保存标注；标注仍在数据集数据库中。
+
+```json
+{
+  "format_version": 1,
+  "project_uuid": "<数据集 uuid>",
+  "name": "<数据集名称>",
+  "database": "xanylabeling.db",
+  "app_version": "4.3.2+fork.129",
+  "created_at": "2026-12-28T09:00:00Z",
+  "updated_at": "2026-12-28T09:00:00Z"
+}
+```
+
+- **自动创建/修复（fork.129）**：打开数据集文件夹、新建空数据集、打开收件箱或从数据集中心打开时，若目录下没有 `.xalp` 会自动创建（文件名取文件夹名；已有自定义名的 `.xalp` 会沿用，不重复创建）；若清单损坏/缺少字段/`name`、`database`、`project_uuid`、版本过期，会在下次打开时自动重写修复，保留原 `created_at` 与未知扩展字段；`database` 始终写为相对数据集根目录的 `xanylabeling.db`。修复失败（如只读目录）只记录日志，不阻塞打开数据集；不会因此改标注或丢图。
+- **打开项目**：以下入口都会把 `.xalp` 解析为它所在的数据集文件夹并按“打开文件夹”加载：
+  - 双击 `.xalp`（需先安装文件关联，见下）；
+  - 命令行：`pythonw anylabeling/app.py "D:/data/images/images.xalp"`、`X-AnyLabeling.exe "D:/data/images/images.xalp"`，或 `--filename "D:/data/images/images.xalp"`；
+  - 软件内 **文件 → 打开文件**（过滤器含 **项目文件 (*.xalp)**），或把 `.xalp` 拖入窗口 / 通过“打开外部文件”入口。
+  - 即使 `.xalp` 内容损坏，也会打开它所在的数据集文件夹并自动修复清单；若指向的文件已不存在，则按打开该文件夹处理（有数据库就打开，没有数据库则自动建库）。
+- **安装/卸载 Windows 文件关联**（可选、按当前用户 HKCU、无需管理员权限；只改 `.xalp`，不动其他扩展名）：
+  - 预览将写入的命令与注册表项：`python scripts/register_xalp_association.py --print`
+  - 安装：`python scripts/register_xalp_association.py --register`（源码运行使用当前环境的 `pythonw.exe` + `anylabeling/app.py`）
+  - 打包版：`python scripts/register_xalp_association.py --register --exe "D:/Apps/X-AnyLabeling/X-AnyLabeling.exe"`
+  - 卸载：`python scripts/register_xalp_association.py --unregister`
+  - 安装后打开新的资源管理器窗口再双击 `.xalp`；若系统仍用旧关联，可在“打开方式”中选择一次。**不安装关联也可便携使用**：直接用上面的命令行或在软件内“打开文件”。
+- **边界**：当前 `database` 字段固定指向数据集根目录的 `xanylabeling.db`（尚不支持自定义数据库路径）；`project_uuid` 与数据集 `dataset.uuid` 一致（修复时会同步）；重命名文件夹后仍沿用旧 `.xalp` 文件名，只更新清单内容；文件关联自动安装仅提供 Windows 脚本，Linux/macOS 可用命令行/打开文件；项目清单是身份与打开便利，不是权限/备份机制（备份请复制整个数据集目录，含 `xanylabeling.db` 与 `.xalp`）。
+
 ## 3. 视图
 
 本章介绍画布、图像和标注对象的显示设置。

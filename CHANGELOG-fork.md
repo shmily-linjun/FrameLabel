@@ -6,6 +6,46 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.129 — 2026-12-28
+
+T5 项目文件（`.xalp`）与双击打开：打开数据集文件夹自动创建/修复项目清单；双击 `.xalp`、命令行/`--filename`、打开文件过滤器、拖入均可打开项目；提供可选的 Windows 按用户文件关联脚本（免管理员），也可不安装关联便携使用。
+
+### 1. 项目清单 `.xalp`
+
+- 数据集根目录默认文件名为 `<文件夹名>.xalp`（如 `images/images.xalp`；非法 Windows 字符替换、保留名加 `_project`、空名 `project.xalp`）；已有自定义名 `.xalp` 沿用，不重复创建；`find_project_file` 优先同名文件。
+- JSON 契约 v1：`format_version=1`、`project_uuid`（= 数据集 `dataset.uuid`，缺失 uuid4 兜底）、`name`（数据集名）、`database`（相对数据集根目录的 `xanylabeling.db`）、`app_version`、`created_at`、`updated_at`（UTC ISO `...Z`）。
+- 自动创建/修复：打开文件夹、新建空数据集、打开收件箱、数据集中心/切换/导入加载时由 `FileSession._load_database_folder` 调用 `ensure_project_file`；损坏 JSON/非对象/缺字段/旧 `database`、`name`、`project_uuid`、`format_version`、`app_version` 时原子重写（临时文件 + `os.replace`），保留 `created_at` 与未知扩展字段；已知字段一致时不改写（不抖动 mtime/`updated_at`）；只读目录等失败只记日志，不阻塞打开、不改标注/DB。
+- 打开路径：`import_image_folder`、`open_external_file`（拖入/外部打开）、启动 `restore_session_state`、`File → Open File` 过滤器（`Project files (*.xalp)`）均把 `.xalp` 解析为其所在文件夹（`resolve_project_directory`；清单损坏/缺失也回退父目录），再走既有建库/加载流程并自动修复清单。
+- 双击/命令行：`app.py` 在 argparse 前用 `normalize_cli_argv` 把首个位置 `.xalp` 参数映射为 `--filename`；`--filename project.xalp` 同样支持；`--filename` 帮助补充 `.xalp` 说明。`pythonw anylabeling/app.py project.xalp` 与打包 `X-AnyLabeling.exe project.xalp` 均可便携打开。
+
+### 2. Windows 文件关联（可选、可安装/可便携）
+
+- 新增 `services/dataset/xalp_association.py`（纯函数可测）：`build_open_command`（源码：`"<pythonw>" "<repo>/anylabeling/app.py" "%1"`，同目录无 `pythonw.exe` 回退 `python.exe`；打包：`"<X-AnyLabeling.exe>" "%1"`；可显式 `--python/--app/--exe`）、`association_registry_entries`（`HKCU\Software\Classes` 下 `.xalp`→`XAnyLabeling.Project`、Content Type、ProgID 名称、`shell\open\command`、`DefaultIcon`（源码 icon.ico / 打包 exe））、`register_file_association` / `unregister_file_association` / `association_status`。
+- 新增 `scripts/register_xalp_association.py`：`--print`（默认：打印命令/注册表项/当前状态，不写注册表）、`--register`、`--unregister`、`--exe/--python/--app`；仅 Windows、仅 HKCU、无需管理员、只改 `.xalp`；`.xalp` 属于其他程序时卸载不误删；Linux/macOS 不提供自动关联（给出便携命令行）。
+- 测试只验证命令/注册表项构造，不在测试中写真实注册表；本轮未替用户执行 `--register`（默认不修改系统）。
+
+### 3. 兼容性与边界
+
+- 不改 DB schema（数据集 v5/平台 v4）、标注存储、导入/导出、T31 收件箱/台账、T32 审核状态/审计；`.xalp` 不参与图片扫描/文件表/训练/导出。
+- 边界：`database` 字段固定为 `xanylabeling.db`（不支持自定义 DB 路径）；重命名文件夹后沿用旧 `.xalp` 文件名（只更新内容）；损坏清单静默修复；`project_uuid` 与 `dataset.uuid` 同步/修复；项目文件是身份与打开便利，不是权限/备份（备份仍需复制整个数据集目录）；未做系统“打开方式”UI/多选 `.xalp`；未自动注册。
+- i18n +1：`LabelingWidget` `Project files (*.xalp)`→`项目文件 (*.xalp)`；四语言各 **3644** 条，ja/ko 各 **1135** 条 unfinished；`.qm` 重编；`--filename` 英文帮助补充 `.xalp`（不在 Qt 翻译扫描范围）。
+- `--filename` 既有规则不变：目录打开数据集、图片走 T31 去向、`.xalp` 打开所在数据集文件夹。
+
+### 4. 测试
+
+- `tests/test_dataset_db/test_project_file.py`（Qt-free，11 项）：文件名确定性/清洗/保留名；创建字段与 dataset uuid/name/database/app_version/时间；幂等不改写、保留 created_at；损坏 JSON/非对象/旧字段修复且保留 created_at/未知字段；自定义名沿用不重复；`find_project_file` 优先同名；`resolve_project_directory`/`normalize_cli_argv`（首参/`--filename`/子命令/`--help`）；缺文件夹/库在目录外报错；关联命令（源码/pythonw/打包 exe）与注册表项。
+- `tests/test_labeling/test_xalp_project.py`（4 项）：打开文件夹自动建 `.xalp`、旧清单修复且 DB 行/内容不变、删除后重建；`open_external_file`/`import_image_folder(project)`/`Open File` 过滤器解析并加载；启动 `filename=<project>`（清单损坏也打开并修复）；CLI 归一化与关联命令冒烟。
+- 既有影响测试：`test_inbox_flows + test_shared_workspaces_db + test_batch3a_labels + test_file_table + test_json_mode_exit` **133 passed**（无 `.xalp` 副作用回归）。
+- 全量见 §5；`app.py version` → `4.3.2+fork.129`；`git diff --check` 通过；未跑真实桌面/`black`/`flake8`；未实际执行注册表安装。
+
+### 5. 验证
+
+- `tests/test_labeling` 全量：**549 passed / 4 failed / 54 subtests**（4 条为既有基线：`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3；新增项目文件 UI 4 项全过；前版 545/4）。
+- `tests/test_dataset_db + tests/test_widgets + tests/test_i18n + tests/test_architecture`：**425 passed / 1 failed**（唯一失败为既有 `test_font_tokens` 139>136 基线；新增项目文件服务 11 项全过）。
+- 定向：`test_dataset_db/test_project_file.py` 11 passed；`test_labeling/test_xalp_project.py` 4 passed；`test_inbox_flows + test_shared_workspaces_db + test_batch3a_labels + test_file_table + test_json_mode_exit` 133 passed。
+- 真窗口 offscreen 冒烟：打开文件夹生成 `images.xalp`（字段/DB uuid/name 正确）；新窗口以 `filename=project` 启动加载 3 行并定位首图；`open_external_file(project)` 重新加载；`scripts/register_xalp_association.py --print` 输出命令/注册表项/状态（未注册）。
+- 文档：设计书 v2.14（§4.2.7 T5 实现记录、状态、变更日志）；`开始.md` T5 已完成/设计书 v2.14；用户手册新增 2.10 项目文件（.xalp）与双击打开；结构报告（609 应用文件/257 测试/946 类/863 唯一/339 services、i18n 3644/1135、验证/边界）；本 CHANGELOG；版本 fork.129。
+
 ## 4.3.2+fork.128 — 2026-12-28
 
 T32 审核 UI 修正（用户反馈）：菜单栏“审核”改状态后文件表“审核”列不变、左下角单选无法选择。根因是 fork.127 仍按 T32 严格流转（`标注中` 只能提交审核、`未标注` 四项全禁用、菜单“通过/驳回”在非法流转下只提示不改状态），叠加非规范当前路径刷新不到行/读不到状态；现改为**四选一直接设置状态**，并从路径解析上兜底。

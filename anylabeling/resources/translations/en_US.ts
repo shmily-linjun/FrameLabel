@@ -10682,6 +10682,11 @@ Reset the label as {}.</translation>
         <source>No review state was changed.</source>
         <translation>No review state was changed.</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="2631" />
+        <source>Project files (*.xalp)</source>
+        <translation>Project files (*.xalp)</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

@@ -22,6 +22,11 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from ...app_info import __appname__, __version__
+from ...services.dataset.project_file import (
+    ensure_project_file,
+    is_project_file,
+    resolve_project_directory,
+)
 from . import utils
 from .label_file import LabelFile
 from .logger import logger
@@ -665,6 +670,12 @@ class FileSession:
         if not filename:
             return False
         filename = str(filename)
+        if is_project_file(filename):
+            # T5: a dropped/opened .xalp project opens its dataset folder;
+            # the manifest is repaired when the folder loads.
+            return self.host.import_image_folder(
+                str(resolve_project_directory(filename))
+            )
         if osp.isdir(filename):
             return self.host.import_image_folder(filename)
         if not self._is_image_path(filename):
@@ -2068,9 +2079,48 @@ class FileSession:
                 return None
         return labels, tags, split, objectless, filename, editor
 
+    def _ensure_project_file(self, directory, repository):
+        """Create/repair the folder's ``.xalp`` manifest (T5/fork.129).
+
+        A project file is a convenience/identity artefact: failures (for
+        example a read-only dataset folder) are logged and never block
+        opening the dataset.
+        """
+
+        try:
+            dataset = (
+                repository.dataset()
+                if hasattr(repository, "dataset")
+                else {}
+            )
+            database = getattr(repository, "db", None)
+            project_path, manifest = ensure_project_file(
+                directory,
+                db_path=getattr(database, "path", None),
+                name=(dataset or {}).get("name")
+                if isinstance(dataset, dict)
+                else None,
+                uuid_value=(dataset or {}).get("uuid")
+                if isinstance(dataset, dict)
+                else None,
+                app_version=__version__,
+            )
+            logger.debug(
+                "Project file ready: %s (uuid=%s)",
+                project_path,
+                manifest.get("project_uuid"),
+            )
+        except Exception as error:  # noqa: BLE001 - never block dataset open
+            logger.warning(
+                "Could not create/repair project file in %s: %s",
+                directory,
+                error,
+            )
+
     def _load_database_folder(
         self, directory, repository, load=True, pattern=None, select_first=True
     ):
+        self._ensure_project_file(directory, repository)
         self.host.last_open_dir = str(directory)
         self.host.filename = None
         self.host.update_browse_actions()
@@ -2575,7 +2625,11 @@ class FileSession:
             return
         path = osp.dirname(str(self.host.filename)) if self.host.filename else "."
         formats = [f"*{ext}" for ext in utils.get_supported_image_extensions()]
-        filters = self.host.tr("Image files (%s)") % " ".join(formats)
+        filters = (
+            self.host.tr("Image files (%s)") % " ".join(formats)
+            + ";;"
+            + self.host.tr("Project files (*.xalp)")
+        )
         filename = choose_open_file(
             self.host,
             self.host.tr("%s - Choose Image File") % __appname__,
@@ -3588,7 +3642,11 @@ class FileSession:
         JSON or created as an empty dataset, never opened in a JSON mode.
         """
 
-        if not self.host.may_continue() or not dirpath:
+        if not dirpath:
+            return
+        if is_project_file(dirpath):
+            dirpath = str(resolve_project_directory(dirpath))
+        if not self.host.may_continue():
             return
 
         if self.host.compare_view_manager.is_active():

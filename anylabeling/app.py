@@ -36,6 +36,7 @@ from anylabeling.config import (
     get_work_directory,
 )
 from anylabeling import config as anylabeling_config
+from anylabeling.services.dataset.project_file import normalize_cli_argv
 
 
 def is_wsl_environment():
@@ -188,7 +189,8 @@ def main():
             "image or directory to open; if a directory path is passed in, "
             "the folder is imported/opened as a dataset. X-AnyLabeling JSON "
             "files are input-only and must be imported via File → Import "
-            "Project (X-AnyLabeling), a folder import, or an upload entry"
+            "Project (X-AnyLabeling), a folder import, or an upload entry. "
+            "A .xalp project file opens its dataset folder (T5)"
         ),
     )
     parser.add_argument(
@@ -259,6 +261,9 @@ def main():
         help="working directory for configuration and data files",
         default=os.path.expanduser("~"),
     )
+    # Windows file associations pass a double-clicked .xalp path as the first
+    # positional argument; map it to --filename before argparse.
+    sys.argv[:] = normalize_cli_argv(sys.argv)
     args = parser.parse_args()
 
     set_work_directory(args.work_dir)

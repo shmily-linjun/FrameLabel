@@ -808,6 +808,17 @@ def restore_session_state(host, filename, output_file, output_dir, config):
 
     startup_file = None
     startup_is_dir = False
+    if filename is not None:
+        # T5: a double-clicked/--filename .xalp project opens its dataset
+        # folder; a corrupt manifest still resolves to the folder so opening
+        # can repair it.
+        from ....services.dataset.project_file import (  # noqa: PLC0415
+            is_project_file,
+            resolve_project_directory,
+        )
+
+        if is_project_file(filename):
+            filename = str(resolve_project_directory(filename))
     if filename is not None and osp.isdir(filename):
         host.import_image_folder(filename, load=False)
         startup_file = host.filename
