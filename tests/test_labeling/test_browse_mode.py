@@ -34,6 +34,9 @@ def test_mode_actions_and_command_actions_are_disjoint():
     assert "edit_mode" in OPERATOR_MODE_ACTIONS
     assert "delete" in OPERATOR_REQUIRED_ACTIONS
     assert "run_all_images" in OPERATOR_REQUIRED_ACTIONS
+    # T33 training lineage only reads: it needs no login and no mode switch.
+    assert "training_lineage" not in OPERATOR_REQUIRED_ACTIONS
+    assert "training_lineage" not in OPERATOR_MODE_ACTIONS
 
 
 def test_disabled_text_is_fainter_than_secondary_text():

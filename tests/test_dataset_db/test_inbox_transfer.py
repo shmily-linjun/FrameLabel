@@ -298,12 +298,13 @@ def _ledger_row_by_uuid(rows, transfer_uuid):
 
 
 def _old_app_state_statements() -> list[str]:
-    """The app-state statements before the T31 inbox ledger existed."""
+    """The app-state statements before the T31 inbox ledger / T33 lineage."""
 
     return [
         statement
         for statement in APP_SCHEMA_STATEMENTS
         if "inbox_transfer" not in statement
+        and "training_run" not in statement
     ]
 
 
@@ -2398,16 +2399,35 @@ def test_platform_schema_v2_upgrade_and_list_filters(dataset_tmp):
         ).fetchall()
     finally:
         connection.close()
-    assert "inbox_transfer" in tables
+    assert {"inbox_transfer", "training_run", "training_run_image"}.issubset(
+        tables
+    )
     assert {
         "ix_inbox_transfer_source",
         "ix_inbox_transfer_target",
         "ix_inbox_transfer_source_image",
         "ix_inbox_transfer_target_image",
     }.issubset(indexes)
-    assert version == "3"
+    assert version == "4"
     assert operator_rows == [(1, "王五")]
     assert registry_rows == [("old-uuid", "Old")]
+    # The v2 database gains the T33 lineage tables empty (no run happened).
+    connection = sqlite3.connect(str(platform))
+    try:
+        assert (
+            connection.execute(
+                "SELECT COUNT(*) FROM training_run"
+            ).fetchone()[0]
+            == 0
+        )
+        assert (
+            connection.execute(
+                "SELECT COUNT(*) FROM training_run_image"
+            ).fetchone()[0]
+            == 0
+        )
+    finally:
+        connection.close()
 
     # Three moves to target A, then one copy to target B.
     plan_a = plan_inbox_transfer(
@@ -2531,7 +2551,8 @@ def test_platform_schema_v2_upgrade_and_list_filters(dataset_tmp):
         list_transfers(platform_db_path=str(platform), limit=None)
     ) == 4
 
-    # v2 data survived the whole flow, and the schema stays at version 3.
+    # v2 data survived the whole flow, and the schema stays at version 4
+    # (T31 ledger rows are still readable; the T33 lineage tables stay empty).
     connection = sqlite3.connect(str(platform))
     try:
         version = connection.execute(
@@ -2545,7 +2566,7 @@ def test_platform_schema_v2_upgrade_and_list_filters(dataset_tmp):
         ).fetchall()
     finally:
         connection.close()
-    assert version == "3"
+    assert version == "4"
     assert operators == [("王五",)]
     assert registry == [("old-uuid", "Old")]
 

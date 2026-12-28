@@ -6,6 +6,48 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.121 — 2026-12-27
+
+T33：训练运行/图片级血缘（机器级 `platform.db` 台账）+ 只读查询对话框。真实训练开始时记录实际训练输入的图片成员、划分、内容/标签 SHA-256、成员快照哈希与模型/导出/数据集关联；支持“图片是否参与过训练/哪次训练”和“某次训练用了哪些图片”；不改训练数据契约与训练物化视图，与 T31 转出台账、T32 triage 解耦。同步修复 fork.120 文档/翻译遗留（T32 已随 fork.120 提交；远程同步见下）。
+
+### 平台库 v4 与血缘服务
+
+- **`services/app_state.py`**：`APP_SCHEMA_VERSION` 3→4；新增 `training_run` 与 `training_run_image`（共 11 个新索引；幂等升级，保留 operator/registry/dataset_registry_event/inbox_transfer 数据；不改数据集库 schema v5）。
+  - `training_run`：run_uuid、framework、model_name/model_path、exported_model_path/model_config_path、operator_name、dataset_mode/dataset_uuid/dataset_path/dataset_root/data_yaml、snapshot_hash、source_fingerprint、image_count/train_count/val_count/test_count/none_count/class_count、classes_json、args_json（过滤 password/token/secret 等）、status（running/completed/failed/stopped）、error、project_path、best_weights、started_at/finished_at（UTC 毫秒 Z）、app_version、details_json。
+  - `training_run_image`：run_uuid、ordinal、image_path、source_path、image_path_key/source_path_key、rel_path、split、content_sha256、label_sha256、source_image_id/source_rel_path/source_dataset_uuid；`UNIQUE(run_uuid, ordinal)`；无删除 API，不依赖 FK 级联。
+- **`services/training/lineage.py`（新增，Qt-free，1480 行）**：
+  - 采集：读取实际训练输入（`args["data"]` / `args["dataset_dir"]`，即 DB 物化视图 YAML、源 YAML 或 imagefolder），`inspect_dataset`/`dataset_entries` 枚举；每图记录实际输入路径、源路径（DB 模式只读映射）、相对路径、split、内容 SHA-256、标签 SHA-256；`snapshot_hash = SHA256(sorted((content_sha256, split, label_sha256)))`（不含路径/时间）；DB `source.json` 的 `fingerprint` 记入 `source_fingerprint`；库映射按内容 SHA、basename 消歧，歧义/库不可读留空但不失败。图片缺失/不可读抛 `LineageError`，不写任何记录。
+  - 写入：`start_training_run` 单事务写 run+images；`finish_training_run` 仅更新 status/finished_at/best_weights/error；`record_exported_model` 更新导出模型/配置路径（空参数保留旧值；再次导出为最新）；`finish`/`export` 不升级旧库（返回 False）；`start` 仅在采集成功后创建/升级 platform DB。
+  - 查询（只读 `mode=ro`+`query_only`，不创建/升级/改 mtime/留 WAL）：`runs_for_image`（sha 全局 + 路径键；`matched_by`/`content_matches`；内容已改→路径命中但 False；图片不存在仅路径命中）；`runs_for_model`（初始/导出模型/配置路径；同给 path+config 为 AND）；`runs_for_dataset`（uuid/路径；同给为 OR）；`list_runs`（started 倒序，默认 50；limit/status）、`get_run`、`images_for_run`（ordinal，可 limit）；缺失/旧 schema/损坏/无关库→空。
+  - `default_platform_db_path()` 懒解析（可 monkeypatch `identity.session.default_database_path`）；`file_sha256()`。
+- **`TrainingWindow` 钩子**（仅钩子，不改训练/导出/状态机/布局）：`training_started`→`_record_lineage_start`（`_last_args`+data 面板 source+操作员+`__version__`；成功日志 `Training lineage: run <8位> (<N> images)`）；`completed/failed/stopped`→`_finish_lineage`；导出 `register_export` 成功后登记模型/配置；全部异常仅日志/`Training lineage was not recorded: ...`，不弹窗、不阻塞、不改训练状态；无效/缺失数据不写记录、不创建 platform DB（现有 fake 测试不触碰真实库）；关闭窗口训练继续时 run 可保持 running。
+- **解耦**：不改 T31 `inbox_transfer`、T32 `image_file.state`/`image_state_audit`/checked/review_status/30 天提醒；不把转出台账当训练血缘；查询不触碰数据集库（DB 映射只读打开，不写/不升级）。
+
+### 查询 UI 与入口
+
+- **`TrainingLineageDialog`（新增，只读、非模态）**：`By Image`（路径输入 + 原生 `Browse…` + `Check`；列 Model/Run/Framework/Status/Started/Split/Content/Dataset；Content 显示 Content matches / Content changed since training；无结果/空路径/错误提示）与 `Recent Runs`（最近 50 run；选中显示该 run 前 200 张成员图片，含 Image/Split/SHA-256/Source path；超限提示；Refresh）。默认有图路径→By Image，无路径→Recent Runs；关闭/刷新/浏览均只读；无删除/清理入口；`platform_db_path` 可注入（FileSession 取 registry 路径或默认路径）。
+- **入口**：Train 菜单新增 `Training Lineage…`；文件表右键新增 `Training History…`（当前图在所选目标中优先当前图，否则第一所选）；任意历史图片路径可在对话框输入/浏览查询，不要求属于当前数据集；无当前图打开 Recent Runs。动作 `training_lineage` 无快捷键、不要求登录、不进入 `OPERATOR_REQUIRED_ACTIONS`；不写 JSON/标注/状态。
+- **i18n**：+49 条（`LabelingWidget` 3 + `TrainingLineageDialog` 46；en/zh 已译，ja/ko 未译回退）；四语言各 **3603** 条，ja/ko 各 **1094** 条 unfinished；`.qm` 重编；translation scan 0 unresolved。
+- **文档/版本**：设计书 v2.06（新增 §4.2.6、§3.3/§6.3/§6.6 更新）；`开始.md` T33 完成、下一步非 YOLO 上传/文档收尾；结构报告 605 应用文件/247 测试/939 类/856 唯一/49 核心类行/64 类名/475 链接/`services/` 335/平台库 v4；用户手册新增 4.1.3 训练运行与图片级血缘；本 CHANGELOG；版本 fork.121。
+
+### 测试与验证
+
+- `tests/test_dataset_db` + `tests/test_identity` + `tests/test_architecture` → **254 passed / 3 subtests**（含新增 `test_training_lineage.py` 23；T31/T32/身份/架构无回归；`APP_SCHEMA_VERSION` 4 迁移测试更新）。
+- `tests/test_auto_training` → **217 passed / 3 failed**（共 220 = 既有 210 + 新 `test_training_window_lineage.py` 10；3 失败在 clean HEAD 37a3c46 worktree 复跑同样失败：`test_dialog.py` 数据源/导出提示、`test_environment.py` 用户目录、`test_trainer.py` 进程终止时序，均为既有环境）；`test_training_window.py`+`test_training_windows.py` 19 passed。
+- `tests/test_labeling` 拆两半：前半 **279 passed / 11 subtests**，后半 **233 passed / 43 subtests / 4 failed**，合计 **512 passed / 54 subtests / 4 failed**；4 失败为既有基线（`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3）；新增 `test_training_lineage_dialog.py` 23（含真实临时 platform DB 集成：记录→按图查→内容变更→DB 字节/mtime 不变、无 -wal/-shm；缺库不创建）。
+- `tests/test_auto_labeling` → **128 passed / 3 failed**（既有：symlink WinError 1314、remote_server NamedTemporaryFile PermissionError ×2；clean HEAD 同样失败）。
+- `tests/test_i18n + tests/test_architecture`（补翻译后）→ **24 passed**；`python anylabeling.app.py version` → `4.3.2+fork.121`；`git diff --check` 通过。
+- 真实 `%APPDATA%\X-AnyLabeling\platform\platform.db` 升级至 v4、`training_run`/`training_run_image` 0 行（既有 fake 测试未写入）；未执行真实训练/真实桌面/全仓单进程 pytest/打包/`black`/`flake8`。
+
+### 已知边界与遗留
+
+- **GUI 线程采集**：训练开始事件内同步枚举/逐图逐标签 SHA-256 + DB 映射 + 写入，大图集/慢盘可能让开始训练后界面停顿数秒（训练进程已启动不受影响）；无后台线程/进度/取消。
+- **run 可停留 running**：崩溃/强杀/无终态信号/关闭窗口后进程消失时无自动回收；无清理/过期/删除 API，`platform.db` 随运行数增长（≈每 run 图片数行）。
+- **快照=身份而非字节冻结**：不复制图片/标签、不冻结完整标注字节；记录实际训练输入（DB 模式为物化视图标签文件，不是源标注表）的内容/标签 SHA；后续改标签仅能由 `label_sha256`/`snapshot_hash` 识别差异，旧字节不可恢复；缺失标签记 `""` 不阻断。既有物化视图/`source.json`/`class_map.yaml` 语义未变。
+- **YAML 物化视图**：类映射/重划分时记录 view 路径，源图靠内容 SHA 命中；`rel_path` 非 DB 映射时相对实际训练 root。**DB 映射** best-effort（同内容多行/改名/库不可读→部分留空）。**模型匹配**：裸模型名原值比较、路径型绝对化；同给 model_path+model_config_path 为 AND；`runs_for_dataset` 同给为 OR；未自动写回模型注册表，仅登记导出路径。
+- **未实现**：完整目标 `model`/`dataset_item` 血缘、训练包/映射/孔洞策略级快照、跨机器同步、run 删除/保留策略、查询历史回溯（仅 fork.121 后本机记录）、与 T31/T32 联合查询。
+- **遗留（非 T33）**：`docs/dev/数据库设计-讨论稿.md`、`demo.db`/`report.txt` 未同步 schema v5；其余 T29 遗留不变（非 YOLO 上传 DB 导入、`Save As`/`Change Output Dir` 菜单提示动作、CLI `convert` 文件转换、旧 `.ts`/cli/get_started/英文手册过时描述、点云/PPOCR/视频分类独立 sidecar）。
+
 ## 4.3.2+fork.120 — 2026-12-27
 
 T32：图级 triage 状态机/审计 + 30 天未处理提醒（schema v5）。当前 `image_file` 即目标模型中的 asset，新增 `image_file.state`（`unlabeled/labeling/review/finalized/rejected`）与只追加 `image_state_audit`；不建 DB `checked`，旧 JSON checked 继续忽略；对象 `review_status` 保留。同时补齐文件表状态列、审核菜单/右键、30 天提醒与收件箱只读查询。

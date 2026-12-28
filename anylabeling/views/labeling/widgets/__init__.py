@@ -44,6 +44,7 @@ _EXPORTS = {
     "PolygonSidesDialog": ".polygon_sides_dialog",
     "PPOCRDialog": ".ppocr_dialog",
     "ToolBar": ".toolbar",
+    "TrainingLineageDialog": ".training_lineage_dialog",
     "TriageReminderDialog": ".triage_reminder_dialog",
     "UniqueLabelQListWidget": ".unique_label_qlist_widget",
     "VQADialog": ".vqa_dialog",

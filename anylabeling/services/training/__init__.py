@@ -11,7 +11,9 @@ RF-DETR next) and by the training window:
 * :mod:`.view` — class mapping, deterministic split and the staged training
   view (``class_map.yaml``);
 * :mod:`.io` — the YAML helpers shared by the readers and the staging code;
-* :mod:`.source` — one entry point that hides *which* source was opened.
+* :mod:`.source` — one entry point that hides *which* source was opened;
+* :mod:`.lineage` — machine-level training-run/image lineage ledger
+  (platform.db, T33).
 
 Nothing here imports a training framework, Qt or a translation function, so
 the kernel can be tested without a window and without ``ultralytics``/``rfdetr``

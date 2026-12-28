@@ -811,6 +811,15 @@ def build_actions(host):  # noqa: C901
         icon="chart-column",
         tip=host.tr("Planned: analyze training runs and metrics"),
     )
+    # T33 training lineage: read-only query of which runs used an image and
+    # which images a run used.  It never writes the platform database and does
+    # not need a logged-in operator, so it stays out of the operator gate.
+    training_lineage = action(
+        host.tr("Training Lineage…"),
+        lambda: host.show_training_lineage(),
+        icon="list-checks",
+        tip=host.tr("Review training runs and the images they used"),
+    )
     sam_tool = action(
         "SAM",
         planned_feature("SAM"),
@@ -1779,6 +1788,7 @@ def build_actions(host):  # noqa: C901
     actions.ultralytics_train = ultralytics_train
     actions.show_training = show_training
     actions.training_analysis = training_analysis
+    actions.training_lineage = training_lineage
     actions.sam_tool = sam_tool
     actions.rf_detr_tool = rf_detr_tool
     actions.efficient_tool = efficient_tool

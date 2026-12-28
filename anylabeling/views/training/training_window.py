@@ -73,6 +73,12 @@ class TrainingWindow(QWidget):
         self.dataset_root = getattr(parent, "dataset_root", None)
         self.best_weights = ""
         self._last_args = {}
+        # T33 (fork.121): the platform-DB training run recorded for this window.
+        # ``_lineage_run_uuid`` is empty when the run was not recorded (no
+        # lineage support, unreadable dataset, platform DB unavailable, ...);
+        # every lineage hook then silently skips and training is unaffected.
+        self._lineage_run_uuid = ""
+        self._lineage_run = None
         self._settings = (
             load_training_settings(settings_path) if settings_path else {}
         )
@@ -472,6 +478,162 @@ class TrainingWindow(QWidget):
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.export_btn.setEnabled(False)
+        self._record_lineage_start()
+
+    # -- training lineage (T33, fork.121) -----------------------------
+    def _lineage_source(self):
+        """Assemble the dataset provenance the training lineage records.
+
+        Best effort: an unreadable data panel or repository simply leaves
+        fields out and the service falls back to the training arguments.
+        """
+
+        source = {}
+        try:
+            panel = self.data_panel
+            mode = panel.current_data_source()
+            snapshot = panel.snapshot()
+            root = (
+                getattr(snapshot, "root", "") if snapshot is not None else ""
+            )
+            source["mode"] = str(mode or "yaml")
+            if root:
+                source["dataset_root"] = str(root)
+            repository = getattr(panel, "source_repository", None)
+            if repository is not None and source["mode"] == "database":
+                database = getattr(repository, "db", None)
+                db_path = (
+                    getattr(database, "path", "")
+                    if database is not None
+                    else ""
+                )
+                if db_path:
+                    source["database_path"] = str(db_path)
+                try:
+                    uuid = str(repository.dataset().get("uuid") or "")
+                except Exception:  # noqa: BLE001 - optional provenance
+                    uuid = ""
+                if uuid:
+                    source["dataset_uuid"] = uuid
+        except Exception as error:  # noqa: BLE001 - provenance is best effort
+            logger.warning(
+                f"Could not read the training dataset source: {error}"
+            )
+        try:
+            field = (getattr(self, "config_widgets", None) or {}).get("data")
+            text = field.text().strip() if field is not None else ""
+            if text:
+                source["source_data_yaml"] = text
+        except Exception as error:  # noqa: BLE001 - optional provenance
+            logger.warning(
+                f"Could not read the selected dataset path: {error}"
+            )
+        return source
+
+    def _record_lineage_start(self):
+        """Capture the actual training input into ``platform.db``.
+
+        Failures are logged and appended to the training log only: lineage is
+        an audit aid and must never interrupt or alter a training run.
+        """
+
+        # A new run must never inherit the previous run's uuid: if this capture
+        # fails, a later completed/error/stopped signal must not finish the
+        # previous run.
+        self._lineage_run_uuid = ""
+        self._lineage_run = None
+        args = dict(self._last_args or {})
+        if not args:
+            return
+        try:
+            from anylabeling.services.training import lineage
+        except Exception as error:  # noqa: BLE001 - lineage is optional
+            logger.warning(f"Training lineage is unavailable: {error}")
+            self.append_log(f"Training lineage was not recorded: {error}")
+            return
+        try:
+            source = self._lineage_source()
+        except Exception as error:  # noqa: BLE001 - provenance is best effort
+            logger.warning(
+                f"Could not assemble the training dataset source: {error}"
+            )
+            source = {}
+        operator_name = ""
+        try:
+            from anylabeling.services.identity import get_operator_service
+
+            operator_name = get_operator_service().current_operator_name or ""
+        except Exception:  # noqa: BLE001 - browse mode is valid
+            operator_name = ""
+        try:
+            from anylabeling.app_info import __version__
+        except Exception:  # noqa: BLE001 - version is informational
+            __version__ = ""
+        try:
+            run = lineage.start_training_run(
+                args,
+                framework=str(getattr(self.controller, "key", "") or ""),
+                source=source,
+                operator_name=str(operator_name or ""),
+                app_version=str(__version__ or ""),
+            )
+        except Exception as error:  # noqa: BLE001 - never break training
+            logger.warning(f"Training lineage was not recorded: {error}")
+            self.append_log(f"Training lineage was not recorded: {error}")
+            return
+        run_uuid = str(run.get("run_uuid") or "")
+        self._lineage_run_uuid = run_uuid
+        self._lineage_run = run
+        count = int(run.get("image_count") or 0)
+        self.append_log(
+            f"Training lineage: run {run_uuid[:8]} ({count} images)"
+        )
+
+    def _finish_lineage(self, status, *, best_weights="", error=""):
+        """Update the recorded run's terminal state (best effort)."""
+
+        run_uuid = self._lineage_run_uuid
+        if not run_uuid:
+            return
+        try:
+            from anylabeling.services.training import lineage
+
+            updated = lineage.finish_training_run(
+                run_uuid,
+                status,
+                best_weights=best_weights,
+                error=error,
+            )
+            if not updated:
+                logger.warning(
+                    f"Training lineage run {run_uuid} could not be updated"
+                )
+        except Exception as exc:  # noqa: BLE001 - never break training
+            logger.warning(f"Training lineage was not updated: {exc}")
+
+    def _record_lineage_export(self, model_path, config_path):
+        """Record the exported model / registration config of the run."""
+
+        run_uuid = self._lineage_run_uuid
+        if not run_uuid:
+            return
+        if not model_path and not config_path:
+            return
+        try:
+            from anylabeling.services.training import lineage
+
+            updated = lineage.record_exported_model(
+                run_uuid,
+                model_path,
+                model_config_path=config_path,
+            )
+            if not updated:
+                logger.warning(
+                    f"Training lineage run {run_uuid} could not record the "
+                    "exported model"
+                )
+        except Exception as exc:  # noqa: BLE001 - never break export
+            logger.warning(f"Training lineage was not updated: {exc}")
 
     def _on_completed(self, data):
         self.best_weights = data.get("best_weights", "")
@@ -493,6 +655,7 @@ class TrainingWindow(QWidget):
         )
         self.tab_widget.setCurrentIndex(2)
         self._refresh_preview()
+        self._finish_lineage("completed", best_weights=self.best_weights)
 
     def _on_error(self, message):
         self.metrics_panel.set_status(self._tr("Error"))
@@ -500,6 +663,7 @@ class TrainingWindow(QWidget):
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
         self.append_log(message)
+        self._finish_lineage("failed", error=str(message))
 
     def _on_stopped(self):
         self._emit_state("stopped")
@@ -516,6 +680,7 @@ class TrainingWindow(QWidget):
             self.metrics_panel.set_status(self._tr("Stopped"))
         self._update_start_enabled()
         self.stop_btn.setEnabled(False)
+        self._finish_lineage("stopped")
 
     def _on_exported(self, data):
         model_path = data.get("model_path", "")
@@ -530,6 +695,7 @@ class TrainingWindow(QWidget):
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, self._tr("Apply Error"), str(error))
             return
+        self._record_lineage_export(model_path, config_path)
         parent = self.host
         widget = getattr(parent, "auto_labeling_widget", None)
         loaded = False

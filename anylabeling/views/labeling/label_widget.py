@@ -1997,6 +1997,10 @@ class LabelingWidget(LabelDialog):
     def open_inbox_ledger(self):
         return FileSession(self).open_inbox_ledger()
 
+    # -- T33 read-only training lineage ------------------------------------
+    def show_training_lineage(self, image_path=""):
+        return FileSession(self).show_training_lineage(image_path)
+
     # -- T32 image-level triage / 30-day reminder --------------------------
     def apply_triage_action(self, action, paths=None):
         return FileSession(self).apply_triage_action(action, paths)

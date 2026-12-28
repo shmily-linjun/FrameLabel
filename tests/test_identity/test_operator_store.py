@@ -172,7 +172,7 @@ class TestAccountDatabaseLocation(unittest.TestCase):
             )
         )
 
-    def test_schema_has_registry_tables_and_version_three(self):
+    def test_schema_has_registry_and_lineage_tables_and_version_four(self):
         with tempfile.TemporaryDirectory() as directory:
             target = os.path.join(directory, "platform.db")
             store = OperatorStore(target)
@@ -196,10 +196,12 @@ class TestAccountDatabaseLocation(unittest.TestCase):
             self.assertIn("dataset_registry", tables)
             self.assertIn("dataset_registry_event", tables)
             self.assertIn("inbox_transfer", tables)
-            self.assertEqual(version, "3")
+            self.assertIn("training_run", tables)
+            self.assertIn("training_run_image", tables)
+            self.assertEqual(version, "4")
 
     def test_schema_upgrades_version_two_database_in_place(self):
-        """A v2 platform DB keeps operators/registry and gains the ledger."""
+        """A v2 platform DB keeps operators/registry and gains T31/T33 tables."""
         import sqlite3
 
         from anylabeling.services.app_state import (
@@ -213,6 +215,7 @@ class TestAccountDatabaseLocation(unittest.TestCase):
                 statement
                 for statement in APP_SCHEMA_STATEMENTS
                 if "inbox_transfer" not in statement
+                and "training_run" not in statement
             ]
             connection = sqlite3.connect(target)
             try:
@@ -261,7 +264,9 @@ class TestAccountDatabaseLocation(unittest.TestCase):
             finally:
                 connection.close()
             self.assertIn("inbox_transfer", tables)
-            self.assertEqual(version, "3")
+            self.assertIn("training_run", tables)
+            self.assertIn("training_run_image", tables)
+            self.assertEqual(version, "4")
             self.assertEqual([row[0] for row in operators], ["张三"])
             self.assertEqual(
                 [(row[0], row[1]) for row in registry],

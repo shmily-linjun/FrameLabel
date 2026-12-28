@@ -10579,6 +10579,21 @@ Reset the label as {}.</source>
         <source>Could not read review reminders: %s</source>
         <translation>无法读取审核提醒：%s</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="818" />
+        <source>Training Lineage…</source>
+        <translation>训练血缘…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="821" />
+        <source>Review training runs and the images they used</source>
+        <translation>查看训练运行及其使用的图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1062" />
+        <source>Training History…</source>
+        <translation>训练历史…</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -18905,6 +18920,239 @@ If not, please manually modify the `Name` field value.</source>
         <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="249" />
         <source>Showing the %d oldest images.</source>
         <translation>显示最久未处理的 %d 张图片。</translation>
+    </message>
+</context>
+  <context>
+    <name>TrainingLineageDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="73" />
+        <source>Training Lineage</source>
+        <translation>训练血缘</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="84" />
+        <source>By Image</source>
+        <translation>按图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="85" />
+        <source>Recent Runs</source>
+        <translation>最近运行</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="92" />
+        <source>Refresh</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="95" />
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="114" />
+        <source>Check whether an image was used in a training run. The image does not have to be part of the current dataset.</source>
+        <translation>检查图片是否曾用于某次训练运行；该图片不必属于当前数据集。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="127" />
+        <source>Image path</source>
+        <translation>图片路径</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="132" />
+        <source>Browse…</source>
+        <translation>浏览…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="136" />
+        <source>Check</source>
+        <translation>查询</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="170" />
+        <source>Model</source>
+        <translation>模型</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="171" />
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="172" />
+        <source>Framework</source>
+        <translation>框架</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="173" />
+        <source>Status</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="174" />
+        <source>Started</source>
+        <translation>开始时间</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="175" />
+        <source>Split</source>
+        <translation>划分</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="176" />
+        <source>Content</source>
+        <translation>内容</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="177" />
+        <source>Dataset</source>
+        <translation>数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="201" />
+        <source>The most recent training runs recorded on this machine (newest first).</source>
+        <translation>本机记录的最近训练运行（最新在前）。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="239" />
+        <source>Images</source>
+        <translation>图片数</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="293" />
+        <source>Image</source>
+        <translation>图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="295" />
+        <source>SHA-256</source>
+        <translation>SHA-256</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="296" />
+        <source>Source path</source>
+        <translation>源路径</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="410" />
+        <source>Running</source>
+        <translation>运行中</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="412" />
+        <source>Completed</source>
+        <translation>已完成</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="414" />
+        <source>Failed</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="416" />
+        <source>Stopped</source>
+        <translation>已停止</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="425" />
+        <source>Train</source>
+        <translation>训练</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="427" />
+        <source>Val</source>
+        <translation>验证</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="429" />
+        <source>Test</source>
+        <translation>测试</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="431" />
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="478" />
+        <source>Content matches</source>
+        <translation>内容一致</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="479" />
+        <source>Content changed since training</source>
+        <translation>训练后内容已变更</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="484" />
+        <source>Matched by: %s</source>
+        <translation>匹配方式：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="548" />
+        <source>Enter an image path to check its training history.</source>
+        <translation>输入图片路径以查询其训练历史。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="566" />
+        <source>Could not read training lineage: %s</source>
+        <translation>无法读取训练血缘：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="580" />
+        <source>1 training run includes this image.</source>
+        <translation>有 1 次训练运行包含此图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="584" />
+        <source>%d training runs include this image.</source>
+        <translation>有 %d 次训练运行包含此图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="588" />
+        <source>No training run includes this image.</source>
+        <translation>没有训练运行包含此图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="664" />
+        <source>%d training run(s) recorded (newest first).</source>
+        <translation>已记录 %d 次训练运行（最新在前）。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="669" />
+        <source>No training runs recorded yet.</source>
+        <translation>尚未记录任何训练运行。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="747" />
+        <source>Images in run %s:</source>
+        <translation>运行 %s 使用的图片：</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="798" />
+        <source>This training run has no recorded images.</source>
+        <translation>该训练运行没有记录图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="803" />
+        <source>Showing the first %d of %d images.</source>
+        <translation>显示前 %d 张图片（共 %d 张）。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="863" />
+        <source>Select a training run to see the images it used.</source>
+        <translation>选择一次训练运行以查看其使用的图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="876" />
+        <source>Select Image</source>
+        <translation>选择图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="878" />
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;All Files (*)</source>
+        <translation>图片 (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;所有文件 (*)</translation>
     </message>
 </context>
 </TS>

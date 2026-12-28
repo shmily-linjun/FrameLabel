@@ -1235,6 +1235,59 @@ class FileSession:
         )
         dialog.exec()
 
+    # -- T33 read-only training lineage ------------------------------------
+    def _forget_training_lineage_dialog(self, dialog):
+        if getattr(self.host, "training_lineage_dialog", None) is dialog:
+            self.host.training_lineage_dialog = None
+
+    def show_training_lineage(self, image_path=""):
+        """Show the read-only training lineage dialog as a non-modal window.
+
+        ``image_path`` defaults to the image currently open in the labeling
+        view; an explicit path wins even when it is not part of the current
+        dataset, and when no image is open the dialog still opens on its
+        "Recent Runs" tab.  The dialog only reads the platform database
+        through the read-only lineage queries: it never creates or migrates
+        the database, never writes annotations/JSON and never asks for a
+        logged-in operator.  Returns the dialog.
+        """
+
+        host = self.host
+        from .widgets.training_lineage_dialog import TrainingLineageDialog
+
+        path = str(image_path or "").strip()
+        if not path:
+            path = str(
+                getattr(host, "image_path", None)
+                or getattr(host, "filename", None)
+                or ""
+            ).strip()
+        platform_db_path = self._platform_db_path()
+
+        previous = getattr(host, "training_lineage_dialog", None)
+        if previous is not None:
+            try:
+                previous.close()
+                previous.deleteLater()
+            except (RuntimeError, AttributeError):
+                pass
+            host.training_lineage_dialog = None
+
+        dialog = TrainingLineageDialog(
+            host,
+            image_path=path,
+            platform_db_path=platform_db_path,
+        )
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        dialog.finished.connect(
+            lambda _result, d=dialog: self._forget_training_lineage_dialog(d)
+        )
+        host.training_lineage_dialog = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+        return dialog
+
     def _inbox_rows_for_paths(self, paths, repository, root):
         """Map selected image paths to active inbox image rows."""
 

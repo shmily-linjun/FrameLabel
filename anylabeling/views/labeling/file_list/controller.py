@@ -979,6 +979,7 @@ class FileListController:
         remove_action = None
         trash_action = None
         triage_actions = {}
+        training_history_action = None
         if targets:
             menu.addSeparator()
             copy_name_action = menu.addAction(
@@ -1055,6 +1056,11 @@ class FileListController:
                     triage_action.setToolTip(tip)
                     triage_action.setEnabled(key in allowed_triage)
                     triage_actions[triage_action] = key
+            # T33 read-only training lineage for the selected image(s).
+            training_history_action = menu.addAction(
+                utils.new_icon("list-checks", "svg"),
+                host.tr("Training History…"),
+            )
             if inbox_active:
                 transfer_action = menu.addAction(
                     utils.new_icon("folder-tree", "svg"),
@@ -1110,6 +1116,11 @@ class FileListController:
         if chosen in triage_actions:
             host.apply_triage_action(triage_actions[chosen], paths)
             return
+        if chosen is training_history_action:
+            host.show_training_lineage(
+                self._training_history_path(paths)
+            )
+            return
         if chosen is copy_name_action:
             host.copy_file_path(
                 "\n".join(osp.basename(path) for path in paths)
@@ -1145,6 +1156,26 @@ class FileListController:
             state = self._row_state(row) or STATE_UNLABELED
             allowed.update(triage.allowed_actions(state))
         return allowed
+
+    def _training_history_path(self, paths):
+        """Image the ``Training History…`` entry asks about.
+
+        The currently open image wins when it is one of the target rows;
+        otherwise the first selected row is used (multi-selection).
+        """
+
+        paths = [str(path) for path in paths or () if path]
+        if not paths:
+            return ""
+        current = getattr(self.host, "image_path", None) or getattr(
+            self.host, "filename", None
+        )
+        if current:
+            current_key = osp.normcase(osp.abspath(str(current)))
+            for path in paths:
+                if osp.normcase(osp.abspath(path)) == current_key:
+                    return path
+        return paths[0]
 
     # ------------------------------------------------------------------
     # Row mutations

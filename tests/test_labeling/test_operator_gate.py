@@ -44,6 +44,13 @@ def test_triage_actions_are_operator_required():
     assert set(OPERATOR_MODE_ACTIONS) & set(TRIAGE_REQUIRED_ACTIONS) == set()
 
 
+def test_training_lineage_is_read_only_and_outside_the_gate():
+    """T33 only reads the training ledger; no login and no mode switch."""
+
+    assert "training_lineage" not in OPERATOR_REQUIRED_ACTIONS
+    assert "training_lineage" not in OPERATOR_MODE_ACTIONS
+
+
 class _Action:
     def __init__(self):
         self.enabled = None

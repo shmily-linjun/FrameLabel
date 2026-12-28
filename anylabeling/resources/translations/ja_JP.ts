@@ -10519,6 +10519,21 @@ Reset the label as {}.</source>
         <source>Could not read review reminders: %s</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="818" />
+        <source>Training Lineage…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="821" />
+        <source>Review training runs and the images they used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1062" />
+        <source>Training History…</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -18839,6 +18854,239 @@ If not, please manually modify the `Name` field value.</source>
     <message>
         <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="249" />
         <source>Showing the %d oldest images.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+  <context>
+    <name>TrainingLineageDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="73" />
+        <source>Training Lineage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="84" />
+        <source>By Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="85" />
+        <source>Recent Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="92" />
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="95" />
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="114" />
+        <source>Check whether an image was used in a training run. The image does not have to be part of the current dataset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="127" />
+        <source>Image path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="132" />
+        <source>Browse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="136" />
+        <source>Check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="170" />
+        <source>Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="171" />
+        <source>Run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="172" />
+        <source>Framework</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="173" />
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="174" />
+        <source>Started</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="175" />
+        <source>Split</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="176" />
+        <source>Content</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="177" />
+        <source>Dataset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="201" />
+        <source>The most recent training runs recorded on this machine (newest first).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="239" />
+        <source>Images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="293" />
+        <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="295" />
+        <source>SHA-256</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="296" />
+        <source>Source path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="410" />
+        <source>Running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="412" />
+        <source>Completed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="414" />
+        <source>Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="416" />
+        <source>Stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="425" />
+        <source>Train</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="427" />
+        <source>Val</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="429" />
+        <source>Test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="431" />
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="478" />
+        <source>Content matches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="479" />
+        <source>Content changed since training</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="484" />
+        <source>Matched by: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="548" />
+        <source>Enter an image path to check its training history.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="566" />
+        <source>Could not read training lineage: %s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="580" />
+        <source>1 training run includes this image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="584" />
+        <source>%d training runs include this image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="588" />
+        <source>No training run includes this image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="664" />
+        <source>%d training run(s) recorded (newest first).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="669" />
+        <source>No training runs recorded yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="747" />
+        <source>Images in run %s:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="798" />
+        <source>This training run has no recorded images.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="803" />
+        <source>Showing the first %d of %d images.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="863" />
+        <source>Select a training run to see the images it used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="876" />
+        <source>Select Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\training_lineage_dialog.py" line="878" />
+        <source>Images (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;All Files (*)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

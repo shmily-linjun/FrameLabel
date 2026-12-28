@@ -1768,6 +1768,7 @@ def test_train_menu_has_planned_tool_entries(window):
     for name in (
         "ultralytics_train",
         "training_analysis",
+        "training_lineage",
         "sam_tool",
         "rf_detr_tool",
         "efficient_tool",

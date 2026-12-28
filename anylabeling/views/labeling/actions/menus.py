@@ -81,6 +81,8 @@ def build_menus(host):
             host.actions.training_analysis,
             host.actions.sam_tool,
             host.actions.efficient_tool,
+            None,
+            host.actions.training_lineage,
         ),
     )
     utils.add_actions(
