@@ -88,10 +88,11 @@ class ShapeCommands:
         clipboard.setText(coordinates_str)
 
     def union_selection(self):
-        if any(shape.locked for shape in self.host.canvas.selected_shapes):
+        selected_shapes = self.host.canvas.selected_shapes
+        if any(shape.locked for shape in selected_shapes):
             return
-        rectangle_shapes, polygon_shapes = [], []
-        for shape in self.host.canvas.selected_shapes:
+        rectangle_shapes, polygon_shapes, polygon_holes = [], [], []
+        for shape in selected_shapes:
             points = shape.points
             if shape.shape_type == "rectangle":
                 xmin, ymin = (points[0].x(), points[0].y())
@@ -99,16 +100,34 @@ class ShapeCommands:
                 rectangle_shapes.append([xmin, ymin, xmax, ymax])
             else:
                 polygon_shapes.append([(p.x(), p.y()) for p in points])
+                polygon_holes.append(
+                    [
+                        [(p.x(), p.y()) for p in ring]
+                        for ring in shape.holes
+                    ]
+                )
+
+        has_holes = any(shape.holes for shape in selected_shapes)
+        if has_holes and rectangle_shapes:
+            # A rectangle merge only takes the bounding box of the selected
+            # rectangles, which cannot express holes.  Refuse explicitly
+            # instead of silently filling the holes or dropping the polygons;
+            # nothing is modified and the selection stays as it is.
+            logger.info(
+                "Union rejected: objects with holes cannot be merged "
+                "together with rectangles"
+            )
+            self.host.status(
+                self.host.tr(
+                    "Cannot merge objects with holes together with "
+                    "rectangles; deselect the rectangles and try again."
+                )
+            )
+            return
 
         union_shape = shape.copy()
         union_shape.other_data.pop("shape_id", None)
         union_shape._relation_identity = uuid4().hex
-        if any(shape.holes for shape in self.host.canvas.selected_shapes):
-            # The merge below rasterizes outer rings only; carrying stale
-            # interior rings onto the merged outline would corrupt the result.
-            logger.warning(
-                "Union ignores polygon holes; the merged shape is filled"
-            )
         union_shape.holes = []
 
         if len(rectangle_shapes) > 0:
@@ -125,6 +144,83 @@ class ShapeCommands:
             union_shape.points[2].setY(max_y)
             union_shape.points[3].setX(min_x)
             union_shape.points[3].setY(max_y)
+        elif has_holes:
+            # Merge polygons with holes by rasterizing the material of each
+            # object separately (outer minus its own holes) and OR-ing the
+            # masks.  Clearing holes on a shared canvas would erase material
+            # of another selected object that covers that hole.
+            min_x = min([min(p[0] for p in poly) for poly in polygon_shapes])
+            min_y = min([min(p[1] for p in poly) for poly in polygon_shapes])
+            max_x = max([max(p[0] for p in poly) for poly in polygon_shapes])
+            max_y = max([max(p[1] for p in poly) for poly in polygon_shapes])
+
+            width = int(max_x - min_x + 10)
+            height = int(max_y - min_y + 10)
+            offset = np.array(
+                [min_x - 5, min_y - 5], dtype=np.int32
+            )
+            mask = np.zeros((height, width), dtype=np.uint8)
+            for polygon, holes in zip(polygon_shapes, polygon_holes):
+                object_mask = np.zeros((height, width), dtype=np.uint8)
+                contour = np.array(polygon, dtype=np.int32) - offset
+                cv2.fillPoly(
+                    object_mask, [contour.reshape((-1, 1, 2))], 255
+                )
+                for hole in holes:
+                    hole_contour = (
+                        np.array(hole, dtype=np.int32) - offset
+                    )
+                    cv2.fillPoly(
+                        object_mask,
+                        [hole_contour.reshape((-1, 1, 2))],
+                        0,
+                    )
+                mask = cv2.bitwise_or(mask, object_mask)
+
+            # The merged shape keeps only the largest connected component,
+            # like the hole-free path; that component's inner rings are its
+            # holes.  Holes of discarded components disappear with them.
+            from anylabeling.services.formats.label_converter import (
+                extract_contours_with_holes,
+            )
+
+            merged_components = extract_contours_with_holes(mask)
+            if merged_components:
+                largest_outer, hole_contours = max(
+                    merged_components,
+                    key=lambda item: cv2.contourArea(item[0]),
+                )
+                if len(merged_components) > 1:
+                    logger.info(
+                        "Union kept the largest of %d merged components",
+                        len(merged_components),
+                    )
+                epsilon = 0.001 * cv2.arcLength(largest_outer, True)
+                approx_contour = cv2.approxPolyDP(
+                    largest_outer, epsilon, True
+                )
+                approx_contour = approx_contour.reshape(-1, 2) + offset
+                union_shape.points = [
+                    QtCore.QPointF(float(x), float(y))
+                    for x, y in approx_contour
+                ]
+                hole_rings = []
+                for hole_contour in hole_contours:
+                    hole_epsilon = 0.001 * cv2.arcLength(
+                        hole_contour, True
+                    )
+                    hole_approx = cv2.approxPolyDP(
+                        hole_contour, hole_epsilon, True
+                    )
+                    hole_approx = hole_approx.reshape(-1, 2) + offset
+                    if len(hole_approx) >= 3:
+                        hole_rings.append(
+                            [
+                                QtCore.QPointF(float(x), float(y))
+                                for x, y in hole_approx
+                            ]
+                        )
+                union_shape.holes = hole_rings
         else:
             # Create a blank mask
             min_x = min([min(p[0] for p in poly) for poly in polygon_shapes])

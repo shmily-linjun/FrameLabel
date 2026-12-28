@@ -30,10 +30,13 @@ Mask and MMGD additionally scan ``label_dir`` for the historical label names
 case-insensitive).
 
 Known boundaries (kept from the historical converters, not widened here):
-``Mask`` contours are imported as polygons without holes (``RETR_EXTERNAL``,
-T27 legacy); MMGD objects below the selected thresholds or outside the
-selected labels stay filtered; COCO RLE needs ``pycocotools`` and rejects
-lossy conversions; PPOCR ``rec`` and ``kie`` both use the ``Label.txt``
+``Mask`` contours are imported as polygons and enclosed regions of another
+colour become ``holes`` inner rings (T27, together with COCO RLE masks whose
+holes are kept as inner rings and multi-component masks become grouped
+shapes); MMGD objects below the selected thresholds or outside the selected
+labels stay filtered; COCO RLE needs ``pycocotools`` and still rejects only
+masks that cannot be represented losslessly (one-pixel lines/points, contour
+approximation loss); PPOCR ``rec`` and ``kie`` both use the ``Label.txt``
 ``image<TAB>json`` line format.  Source labels are never rewritten and no
 ``<image>.json`` is created.  VOC / DOTA / Mask / MMGD look labels up by
 ``<stem>`` only, so two active targets with the same basename share the same
@@ -412,7 +415,7 @@ def import_mask(
     *,
     preserve_existing=False,
 ) -> FormatImportResult:
-    """Import colour-mask annotations as polygons (holes are not preserved)."""
+    """Import colour-mask annotations as polygons, keeping enclosed holes."""
 
     result = FormatImportResult()
     try:

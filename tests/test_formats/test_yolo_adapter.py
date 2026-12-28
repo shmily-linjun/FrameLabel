@@ -97,6 +97,50 @@ def test_read_dataset_returns_records_classes_and_splits(tmp_path):
     ] == "nut"
 
 
+def test_read_dataset_recovers_segment_holes_from_a_slit(tmp_path):
+    """T27: opening a YOLO-seg dataset restores outer + holes in the payload."""
+
+    from anylabeling.services.formats.geometry import (
+        holes_to_slit,
+        ring_area,
+    )
+
+    root = tmp_path / "dataset"
+    data_yaml = build_yolo_dataset(
+        root, splits=(("train", 1),), names=("bolt",)
+    )
+    outer = [(8, 6), (56, 6), (56, 42), (8, 42)]
+    hole = [(24, 16), (24, 28), (40, 28), (40, 16)]
+    slit = holes_to_slit(outer, [hole])
+    row = "0 " + " ".join(
+        f"{x / 64} {y / 48}" for x, y in slit
+    )
+    (root / "labels" / "train" / "train_0.txt").write_text(
+        row + "\n", encoding="utf-8"
+    )
+
+    result = YoloAdapter().read(
+        ImportInput(dataset=str(data_yaml)),
+        CodecConfig(task="segment"),
+    )
+
+    assert result.issues == []
+    shape = result.records[0].payload["shapes"][0]
+    assert shape["shape_type"] == "polygon"
+    assert sorted(
+        (round(point[0], 6), round(point[1], 6))
+        for point in shape["points"]
+    ) == [(8.0, 6.0), (8.0, 42.0), (56.0, 6.0), (56.0, 42.0)]
+    assert len(shape["holes"]) == 1
+    assert sorted(
+        (round(point[0], 6), round(point[1], 6))
+        for point in shape["holes"][0]
+    ) == [(24.0, 16.0), (24.0, 28.0), (40.0, 16.0), (40.0, 28.0)]
+    assert ring_area(shape["points"]) - ring_area(shape["holes"][0]) == (
+        pytest.approx(48 * 36 - 16 * 12)
+    )
+
+
 def test_read_dataset_reports_missing_and_invalid_labels(tmp_path):
     root = tmp_path / "dataset"
     data_yaml = build_yolo_dataset(root)

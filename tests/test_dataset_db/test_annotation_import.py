@@ -18,6 +18,7 @@ from anylabeling.services.dataset.annotation_import import (
 )
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.importer import import_xlabel_folder
+from anylabeling.services.formats.geometry import holes_to_slit
 from anylabeling.views.labeling.label_converter import LabelConverter
 
 
@@ -81,6 +82,101 @@ def test_store_annotation_writes_shapes_and_categories(dataset_tmp):
         ] == ["face"]
     finally:
         database.close()
+
+
+def test_store_annotation_keeps_yolo_seg_holes(dataset_tmp):
+    """T27: a YOLO-seg slit payload stores outer + holes and reads back."""
+
+    repository, database, image_dir = make_dataset(dataset_tmp)
+    try:
+        outer = [(20, 10), (180, 10), (180, 90), (20, 90)]
+        hole = [(80, 40), (80, 60), (120, 60), (120, 40)]
+        slit = holes_to_slit(outer, [hole])
+        row = "0 " + " ".join(
+            f"{x / 200} {y / 100}" for x, y in slit
+        )
+        label = image_dir.parent.parent / "labels" / "train" / "a.txt"
+        label.parent.mkdir(parents=True, exist_ok=True)
+        label.write_text(row + "\n", encoding="utf-8")
+        payload = LabelConverter(
+            classes=["face"], classes_source="dataset"
+        ).yolo_to_custom(
+            input_file=str(label),
+            output_file="",
+            image_file=str(image_dir / "a.png"),
+            mode="seg",
+            write=False,
+        )
+        assert len(payload["shapes"][0]["holes"]) == 1
+
+        outcome, count, reason = store_annotation(
+            repository,
+            dataset_tmp,
+            str(image_dir / "a.png"),
+            payload,
+        )
+
+        assert (outcome, count, reason) == (OUTCOME_WRITTEN, 1, "")
+        image = repository.find_image("images/train/a.png")
+        shape = repository.load_annotation(image["id"]).shapes[0]
+        assert shape["shape_type"] == "polygon"
+        assert sorted(
+            (round(point[0], 6), round(point[1], 6))
+            for point in shape["points"]
+        ) == [(20.0, 10.0), (20.0, 90.0), (180.0, 10.0), (180.0, 90.0)]
+        assert len(shape["holes"]) == 1
+        assert sorted(
+            (round(point[0], 6), round(point[1], 6))
+            for point in shape["holes"][0]
+        ) == [(80.0, 40.0), (80.0, 60.0), (120.0, 40.0), (120.0, 60.0)]
+    finally:
+        database.close()
+
+
+def test_plain_points_normalizes_holes_without_numpy_scalars():
+    from anylabeling.services.dataset.annotation_import import _plain_points
+
+    payload = [
+        {
+            "label": "ring",
+            "shape_type": "polygon",
+            "points": [
+                [np.float32(1.5), np.float32(2.5)],
+                (3, 4),
+                np.array([5, 6], dtype=np.int32),
+                [5, 6],
+            ],
+            "holes": [
+                [
+                    [np.float32(1.0), np.float32(2.0)],
+                    (np.int64(3), np.int64(4)),
+                    [np.float32(5.5), 6],
+                ],
+                np.array([[7, 8], [9, 10], [11, 12]], dtype=np.int32),
+                "bad",
+            ],
+            "description": "kept",
+        }
+    ]
+
+    result = _plain_points(payload)
+
+    shape = result[0]
+    assert shape["points"] == [
+        [1.5, 2.5],
+        [3.0, 4.0],
+        [5.0, 6.0],
+        [5.0, 6.0],
+    ]
+    assert shape["holes"][0] == [[1.0, 2.0], [3.0, 4.0], [5.5, 6.0]]
+    assert shape["holes"][1] == [[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]]
+    assert shape["holes"][2] == "bad"
+    assert shape["description"] == "kept"
+    for point in shape["points"]:
+        assert all(type(value) is float for value in point)
+    for point in shape["holes"][0]:
+        assert all(type(value) is float for value in point)
+    assert isinstance(payload[0]["holes"][0][0][0], np.floating)
 
 
 def test_store_annotation_preserve_existing_appends(dataset_tmp):

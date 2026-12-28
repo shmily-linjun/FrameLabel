@@ -57,20 +57,53 @@ def relative_to_root(image_path, dataset_root) -> str:
     return relative.replace(os.sep, "/")
 
 
+def _plain_point(point):
+    """Return ``[float, float]`` for a coordinate pair, other values as-is.
+
+    Accepts lists, tuples and array-like rows (for example a numpy array of
+    ``[x, y]``) so payloads built from array data never leak numpy scalars.
+    """
+
+    if isinstance(point, (str, bytes, dict)) or not hasattr(
+        point, "__getitem__"
+    ):
+        return point
+    try:
+        if len(point) < 2:
+            return point
+        return [float(point[0]), float(point[1])]
+    except (TypeError, ValueError, IndexError, KeyError):
+        return point
+
+
+def _plain_ring(ring):
+    """Normalize one point ring; non-sequence values are copied as-is."""
+
+    if isinstance(ring, (str, bytes, dict)) or not hasattr(ring, "__iter__"):
+        return ring
+    return [_plain_point(point) for point in ring]
+
+
 def _plain_points(shapes):
-    """Copy shapes so the payload never leaks numpy scalars into SQLite."""
+    """Copy shapes so the payload never leaks numpy scalars into SQLite.
+
+    Both ``points`` and the ``holes`` rings (T27) are normalized to plain
+    Python ``[[float, float], ...]`` lists; other fields are copied as-is.
+    """
 
     result = []
     for shape in shapes or ():
         item = dict(shape)
         points = item.get("points")
-        if isinstance(points, (list, tuple)):
-            item["points"] = [
-                [float(point[0]), float(point[1])]
-                if isinstance(point, (list, tuple)) and len(point) >= 2
-                else point
-                for point in points
-            ]
+        if not isinstance(points, (str, bytes, dict)) and hasattr(
+            points, "__iter__"
+        ):
+            item["points"] = [_plain_point(point) for point in points]
+        holes = item.get("holes")
+        if not isinstance(holes, (str, bytes, dict)) and hasattr(
+            holes, "__iter__"
+        ):
+            item["holes"] = [_plain_ring(ring) for ring in holes]
         result.append(item)
     return result
 

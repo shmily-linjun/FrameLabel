@@ -60,7 +60,7 @@ from ..errors import (
     FormatValidationError,
     FormatWriteError,
 )
-from ..geometry import holes_to_slit
+from ..geometry import holes_to_slit, split_slit_ring
 from ..yaml_io import load_yaml_config
 from ..yolo import (
     find_dataset_yaml,
@@ -618,18 +618,29 @@ def read_label_payload(
                 [x * img_w, y * img_h]
                 for x, y in zip(values[0::2], values[1::2])
             ]
-        shapes.append(
-            {
-                "label": label,
-                "shape_type": shape_type,
-                "flags": {},
-                "points": points,
-                "group_id": None,
-                "description": None,
-                "difficult": False,
-                "attributes": {},
-            }
-        )
+        shape = {
+            "label": label,
+            "shape_type": shape_type,
+            "flags": {},
+            "points": points,
+            "group_id": None,
+            "description": None,
+            "difficult": False,
+            "attributes": {},
+        }
+        if shape_type == "polygon":
+            # YOLO segment rows cannot carry holes, so exporters write a
+            # weakly-simple ring with zero-width bridges.  Recover the material
+            # outer ring and the holes here, where every YOLO upload and
+            # "open YOLO dataset" path enters.  Plain polygons are returned
+            # unchanged and keep the exact legacy payload (no extra key).
+            outer, holes = split_slit_ring(points)
+            if holes:
+                shape["points"] = [[x, y] for x, y in outer]
+                shape["holes"] = [
+                    [[x, y] for x, y in ring] for ring in holes
+                ]
+        shapes.append(shape)
     return create_xlabel_template(
         shapes=shapes,
         image_path=os.path.basename(str(image_file)),

@@ -17,6 +17,7 @@ They pin the service contract used by the Upload UI:
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image
@@ -37,6 +38,7 @@ from anylabeling.services.dataset.format_import import (
     import_voc,
 )
 from anylabeling.services.formats.label_converter import LabelConverter
+from anylabeling.services.formats.geometry import ring_area
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -58,6 +60,24 @@ def _write_text(path, text):
 
 def _write_json(path, data):
     return _write_text(path, json.dumps(data, ensure_ascii=False))
+
+
+def _uncompressed_rle(mask):
+    """COCO uncompressed RLE (column-major run lengths) for a uint8 mask."""
+
+    pixels = mask.flatten(order="F")
+    counts = []
+    run = 0
+    last = 0
+    for pixel in pixels:
+        if pixel == last:
+            run += 1
+        else:
+            counts.append(run)
+            run = 1
+            last = pixel
+    counts.append(run)
+    return {"counts": counts, "size": list(mask.shape)}
 
 
 def _prepare(dataset_tmp, *specs):
@@ -414,7 +434,7 @@ def test_import_mask_polygons_and_holes_boundary(dataset_tmp):
         labels.mkdir(parents=True)
         mask = np.zeros((12, 20, 3), dtype=np.uint8)
         mask[0:8, 0:10] = (10, 20, 30)
-        mask[2:4, 2:4] = (0, 0, 0)  # hole: dropped by RETR_EXTERNAL (T27)
+        mask[2:4, 2:4] = (0, 0, 0)  # enclosed hole, preserved (T27)
         mask[8:12, 10:18] = (40, 50, 60)
         Image.fromarray(mask).save(labels / "a.png")
         ghost = np.zeros((12, 20, 3), dtype=np.uint8)
@@ -440,8 +460,26 @@ def test_import_mask_polygons_and_holes_boundary(dataset_tmp):
         for shape in annotation.shapes:
             assert shape["shape_type"] == "polygon"
             assert len(shape["points"]) >= 3
-            # T27 legacy: mask import keeps the outer contour only.
-            assert "holes" not in shape
+        road, car = annotation.shapes
+        # T27: the enclosed background block becomes a hole of the road ring.
+        assert "holes" not in car
+        assert len(road["holes"]) == 1
+        hole = road["holes"][0]
+        assert len(hole) >= 3
+        hole_xs = [point[0] for point in hole]
+        hole_ys = [point[1] for point in hole]
+        assert min(hole_xs) == pytest.approx(2, abs=0.6)
+        assert max(hole_xs) == pytest.approx(3, abs=0.6)
+        assert min(hole_ys) == pytest.approx(2, abs=0.6)
+        assert max(hole_ys) == pytest.approx(3, abs=0.6)
+        outer_xs = [point[0] for point in road["points"]]
+        outer_ys = [point[1] for point in road["points"]]
+        assert min(outer_xs) == pytest.approx(0, abs=0.6)
+        assert max(outer_xs) == pytest.approx(9, abs=0.6)
+        assert min(outer_ys) == pytest.approx(0, abs=0.6)
+        assert max(outer_ys) == pytest.approx(7, abs=0.6)
+        assert 50 < ring_area(road["points"]) <= 70
+        assert 0 < ring_area(hole) < 4
         assert [
             category["name"] for category in repository.list_categories()
         ] == ["road", "car"]
@@ -1282,6 +1320,75 @@ def test_import_coco_polygon_groups(dataset_tmp):
             [50.0, 25.0],
             [10.0, 25.0],
         ]
+
+        _assert_clean(root, sources, dataset_before, source_before)
+        _assert_no_control_tables(database)
+    finally:
+        database.close()
+
+
+def test_import_coco_rle_keeps_holes_and_groups_components(dataset_tmp):
+    pytest.importorskip("pycocotools")
+    repository, database, root = _prepare(
+        dataset_tmp, ("images/a.png", 20, 20)
+    )
+    try:
+        sources = _sources(dataset_tmp)
+        mask = np.zeros((20, 20), dtype=np.uint8)
+        mask[1:9, 1:9] = 1
+        mask[3:6, 3:6] = 0
+        mask[11:19, 11:19] = 1
+        mask[13:16, 13:16] = 0
+        input_file = _write_json(
+            sources / "coco_rle.json",
+            {
+                "images": [
+                    {
+                        "id": 1,
+                        "file_name": "a.png",
+                        "width": 20,
+                        "height": 20,
+                    }
+                ],
+                "categories": [{"id": 1, "name": "road"}],
+                "annotations": [
+                    {
+                        "id": 1,
+                        "image_id": 1,
+                        "category_id": 1,
+                        "segmentation": _uncompressed_rle(mask),
+                        "bbox": [1, 1, 18, 18],
+                        "area": 110,
+                        "iscrowd": 1,
+                    }
+                ],
+            },
+        )
+        dataset_before = _file_bytes(root)
+        source_before = _file_bytes(sources)
+
+        result = import_coco(repository, root, str(input_file), "polygon")
+
+        assert result.written == [(str(root / "images/a.png"), 2)]
+        assert result.object_count == 2
+        assert result.failed == []
+        annotation = _annotation(repository, "images/a.png")
+        shapes = annotation.shapes
+        assert len(shapes) == 2
+        assert [shape["group_id"] for shape in shapes] == [1, 1]
+        assert all(shape["label"] == "road" for shape in shapes)
+        assert all(len(shape["holes"]) == 1 for shape in shapes)
+
+        restored = np.zeros_like(mask)
+        for shape in shapes:
+            cv2.fillPoly(
+                restored, [np.array(shape["points"], dtype=np.int32)], 1
+            )
+            for hole in shape["holes"]:
+                cv2.fillPoly(
+                    restored, [np.array(hole, dtype=np.int32)], 0
+                )
+        np.testing.assert_array_equal(mask, restored)
 
         _assert_clean(root, sources, dataset_before, source_before)
         _assert_no_control_tables(database)

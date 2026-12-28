@@ -12,6 +12,7 @@ from anylabeling.services.formats.label_converter import (
     PoseGroupError,
     YoloAnnotationError,
     rle_to_polygons,
+    rle_to_shapes,
 )
 from anylabeling.core.logging import logger
 
@@ -22,4 +23,5 @@ __all__ = [
     "YoloAnnotationError",
     "logger",
     "rle_to_polygons",
+    "rle_to_shapes",
 ]

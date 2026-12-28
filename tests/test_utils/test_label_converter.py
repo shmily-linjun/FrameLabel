@@ -16,6 +16,11 @@ from anylabeling.views.labeling.label_converter import (
     PoseGroupError,
     YoloAnnotationError,
 )
+from anylabeling.services.formats.geometry import holes_to_slit, ring_area
+from anylabeling.services.formats.label_converter import (
+    rle_to_polygons,
+    rle_to_shapes,
+)
 
 
 class TestLabelConverterClasses(unittest.TestCase):
@@ -591,12 +596,8 @@ class TestLabelConverterCocoRleImport(unittest.TestCase):
             shutil.rmtree(self.temp_dir)
 
     def _import(self, segmentation):
-        data = {
-            "images": [
-                {"id": 1, "file_name": "image.jpg", "width": 10, "height": 10}
-            ],
-            "categories": [{"id": 1, "name": "cat"}],
-            "annotations": [
+        return self._import_annotations(
+            [
                 {
                     "id": 1,
                     "image_id": 1,
@@ -606,7 +607,16 @@ class TestLabelConverterCocoRleImport(unittest.TestCase):
                     "area": 16,
                     "iscrowd": 1,
                 }
+            ]
+        )
+
+    def _import_annotations(self, annotations):
+        data = {
+            "images": [
+                {"id": 1, "file_name": "image.jpg", "width": 10, "height": 10}
             ],
+            "categories": [{"id": 1, "name": "cat"}],
+            "annotations": annotations,
         }
         with open(self.input_file, "w", encoding="utf-8") as f:
             json.dump(data, f)
@@ -617,6 +627,21 @@ class TestLabelConverterCocoRleImport(unittest.TestCase):
         output_file = os.path.join(self.temp_dir, "image.json")
         with open(output_file, "r", encoding="utf-8") as f:
             return json.load(f)["shapes"]
+
+    @staticmethod
+    def _restore_pixels(shapes, size):
+        """Rasterize shapes (outer plus holes) back to a mask."""
+
+        restored = np.zeros(size, dtype=np.uint8)
+        for shape in shapes:
+            cv2.fillPoly(
+                restored, [np.array(shape["points"], dtype=np.int32)], 1
+            )
+            for hole in shape.get("holes", []):
+                cv2.fillPoly(
+                    restored, [np.array(hole, dtype=np.int32)], 0
+                )
+        return restored
 
     @staticmethod
     def _rectangle_mask():
@@ -670,13 +695,10 @@ class TestLabelConverterCocoRleImport(unittest.TestCase):
         )
 
     def test_lossy_regions_fail_before_writing(self):
-        for region in ("hole", "pixel", "line"):
+        for region in ("pixel", "line"):
             with self.subTest(region=region):
                 mask = np.zeros((10, 10), dtype=np.uint8)
-                if region == "hole":
-                    mask[1:9, 1:9] = 1
-                    mask[3:7, 3:7] = 0
-                elif region == "pixel":
+                if region == "pixel":
                     mask[4, 4] = 1
                 else:
                     mask[2:7, 4] = 1
@@ -687,6 +709,173 @@ class TestLabelConverterCocoRleImport(unittest.TestCase):
                     self._import(_uncompressed_rle(mask))
                 with open(output, encoding="utf-8") as f:
                     self.assertEqual(f.read(), "existing annotation")
+
+    def test_hole_is_imported_as_a_hole_instead_of_failing(self):
+        mask = np.zeros((10, 10), dtype=np.uint8)
+        mask[1:9, 1:9] = 1
+        mask[3:7, 3:7] = 0
+
+        shapes = self._import(_uncompressed_rle(mask))
+
+        self.assertEqual(len(shapes), 1)
+        shape = shapes[0]
+        self.assertEqual(shape["shape_type"], "polygon")
+        self.assertIsNone(shape["group_id"])
+        self.assertEqual(len(shape["holes"]), 1)
+        self.assertEqual(shape["points"][0], [1.0, 1.0])
+        np.testing.assert_array_equal(
+            self._restore_pixels(shapes, mask.shape), mask
+        )
+        hole = shape["holes"][0]
+        self.assertEqual(
+            (min(p[0] for p in hole), max(p[0] for p in hole)), (3.0, 6.0)
+        )
+        self.assertEqual(
+            (min(p[1] for p in hole), max(p[1] for p in hole)), (3.0, 6.0)
+        )
+
+    def test_multiple_holes_are_imported(self):
+        mask = np.zeros((10, 10), dtype=np.uint8)
+        mask[1:9, 1:9] = 1
+        mask[2:4, 2:4] = 0
+        mask[5:7, 5:7] = 0
+
+        shapes = self._import(_uncompressed_rle(mask))
+
+        self.assertEqual(len(shapes), 1)
+        self.assertEqual(len(shapes[0]["holes"]), 2)
+        np.testing.assert_array_equal(
+            self._restore_pixels(shapes, mask.shape), mask
+        )
+
+    def test_island_inside_a_hole_keeps_both_rings(self):
+        mask = np.zeros((10, 10), dtype=np.uint8)
+        mask[0:10, 0:10] = 1
+        mask[2:8, 2:8] = 0
+        mask[3:7, 3:7] = 1
+        mask[4:6, 4:6] = 0
+
+        shapes = self._import(_uncompressed_rle(mask))
+
+        self.assertEqual(len(shapes), 2)
+        self.assertEqual(
+            [len(shape["holes"]) for shape in shapes], [1, 1]
+        )
+        self.assertIsNotNone(shapes[0]["group_id"])
+        self.assertEqual(shapes[0]["group_id"], shapes[1]["group_id"])
+        # Enclosing components are emitted first, so an outer-then-holes
+        # replay in shape order keeps the island.
+        np.testing.assert_array_equal(
+            self._restore_pixels(shapes, mask.shape), mask
+        )
+
+    def test_disconnected_regions_with_holes_share_group_id(self):
+        mask = np.zeros((10, 10), dtype=np.uint8)
+        mask[0:4, 0:4] = 1
+        mask[1:3, 1:3] = 0
+        mask[5:9, 5:9] = 1
+        mask[6:8, 6:8] = 0
+
+        shapes = self._import(_uncompressed_rle(mask))
+
+        self.assertEqual(len(shapes), 2)
+        self.assertIsNotNone(shapes[0]["group_id"])
+        self.assertEqual(shapes[0]["group_id"], shapes[1]["group_id"])
+        self.assertTrue(all(len(shape["holes"]) == 1 for shape in shapes))
+        np.testing.assert_array_equal(
+            self._restore_pixels(shapes, mask.shape), mask
+        )
+
+    def test_rle_and_polygon_annotations_keep_group_id_rules(self):
+        ring = np.zeros((10, 10), dtype=np.uint8)
+        ring[1:9, 1:9] = 1
+        ring[3:7, 3:7] = 0
+        separate = np.zeros((10, 10), dtype=np.uint8)
+        separate[0:3, 0:3] = 1
+        separate[6:9, 6:9] = 1
+        shapes = self._import_annotations(
+            [
+                {
+                    "id": 1,
+                    "image_id": 1,
+                    "category_id": 1,
+                    "segmentation": _uncompressed_rle(separate),
+                    "bbox": [0, 0, 9, 9],
+                    "area": 18,
+                    "iscrowd": 1,
+                },
+                {
+                    "id": 2,
+                    "image_id": 1,
+                    "category_id": 1,
+                    "segmentation": [
+                        [1, 1, 5, 1, 5, 5, 1, 5],
+                        [6, 6, 9, 6, 9, 9, 6, 9],
+                    ],
+                    "bbox": [1, 1, 8, 8],
+                    "area": 25,
+                    "iscrowd": 0,
+                },
+                {
+                    "id": 3,
+                    "image_id": 1,
+                    "category_id": 1,
+                    "segmentation": _uncompressed_rle(ring),
+                    "bbox": [1, 1, 8, 8],
+                    "area": 48,
+                    "iscrowd": 1,
+                },
+            ]
+        )
+
+        # The multi-component RLE annotation gets group 1, the polygon-list
+        # annotation group 2 and the single RLE-with-hole keeps None.
+        self.assertEqual(len(shapes), 5)
+        self.assertEqual(
+            [shape["group_id"] for shape in shapes], [1, 1, 2, 2, None]
+        )
+        self.assertEqual(
+            [len(shape.get("holes", [])) for shape in shapes],
+            [0, 0, 0, 0, 1],
+        )
+        self.assertTrue(all(shape["label"] == "cat" for shape in shapes))
+
+    def test_mixed_rle_and_polygon_entries_in_one_segmentation(self):
+        ring = np.zeros((10, 10), dtype=np.uint8)
+        ring[1:9, 1:9] = 1
+        ring[3:7, 3:7] = 0
+
+        shapes = self._import(
+            [
+                _uncompressed_rle(ring),
+                [1.0, 1.0, 5.0, 1.0, 5.0, 5.0, 1.0, 5.0],
+            ]
+        )
+
+        self.assertEqual(len(shapes), 2)
+        self.assertIsNotNone(shapes[0]["group_id"])
+        self.assertEqual(shapes[0]["group_id"], shapes[1]["group_id"])
+        self.assertEqual(len(shapes[0]["holes"]), 1)
+        self.assertEqual(
+            shapes[1]["points"],
+            [[1.0, 1.0], [5.0, 1.0], [5.0, 5.0], [1.0, 5.0]],
+        )
+
+    def test_legacy_rle_to_polygons_does_not_silently_drop_holes(self):
+        ring = np.zeros((10, 10), dtype=np.uint8)
+        ring[1:9, 1:9] = 1
+        ring[3:7, 3:7] = 0
+        with self.assertRaisesRegex(ValueError, "losslessly"):
+            rle_to_polygons(_uncompressed_rle(ring))
+
+        plain = np.zeros((10, 10), dtype=np.uint8)
+        plain[2:6, 3:7] = 1
+        shapes = rle_to_shapes(_uncompressed_rle(plain))
+        self.assertEqual(shapes[0]["holes"], [])
+        self.assertEqual(
+            rle_to_polygons(_uncompressed_rle(plain)),
+            [shapes[0]["points"]],
+        )
 
     def test_missing_dependency_fails_before_writing(self):
         with mock.patch.dict("sys.modules", {"pycocotools": None}):
@@ -699,12 +888,9 @@ class TestLabelConverterCocoRleImport(unittest.TestCase):
     def test_rectangle_preserves_pixels(self):
         mask = self._rectangle_mask()
         shapes = self._import(_uncompressed_rle(mask))
-        restored = np.zeros_like(mask)
-        for shape in shapes:
-            cv2.fillPoly(
-                restored, [np.array(shape["points"], dtype=np.int32)], 1
-            )
-        np.testing.assert_array_equal(mask, restored)
+        np.testing.assert_array_equal(
+            self._restore_pixels(shapes, mask.shape), mask
+        )
 
     def test_invalid_rle_fails_before_writing(self):
         for segmentation in (
@@ -799,6 +985,42 @@ class TestLabelConverterYoloImport(unittest.TestCase):
         points = payload["shapes"][0]["points"]
         self.assertEqual(points[0], [20.0, 10.0])
         self.assertEqual(points[2], [40.0, 20.0])
+
+    def test_plain_seg_polygon_has_no_holes_key(self):
+        payload = self.convert("0 0.1 0.1 0.2 0.1 0.2 0.2 0.1 0.2\n")
+        self.assertNotIn("holes", payload["shapes"][0])
+
+    def test_seg_slit_row_is_imported_as_outer_and_holes(self):
+        outer = [(20, 10), (180, 10), (180, 90), (20, 90)]
+        hole = [(80, 40), (80, 60), (120, 60), (120, 40)]
+        slit = holes_to_slit(outer, [hole])
+        text = "0 " + " ".join(
+            f"{x / 200} {y / 100}" for x, y in slit
+        )
+
+        payload = self.convert(text)
+
+        shape = payload["shapes"][0]
+        self.assertEqual(shape["shape_type"], "polygon")
+        self.assertEqual(
+            sorted(
+                (round(p[0], 6), round(p[1], 6)) for p in shape["points"]
+            ),
+            [(20.0, 10.0), (20.0, 90.0), (180.0, 10.0), (180.0, 90.0)],
+        )
+        self.assertEqual(len(shape["holes"]), 1)
+        self.assertEqual(
+            sorted(
+                (round(p[0], 6), round(p[1], 6))
+                for p in shape["holes"][0]
+            ),
+            [(80.0, 40.0), (80.0, 60.0), (120.0, 40.0), (120.0, 60.0)],
+        )
+        # Material area of the recovered outer minus the hole.
+        material = ring_area(shape["points"]) - sum(
+            ring_area(ring) for ring in shape["holes"]
+        )
+        self.assertAlmostEqual(material, 160 * 80 - 40 * 20)
 
     def test_dataset_classes_do_not_require_classes_file(self):
         converter = LabelConverter(

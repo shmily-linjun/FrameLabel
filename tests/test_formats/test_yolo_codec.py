@@ -298,6 +298,115 @@ def test_export_profile_keeps_holes_as_zero_width_slit(tmp_path):
     assert len(lines[0].split()) - 1 >= 12
 
 
+def test_seg_import_recovers_holes_from_the_zero_width_slit(tmp_path):
+    """T27: a segment row written by the exporter imports as outer + holes."""
+
+    shapes = [
+        {
+            "label": "person",
+            "shape_type": "polygon",
+            "points": [[20, 20], [180, 20], [180, 180], [20, 180]],
+            "holes": [
+                [[80, 80], [80, 120], [120, 120], [120, 80]],
+                [[40, 140], [40, 160], [60, 160], [60, 140]],
+            ],
+        }
+    ]
+    lines, skipped = encode_lines(
+        shapes, 200, 200, ["person"], "seg", profile="export"
+    )
+    assert skipped == 0
+    image = write_image(tmp_path / "a.png", size=(200, 200))
+    label = write_label(tmp_path / "a.txt", "\n".join(lines) + "\n")
+
+    payload = read_label_payload(
+        label, image, task="seg", classes=("person",)
+    )
+
+    shape = payload["shapes"][0]
+    assert shape["label"] == "person"
+    assert shape["shape_type"] == "polygon"
+    assert sorted(map(tuple, shape["points"])) == sorted(
+        [(20.0, 20.0), (180.0, 20.0), (180.0, 180.0), (20.0, 180.0)]
+    )
+    assert len(shape["holes"]) == 2
+    assert sorted(
+        sorted(map(tuple, ring)) for ring in shape["holes"]
+    ) == sorted(
+        [
+            sorted([(80.0, 80.0), (80.0, 120.0), (120.0, 120.0), (120.0, 80.0)]),
+            sorted([(40.0, 140.0), (40.0, 160.0), (60.0, 160.0), (60.0, 140.0)]),
+        ]
+    )
+
+
+def test_seg_import_handles_hole_near_the_boundary(tmp_path):
+    shapes = [
+        {
+            "label": "person",
+            "shape_type": "polygon",
+            "points": [[20, 20], [180, 20], [180, 180], [20, 180]],
+            "holes": [[[25, 25], [25, 40], [40, 40], [40, 25]]],
+        }
+    ]
+    lines, _ = encode_lines(
+        shapes, 200, 200, ["person"], "seg", profile="export"
+    )
+    image = write_image(tmp_path / "a.png", size=(200, 200))
+    label = write_label(tmp_path / "a.txt", "\n".join(lines) + "\n")
+
+    payload = read_label_payload(
+        label, image, task="seg", classes=("person",)
+    )
+
+    shape = payload["shapes"][0]
+    assert len(shape["holes"]) == 1
+    assert sorted(map(tuple, shape["holes"][0])) == sorted(
+        [(25.0, 25.0), (25.0, 40.0), (40.0, 40.0), (40.0, 25.0)]
+    )
+
+
+def test_seg_import_keeps_plain_rings_without_a_holes_key(tmp_path):
+    image = write_image(tmp_path / "a.png", size=(100, 100))
+    label = write_label(
+        tmp_path / "a.txt",
+        "0 0.1 0.1 0.5 0.1 0.5 0.4\n",
+    )
+
+    payload = read_label_payload(
+        label, image, task="seg", classes=("person",)
+    )
+
+    shape = payload["shapes"][0]
+    assert "holes" not in shape
+    assert shape["points"] == [
+        [10.0, 10.0],
+        [50.0, 10.0],
+        [50.0, 40.0],
+    ]
+
+
+def test_seg_import_keeps_a_self_intersecting_ring_as_a_plain_polygon(
+    tmp_path,
+):
+    """A figure-eight is not an outer + holes ring; T27 must leave it alone."""
+
+    image = write_image(tmp_path / "a.png", size=(100, 100))
+    label = write_label(
+        tmp_path / "a.txt",
+        "0 0.1 0.1 0.5 0.1 0.5 0.5 0.5 0.9 0.9 0.9 0.9 0.5 0.5 0.5 0.1 0.5\n",
+    )
+
+    payload = read_label_payload(
+        label, image, task="seg", classes=("person",)
+    )
+
+    shape = payload["shapes"][0]
+    assert "holes" not in shape
+    assert len(shape["points"]) == 8
+    assert shape["points"][6] == [50.0, 50.0]
+
+
 def test_training_profile_matches_existing_goldens():
     classes = ["bolt", "nut"]
     hbb, skipped = encode_lines(

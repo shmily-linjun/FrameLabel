@@ -6,6 +6,58 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.125 — 2026-12-28
+
+T27：孔洞几何的导入侧与合并补齐（fork.95 遗留）。用户已确认“主库存 `outer+holes`、导出零宽开缝”；本次让 YOLO-seg 零宽开缝、COCO RLE 带孔、Mask 内环在导入时还原为真实孔洞，并让“合并选中对象”保留孔（或对无法安全合并的组合明确拒绝），不再静默填实。导出侧/`holes_to_slit`/DB schema 未改。
+
+### ① YOLO-seg 零宽开缝 → outer + holes
+
+- `services/formats/geometry.py` 新增 `split_slit_ring(points)`（别名 `slit_to_holes`）：规范化环（去连续/闭合重复、非有限点）后用栈识别重复顶点间的闭子环；≥3 个不同点且面积>0 的闭子环为孔（含桥入口顶点），2 点回边为零宽桥丢弃，剩余栈为外层。支持单孔/多孔、任意孔起点/绕向、凹外环/凹孔、同向/反向孔、孔共享顶点等；校验外层/孔 ≥3、`ring_area(outer) > Σholes`、shapely `Polygon(outer, holes).is_valid`、再导出 `holes_to_slit` 面积一致；不满足（8 字形、重叠孔、部分共享外环顶点退化等）回退普通弱环，不错误拆孔。
+- `services/formats/adapters/yolo.py::read_label_payload` seg 分支应用：仅 `holes` 非空时新增 `shape["holes"]`，普通环 payload 不变；YOLO 上传、打开 YOLO 数据集（`YoloAdapter.read`）、`LabelConverter.yolo_to_custom` 全覆盖。
+- 往返等价：再导出 `holes_to_slit` 的 shoelace 面积、shapely `buffer(0)` 面积/内环数、cv2 栅格化均与原图一致；端到端 `custom_to_yolo → yolo_to_custom` 带孔往返测试。
+
+### ② COCO RLE 带孔导入
+
+- `label_converter.py` 新增 `rle_to_shapes(rle)`，每项 `{"points": outer, "holes": [...]}`：材料外层用 `RETR_CCOMP` 的 `parent == -1`；**孔的实际区域由反相掩膜的外轮廓取得**（不直接使用 OpenCV 孔 child contour——它沿前景侧追踪，比真实孔大 1px，直接 `fillPoly(0)` 会多清一圈材料）；孔按“最小包含外层”归属；逐像素 `fillPoly(outer,1)+fillPoly(hole,0)` 重建并校验。支持单/多孔、多连通域、孔内岛屿与嵌套（按外层优先输出，非嵌套保持旧 OpenCV 顺序）；只有薄线/孤立点/近似丢失等确实不可无损才抛 `ValueError`（保留 `losslessly` 字样，文件级失败、不部分写入）。
+- `coco_to_custom` polygon 分支：RLE 走 `rle_to_shapes`，仅 `holes` 非空写入 shape；多连通域仍共享 `group_id`（总 shape 数 >1 时递增 `image_info`）；polygon list 的 dedupe/校验/点数行为不变；兼容 segmentation list 混入 RLE dict；`rle_to_polygons` 保留兼容（无孔返回外环 flat；带孔显式拒绝、不静默丢孔）。
+- 边界：**COCO 多边形数组（非 RLE）中的零宽开缝仍按普通环导入，不自动拆孔**；带孔 COCO 导出请走 RLE/掩膜路径。
+
+### ③ Mask 导入 RETR_CCOMP 保留内环
+
+- `extract_contours_with_holes(mask)` 统一实现（`RETR_CCOMP` 材料外环 + 反相掩膜实际孔区域；修复 OpenCV 子轮廓外扩 1px）；`get_contours_and_labels` grayscale/RGB 共用 `_contour_results`，外层/孔均 `approxPolyDP`（同 epsilon）；外层 <3 跳过整项、孔 <3 丢弃孔保留外层；无孔 result 与旧完全一致（无 `holes` key）。
+- `mask_to_custom` 在 holes 非空时写入；`write=False/True` 一致；JSON/DB/`Shape.from_dict` 可读回；T10 上传（`import_mask`）与 CLI `mask2xlabel` 自动保留；Mask **导出**逻辑未改（仍清孔/填外环）。
+- 边界：Mask 中若另一类别被某类包围，它既成为外类的孔，也作为独立对象导入（图层顺序由导出端既有规则决定）。
+
+### ④ 合并选中对象（并集）
+
+- `ShapeCommands.union_selection`：
+  - 任意选中对象含 `holes` 且同时含 `rectangle` → **明确拒绝**：状态栏 `Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.`（zh：带孔对象不能与矩形一起合并；请取消选中矩形后重试。），`logger.info`；不 add/remove/dirty/清选择/改对象；旧 `Union ignores polygon holes; the merged shape is filled` warning 移除。
+  - 纯多边形（含孔）：逐对象单独 `fillPoly(outer,255)` + 各自 holes `fillPoly(0)` 后 OR 到总 mask（避免清孔误伤别的对象材料）；`extract_contours_with_holes` 取最大 `parent==-1` 外环及其孔；外环/孔 `approxPolyDP`（0.001×arcLength），平移回原图；`union_shape.points`/`holes` 为 `QPointF` rings；多组件时仅保留最大外连通组件（旧语义，日志说明）；尾部 add/remove/dirty/动作状态不变。
+  - 无孔：沿用旧路径（矩形 bbox、纯多边形 `RETR_EXTERNAL` 最大轮廓、`holes==[]`），零行为变化。
+  - 材料并集语义：A 的孔被 B 的材料覆盖则并集后为材料（孔消失）；未被覆盖的孔保留。
+
+### holes 数据流 / 其它
+
+- `annotation_import._plain_points` 同时规范化 `points` 与 `holes`（numpy 标量/array-like → Python float），`store_annotation` → codec `{"outer","holes"}` → `row_to_shape` → 画布 `Shape.holes`/XLABEL/导出；DB schema/codec 未改。
+- `views/labeling/label_converter.py` 兼容 shim 增导出 `rle_to_shapes`；`format_import.py` 模块边界 docstring 更新；导出侧（YOLO/COCO/VOC/Mask/tlabel/训练物化/`holes_to_slit`）未改。
+- i18n：+1（`LabelingWidget` 拒绝串；en/zh 已译，ja/ko 未译）；四语言各 **3628** 条，ja/ko 各 **1119** 条 unfinished；`.qm` 重编。
+- 测试：新增 `tests/test_labeling/test_union_holes.py`；扩展 `test_geometry_slit.py`、`test_yolo_codec.py`、`test_yolo_adapter.py`、`test_label_converter.py`、`test_label_converter_upload.py`、`test_export_holes.py`、`test_format_import.py`、`test_annotation_import.py`、`test_non_yolo_upload_db.py`；覆盖单/多孔、近边界、任意起点/绕向、凹环、孔共享顶点、8 字/重叠/嵌套回退、RLE 孔/岛屿/多连通域/混合、Mask 双模式、T10 上传、并集保留/覆盖/拒绝/无孔旧行为/锁定。
+- 文档/版本：设计书 v2.10（T27 记录 §6.6、§4.6、状态/变更日志、fork.95 注）；`开始.md` T27 完成、下一步 T23/T26/T28 与 T1/T4/T5/T6；用户手册 4.1.7 孔洞导入与合并、4.1.1/4.1.4/边界更新；结构报告 606 应用文件/254 测试/942 类/859 唯一/50 核心类行/65 类名/`services/` 336；本 CHANGELOG；版本 fork.125。
+
+### 测试与验证
+
+- 主验收批（geometry_slit、yolo_codec、label_converter、label_converter_data、label_converter_upload、format_import、non_yolo_upload_db、union_holes）：**212 passed**。
+- 合并回归批（geometry_slit、`test_formats` 全量、label_converter*、upload、export_db、export_holes、tlabel_upload/export、`test_dataset_db` 全量、architecture、union_holes、non_yolo_upload_db、test_shape_holes）：**603 passed / 6 subtests**。
+- `tests/test_labeling` 全量：**539 passed / 4 failed**；4 条为既有基线（`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3；HEAD 同样失败）。
+- i18n 补齐后最终定向批（i18n、architecture、format_import、annotation_import、geometry_slit、union_holes、non_yolo_upload_db、yolo_codec、yolo_adapter、export_holes、label_converter*）：**276 passed / 6 subtests**。
+- `app.py version` → `4.3.2+fork.125`；`git diff --check` 通过。
+- **未执行**：真实桌面/完整 labeling 单进程/打包/`black`/`flake8`；点云等既有环境基线未重跑；COCO polygon 数组开缝导入未做（已知边界）。
+
+### 已知边界与遗留
+
+- T27：COCO polygon 数组零宽开缝不拆孔（仅 RLE/YOLO/Mask 还原）；并集仅保留最大外连通组件；带孔+矩形拒绝（需取消矩形）；少数共享外环顶点退化 slit 回退普通弱环；`rle_to_polygons` 对带孔显式拒绝（importer 用 `rle_to_shapes`）；Mask 被包围类别同时成孔与独立对象；`holes_to_slit`/导出策略未改。
+- 其余遗留：T23/T26/T28、T1/T4/T5/T6；T29 收尾遗留（旧 `.ts` 未使用串、英文手册冻结、点云/PPOCR/视频分类独立 sidecar）；T33/T10/T21/T20 边界见前版；`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5。
+
 ## 4.3.2+fork.124 — 2026-12-28
 
 T20：训练配置页分区标题/顺序统一（纯整理）。Ultralytics 与 RF-DETR 配置页统一为 **数据与输出（Data & Output）→ 模型（Model）→ 训练参数（Training）→ 高级（Advanced）** 四个顶层分区；仅移动控件/分组与标题，不改任何参数、默认值、校验、训练/导出/血缘行为。

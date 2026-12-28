@@ -10602,6 +10602,11 @@ Reset the label as {}.</translation>
         <source>Skipped (no matching annotation): %d images.</source>
         <translation>Skipped (no matching annotation): %d images.</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\shape_commands.py" line="121" />
+        <source>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</source>
+        <translation>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

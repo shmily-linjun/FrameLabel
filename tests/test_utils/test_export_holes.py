@@ -8,6 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
 from anylabeling.services.formats.geometry import ring_area
 from anylabeling.services.training.dataset.readers.database import (
@@ -71,6 +72,36 @@ def test_yolo_seg_writes_a_slit_that_keeps_the_hole(workdir):
     mask = _rasterize(
         [(x * 200, y * 200) for x, y in coords]
     )
+    assert mask[100, 100] == 0
+    assert mask[50, 100] == 1
+
+
+def test_yolo_seg_export_import_roundtrip_keeps_the_hole(workdir):
+    """T27: the slit written by export imports back as outer + holes."""
+
+    output = workdir / "labels.txt"
+    exporter = LabelConverter(classes=["ring"])
+    exporter.custom_to_yolo("", str(output), "seg", data=_data())
+    Image.new("RGB", (200, 200), "white").save(workdir / "image.png")
+
+    payload = LabelConverter(classes=["ring"]).yolo_to_custom(
+        str(output),
+        None,
+        str(workdir / "image.png"),
+        "seg",
+        write=False,
+    )
+
+    shape = payload["shapes"][0]
+    assert shape["label"] == "ring"
+    assert shape["shape_type"] == "polygon"
+    assert len(shape["holes"]) == 1
+    assert ring_area(shape["points"]) == pytest.approx(160 * 160)
+    assert ring_area(shape["holes"][0]) == pytest.approx(40 * 40)
+    mask = np.zeros((200, 200), dtype=np.uint8)
+    cv2.fillPoly(mask, [np.array(shape["points"], dtype=np.int32)], 1)
+    for hole in shape["holes"]:
+        cv2.fillPoly(mask, [np.array(hole, dtype=np.int32)], 0)
     assert mask[100, 100] == 0
     assert mask[50, 100] == 1
 

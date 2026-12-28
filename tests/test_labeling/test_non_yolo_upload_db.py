@@ -909,7 +909,9 @@ def test_mask_upload_imports_grayscale_mask_polygons(
     label_dir = root / "masks"
     label_dir.mkdir(parents=True)
     mask = Image.new("L", (100, 80), 0)
-    ImageDraw.Draw(mask).rectangle([20, 20, 60, 60], fill=1)
+    draw = ImageDraw.Draw(mask)
+    draw.rectangle([20, 20, 60, 60], fill=1)
+    draw.rectangle([30, 30, 40, 40], fill=0)  # enclosed hole (T27)
     mask.save(label_dir / "a.png")
     ghost_mask = Image.new("L", (100, 80), 0)
     ImageDraw.Draw(ghost_mask).rectangle([5, 5, 15, 15], fill=1)
@@ -936,6 +938,11 @@ def test_mask_upload_imports_grayscale_mask_polygons(
     assert [shape["label"] for shape in shapes] == ["person"]
     assert shapes[0]["shape_type"] == "polygon"
     assert len(shapes[0]["points"]) >= 3
+    assert len(shapes[0]["holes"]) == 1
+    hole_xs = [point[0] for point in shapes[0]["holes"][0]]
+    hole_ys = [point[1] for point in shapes[0]["holes"][0]]
+    assert (min(hole_xs), max(hole_xs)) == (30, 40)
+    assert (min(hole_ys), max(hole_ys)) == (30, 40)
     assert labels(repository, "images/train/b.png") == []
     assert_summary(
         popup,

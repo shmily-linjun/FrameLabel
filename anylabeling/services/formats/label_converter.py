@@ -41,26 +41,14 @@ from .errors import (
 )
 
 
-def rle_to_polygons(rle: Dict[str, Any]) -> List[List[float]]:
-    """Decode a COCO RLE segmentation into polygon coordinates.
+def _decode_rle_mask(rle: Dict[str, Any]):
+    """Decode a COCO RLE segmentation into a contiguous uint8 mask.
 
-    Supports both compressed (string) and uncompressed (list) RLE
-    ``counts`` fields. Requires pycocotools at runtime.
-
-    Args:
-        rle (Dict[str, Any]): RLE segmentation dict containing
-            "counts" and "size" ([height, width]) keys.
-
-    Returns:
-        List[List[float]]: A list of polygons, each represented as a
-            flat list [x1, y1, x2, y2, ...]. Returns an empty list if
-            no valid contour (at least 3 points) is found.
-
-    Raises:
-        ImportError: If pycocotools is not installed.
-        ValueError: If the RLE is invalid or conversion would change its mask.
-
+    Supports both compressed (string) and uncompressed (list) ``counts``
+    fields.  Raises ``ImportError`` without pycocotools and ``ValueError``
+    for an invalid RLE; both messages are part of the upload contract.
     """
+
     try:
         from pycocotools import mask as mask_utils
     except ImportError as e:
@@ -95,26 +83,245 @@ def rle_to_polygons(rle: Dict[str, Any]) -> List[List[float]]:
     mask = mask_utils.decode(rle)
     if mask.ndim == 3:
         mask = mask.any(axis=2)
-    mask = np.ascontiguousarray(mask.astype(np.uint8))
+    return np.ascontiguousarray(mask.astype(np.uint8))
 
-    contours, _ = cv2.findContours(
-        mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+
+def extract_contours_with_holes(mask):
+    """Return ``[(outer_contour, [hole_contour, ...]), ...]`` for a mask.
+
+    OpenCV's ``RETR_CCOMP`` hierarchy identifies the material components
+    (``parent == -1``) and their holes, but a hole child contour traces the
+    foreground pixels *next to* the hole: it is one pixel larger than the
+    hole region, so filling it would erase a ring of material.  The hole
+    regions are therefore traced as external contours of the inverted mask
+    (background components that do not touch the image border) and assigned
+    to the smallest material component containing them.  An island inside a
+    hole is itself a material component and is returned separately.  Nested
+    masks are returned enclosing-first so replaying each component's outer
+    then its holes keeps the islands; non-nested masks keep the historical
+    contour order.
+
+    Contours keep OpenCV's ``(N, 1, 2)`` shape so ``approxPolyDP`` can be
+    applied directly.
+    """
+
+    contours, hierarchy = cv2.findContours(
+        mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE
     )
+    if hierarchy is None:
+        return []
+    hierarchy = hierarchy[0]
+    components = [
+        (index, contour)
+        for index, contour in enumerate(contours)
+        if hierarchy[index][3] == -1
+    ]
+    if not components:
+        return []
+    height, width = mask.shape[:2]
+    inverted = (mask == 0).astype(np.uint8)
+    inverted_contours, inverted_hierarchy = cv2.findContours(
+        inverted, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE
+    )
+    hole_contours = []
+    if inverted_hierarchy is not None and inverted_contours:
+        inverted_hierarchy = inverted_hierarchy[0]
+        for index, contour in enumerate(inverted_contours):
+            if inverted_hierarchy[index][3] != -1:
+                continue
+            points = contour.reshape(-1, 2)
+            if len(points) == 0:
+                continue
+            xs = points[:, 0]
+            ys = points[:, 1]
+            if (
+                xs.min() <= 0
+                or ys.min() <= 0
+                or xs.max() >= width - 1
+                or ys.max() >= height - 1
+            ):
+                # Background connected to the image border is not a hole.
+                continue
+            hole_contours.append(contour)
 
-    polygons = []
-    restored = np.zeros_like(mask)
-    for contour in contours:
-        contour = contour.reshape(-1, 2)
-        if len(contour) < 3:
+    grouped = [(contour, []) for _index, contour in components]
+    for hole in hole_contours:
+        first = hole.reshape(-1, 2)[0]
+        point = (float(first[0]), float(first[1]))
+        best = None
+        for position, (outer, _holes) in enumerate(grouped):
+            if len(outer.reshape(-1, 2)) < 3:
+                continue
+            if cv2.pointPolygonTest(outer, point, False) <= 0:
+                continue
+            area = cv2.contourArea(outer)
+            if best is None or area < best[0]:
+                best = (area, position)
+        if best is not None:
+            grouped[best[1]][1].append(hole)
+    # An island inside another component's hole must be painted after the
+    # enclosing component (whose hole would otherwise erase it), so nested
+    # masks are returned enclosing-first.  Non-nested masks keep the
+    # historical contour order so existing multi-component output is stable.
+    nested = False
+    for index, (outer, _holes) in enumerate(grouped):
+        points = outer.reshape(-1, 2)
+        if len(points) == 0:
             continue
-        polygons.append([float(c) for point in contour for c in point])
-        cv2.fillPoly(restored, [contour], 1)
+        first = points[0]
+        point = (float(first[0]), float(first[1]))
+        for other_index, (other, _other_holes) in enumerate(grouped):
+            if index == other_index or len(other.reshape(-1, 2)) < 3:
+                continue
+            if cv2.pointPolygonTest(other, point, False) > 0:
+                nested = True
+                break
+        if nested:
+            break
+    if nested:
+        grouped.sort(
+            key=lambda item: (
+                cv2.contourArea(item[0]),
+                cv2.boundingRect(item[0])[2] * cv2.boundingRect(item[0])[3],
+            ),
+            reverse=True,
+        )
+    return grouped
+
+
+def rle_to_shapes(rle: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Decode a COCO RLE segmentation into outer rings plus holes.
+
+    Supports both compressed (string) and uncompressed (list) RLE
+    ``counts`` fields.  Requires pycocotools at runtime.
+
+    Each material component becomes one item::
+
+        {"points": [x1, y1, x2, y2, ...], "holes": [[x1, y1, ...], ...]}
+
+    ``points``/``holes`` are flat coordinate lists (the historical
+    ``rle_to_polygons`` representation).  Multi-component masks produce
+    multiple items; the caller keeps the shared ``group_id`` rule.  An
+    island inside a hole is its own component and its own item.
+
+    The reconstruction is verified pixel-for-pixel: ``fillPoly`` paints every
+    outer ring with 1 and every hole ring with 0 (largest component first, so
+    an island inside a hole is painted after that hole).  Only masks that
+    cannot be represented losslessly at all (one-pixel lines/points, missing
+    holes, contour approximation loss) raise ``ValueError``; holes are no
+    longer a reason to reject an annotation.
+
+    Args:
+        rle (Dict[str, Any]): RLE segmentation dict containing
+            "counts" and "size" ([height, width]) keys.
+
+    Returns:
+        List[Dict[str, Any]]: One dict per material component.
+
+    Raises:
+        ImportError: If pycocotools is not installed.
+        ValueError: If the RLE is invalid or conversion would change its mask.
+
+    """
+
+    mask = _decode_rle_mask(rle)
+    components = extract_contours_with_holes(mask)
+    restored = np.zeros_like(mask)
+    # ``components`` is enclosing-first for nested masks (islands in holes),
+    # so replaying outer-then-holes in this order reconstructs the mask.
+    for outer, holes in components:
+        outer_points = outer.reshape(-1, 2)
+        if len(outer_points) < 3:
+            continue
+        cv2.fillPoly(restored, [outer_points], 1)
+        for hole in holes:
+            hole_points = hole.reshape(-1, 2)
+            if len(hole_points) < 3:
+                continue
+            cv2.fillPoly(restored, [hole_points], 0)
     if not np.array_equal(mask, restored):
         raise ValueError(
             "RLE segmentation cannot be represented losslessly as polygons "
-            "(holes or thin regions). Import cancelled; no files were written."
+            "(thin regions or isolated pixels). Import cancelled; no files "
+            "were written."
         )
-    return polygons
+
+    shapes = []
+    for outer, holes in components:
+        outer_points = outer.reshape(-1, 2)
+        if len(outer_points) < 3:
+            continue
+        shapes.append(
+            {
+                "points": [
+                    float(value) for point in outer_points for value in point
+                ],
+                "holes": [
+                    [
+                        float(value)
+                        for point in hole.reshape(-1, 2)
+                        for value in point
+                    ]
+                    for hole in holes
+                    if len(hole.reshape(-1, 2)) >= 3
+                ],
+            }
+        )
+    return shapes
+
+
+def rle_to_polygons(rle: Dict[str, Any]) -> List[List[float]]:
+    """Decode a COCO RLE segmentation into flat *outer* polygon coordinates.
+
+    Legacy helper kept for existing callers: it returns only the outer rings
+    and therefore rejects masks with holes instead of silently dropping
+    them.  New code should use :func:`rle_to_shapes`, which keeps holes and
+    is what COCO polygon import uses.
+
+    Args:
+        rle (Dict[str, Any]): RLE segmentation dict containing
+            "counts" and "size" ([height, width]) keys.
+
+    Returns:
+        List[List[float]]: A list of polygons, each represented as a
+            flat list [x1, y1, x2, y2, ...]. Returns an empty list if
+            no valid contour (at least 3 points) is found.
+
+    Raises:
+        ImportError: If pycocotools is not installed.
+        ValueError: If the RLE is invalid, contains holes, or conversion
+            would change its mask.
+
+    """
+
+    shapes = rle_to_shapes(rle)
+    for shape in shapes:
+        if shape["holes"]:
+            raise ValueError(
+                "RLE segmentation contains holes; rle_to_polygons() cannot "
+                "represent them losslessly as plain polygons. Use "
+                "rle_to_shapes() instead. Import cancelled; no files were "
+                "written."
+            )
+    return [shape["points"] for shape in shapes]
+
+
+def _dedupe_flat_points(flat: List[float]) -> List[List[float]]:
+    """Convert flat ``[x, y, ...]`` coordinates to deduped ``[[x, y], ...]``.
+
+    Keeps the historical polygon-list behaviour: a point that appears again
+    later in the ring is skipped, first occurrence wins and the coordinate
+    values are preserved as given.
+    """
+
+    points = []
+    seen_points = set()
+    for index in range(0, len(flat) - 1, 2):
+        point = (flat[index], flat[index + 1])
+        if point not in seen_points:
+            points.append([point[0], point[1]])
+            seen_points.add(point)
+    return points
 
 
 class PoseGroupError(ValueError):
@@ -203,9 +410,47 @@ class LabelConverter:
         height = (ymax - ymin) / img_h
         return x_center, y_center, width, height
 
+    def _contour_results(self, label_map, class_name, epsilon_factor):
+        """Polygon results for one label map, keeping enclosed rings as holes.
+
+        ``extract_contours_with_holes`` returns the material components and
+        the actual hole regions inside them (an island inside a hole is its
+        own component).  Every ring goes through the same ``approxPolyDP``
+        pass as before; outer rings that approximate to fewer than three
+        points are skipped, and a hole that does so is dropped while its
+        outer ring is kept.  The ``holes`` key is only present when at least
+        one hole survived, so hole-free masks keep the legacy payload.
+        """
+
+        results = []
+        for contour, hole_contours in extract_contours_with_holes(label_map):
+            if len(contour) < 3:
+                continue
+            epsilon = epsilon_factor * cv2.arcLength(contour, True)
+            approx = cv2.approxPolyDP(contour, epsilon, True)
+            if len(approx) < 3:
+                continue
+            points = [p[0].tolist() for p in approx]
+            holes = []
+            for hole in hole_contours:
+                if len(hole) < 3:
+                    continue
+                hole_epsilon = epsilon_factor * cv2.arcLength(hole, True)
+                hole_approx = cv2.approxPolyDP(hole, hole_epsilon, True)
+                if len(hole_approx) < 3:
+                    continue
+                holes.append([p[0].tolist() for p in hole_approx])
+            result_item = {"points": points, "label": class_name}
+            if holes:
+                result_item["holes"] = holes
+            results.append(result_item)
+        return results
+
     def get_contours_and_labels(
         self, mask, mapping_table, epsilon_factor=0.001
     ):
+        """Extract polygon results (outer + holes) from a colour mask."""
+
         results = []
         input_type = mapping_table["type"]
         mapping_color_data = mapping_table[
@@ -230,21 +475,11 @@ class LabelConverter:
 
                 # Create a binary map for the current color_value
                 label_map = (binary_img == color_value).astype(np.uint8)
-
-                contours, _ = cv2.findContours(
-                    label_map, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+                results.extend(
+                    self._contour_results(
+                        label_map, class_name, epsilon_factor
+                    )
                 )
-                for contour in contours:
-                    if len(contour) < 3:
-                        continue
-                    epsilon = epsilon_factor * cv2.arcLength(contour, True)
-                    approx = cv2.approxPolyDP(contour, epsilon, True)
-                    if len(approx) < 3:
-                        continue
-
-                    points = [p[0].tolist() for p in approx]
-                    result_item = {"points": points, "label": class_name}
-                    results.append(result_item)
 
         elif input_type == "rgb":
             rgb_img_bgr = self.imread_unicode(mask)[0]
@@ -269,24 +504,11 @@ class LabelConverter:
                 specific_color_mask = cv2.inRange(
                     rgb_img_bgr, lower_bound_bgr, upper_bound_bgr
                 )
-
-                contours, _ = cv2.findContours(
-                    specific_color_mask,
-                    cv2.RETR_EXTERNAL,
-                    cv2.CHAIN_APPROX_SIMPLE,
+                results.extend(
+                    self._contour_results(
+                        specific_color_mask, class_name, epsilon_factor
+                    )
                 )
-
-                for contour in contours:
-                    if len(contour) < 3:
-                        continue
-                    epsilon = epsilon_factor * cv2.arcLength(contour, True)
-                    approx = cv2.approxPolyDP(contour, epsilon, True)
-                    if len(approx) < 3:
-                        continue
-
-                    points = [p[0].tolist() for p in approx]
-                    result_item = {"points": points, "label": class_name}
-                    results.append(result_item)
 
         return results
 
@@ -995,35 +1217,51 @@ class LabelConverter:
             elif mode == "polygon":
                 shape_type = "polygon"
                 segmentation_data = dic_info["segmentation"]
+                # Every item is normalised to {"points": flat, "holes": [flat,
+                # ...]}: polygon lists wrap into one item, an RLE object (or
+                # RLE entries inside a list) decodes into one item per
+                # material component.  The group_id rule counts items, so
+                # multi-component RLE and polygon lists share it.
                 segmentations_list = []
 
                 if (
                     isinstance(segmentation_data, dict)
                     and "counts" in segmentation_data
                 ):
-                    try:
-                        image = total_info[image_id]
-                        if segmentation_data.get("size") != [
-                            image["imageHeight"],
-                            image["imageWidth"],
-                        ]:
-                            raise ValueError(
-                                "RLE size does not match the image."
-                            )
-                        segmentations_list = rle_to_polygons(segmentation_data)
-                    except (ImportError, ValueError, TypeError, KeyError) as e:
-                        raise ValueError(
-                            f"Cannot import COCO annotation {dic_info.get('id')} "
-                            f"for image {image_id}: {e}"
-                        ) from e
+                    segmentation_entries = [segmentation_data]
+                elif isinstance(segmentation_data, list):
+                    segmentation_entries = segmentation_data
                 else:
-                    for segmentation in segmentation_data:
-                        if not isinstance(segmentation, list):
-                            continue
+                    segmentation_entries = []
 
-                        if len(segmentation) < 6 or len(segmentation) % 2 != 0:
+                try:
+                    image = total_info[image_id]
+                    for entry in segmentation_entries:
+                        if (
+                            isinstance(entry, dict)
+                            and "counts" in entry
+                        ):
+                            if entry.get("size") != [
+                                image["imageHeight"],
+                                image["imageWidth"],
+                            ]:
+                                raise ValueError(
+                                    "RLE size does not match the image."
+                                )
+                            segmentations_list.extend(rle_to_shapes(entry))
                             continue
-                        segmentations_list.append(segmentation)
+                        if not isinstance(entry, list):
+                            continue
+                        if len(entry) < 6 or len(entry) % 2 != 0:
+                            continue
+                        segmentations_list.append(
+                            {"points": entry, "holes": []}
+                        )
+                except (ImportError, ValueError, TypeError, KeyError) as e:
+                    raise ValueError(
+                        f"Cannot import COCO annotation {dic_info.get('id')} "
+                        f"for image {image_id}: {e}"
+                    ) from e
 
                 if len(segmentations_list) == 0:
                     continue
@@ -1037,16 +1275,14 @@ class LabelConverter:
                     group_id = image_info[image_id]
 
                 for segmentation in segmentations_list:
-                    points = []
-                    seen_points = set()
-                    for i in range(0, len(segmentation), 2):
-                        point = (segmentation[i], segmentation[i + 1])
-                        if point not in seen_points:
-                            points.append([point[0], point[1]])
-                            seen_points.add(point)
-
+                    points = _dedupe_flat_points(segmentation["points"])
                     if not points:
                         continue
+                    holes = []
+                    for hole in segmentation.get("holes", []):
+                        hole_points = _dedupe_flat_points(hole)
+                        if len(hole_points) >= 3:
+                            holes.append(hole_points)
 
                     shape = {
                         "label": label,
@@ -1058,6 +1294,8 @@ class LabelConverter:
                         "difficult": difficult,
                         "attributes": {},
                     }
+                    if holes:
+                        shape["holes"] = holes
                     total_info[dic_info["image_id"]]["shapes"].append(shape)
 
             elif mode == "pose":
@@ -1170,7 +1408,12 @@ class LabelConverter:
     def mask_to_custom(
         self, input_file, output_file, image_file, mapping_table, *, write=True
     ):
-        """Convert a colour mask; ``write=False`` returns the payload only."""
+        """Convert a colour mask; ``write=False`` returns the payload only.
+
+        Enclosed regions of other colours become ``holes`` rings on the
+        polygon that surrounds them (T27); hole-free masks produce the same
+        payload as before.
+        """
 
         self.reset()
         results = self.get_contours_and_labels(input_file, mapping_table)
@@ -1183,6 +1426,8 @@ class LabelConverter:
                 "shape_type": "polygon",
                 "flags": {},
             }
+            if result.get("holes"):
+                shape["holes"] = result["holes"]
             self.custom_data["shapes"].append(shape)
 
         image_width, image_height = self.get_image_size(image_file)

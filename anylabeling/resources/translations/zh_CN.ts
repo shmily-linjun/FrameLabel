@@ -10599,6 +10599,11 @@ Reset the label as {}.</source>
         <source>Skipped (no matching annotation): %d images.</source>
         <translation>已跳过（无匹配标注）：%d 张图片。</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\shape_commands.py" line="121" />
+        <source>Cannot merge objects with holes together with rectangles; deselect the rectangles and try again.</source>
+        <translation>带孔对象不能与矩形一起合并；请取消选中矩形后重试。</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

@@ -341,6 +341,53 @@ def test_mask_write_false_returns_payload_and_keeps_default_write(tmp_path):
     assert json.loads(output.read_text(encoding="utf-8")) == payload
 
 
+@pytest.mark.parametrize("mask_type", ["grayscale", "rgb"])
+def test_mask_import_keeps_holes_for_grayscale_and_rgb(
+    tmp_path, mask_type
+):
+    image = _image(tmp_path / "images" / "a.png", 12, 10)
+    mask_path = tmp_path / "labels" / "a.png"
+    mask_path.parent.mkdir(parents=True)
+    if mask_type == "grayscale":
+        mask = np.zeros((10, 12), dtype=np.uint8)
+        mask[1:9, 1:11] = 1
+        mask[3:5, 4:6] = 0
+        Image.fromarray(mask, mode="L").save(mask_path)
+        mapping_table = {"type": "grayscale", "colors": {"cat": 1}}
+    else:
+        mask = np.zeros((10, 12, 3), dtype=np.uint8)
+        mask[1:9, 1:11] = (10, 20, 30)
+        mask[3:5, 4:6] = (0, 0, 0)
+        Image.fromarray(mask).save(mask_path)
+        mapping_table = {"type": "rgb", "colors": {"cat": [10, 20, 30]}}
+    output = tmp_path / "out" / "a.json"
+
+    payload = LabelConverter().mask_to_custom(
+        str(mask_path), str(output), image, mapping_table, write=False
+    )
+
+    assert not output.exists()
+    assert [shape["label"] for shape in payload["shapes"]] == ["cat"]
+    shape = payload["shapes"][0]
+    assert shape["shape_type"] == "polygon"
+    assert len(shape["holes"]) == 1
+    hole_xs = [point[0] for point in shape["holes"][0]]
+    hole_ys = [point[1] for point in shape["holes"][0]]
+    assert (min(hole_xs), max(hole_xs)) == (4, 5)
+    assert (min(hole_ys), max(hole_ys)) == (3, 4)
+    outer_xs = [point[0] for point in shape["points"]]
+    outer_ys = [point[1] for point in shape["points"]]
+    assert (min(outer_xs), max(outer_xs)) == (1, 10)
+    assert (min(outer_ys), max(outer_ys)) == (1, 8)
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    default = LabelConverter().mask_to_custom(
+        str(mask_path), str(output), image, mapping_table
+    )
+    assert default == payload
+    assert json.loads(output.read_text(encoding="utf-8")) == payload
+
+
 # ---------------------------------------------------------------------------
 # MMGD
 # ---------------------------------------------------------------------------
