@@ -6,6 +6,66 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.131 — 2026-12-29
+
+T28 图片分析模块 MVP（用户确认范围）：独立 Qt-free 服务包 + CLI/JSON/CSV，实现亮度直方图、曝光/对比度/动态范围与 Laplacian 方差、Tenengrad 清晰度分析；不依赖标注/训练/评估/数据集库，不含 GUI。
+
+### 1. 交付范围（MVP）
+
+- 新增 `anylabeling/services/image_analysis/`：
+  - `metrics.py`：版本化指标（NumPy only）；`ANALYSIS_VERSION="1.0.0"`、`CONTRACT_VERSION=1`、阈值/公式/单位写入 `DEFINITIONS`。
+  - `core.py`：输入解析（目录/JSON 清单/文本清单/单图）、PIL 解码、逐图分析与错误捕获、汇总、JSON/CSV 原子导出。
+  - `__main__.py`：`python -m anylabeling.services.image_analysis` CLI。
+  - `__init__.py`：公共 API 导出。
+- 仅依赖 NumPy + Pillow；不导入 PyQt6/`anylabeling.views`/数据集/标注/评估；不写数据库/标注/训练/评估/源图。
+- **不含** GUI 面板/菜单（薄界面适配留待后续阶段）；结果存储以 JSON/CSV 文件为 MVP 形态，不写 DB；不做后台任务/进度/取消。
+
+### 2. 指标定义（`definitions` 随报告输出）
+
+- 预处理：EXIF 方向应用（`ImageOps.exif_transpose`）；忽略 alpha；转 8 位 RGB；调色板透明图先转 RGBA 再丢 alpha。
+- 亮度：BT.601 `Y = 0.299R + 0.587G + 0.114B`（`Y∈[0,255]`）；`mean_brightness`、`min_brightness`、`max_brightness`。
+- 曝光：`overexposed_fraction`（`Y ≥ 250`）；`underexposed_fraction`（`Y ≤ 5`）——阈值固定并版本化，当前不提供 CLI 覆盖。
+- 对比度/动态范围：`contrast` = `Y` 总体标准差；`dynamic_range` = `max(Y)-min(Y)`。
+- 直方图：`histograms.gray/r/g/b` 各 256-bin 像素计数（`gray=clip(round(Y),0,255)`）；仅 JSON；`--no-histograms` 可省略。
+- 清晰度：
+  - `laplacian_variance`：3×3 四邻域拉普拉斯（`0,1,0 / 1,-4,1 / 0,1,0`）在内部像素（去 1px 边框）的总体方差；
+  - `tenengrad`：3×3 Sobel `Gx/Gy` 在内部像素的 `mean(Gx² + Gy²)`；
+  - 宽或高 `<3` 时两者 `0.0`（不 padding）。
+- 精确公式测试：4×4 脉冲图案 Laplacian 方差 2225、Tenengrad 1250；水平 ramp Tenengrad 64；Nyquist 棋盘 Laplacian>10000、Tenengrad≈0；随机纹理>高斯模糊（Pillow）两分数下降。
+- 修改任何公式/阈值必须升 `ANALYSIS_VERSION` 并更新 `definitions`/文档。
+
+### 3. 输入/输出契约
+
+- 输入：
+  - 目录：默认递归；跳过隐藏文件/目录与 `.trash`；`--no-recursive`；`--extensions`（默认 `.jpg/.jpeg/.png/.bmp/.tif/.tiff/.webp`）；按相对路径排序。
+  - JSON 清单：路径数组，或 `{"images": [...]}`（条目字符串或 `{"path": "..."}`）；文本清单：每行一路径、`#` 注释；相对路径相对清单目录；缺失/损坏图逐图 `error`，不中断。
+  - 单张图片：`kind="image"`。
+  - `relative_path`：在输入根内为相对 posix，否则为绝对 posix。
+- JSON 报告：`schema_version`、`analysis_version`、`generated_at`（UTC）、`input{kind,path,root,recursive,image_count}`、`definitions`、`images[]`（`path/relative_path/name/width/height/source_mode` + 指标 + 可选 `histograms`；失败图仅 `path/relative_path/name/error`）、`summary{image_count,failed_count,total_pixels,metrics{...mean/min/max}}`；原子写（临时文件+`os.replace`）。
+- CSV：每图一行，固定列 `path, relative_path, name, width, height, source_mode, mean_brightness, min_brightness, max_brightness, contrast, dynamic_range, overexposed_fraction, underexposed_fraction, laplacian_variance, tenengrad, error`；失败行指标留空、`error` 非空；原子写。
+- CLI：`python -m anylabeling.services.image_analysis <input>`；`--json PATH`（`-`=stdout）、`--csv PATH`、`--output-dir DIR`（默认 `image_analysis.json`/`image_analysis.csv`；显式 `--json/--csv` 按格式覆盖）、`--no-histograms`、`--no-recursive`、`--extensions`、`--quiet`；无输出参数时打印完整 JSON 到 stdout；`--json -` 时 stdout 只有 JSON；退出码 0=至少 1 张成功（部分失败 warning 到 stderr）、1=输入错误/无可分析图/写失败。
+
+### 4. 测试与真实验证
+
+- 新增 `tests/test_image_analysis/test_image_analysis.py` **11 项**（Qt-free）：版本/契约/定义；精确 Laplacian/Tenengrad；平/暗/亮/红/灰度图与直方图；`analyze_image` 契约/错误；目录/JSON 清单/文本清单/单图/隐藏与 `.trash` 跳过/`--no-recursive`/扩展名/清单非法；逐图错误/全失败；JSON/CSV 导出与列/空错误/原子性；CLI `--output-dir`、`--json -`、无输出 stdout、部分失败、全失败、无效输入、显式路径覆盖、`--quiet`；子进程 `-m` 入口；真实 `icon.png`/`logo.png` 与 images 目录；源码+子进程 Qt-free/独立断言。
+- 真实图片验证：`analyze_image(icon.png)`（512×512 RGBA，有限指标、Laplacian/Tenengrad >0、直方图总和 262144）；`analyze_images(anylabeling/resources/images)` → 41 张品牌/图标图、0 失败；示例输出写临时目录（不入库）。
+- 全量：`tests/test_labeling` 见 §5；`tests/test_image_analysis + test_dataset_db + test_widgets + test_i18n + test_architecture + test_settings` 见 §5。
+- `app.py version` → `4.3.2+fork.131`；`git diff --check` 通过；未跑真实桌面（本模块无 GUI）/`black`/`flake8`。
+
+### 5. 验证
+
+- 新增测试：`tests/test_image_analysis/test_image_analysis.py` → **11 passed**（含真实图片/CLI/Qt-free 子进程）。
+- `tests/test_labeling` 全量：**556 passed / 4 failed / 54 subtests**（本轮无 labeling 改动；4 条既有基线，与 fork.130 相同）。
+- `tests/test_image_analysis + test_dataset_db + test_widgets + test_i18n + test_architecture + test_settings`：**490 passed / 1 failed / 1 skipped / 11 subtests**（唯一失败为既有 `test_font_tokens` 139>136 基线；1 skipped 既有；含 `test_image_analysis` 11 项全过）。
+- CLI 冒烟：`python -m anylabeling.services.image_analysis anylabeling/resources/images --no-histograms --output-dir temporary/...` → 41 张、0 失败、JSON 25KB/CSV 9KB。
+- 文档：设计书 v2.16（§4.2.8 T28 记录、状态、变更日志）；`开始.md` T28 完成/设计书 v2.16；用户手册新增 2.11 图片分析（指标/契约/CLI/边界）；结构报告（613 应用文件/259 测试/949 类/866 唯一/343 services、i18n 3646/1137）；本 CHANGELOG；版本 fork.131。
+
+### 6. 后续与边界
+
+- MVP **不含** GUI/菜单/DB 结果集/后台任务；候选扩展（噪声估计、色偏/白平衡、饱和度、EXIF 报表、分辨率/长宽比/文件格式、重复/近重复、BRISQUE/NIQE、按数据集分布汇总/异常筛选）未确认未实施；对标调研仍待后续。
+- 固定阈值 250/5；Laplacian/Tenengrad 仅内部像素；`<3px` 返回 0；EXIF 仅用于方向、不输出 EXIF 字段；alpha 丢弃；直方图仅 JSON 且体积较大；CSV 不含直方图；`--json -` 与 `--output-dir` 组合时 stdout 仅 JSON、CSV 仍写目录；全失败退出 1。
+- 与标注/训练/评估/数据集库/T31/T32 完全解耦；无 schema/DB/UI/快捷键/i18n 改动；其它遗留 T1/T4/T6、T12、T25 等不变。
+
 ## 4.3.2+fork.130 — 2026-12-29
 
 T26 标准键收敛第二批（用户确认方案 B）：`Delete` 按焦点分派——画布有焦点删除选中对象，文件表有焦点把选中行移入回收站（需确认）；`Ctrl+D` 仅画布焦点快速复制对象；文本框/对象列表/类别表等保持原生编辑。

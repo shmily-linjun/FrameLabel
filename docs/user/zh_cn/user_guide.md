@@ -548,6 +548,50 @@ X-AnyLabeling 默认开启自动保存功能，用户在初次启动界面时，
   - 安装后打开新的资源管理器窗口再双击 `.xalp`；若系统仍用旧关联，可在“打开方式”中选择一次。**不安装关联也可便携使用**：直接用上面的命令行或在软件内“打开文件”。
 - **边界**：当前 `database` 字段固定指向数据集根目录的 `xanylabeling.db`（尚不支持自定义数据库路径）；`project_uuid` 与数据集 `dataset.uuid` 一致（修复时会同步）；重命名文件夹后仍沿用旧 `.xalp` 文件名，只更新清单内容；文件关联自动安装仅提供 Windows 脚本，Linux/macOS 可用命令行/打开文件；项目清单是身份与打开便利，不是权限/备份机制（备份请复制整个数据集目录，含 `xanylabeling.db` 与 `.xalp`）。
 
+### 2.11 图片分析（T28 MVP，命令行）
+
+图片分析是与“标注 / 训练 / 评估”并列、**独立运行**的模块（T28，fork.131 MVP）：不依赖标注数据、数据集数据库或界面；输入图片目录、图片清单或单张图片，输出**版本化的 JSON 报告 + 每图一行 CSV**。MVP 仅提供 Qt-free 服务包与命令行入口，**不包含 GUI 面板/菜单**（薄界面适配留待后续阶段）；不写数据集/标注/训练/评估，也不修改源图片。
+
+#### 分析指标（`analysis_version = 1.0.0`，`schema_version = 1`）
+
+- **预处理**：按 EXIF 方向旋转；忽略 alpha；转为 8 位 RGB；按 ITU-R BT.601 计算亮度 `Y = 0.299 R + 0.587 G + 0.114 B`（`Y ∈ [0,255]`）。
+- **亮度/曝光**：`mean_brightness` = 平均 `Y`；`min_brightness`/`max_brightness` = `Y` 的最小/最大值；`overexposed_fraction` = `Y ≥ 250` 的像素占比；`underexposed_fraction` = `Y ≤ 5` 的像素占比。
+- **对比度/动态范围**：`contrast` = `Y` 的总体标准差；`dynamic_range` = `max(Y) - min(Y)`。
+- **直方图**：`histograms.gray/r/g/b`，各 256 个 bin 的**像素计数**（`gray` 用 `clip(round(Y),0,255)`）；仅写入 JSON（CSV 不含直方图），可用 `--no-histograms` 省略。
+- **清晰度**：
+  - `laplacian_variance`：3×3 四邻域拉普拉斯（`0,1,0 / 1,-4,1 / 0,1,0`）在**内部像素**（去掉 1 像素边框）响应值的总体方差；
+  - `tenengrad`：3×3 Sobel `Gx`/`Gy` 在内部像素的梯度能量 `mean(Gx² + Gy²)`；
+  - 宽或高 `< 3` 像素时两者为 `0.0`（不做 padding）。
+- 阈值（250/5）、公式、`contract_version`/`analysis_version` 均写入报告 `definitions`；修改任何公式或阈值必须升 `analysis_version` 并更新文档。
+- **JSON 报告结构**：`schema_version`、`analysis_version`、`generated_at`（UTC）、`input`（`kind`/`path`/`root`/`recursive`/`image_count`）、`definitions`、`images[]`（每图 `path`/`relative_path`/`name`/`width`/`height`/`source_mode`/上述指标/可选 `histograms`；失败图为 `error` 字符串）、`summary`（`image_count`/`failed_count`/`total_pixels` + 各指标的 `mean`/`min`/`max`）。单图失败不会中断整批，计入 `failed_count`。
+- **CSV 列**：`path, relative_path, name, width, height, source_mode, mean_brightness, min_brightness, max_brightness, contrast, dynamic_range, overexposed_fraction, underexposed_fraction, laplacian_variance, tenengrad, error`（失败行指标留空、`error` 非空）。
+
+#### 输入
+
+- **目录**：默认递归扫描，跳过隐藏目录/文件和 `.trash`；`--no-recursive` 只看顶层；`--extensions .png,.jpg` 可限定扩展名（默认 `.jpg/.jpeg/.png/.bmp/.tif/.tiff/.webp`）。
+- **清单**：JSON（路径数组，或 `{"images": ["a.png", {"path": "sub/b.png"}]}`）或文本（每行一个路径，`#` 开头为注释）；相对路径相对清单所在目录解析；缺失/损坏的图片逐图记为 `error`。`relative_path` 在输入根目录内时为相对路径，否则为绝对路径。
+- **单张图片**：直接把图片路径作为输入（`kind=image`）。
+
+#### 使用方式
+
+```bash
+# 分析目录，写出 report JSON + CSV（image_analysis.json / image_analysis.csv）
+python -m anylabeling.services.image_analysis "D:/data/images" --output-dir "D:/analysis"
+
+# 只写指定 JSON/CSV；不要直方图
+python -m anylabeling.services.image_analysis "D:/data/images/manifest.json" \
+    --json "D:/analysis/report.json" --csv "D:/analysis/report.csv" --no-histograms
+
+# 不加输出参数：把完整 JSON 打印到 stdout；--json - 同样输出到 stdout（不混入摘要行）
+python -m anylabeling.services.image_analysis "D:/data/images/icon.png" --no-histograms
+```
+
+- `--quiet` 不打印摘要/警告（写文件时）；`--output-dir` 与显式 `--json`/`--csv` 同时给出时，显式路径优先。
+- **退出码**：`0` = 至少分析成功 1 张（部分失败会打印 `Warning:` 到 stderr）；`1` = 输入不存在/清单无效/无可分析图片/写入失败。
+- **独立验证**：`tests/test_image_analysis/test_image_analysis.py` 覆盖版本与契约、精确拉普拉斯/Tenengrad 公式、亮度/曝光/对比度/直方图、目录/JSON/文本清单/单图、逐图错误、JSON/CSV 导出、CLI 各输出模式/退出码，以及仓库真实图片 `anylabeling/resources/images/icon.png`、`logo.png` 和整个 images 目录；另有子进程断言导入模块不会加载 `PyQt6`/`anylabeling.views`。
+- **边界（MVP）**：只含亮度直方图、曝光、对比度/动态范围、Laplacian 方差与 Tenengrad；**未含**噪声估计、色偏/白平衡、饱和度、分辨率/长宽比/EXIF 报表、重复/近重复检测、BRISQUE/NIQE 类评分、按数据集分布汇总/异常筛选；不做 GUI、不写数据库、不做后台任务/进度条、不读取标注；直方图在 JSON 中体积较大（可用 `--no-histograms`）；EXIF 解析仅用于应用方向，不输出 EXIF 字段；调色板透明图会先转 RGBA 再丢弃 alpha。
+
+
 ## 3. 视图
 
 本章介绍画布、图像和标注对象的显示设置。
