@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from anylabeling.services.dataset import triage
 from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.importer import import_xlabel_folder
 from anylabeling.services.dataset.repository import DatasetRepository
@@ -122,6 +123,11 @@ def test_import_xlabel_folder_roundtrip(dataset_tmp):
         assert image["modified_at"] == "2026-11-20T12:00:00+08:00"
         assert image["split"] == "train"
         assert image["description"] == "demo"
+        # T32: imported content auto-moves unlabeled -> labeling.
+        assert image["state"] == "labeling"
+        assert triage.audit_history(repository, image["id"])[-1]["to_state"] == (
+            "labeling"
+        )
         annotation = repository.load_annotation(image["id"])
         assert [shape["shape_id"] for shape in annotation.shapes] == ["s1", "s2"]
         assert annotation.tags == ["line-a", "shift-1"]
@@ -132,6 +138,12 @@ def test_import_xlabel_folder_roundtrip(dataset_tmp):
         assert repository.load_annotation(empty["id"]).shapes == []
         assert empty["editor"] == ""
         assert empty["split"] == "none"
+        assert empty["state"] == "unlabeled"
+        assert triage.audit_history(repository, empty["id"]) == []
+        # img3 has no shapes/tags/relations, but its non-empty flags object is
+        # still content (flags counts for the triage state).
+        nested = repository.find_image("images/nested/img3.png")
+        assert nested["state"] == "labeling"
     finally:
         database.close()
 
@@ -194,5 +206,62 @@ def test_import_reports_bad_json_and_keeps_going(dataset_tmp):
     try:
         repository = DatasetRepository(database)
         assert [image["rel_path"] for image in repository.list_images()] == ["b.png"]
+    finally:
+        database.close()
+
+
+def test_replace_import_updates_triage_state_only_on_real_content_change(
+    dataset_tmp,
+):
+    root = make_folder(dataset_tmp)
+    first = import_xlabel_folder(root)
+    database = DatasetDatabase.open(first.database_path)
+    try:
+        repository = DatasetRepository(database)
+        image = repository.find_image("images/img1.png")
+        image_id = image["id"]
+        assert image["state"] == "labeling"
+        triage.transition_images(repository, [image_id], "submit", editor="alice")
+        assert triage.get_state(repository, image_id) == "review"
+        assert len(triage.audit_history(repository, image_id)) == 2
+    finally:
+        database.close()
+
+    # Re-importing the identical content with overwrite=replace must not reset
+    # the review state (canonical content signature is unchanged).
+    same = import_xlabel_folder(root, overwrite="replace")
+    assert same.errors == []
+    database = DatasetDatabase.open(first.database_path)
+    try:
+        repository = DatasetRepository(database)
+        assert triage.get_state(repository, image_id) == "review"
+        assert len(triage.audit_history(repository, image_id)) == 2
+    finally:
+        database.close()
+
+    # A description-only change is a real content change even though add_image
+    # also writes description: the state must reopen to labeling.
+    payload = xlabel_payload()
+    payload["description"] = "changed description"
+    write_json(root / "images" / "img1.json", payload)
+    third = import_xlabel_folder(root, overwrite="replace")
+    assert third.errors == []
+    database = DatasetDatabase.open(first.database_path)
+    try:
+        repository = DatasetRepository(database)
+        assert triage.get_state(repository, image_id) == "labeling"
+        history = triage.audit_history(repository, image_id)
+        assert [row["to_state"] for row in history] == [
+            "labeling",
+            "review",
+            "labeling",
+        ]
+        assert history[-1]["from_state"] == "review"
+        assert history[-1]["reason"] == "content_saved"
+        assert history[-1]["source"] == "save_annotation"
+        assert (
+            repository.load_annotation(image_id).description
+            == "changed description"
+        )
     finally:
         database.close()

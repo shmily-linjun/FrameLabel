@@ -7,6 +7,7 @@ import os
 
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
+from anylabeling.services.dataset import triage
 from anylabeling.services.dataset.merge import (
     MergeOptions,
     create_target_dataset,
@@ -332,5 +333,200 @@ def test_merge_preserves_source_image_attribution(dataset_tmp):
         assert rows[0]["rel_path"].startswith("imported/")
         assert rows[0]["editor"] == "source-operator"
         assert rows[0]["modified_at"] == "2026-01-01T08:00:00+08:00"
+    finally:
+        database.close()
+
+
+def test_merge_preserves_source_triage_state_and_audit(tmp_path):
+    source_root = tmp_path / "source"
+    source_root.mkdir()
+    source_db = str(source_root / "xanylabeling.db")
+    database = DatasetDatabase.create(source_db, name="TriageSource")
+    try:
+        repository = DatasetRepository(database)
+
+        def add(rel_path, label=None, shape_id=None):
+            path = _write_image(source_root, rel_path)
+            stat = os.stat(path)
+            image_id = repository.add_image(
+                rel_path,
+                size_bytes=stat.st_size,
+                mtime_ns=stat.st_mtime_ns,
+                content_sha256=hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest(),
+            )
+            if label:
+                repository.save_annotation(
+                    image_id,
+                    ImageAnnotation(
+                        shapes=[
+                            {
+                                "label": label,
+                                "shape_type": "rectangle",
+                                "points": [[0, 0], [4, 4]],
+                                "shape_id": shape_id,
+                            }
+                        ]
+                    ),
+                )
+            return image_id
+
+        finalized = add("images/finalized.jpg", "cat", "s-finalized")
+        triage.transition_images(repository, [finalized], "submit")
+        triage.transition_images(repository, [finalized], "approve")
+        review = add("images/review.jpg", "dog", "s-review")
+        triage.transition_images(repository, [review], "submit")
+        add("images/plain.jpg")
+        rejected = add("images/rejected.jpg", "cat", "s-rejected")
+        triage.transition_images(repository, [rejected], "submit")
+        triage.transition_images(repository, [rejected], "reject")
+        assert {
+            row["rel_path"]: row["state"]
+            for row in repository.list_images()
+        } == {
+            "images/finalized.jpg": "finalized",
+            "images/review.jpg": "review",
+            "images/plain.jpg": "unlabeled",
+            "images/rejected.jpg": "rejected",
+        }
+    finally:
+        database.close()
+
+    target_root = tmp_path / "target"
+    target_root.mkdir()
+    target_db, _target_path = _make_target(target_root, "Target")
+    report = merge_datasets([source_db], target_db)
+    assert report.errors == []
+    assert report.imported_images == 4
+    assert report.imported_objects == 3
+
+    database = DatasetDatabase.open(target_db)
+    try:
+        repository = DatasetRepository(database)
+        rows = repository.list_images()
+        by_name = {
+            row["file_name"]: row
+            for row in rows
+            if row["rel_path"].startswith("imported/")
+        }
+        assert {
+            name: row["state"] for name, row in by_name.items()
+        } == {
+            "finalized.jpg": "finalized",
+            "review.jpg": "review",
+            "plain.jpg": "unlabeled",
+            "rejected.jpg": "rejected",
+        }
+        assert triage.get_state(
+            repository, by_name["review.jpg"]["id"]
+        ) == "review"
+
+        # The new target image keeps exactly one initial audit row (reason
+        # ``merge``); the raw merge insert does not emit content_saved rows.
+        for name, expected in (
+            ("finalized.jpg", "finalized"),
+            ("review.jpg", "review"),
+            ("rejected.jpg", "rejected"),
+        ):
+            row = by_name[name]
+            history = triage.audit_history(repository, row["id"])
+            assert len(history) == 1, name
+            entry = history[0]
+            assert entry["image_id"] == row["id"]
+            assert entry["rel_path"] == row["rel_path"]
+            assert entry["from_state"] == ""
+            assert entry["to_state"] == expected
+            assert entry["editor"] == ""
+            assert entry["reason"] == "merge"
+            assert entry["source"] == "import"
+            assert entry["created_at"].endswith("Z")
+        assert triage.audit_history(
+            repository, by_name["plain.jpg"]["id"]
+        ) == []
+    finally:
+        database.close()
+
+    # The source dataset is untouched: states and audit rows are still there.
+    source = DatasetDatabase.open(source_db, read_only=True)
+    try:
+        source_repo = DatasetRepository(source)
+        assert {
+            row["rel_path"]: row["state"]
+            for row in source_repo.list_images()
+        } == {
+            "images/finalized.jpg": "finalized",
+            "images/review.jpg": "review",
+            "images/plain.jpg": "unlabeled",
+            "images/rejected.jpg": "rejected",
+        }
+        source_review = source_repo.find_image("images/review.jpg")
+        assert [
+            entry["to_state"]
+            for entry in triage.audit_history(
+                source_repo, source_review["id"]
+            )
+        ] == ["labeling", "review"]
+    finally:
+        source.close()
+
+
+def test_merge_from_a_schema_v4_source_derives_content_state(tmp_path):
+    """Old read-only sources derive labeling/unlabeled from content."""
+
+    source_root = tmp_path / "source"
+    source_root.mkdir()
+    source_db = str(source_root / "xanylabeling.db")
+    database = DatasetDatabase.create(source_db, name="LegacySource")
+    try:
+        repository = DatasetRepository(database)
+        image_path = _write_image(source_root, "images/a.jpg")
+        image_id = repository.add_image(
+            "images/a.jpg",
+            size_bytes=os.path.getsize(image_path),
+            content_sha256=hashlib.sha256(
+                image_path.read_bytes()
+            ).hexdigest(),
+        )
+        repository.save_annotation(
+            image_id,
+            ImageAnnotation(
+                shapes=[
+                    {
+                        "label": "cat",
+                        "shape_type": "rectangle",
+                        "points": [[0, 0], [4, 4]],
+                        "shape_id": "legacy-shape",
+                    }
+                ]
+            ),
+        )
+        # Turn the source into a schema v4 shape (no state / audit table).
+        database.execute("DROP TABLE image_state_audit")
+        database.execute("ALTER TABLE image_file DROP COLUMN state")
+        database.execute(
+            "DELETE FROM schema_migration WHERE version = 5"
+        )
+        database.execute("PRAGMA user_version = 4")
+    finally:
+        database.close()
+
+    target_root = tmp_path / "target"
+    target_root.mkdir()
+    target_db, _target_path = _make_target(target_root, "Target")
+    report = merge_datasets([source_db], target_db)
+    assert report.errors == []
+    assert report.imported_images == 1
+
+    database = DatasetDatabase.open(target_db)
+    try:
+        repository = DatasetRepository(database)
+        [row] = repository.list_images()
+        assert row["state"] == "labeling"
+        history = triage.audit_history(repository, row["id"])
+        assert len(history) == 1
+        assert history[0]["to_state"] == "labeling"
+        assert history[0]["reason"] == "merge"
+        assert history[0]["source"] == "import"
     finally:
         database.close()

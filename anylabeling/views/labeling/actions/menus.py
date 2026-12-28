@@ -22,6 +22,7 @@ def build_menus(host):
     menus = utils.Struct(
         file=host.menu(host.tr("File")),
         edit=host.menu(host.tr("Edit")),
+        triage=host.menu(host.tr("Triage")),
         view=host.menu(host.tr("View")),
         theme=host.menu(host.tr("Theme")),
         language=host.menu(host.tr("Language")),
@@ -80,6 +81,17 @@ def build_menus(host):
             host.actions.training_analysis,
             host.actions.sam_tool,
             host.actions.efficient_tool,
+        ),
+    )
+    utils.add_actions(
+        menus.triage,
+        (
+            host.actions.triage_submit,
+            host.actions.triage_approve,
+            host.actions.triage_reject,
+            host.actions.triage_reopen,
+            None,
+            host.actions.triage_reminder,
         ),
     )
     utils.add_actions(

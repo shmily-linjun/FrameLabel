@@ -27,7 +27,7 @@ from .label_file import LabelFile
 from .logger import logger
 from .schema import IMAGE_TAGS_FIELD
 from .shape import Shape
-from .utils.file_meta import FileMeta, SPLIT_KEYS
+from .utils.file_meta import FileMeta, SPLIT_KEYS, normalize_state
 from .utils.file_search import (
     matches_query_label_data,
     parse_search_query,
@@ -852,6 +852,302 @@ class FileSession:
         return self._import_into_target(
             target, remaining, open_after=True
         )
+
+    # -- T32 image-level triage / 30-day reminder -------------------------
+    #: Days without a triage decision before the reminder lists an image.
+    TRIAGE_REMINDER_DAYS = 30
+
+    #: State each triage action moves an image to (T32 state machine).
+    _TRIAGE_TARGET_STATES = {
+        "submit": "review",
+        "approve": "finalized",
+        "reject": "rejected",
+        "reopen": "labeling",
+    }
+
+    def _triage_target_paths(self, paths=None):
+        """Resolve the images a triage action applies to.
+
+        An explicit path list (file-list context menu) wins; otherwise the
+        selected file-table rows are used (multi-select), and finally the
+        open image.  Duplicate paths keep their first position.
+        """
+
+        host = self.host
+        if paths:
+            candidates = [str(path) for path in paths if path]
+        else:
+            files = getattr(host, "files", None)
+            table = getattr(files, "table", None)
+            rows = table.selected_rows() if table is not None else []
+            candidates = [files.path_at(row) for row in rows]
+            candidates = [path for path in candidates if path]
+            if not candidates:
+                current = getattr(host, "image_path", None) or getattr(
+                    host, "filename", None
+                )
+                if current:
+                    candidates = [str(current)]
+        return list(dict.fromkeys(candidates))
+
+    @staticmethod
+    def _triage_relative_path(path, root_path):
+        try:
+            return (
+                Path(str(path))
+                .resolve()
+                .relative_to(root_path)
+                .as_posix()
+            )
+        except (OSError, TypeError, ValueError):
+            return None
+
+    def _triage_action_verb(self, action):
+        """Display verb used in the "Cannot <verb>: ..." status message."""
+
+        host = self.host
+        return {
+            "submit": host.tr("submit for review"),
+            "approve": host.tr("approve"),
+            "reject": host.tr("reject"),
+            "reopen": host.tr("reopen"),
+        }.get(action, str(action))
+
+    def _refresh_triage_rows(self, paths):
+        """Re-read the state column of every affected file-table row."""
+
+        files = getattr(self.host, "files", None)
+        if files is None:
+            return
+        for path in paths:
+            row = files.row_of(str(path))
+            if row is not None:
+                files.refresh_row(row)
+
+    def apply_triage_action(self, action, paths=None):
+        """Apply one T32 triage action to selected rows or the open image.
+
+        Targets: an explicit path list (file-list context menu), else the
+        selected file-table rows (multi-select), else the current image.  The
+        action needs a logged-in operator, an open dataset and at least one
+        image whose current state allows the transition; images whose state
+        does not allow it are skipped (with a status message) so a mixed
+        selection never blocks the valid rows.  Only ``asset.state`` and the
+        audit row are written (through ``triage``): annotation content, JSON
+        sidecars, the dirty flag and the open document are untouched.  Returns
+        the list of transition dicts, or ``None`` when nothing was written.
+        """
+
+        host = self.host
+        if action not in self._TRIAGE_TARGET_STATES:
+            raise ValueError(f"unknown triage action: {action!r}")
+        ensure_operator = getattr(host, "_ensure_operator", None)
+        if ensure_operator is not None and not ensure_operator():
+            return None
+        repository = getattr(host, "dataset_repository", None)
+        root = getattr(host, "dataset_root", None)
+        if repository is None or not root:
+            host.status(
+                host.tr("Open a dataset before changing review states.")
+            )
+            return None
+        target_paths = self._triage_target_paths(paths)
+        if not target_paths:
+            host.status(
+                host.tr(
+                    "Select one or more images to change their review state."
+                )
+            )
+            return None
+        from ...services.dataset import triage
+
+        root_path = Path(root).resolve()
+        allowed_ids = []
+        allowed_paths = []
+        foreign = []
+        disallowed = []
+        for path in target_paths:
+            relative = self._triage_relative_path(path, root_path)
+            image = (
+                repository.find_image(relative) if relative else None
+            )
+            if image is None or image.get("id") is None:
+                foreign.append(path)
+                continue
+            state = normalize_state(image.get("state"))
+            if action not in triage.allowed_actions(state):
+                disallowed.append(path)
+                continue
+            allowed_ids.append(int(image["id"]))
+            allowed_paths.append(path)
+        if not allowed_ids:
+            if foreign and not disallowed:
+                host.status(
+                    host.tr(
+                        "None of the selected images are part of the "
+                        "current dataset."
+                    )
+                )
+            else:
+                host.status(
+                    host.tr(
+                        "Cannot %s: the selected images are not in a state "
+                        "that allows it."
+                    )
+                    % self._triage_action_verb(action)
+                )
+            return None
+
+        session = getattr(
+            getattr(host, "operator_service", None), "session", None
+        )
+        editor = ""
+        if session is not None and getattr(session, "is_logged_in", False):
+            editor = str(getattr(session, "operator_name", "") or "")
+        try:
+            changes = triage.transition_images(
+                repository,
+                allowed_ids,
+                action,
+                editor=editor,
+                source="ui",
+            )
+        except triage.TriageTransitionError as error:
+            self._refresh_triage_rows(target_paths)
+            host.status(
+                host.tr("Could not update review state: %s") % error
+            )
+            return None
+        except Exception as error:  # noqa: BLE001 - surfaced to the operator
+            logger.exception("triage transition failed")
+            self._refresh_triage_rows(target_paths)
+            host.status(
+                host.tr("Could not update review state: %s") % error
+            )
+            return None
+        changes = list(changes or [])
+        self._refresh_triage_rows(target_paths)
+        if not changes:
+            return changes
+
+        target_state = self._TRIAGE_TARGET_STATES[action]
+        for change in changes:
+            target_state = str(
+                change.get("to_state")
+                or change.get("state")
+                or target_state
+            )
+        files = getattr(host, "files", None)
+        state_label = (
+            files.state_text(target_state)
+            if files is not None
+            else target_state
+        )
+        if len(changes) == 1:
+            relative = str(changes[0].get("rel_path") or "")
+            name = osp.basename(relative) or osp.basename(
+                allowed_paths[0]
+            )
+            message = host.tr("Review state of %s set to %s") % (
+                name,
+                state_label,
+            )
+        else:
+            message = host.tr(
+                "Review states of %d images set to %s"
+            ) % (len(changes), state_label)
+        skipped = len(foreign) + len(disallowed)
+        if skipped:
+            message += " " + (
+                host.tr("%d selected image(s) were skipped.") % skipped
+            )
+        host.status(message)
+        return changes
+
+    def _forget_reminder_dialog(self, dialog):
+        if getattr(self.host, "triage_reminder_dialog", None) is dialog:
+            self.host.triage_reminder_dialog = None
+
+    def check_triage_reminder(self, show_if_none=False, *, now=None):
+        """Show the T32 30-day unresolved reminder as a non-modal dialog.
+
+        Startup calls this with ``show_if_none=False``: nothing is shown when
+        the inbox database does not exist yet or nothing is overdue.  The
+        Review menu entry calls it with ``show_if_none=True`` so the dialog
+        always answers, including "no images ..." and a disabled Open Inbox
+        button when the inbox has not been created.  The reminder only reads
+        the inbox database: it never materializes or opens the inbox, never
+        changes a state and never deletes or prunes anything.  Returns the
+        dialog, or ``None`` when nothing was shown.
+        """
+
+        host = self.host
+        from ...services.dataset import triage
+
+        try:
+            from ...config import get_work_directory
+
+            summary = triage.inbox_reminder(
+                get_work_directory(),
+                days=self.TRIAGE_REMINDER_DAYS,
+                now=now,
+            )
+        except Exception as error:  # noqa: BLE001 - never break startup
+            logger.exception("failed to read the review reminder")
+            if show_if_none:
+                host.status(
+                    host.tr("Could not read review reminders: %s") % error
+                )
+            return None
+        if not isinstance(summary, dict):
+            return None
+        error = summary.get("error")
+        if error:
+            # An existing but unreadable (or pre-v5) inbox cannot answer the
+            # reminder.  Startup stays silent; the menu entry explains it
+            # instead of claiming that nothing is overdue.
+            if show_if_none:
+                host.status(
+                    host.tr("Could not read review reminders: %s") % error
+                )
+            return None
+        exists = bool(summary.get("exists"))
+        try:
+            total = int(summary.get("total", 0) or 0)
+        except (TypeError, ValueError):
+            total = 0
+        if not show_if_none and (not exists or total <= 0):
+            return None
+
+        from .widgets.triage_reminder_dialog import TriageReminderDialog
+
+        previous = getattr(host, "triage_reminder_dialog", None)
+        if previous is not None:
+            try:
+                previous.close()
+                previous.deleteLater()
+            except (RuntimeError, AttributeError):
+                pass
+            host.triage_reminder_dialog = None
+        files = getattr(host, "files", None)
+        dialog = TriageReminderDialog(
+            summary,
+            host,
+            state_text=getattr(files, "state_text", None),
+            inbox_exists=exists,
+        )
+        dialog.open_inbox_requested.connect(self.open_inbox)
+        dialog.setAttribute(
+            Qt.WidgetAttribute.WA_DeleteOnClose, True
+        )
+        dialog.finished.connect(
+            lambda _result, d=dialog: self._forget_reminder_dialog(d)
+        )
+        host.triage_reminder_dialog = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+        return dialog
 
     def open_inbox(self):
         """Materialize (on first use) and open the default inbox dataset."""
@@ -1697,6 +1993,7 @@ class FileSession:
                 self._import_timestamp(row["imported_at"]),
                 tuple(row["tags"]),
                 str(row.get("editor") or ""),
+                normalize_state(row.get("state")),
             )
             self.host.files.append_db_row(file_path, meta)
         self.host.file_list_widget.fill_name_column()

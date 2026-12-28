@@ -10429,6 +10429,156 @@ Reset the label as {}.</source>
         <source>Could not open the dataset database in &lt;b&gt;%s&lt;/b&gt;.</source>
         <translation>无法打开 &lt;b&gt;%s&lt;/b&gt; 中的数据集数据库。</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="119" />
+        <source>Submit for Review</source>
+        <translation>提交审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="123" />
+        <source>Move the selected images to review</source>
+        <translation>将所选图片提交审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="126" />
+        <source>Approve and Finalize</source>
+        <translation>定稿通过</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="130" />
+        <source>Approve the selected images as finalized</source>
+        <translation>将所选图片定稿通过</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="133" />
+        <source>Reject</source>
+        <translation>驳回</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="137" />
+        <source>Reject the selected images</source>
+        <translation>驳回所选图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="140" />
+        <source>Reopen</source>
+        <translation>重新打开</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="144" />
+        <source>Reopen the selected images for labeling</source>
+        <translation>重新打开所选图片以继续标注</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="147" />
+        <source>Review Reminder (30 days)…</source>
+        <translation>审核提醒（30 天）…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="151" />
+        <source>Show images that have been waiting for review for 30 days or more</source>
+        <translation>显示已等待审核 30 天及以上的图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\menus.py" line="25" />
+        <source>Triage</source>
+        <translation>审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="151" />
+        <source>State</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="262" />
+        <source>Labeling</source>
+        <translation>标注中</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="263" />
+        <source>Pending Review</source>
+        <translation>待审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="264" />
+        <source>Finalized</source>
+        <translation>已定稿</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="265" />
+        <source>Rejected</source>
+        <translation>已驳回</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="271" />
+        <source>State: %s</source>
+        <translation>状态：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="910" />
+        <source>submit for review</source>
+        <translation>提交审核</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="911" />
+        <source>approve</source>
+        <translation>定稿通过</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="912" />
+        <source>reject</source>
+        <translation>驳回</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="913" />
+        <source>reopen</source>
+        <translation>重新打开</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="951" />
+        <source>Open a dataset before changing review states.</source>
+        <translation>请先打开数据集再修改审核状态。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="957" />
+        <source>Select one or more images to change their review state.</source>
+        <translation>请选择要修改审核状态的一张或多张图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="986" />
+        <source>None of the selected images are part of the current dataset.</source>
+        <translation>所选图片均不属于当前数据集。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="993" />
+        <source>Cannot %s: the selected images are not in a state that allows it.</source>
+        <translation>无法%s：所选图片当前状态不允许该操作。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1018" />
+        <source>Could not update review state: %s</source>
+        <translation>无法更新审核状态：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1051" />
+        <source>Review state of %s set to %s</source>
+        <translation>已将 %s 的审核状态设为 %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1056" />
+        <source>Review states of %d images set to %s</source>
+        <translation>已将 %d 张图片的审核状态设为 %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1062" />
+        <source>%d selected image(s) were skipped.</source>
+        <translation>已跳过 %d 张所选图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1099" />
+        <source>Could not read review reminders: %s</source>
+        <translation>无法读取审核提醒：%s</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -18692,6 +18842,69 @@ If not, please manually modify the `Name` field value.</source>
         <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="241" />
         <source>Move removes the image from the inbox after the target write succeeds; the ledger records the mode as move.</source>
         <translation>移动会在目标写入成功后从收件箱移除图片；台账记录模式为 move。</translation>
+    </message>
+</context>
+  <context>
+    <name>TriageReminderDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="50" />
+        <source>Review Reminder</source>
+        <translation>审核提醒</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="95" />
+        <source>Image</source>
+        <translation>图片</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="96" />
+        <source>State</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="97" />
+        <source>Days</source>
+        <translation>天数</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="128" />
+        <source>Open Inbox</source>
+        <translation>打开收件箱</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="135" />
+        <source>The inbox has not been created yet.</source>
+        <translation>尚未创建收件箱。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="137" />
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="181" />
+        <source>%s: %d</source>
+        <translation>%s：%d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="201" />
+        <source>%d images have been waiting more than %d days.</source>
+        <translation>有 %d 张图片已超过 %d 天未处理。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="208" />
+        <source>No images have been waiting more than %d days.</source>
+        <translation>没有超过 %d 天未处理的图片。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="221" />
+        <source>Oldest waiting time: %d days</source>
+        <translation>最久未处理：%d 天</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="249" />
+        <source>Showing the %d oldest images.</source>
+        <translation>显示最久未处理的 %d 张图片。</translation>
     </message>
 </context>
 </TS>

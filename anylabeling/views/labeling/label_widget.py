@@ -1997,6 +1997,30 @@ class LabelingWidget(LabelDialog):
     def open_inbox_ledger(self):
         return FileSession(self).open_inbox_ledger()
 
+    # -- T32 image-level triage / 30-day reminder --------------------------
+    def apply_triage_action(self, action, paths=None):
+        return FileSession(self).apply_triage_action(action, paths)
+
+    def triage_submit(self):
+        return self.apply_triage_action("submit")
+
+    def triage_approve(self):
+        return self.apply_triage_action("approve")
+
+    def triage_reject(self):
+        return self.apply_triage_action("reject")
+
+    def triage_reopen(self):
+        return self.apply_triage_action("reopen")
+
+    def show_triage_reminder(self):
+        return FileSession(self).check_triage_reminder(show_if_none=True)
+
+    def check_triage_reminder(self, show_if_none=False):
+        return FileSession(self).check_triage_reminder(
+            show_if_none=show_if_none
+        )
+
     def transfer_inbox_images(self, paths):
         return FileSession(self).transfer_inbox_images(paths)
 

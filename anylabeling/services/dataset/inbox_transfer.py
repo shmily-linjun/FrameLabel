@@ -58,6 +58,7 @@ from .codec import ImageAnnotation
 from .connection import DatasetDatabase
 from .duplicates import sha256_file
 from .repository import DatasetRepository
+from . import triage
 
 #: Allowed transfer modes.
 MODE_MOVE = "move"
@@ -1052,6 +1053,21 @@ def _write_target_image(
     modified_at = annotation.modified_at or image.get("modified_at") or ""
     shapes = [dict(shape) for shape in annotation.shapes]
     relations = [dict(relation) for relation in annotation.relations]
+    source_state = image.get("state")
+    if source_state is None:
+        # A schema v4 source opened read-only has no state column; derive the
+        # closest triage state from its content (same rule as the v5 backfill).
+        source_state = (
+            "labeling"
+            if triage.has_annotation_content(
+                shapes=annotation.shapes,
+                flags=annotation.flags,
+                tags=annotation.tags,
+                description=annotation.description,
+                relations=annotation.relations,
+            )
+            else "unlabeled"
+        )
 
     with ctx.target_db.transaction() as connection:
         # Preserve shape uuids.  Only a uuid that already exists in the target
@@ -1091,10 +1107,10 @@ def _write_target_image(
         cursor = connection.execute(
             "INSERT INTO image_file "
             "(dataset_id, rel_path, file_name, ext, width, height, "
-            " size_bytes, mtime_ns, content_sha256, split, description, "
+            " size_bytes, mtime_ns, content_sha256, split, state, description, "
             " flags_json, extra_json, editor, modified_at, "
             " source_label_path, source_label_format) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 ctx.target_repo.dataset_id,
                 target_rel,
@@ -1106,6 +1122,7 @@ def _write_target_image(
                 source_mtime_ns,
                 source_sha,
                 "none",
+                source_state,
                 description,
                 _dump_json(flags),
                 _dump_json(extra),
@@ -1116,6 +1133,21 @@ def _write_target_image(
             ),
         )
         target_image_id = int(cursor.lastrowid)
+        if source_state != "unlabeled":
+            # Preserve the source triage state as the initial target state;
+            # the annotation save below runs with sync_state=False, so this is
+            # the only audit row written for the transferred image.
+            triage.append_audit(
+                connection,
+                image_id=target_image_id,
+                from_state="",
+                to_state=source_state,
+                rel_path=target_rel,
+                editor="",
+                reason="inbox_transfer",
+                source="import",
+                created_at=at,
+            )
         new_annotation = ImageAnnotation(
             shapes=shapes,
             flags=flags,
@@ -1127,7 +1159,9 @@ def _write_target_image(
             editor=editor,
             modified_at=modified_at,
         )
-        ctx.target_repo.save_annotation(target_image_id, new_annotation)
+        ctx.target_repo.save_annotation(
+            target_image_id, new_annotation, sync_state=False
+        )
     return target_image_id, category_changes
 
 
@@ -1174,11 +1208,22 @@ def _snapshot_source(ctx, source_id: int, image_row: dict) -> dict:
             (source_id,),
         )
     ]
+    audit = []
+    if ctx.source_db.has_column("image_file", "state"):
+        audit = [
+            dict(row)
+            for row in ctx.source_db.query(
+                "SELECT * FROM image_state_audit WHERE image_id = ? "
+                "ORDER BY id",
+                (source_id,),
+            )
+        ]
     return {
         "image": dict(image_row),
         "objects": objects,
         "tags": tags,
         "relations": relations,
+        "audit": audit,
         "evaluation_images": evaluation_images,
         "evaluation_predictions": evaluation_predictions,
     }
@@ -1212,6 +1257,8 @@ def _restore_source_row(ctx, snapshot: dict) -> None:
         "source_label_path",
         "source_label_format",
     )
+    if "state" in image:
+        columns = columns + ("state",)
     placeholders = ", ".join("?" for _ in columns)
     with ctx.source_db.transaction() as connection:
         try:
@@ -1233,6 +1280,28 @@ def _restore_source_row(ctx, snapshot: dict) -> None:
                 tuple(values),
             )
         new_image_id = int(cursor.lastrowid)
+        audit_rows = snapshot.get("audit") or []
+        if audit_rows and new_image_id != int(image["id"]):
+            # The restored row got a fresh id (SQLite reused no deleted slot):
+            # append copies of the image's triage trail so the recovered image
+            # keeps its state_since/history.  The originals stay untouched
+            # under the old id because the audit table is append-only.
+            for audit_row in audit_rows:
+                triage.append_audit(
+                    connection,
+                    image_id=new_image_id,
+                    from_state=audit_row["from_state"],
+                    to_state=audit_row["to_state"],
+                    rel_path=(
+                        audit_row.get("rel_path")
+                        or image.get("rel_path")
+                        or ""
+                    ),
+                    editor=audit_row["editor"],
+                    reason=audit_row["reason"],
+                    source=audit_row["source"],
+                    created_at=audit_row["created_at"],
+                )
         object_map: dict[int, int] = {}
         for obj in snapshot.get("objects", []):
             object_cursor = connection.execute(

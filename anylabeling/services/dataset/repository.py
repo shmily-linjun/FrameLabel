@@ -20,6 +20,7 @@ from .codec import (
     row_to_shape,
     shape_to_row,
 )
+from . import triage
 from .category_status import (
     DEFAULT_STATUS,
     is_status,
@@ -90,6 +91,10 @@ class DatasetRepository:
         #: Schema v2 databases have no category.status; read-only opens do
         #: not migrate, so every status read must stay schema-tolerant.
         self._has_category_status = database.has_column("category", "status")
+        #: Schema v4 databases have no image_file.state; read-only opens do
+        #: not migrate, so callers (triage service, file table) must be able
+        #: to tell an old database apart instead of failing on the column.
+        self._has_image_state = database.has_column("image_file", "state")
 
     # -- dataset / categories ---------------------------------------------
     def dataset(self) -> dict[str, Any]:
@@ -999,15 +1004,30 @@ class DatasetRepository:
         modified_at: str | None = None,
         import_session_id: int | None = None,
         content_sha256: str = "",
+        state: str | None = None,
+        state_reason: str = "import",
     ) -> int:
         value = _normalize_rel_path(rel_path)
         if split is not None and split not in SPLITS:
             raise DatasetFormatError(f"unsupported split: {split!r}")
+        if state is not None and state not in triage.STATES:
+            raise DatasetFormatError(f"invalid image state: {state!r}")
+        if state is not None and not self._has_image_state:
+            raise DatasetFormatError(
+                "image state is unavailable: this dataset database has no "
+                "image_file.state column (schema v4 or older)"
+            )
         path = Path(value)
         file_name = path.name
         ext = path.suffix.lower()
         existing = self.find_image(value)
         if existing is not None:
+            current_state = existing.get("state")
+            state_changed = (
+                state is not None
+                and current_state is not None
+                and state != current_state
+            )
             fields = []
             parameters: list[Any] = []
             for column, item in (
@@ -1033,42 +1053,76 @@ class DatasetRepository:
             if import_session_id is not None:
                 fields.append("import_session_id = ?")
                 parameters.append(import_session_id)
+            if state is not None:
+                fields.append("state = ?")
+                parameters.append(state)
             if fields:
                 fields.append("updated_at = ?")
                 parameters.append(_now())
                 parameters.append(existing["id"])
-                self.db.execute(
-                    f"UPDATE image_file SET {', '.join(fields)} WHERE id = ?",
-                    parameters,
-                )
+                with self.db.transaction():
+                    self.db.execute(
+                        f"UPDATE image_file SET {', '.join(fields)} WHERE id = ?",
+                        parameters,
+                    )
+                    if state_changed:
+                        triage.append_audit(
+                            self.db.connection,
+                            image_id=int(existing["id"]),
+                            from_state=str(current_state or ""),
+                            to_state=state,
+                            rel_path=str(existing["rel_path"] or value),
+                            editor="",
+                            reason=state_reason,
+                            source="import",
+                        )
             return int(existing["id"])
 
-        cursor = self.db.execute(
-            "INSERT INTO image_file "
-            "(dataset_id, rel_path, file_name, ext, width, height, size_bytes, "
-            " mtime_ns, split, description, flags_json, extra_json, editor, "
-            " modified_at, import_session_id, content_sha256) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                self.dataset_id,
-                value,
-                file_name,
-                ext,
-                width,
-                height,
-                size_bytes,
-                mtime_ns,
-                split or "none",
-                description or "",
-                _dump(dict(flags or {})),
-                _dump(dict(extra or {})),
-                editor or "",
-                modified_at or "",
-                import_session_id,
-                content_sha256 or "",
-            ),
-        )
-        return int(cursor.lastrowid)
+        target_state = state if state is not None else "unlabeled"
+        with self.db.transaction():
+            cursor = self.db.execute(
+                "INSERT INTO image_file "
+                "(dataset_id, rel_path, file_name, ext, width, height, "
+                " size_bytes, mtime_ns, split, state, description, flags_json, "
+                " extra_json, editor, modified_at, import_session_id, "
+                " content_sha256) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    self.dataset_id,
+                    value,
+                    file_name,
+                    ext,
+                    width,
+                    height,
+                    size_bytes,
+                    mtime_ns,
+                    split or "none",
+                    target_state,
+                    description or "",
+                    _dump(dict(flags or {})),
+                    _dump(dict(extra or {})),
+                    editor or "",
+                    modified_at or "",
+                    import_session_id,
+                    content_sha256 or "",
+                ),
+            )
+            image_id = int(cursor.lastrowid)
+            if target_state != "unlabeled":
+                # Explicit initial state (import/transfer preserving state):
+                # record where it started; no separate content audit is added
+                # when the caller saves the annotation with sync_state=False.
+                triage.append_audit(
+                    self.db.connection,
+                    image_id=image_id,
+                    from_state="",
+                    to_state=target_state,
+                    rel_path=value,
+                    editor="",
+                    reason=state_reason,
+                    source="import",
+                )
+        return image_id
 
     # -- annotation reads --------------------------------------------------
     def load_annotation(self, image_id: int) -> ImageAnnotation:
@@ -1118,13 +1172,17 @@ class DatasetRepository:
         *,
         editor: str | None = None,
         modified_at: str | None = None,
+        sync_state: bool = True,
     ) -> int:
         """Replace one image's annotation in a single transaction.
 
         Objects are upserted by ``shape_id``/uuid; objects missing from the
         payload are soft-deleted, and restored if their uuid comes back.
         ``editor``/``modified_at`` are written only when the caller has
-        detected a real content change.
+        detected a real content change.  With ``sync_state=True`` (default)
+        the image-level triage state is updated inside the same transaction
+        from the previous/current content signature; importers/transfers that
+        preserve a source state pass ``sync_state=False``.
         """
 
         image = self.get_image(image_id)
@@ -1132,6 +1190,14 @@ class DatasetRepository:
             raise DatasetNotFoundError(f"image not found: {image_id}")
         if annotation.split is not None and annotation.split not in SPLITS:
             raise DatasetFormatError(f"unsupported split: {annotation.split!r}")
+        previous: ImageAnnotation | None = None
+        if sync_state:
+            try:
+                # Loaded before the transaction so it reflects the stored
+                # content that is about to be replaced.
+                previous = self.load_annotation(image_id)
+            except Exception:  # noqa: BLE001 - treat unreadable old content as empty
+                previous = None
 
         with self.db.transaction():
             category_ids: dict[str, int] = {}
@@ -1304,6 +1370,15 @@ class DatasetRepository:
                 f"UPDATE image_file SET {', '.join(fields)} WHERE id = ?",
                 parameters,
             )
+            if sync_state:
+                triage.apply_content_change(
+                    self,
+                    image_id,
+                    previous,
+                    annotation,
+                    editor=editor or "",
+                    now=now,
+                )
         return len(seen)
 
     # -- recycle bin -------------------------------------------------------

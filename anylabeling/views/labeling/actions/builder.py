@@ -112,6 +112,47 @@ def build_actions(host):  # noqa: C901
         None,
         host.tr("Restore or permanently delete trashed images"),
     )
+    # T32 image-level triage: the four state transitions write ``asset.state``
+    # and an audit row; the reminder action is read-only.  No new shortcuts:
+    # shortcuts belong to settings/config, which T32 deliberately leaves alone.
+    triage_submit = action(
+        host.tr("Submit for Review"),
+        host.triage_submit,
+        None,
+        "list-checks",
+        host.tr("Move the selected images to review"),
+    )
+    triage_approve = action(
+        host.tr("Approve and Finalize"),
+        host.triage_approve,
+        None,
+        "save-check",
+        host.tr("Approve the selected images as finalized"),
+    )
+    triage_reject = action(
+        host.tr("Reject"),
+        host.triage_reject,
+        None,
+        "circle-x",
+        host.tr("Reject the selected images"),
+    )
+    triage_reopen = action(
+        host.tr("Reopen"),
+        host.triage_reopen,
+        None,
+        "rotate-ccw-clock",
+        host.tr("Reopen the selected images for labeling"),
+    )
+    triage_reminder = action(
+        host.tr("Review Reminder (30 days)…"),
+        host.show_triage_reminder,
+        None,
+        "info",
+        host.tr(
+            "Show images that have been waiting for review for 30 days "
+            "or more"
+        ),
+    )
     open_next_image = action(
         host.tr("Next Image"),
         host.open_next_image,
@@ -1469,6 +1510,11 @@ def build_actions(host):  # noqa: C901
         inbox_ledger=inbox_ledger,
         dataset_center=dataset_center,
         show_trash=show_trash,
+        triage_submit=triage_submit,
+        triage_approve=triage_approve,
+        triage_reject=triage_reject,
+        triage_reopen=triage_reopen,
+        triage_reminder=triage_reminder,
         close=close,
         toggle_compare_view=toggle_compare_view,
         delete_file=delete_file,

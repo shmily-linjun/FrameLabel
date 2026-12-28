@@ -75,6 +75,13 @@ OPERATOR_REQUIRED_ACTIONS = (
     "gid_manager",
     "shape_manager",
     "run_all_images",
+    # T32 image-level triage: submitting, approving, rejecting and reopening
+    # write ``asset.state`` (and an audit row), so they need an operator.  The
+    # reminder action only reads and stays available in browse mode.
+    "triage_submit",
+    "triage_approve",
+    "triage_reject",
+    "triage_reopen",
 )
 
 _AUTOLABEL_MARK_LABELS = (

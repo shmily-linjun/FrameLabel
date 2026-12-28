@@ -6,6 +6,43 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.120 — 2026-12-27
+
+T32：图级 triage 状态机/审计 + 30 天未处理提醒（schema v5）。当前 `image_file` 即目标模型中的 asset，新增 `image_file.state`（`unlabeled/labeling/review/finalized/rejected`）与只追加 `image_state_audit`；不建 DB `checked`，旧 JSON checked 继续忽略；对象 `review_status` 保留。同时补齐文件表状态列、审核菜单/右键、30 天提醒与收件箱只读查询。
+
+### Schema v5 与状态服务
+
+- **`services/dataset/schema.py` / `connection.py`**：`SCHEMA_VERSION=5`；`image_file.state TEXT NOT NULL DEFAULT 'unlabeled' CHECK (...)`；`image_state_audit(id, image_id, rel_path, from_state, to_state, editor, reason, source, created_at)` 只追加、无 FK（图片 purge 后审计保留）、索引 `(image_id,id)`/`(created_at)`；**12 表/131 列/3 视图**；`MIGRATIONS[5]`：ALTER + 建表/索引，旧库有内容图片回填 `labeling`、空图 `unlabeled`；`docs/dev/db_design_assets/schema.sql` 同步；`test_schema_sync` 通过。目标 `asset.state`/`asset_state_audit` 由 `image_file.state`/`image_state_audit` 映射。
+- **`services/dataset/triage.py`（新增，Qt-free）**：`STATES`/`UNRESOLVED_STATES`；`has_annotation_content`/`content_signature`（shapes/flags/tags/description/relations；不含 extra/split/归属）；`apply_content_change`（在 `save_annotation` 同一事务：签名变化→有内容 `labeling`、清空 `unlabeled`；review/finalized/rejected 内容编辑→`labeling`；签名不变不改状态，VQA/Chatbot 仅改 extra 不重置）；`transition_images`（批量先校验后写入；`submit`: labeling/rejected→review；`approve`: review→finalized；`reject`: review→rejected；`reopen`: review/finalized/rejected→labeling；非法转移抛 `TriageTransitionError`，不部分写入；逐图写审计）；`audit_history`；`unresolved_reminders`/`reminder_summary`/`inbox_reminder`。
+- **Repository/导入/转移**：`image_summaries`/`get_image`/`find_image` 返回 state；`add_image(..., state=None, state_reason="import")` 支持初始状态（非 unlabeled 写初始审计 `from_state=''`）；`save_annotation(..., sync_state=True)`/`store_annotation` 自动内容状态；收件箱转移与合并保留源 state（`add_image(state=源)` + `store_annotation(sync_state=False)`；初始审计 reason `inbox_transfer`/`merge`）；源 JSON/旧 v4 源库兼容；`delete/restore` 保留 state，purge 保留审计（无 FK）。
+- **30 天提醒**：仅 `unlabeled/labeling/review`；`finalized/rejected` 不提醒；`activity = max(最近状态变更/imported_at, modified_at)`；`elapsed >= 30 天`；`inbox_reminder(work_dir)` 只读打开已存在收件箱，**不物化/不登记/不打开/不迁移/不改状态/不清理**；不存在/损坏/旧 v4 安全返回 error/空；`modified_at` 带时区正确解析，不做字符串比较。
+
+### UI
+
+- **文件表**：第 6 列“状态”（追加末尾，0–4 索引不变；`Unlabeled/Labeling/Pending Review/Finalized/Rejected`；按状态 rank 排序；tooltip 含 `State:`/`Editor:`）；`FileMeta.state`（末尾默认 `unlabeled`）与 `normalize_state`；加载/刷新/保存后/批量标签后刷新状态列；无库默认 `unlabeled`；不恢复 checked 勾选/圆点。
+- **审核动作**：顶层 **Triage（审核）** 菜单（Edit 与 View 之间）+ 文件表右键 **Triage** 子菜单：提交审核/定稿通过/驳回/重新打开 + 30 天提醒；4 动作在 `OPERATOR_REQUIRED_ACTIONS`（需登录），提醒不需登录；选中行优先/当前图兜底；混合多选只执行 `allowed_actions` 允许的行并提示跳过数；全部不允许→错误且不改；成功后刷新状态列/当前行；不写 JSON、不改标注、不弹保存、不动 dirty。
+- **提醒 UI**：`TriageReminderDialog`（总数/按状态计数/最久天数/最旧 20 条/`Open Inbox`/`Close`；无提醒/无收件箱状态；注入状态译文复用）；`FileSession.check_triage_reminder`（启动静默、菜单总显示；`error` 时启动静默/菜单仅 status 报错；非模态、替换旧框、不物化/不打开/不改状态）；`MainWindow.showEvent` 后 `QTimer.singleShot(0, ...)` 每窗口只查一次；菜单“审核 → 审核提醒（30 天）…”。
+- **i18n**：新增 42 条（`LabelingWidget` 30 + `TriageReminderDialog` 12；en/zh 已译，ja/ko 未翻译回退）；四语言各 **3554** 条，ja/ko 各 **1045** 条 unfinished；`.qm` 重编；translation scan 0 unresolved。
+- **文档/版本**：设计书 v2.05（T32 记录 §4.2.4、§3.2/§4.4 更新）；`开始.md` T32 完成、下一步 T33；结构报告 603 应用文件/244 测试/937 类/854 唯一/48 核心类行/63 类名/474 链接/`services/` 334；用户手册新增 2.9 图级审核与 30 天提醒、文件表 6 列、checked 移除更新；本 CHANGELOG；版本 fork.120。
+
+### 测试与验证
+
+- `tests/test_dataset_db` → **203 passed**（新增 `test_triage.py` 42、`test_triage_reminder.py` 11；schema 5、merge 8、inbox_transfer 22 等；含 v4→v5 迁移/状态保留/只读提醒/不物化）。
+- `tests/test_utils + tests/test_formats + tests/test_evaluation` → **509 passed / 132 subtests**（后由 lead 复跑确认；见汇报）。
+- `tests/test_labeling` 拆两半：**156 + 332 = 488 passed / 54 subtests / 4 failed**（4 条既有基线：`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3）；全量单进程运行在本机 28% 处挂起（已终止，属既有 Qt/环境波动；分半全部通过）。新增 `test_triage_actions.py` 10、`test_triage_reminder_dialog.py` 10、`test_file_table.py` 6 列迁移（64）等。
+- 核心合并运行：`tests/test_dataset_db + test_auto_labeling + test_utils + test_formats + test_architecture + test_i18n` → **757 passed / 4 failed**；其中 3 条为既有环境基线（symlink WinError 1314、remote_server NamedTemporaryFile ×2），另 1 条 `test_architecture/test_inference_registry::test_builtin_model_types_are_registered_lazily` 为组合运行顺序依赖，`tests/test_architecture` 单独 **6 passed**。
+- `tests/test_widgets` → **134 passed / 2 failed**（既有基线：`test_font_tokens` 139>136、`test_canvas_adjustment` 节流时序）；`tests/test_auto_training` → **228 passed / 3 failed**（既有环境：dialog export_hint、Windows HOME、trainer 进程终止；与 DB/状态无关）。
+- `tests/test_i18n + tests/test_architecture`（补翻译后）→ **24 passed**；`python anylabeling/app.py version` → `4.3.2+fork.120`；`git diff --check` 通过。
+- **未执行**：全仓单进程 pytest（Qt offscreen 组合运行不稳定）、真实桌面鼠标、打包、`black`/`flake8`；pointcloud/ppocr/updates 组合运行仍可能截断；`test_models + test_auto_training` 同名 `test_rfdetr` 收集冲突。
+
+### 已知边界与遗留
+
+- `image_state_audit` 的“只追加”由服务/API 层保证，**无数据库触发器**；`image_id` 无 FK（保留 purge 后审计），极端情况下 image id 被回收复用可能关联旧审计。
+- 30 天提醒排除 `finalized`/`rejected`；展示最旧 20 条但计数为总数；打开收件箱后不重复弹（启动一次+菜单覆盖）；状态栏/画布不额外显示状态（文件表列+菜单）；旧 v4 收件箱只读提醒返回 error、不迁移。
+- 跨图批量改写（类别、VQA/Chatbot 等）仍保留每图原归属；T32 审核动作记录独立审计 editor。
+- `docs/dev/数据库设计-讨论稿.md`、`docs/dev/db_design_assets/demo.db`/`report.txt` 未同步到 schema v5（历史评审资产；运行时 DDL、`schema.sql`、设计书与结构报告已同步）。
+- 其余 T29 遗留不变：非 YOLO 上传 DB 导入（T10/T29）、`Save As`/`Change Output Dir` 菜单提示动作、CLI `convert` 文件转换、旧 `.ts`/cli/get_started/英文手册过时描述、点云/PPOCR/视频分类独立 sidecar；T33 训练/图片级血缘待办。
+
 ## 4.3.2+fork.119 — 2026-12-27
 
 T29 Batch 4（T29 核心范围收尾）：GUI 导出 VOC/COCO/DOTA/MOT/MOTS/ODVG/Mask/PPOCR/VLM-R1 全面改读数据集数据库；YOLO/tlabel 去剩余 JSON 回退；导出 checked skip/only-checked 移除；可视化多图导出 DB-only；`file_meta.read_file_meta` 与 `LabelFile.save` 移除；训练物化只读 DB 回归。旧 JSON 仅输入兼容；GUI 无标注 JSON 读写。

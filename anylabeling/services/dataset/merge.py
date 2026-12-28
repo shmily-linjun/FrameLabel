@@ -44,6 +44,7 @@ from .duplicates import (
 )
 from .errors import DatasetError
 from .repository import DatasetRepository
+from . import triage
 
 IMPORTED_DIRNAME = "imported"
 MERGE_SOURCE_FORMAT = "dataset-merge"
@@ -179,13 +180,18 @@ def _read_source(db_path: str) -> _SourceData:
         }
         for category in categories.values():
             category.setdefault("status", "enabled")
+        image_columns = (
+            "id, rel_path, file_name, ext, width, height, size_bytes, "
+            "mtime_ns, split, description, flags_json, extra_json, editor, "
+            "modified_at, source_label_path, source_label_format"
+        )
+        has_state = database.has_column("image_file", "state")
+        if has_state:
+            image_columns += ", state"
         images = [
             dict(row)
             for row in database.query(
-                "SELECT id, rel_path, file_name, ext, width, height, "
-                "size_bytes, mtime_ns, split, description, flags_json, "
-                "extra_json, editor, modified_at, source_label_path, "
-                "source_label_format "
+                f"SELECT {image_columns} "
                 "FROM image_file "
                 "WHERE dataset_id = ? AND is_deleted = 0 ORDER BY id",
                 (repository.dataset_id,),
@@ -224,6 +230,18 @@ def _read_source(db_path: str) -> _SourceData:
             (repository.dataset_id,),
         ):
             relations.setdefault(int(row["image_id"]), []).append(dict(row))
+        if not has_state:
+            # A schema v4 source opened read-only: derive the closest triage
+            # state from its annotation content, matching the v5 migration
+            # backfill, so merging does not reset labeled images to unlabeled.
+            for image in images:
+                image_id = int(image["id"])
+                image["state"] = _source_state(
+                    image,
+                    objects.get(image_id, []),
+                    tags.get(image_id, []),
+                    relations.get(image_id, []),
+                )
         return _SourceData(
             db_path=path,
             root=root,
@@ -237,6 +255,22 @@ def _read_source(db_path: str) -> _SourceData:
         )
     finally:
         database.close()
+
+
+def _source_state(image, objects, tags, relations) -> str:
+    """Fallback triage state for a schema v4 source image (no state column)."""
+
+    if objects or tags or relations:
+        return "labeling"
+    if str(image.get("description") or ""):
+        return "labeling"
+    try:
+        flags = json.loads(image.get("flags_json") or "{}")
+    except (TypeError, ValueError):
+        flags = {}
+    if isinstance(flags, dict) and flags:
+        return "labeling"
+    return "unlabeled"
 
 
 def _target_annotation_hash(database, dataset_id: int, image_id: int) -> str:
@@ -829,13 +863,14 @@ def _insert_image(
     session_id,
     content_sha256: str = "",
 ) -> int:
+    state = image.get("state") or "unlabeled"
     cursor = connection.execute(
         "INSERT INTO image_file "
         "(dataset_id, rel_path, file_name, ext, width, height, size_bytes, "
-        " mtime_ns, split, description, flags_json, extra_json, editor, "
+        " mtime_ns, split, state, description, flags_json, extra_json, editor, "
         " modified_at, import_session_id, source_label_path, "
         " source_label_format, content_sha256) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             dataset_id,
             rel_path,
@@ -846,6 +881,7 @@ def _insert_image(
             image["size_bytes"],
             image["mtime_ns"],
             options.split_for(image["split"]),
+            state,
             image["description"],
             image["flags_json"],
             image["extra_json"],
@@ -857,7 +893,22 @@ def _insert_image(
             content_sha256,
         ),
     )
-    return int(cursor.lastrowid)
+    image_id = int(cursor.lastrowid)
+    if state != "unlabeled":
+        # Preserve the source triage state as the initial target state; the
+        # merge copies raw rows (no content save), so this is the only audit
+        # entry for the new image.
+        triage.append_audit(
+            connection,
+            image_id=image_id,
+            from_state="",
+            to_state=state,
+            rel_path=rel_path,
+            editor="",
+            reason="merge",
+            source="import",
+        )
+    return image_id
 
 
 def _insert_objects(

@@ -305,28 +305,44 @@ def import_xlabel_folder(
                 flags = {}
                 extra = {}
 
-            image_id = repository.add_image(
-                relative,
+            # Only row metadata is passed to ``add_image``: description,
+            # flags, extra, editor, modified_at and split are annotation
+            # content and are written by ``save_annotation``.  Pre-writing
+            # them via ``add_image`` would make the "previous" content loaded
+            # inside ``save_annotation`` already equal to the new payload, so
+            # a newly imported image with only flags/description would never
+            # move from unlabeled to labeling.
+            add_kwargs = dict(
                 width=width,
                 height=height,
                 size_bytes=stat.st_size,
                 mtime_ns=stat.st_mtime_ns,
-                split=split,
-                description=description,
-                flags=flags,
-                extra=extra,
-                editor=editor,
-                modified_at=modified_at,
                 import_session_id=session_id,
                 content_sha256=content_sha256,
             )
+            if existing is not None:
+                # Replacing an existing row: save the new annotation *before*
+                # ``add_image`` stamps the row's description/flags.  The triage
+                # state must be derived from the content actually replaced, so
+                # a real content change resets review/finalized to labeling
+                # while re-importing identical content keeps the state.
+                image_id = int(existing["id"])
+                repository.save_annotation(
+                    image_id,
+                    annotation,
+                    editor=editor,
+                    modified_at=modified_at,
+                )
+                repository.add_image(relative, **add_kwargs)
+            else:
+                image_id = repository.add_image(relative, **add_kwargs)
+                repository.save_annotation(
+                    image_id,
+                    annotation,
+                    editor=editor,
+                    modified_at=modified_at,
+                )
             by_sha.setdefault(content_sha256, image_id)
-            repository.save_annotation(
-                image_id,
-                annotation,
-                editor=editor,
-                modified_at=modified_at,
-            )
     finally:
         repository.finish_import_session(session_id, report.as_stats())
         database.close()

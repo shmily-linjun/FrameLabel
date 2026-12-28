@@ -20,8 +20,11 @@ from anylabeling.views.labeling.file_list.constants import (
     FILE_COL_NAME,
     FILE_COL_SHAPES,
     FILE_COL_SPLIT,
+    FILE_COL_STATE,
+    FILE_COLUMN_COUNT,
     FILE_ROW_HEIGHT,
     FILE_ROW_HEIGHT_COMPACT,
+    FILE_SORT_ROLE,
 )
 from anylabeling.views.labeling.file_list.controller import FileListController
 from anylabeling.views.labeling.settings.schema import load_template_config
@@ -29,9 +32,13 @@ from anylabeling.views.labeling.utils.dataset_statistics import (
     StatisticsFilter,
 )
 from anylabeling.views.labeling.utils.file_meta import (
+    FileMeta,
     SPLIT_KEYS,
     SPLIT_NONE,
     SPLIT_TRAIN,
+    STATE_KEYS,
+    STATE_UNLABELED,
+    normalize_state,
 )
 from anylabeling.views.labeling.widgets.label_manager import REFRESH_DELAY_MS
 from anylabeling.views.mainwindow import MainWindow
@@ -208,7 +215,7 @@ def test_file_table_has_no_checked_field_or_checkbox(window, tmp_path):
     widget.import_image_folder(str(images))
     table = widget.file_list_widget
 
-    assert table.columnCount() == 5
+    assert table.columnCount() == 6
     for row in range(table.rowCount()):
         item = table.item(row, FILE_COL_NAME)
         assert item is not None
@@ -229,7 +236,7 @@ def test_file_table_columns_rows_and_visibility(window, tmp_path):
 
     table = widget.file_list_widget
     assert isinstance(table, QtWidgets.QTableWidget)
-    assert table.columnCount() == 5
+    assert table.columnCount() == 6
     assert table.count() == 3
     assert widget.fn_to_index[str(first)] == 0
     assert widget._file_path_at(0) == str(first)
@@ -239,6 +246,10 @@ def test_file_table_columns_rows_and_visibility(window, tmp_path):
     assert table.item(0, FILE_COL_INFERENCE).text() == "—"
     assert table.item(0, FILE_COL_SPLIT).text() == "Train"
     assert table.item(1, FILE_COL_SPLIT).text() == "None"
+    # first.png imports with 3 shapes (content -> labeling); second.png is
+    # empty (unlabeled); legacy ``checked`` values do not affect the state.
+    assert table.item(0, FILE_COL_STATE).text() == "Labeling"
+    assert table.item(1, FILE_COL_STATE).text() == "Unlabeled"
 
     flags = table.item(0, FILE_COL_NAME).flags()
     assert not (flags & QtCore.Qt.ItemFlag.ItemIsUserCheckable)
@@ -261,6 +272,54 @@ def test_file_table_columns_rows_and_visibility(window, tmp_path):
     assert not table.isColumnHidden(FILE_COL_IMPORT_TIME)
     table.setColumnWidth(FILE_COL_SPLIT, 77)
     assert widget._config["file_list"]["column_widths"]["4"] == 77
+
+
+def test_file_table_state_column_layout(window):
+    """T32 appends the state column last so indexes 0-4 keep their meaning."""
+
+    widget = window.labeling_widget.view
+    table = widget.file_list_widget
+    headers = [
+        table.horizontalHeaderItem(column).text()
+        for column in range(table.columnCount())
+    ]
+    assert table.columnCount() == FILE_COLUMN_COUNT == 6
+    assert FILE_COL_STATE == 5
+    assert headers == [
+        "Files",
+        "Objects",
+        "Import Time",
+        "Inference",
+        "Split",
+        "State",
+    ]
+    assert not table.isColumnHidden(FILE_COL_STATE)
+    assert table.columnWidth(FILE_COL_STATE) == 76
+    # The state column is not persisted as a hideable column: existing saved
+    # widths for columns 0-4 keep working and the state header has no toggle.
+    assert "5" not in widget._config.get("file_list", {}).get(
+        "column_widths", {}
+    )
+
+
+def test_file_meta_state_defaults_and_normalization():
+    """FileMeta.state is appended last with an ``unlabeled`` default."""
+
+    meta = FileMeta(True, 0, SPLIT_NONE, 0.0)
+    assert meta.state == STATE_UNLABELED
+    positional = FileMeta(
+        True, 2, SPLIT_TRAIN, 1.0, ("tag",), "tester", "finalized"
+    )
+    assert positional.state == "finalized"
+    assert normalize_state("") == STATE_UNLABELED
+    assert normalize_state(None) == STATE_UNLABELED
+    assert normalize_state("bogus") == STATE_UNLABELED
+    assert normalize_state("review") == "review"
+    assert normalize_state(" FINALIZED ") == "finalized"
+    # The UI order mirrors the triage state machine.
+    from anylabeling.services.dataset import triage
+
+    assert tuple(triage.STATES) == STATE_KEYS
 
 
 def test_import_time_is_persisted_in_database(window, tmp_path):
@@ -357,6 +416,103 @@ def test_sorting_keeps_row_mapping_and_navigation_consistent(window, tmp_path):
         "0",
     ]
     assert widget._file_path_at(0) == str(first)
+
+
+def test_file_table_state_column_refreshes_and_sorts(window, tmp_path):
+    """T32: state labels come from the DB, refresh after triage and sort by rank."""
+
+    from anylabeling.services.dataset import triage
+
+    app = QtWidgets.QApplication.instance()
+    widget = window.labeling_widget.view
+    images, first, second, third = _make_dataset(tmp_path)
+    widget.import_image_folder(str(images))
+    widget.dirty = False
+    app.processEvents()
+    table = widget.file_list_widget
+    repository = widget.dataset_repository
+    assert repository is not None
+
+    def set_labeling(path):
+        image = repository.find_image(path.name)
+        annotation = repository.load_annotation(image["id"])
+        # Changing the content moves the image to ``labeling`` through the
+        # repository's content sync (no UI-side state write).
+        annotation.shapes = list(annotation.shapes) + [
+            {
+                "label": "triage_probe",
+                "points": [[1, 1], [3, 1], [1, 3]],
+                "shape_type": "polygon",
+                "flags": {},
+            }
+        ]
+        repository.save_annotation(image["id"], annotation)
+        return int(image["id"])
+
+    def clear_content(path):
+        image = repository.find_image(path.name)
+        annotation = repository.load_annotation(image["id"])
+        annotation.shapes = []
+        repository.save_annotation(image["id"], annotation)
+
+    first_id = set_labeling(first)
+    triage.transition_images(repository, [first_id], "submit")
+    clear_content(second)
+    third_id = set_labeling(third)
+    assert repository.find_image("first.png")["state"] == "review"
+    assert repository.find_image("second.png")["state"] == "unlabeled"
+    assert repository.find_image("third.png")["state"] == "labeling"
+
+    for path in (first, second, third):
+        widget.files.refresh_row(widget.fn_to_index[str(path)])
+    labels = {
+        path.name: table.item(
+            widget.fn_to_index[str(path)], FILE_COL_STATE
+        ).text()
+        for path in (first, second, third)
+    }
+    assert labels == {
+        "first.png": "Pending Review",
+        "second.png": "Unlabeled",
+        "third.png": "Labeling",
+    }
+    assert widget.files._db_file_meta(str(first)).state == "review"
+    # The name tooltip carries the state and editor, never the old checked
+    # wording; the state cell carries the same details.
+    first_row = widget.fn_to_index[str(first)]
+    tooltip = table.item(first_row, FILE_COL_NAME).toolTip()
+    assert "State: Pending Review" in tooltip
+    assert "Check" not in tooltip
+    assert "State: Pending Review" in table.item(
+        first_row, FILE_COL_STATE
+    ).toolTip()
+
+    # Ascending sort follows the state rank, not the alphabet.
+    widget.sort_file_list_by_column(FILE_COL_STATE)
+    assert [
+        table.item(row, FILE_COL_STATE).text() for row in range(3)
+    ] == ["Unlabeled", "Labeling", "Pending Review"]
+    assert [widget._file_path_at(row) for row in range(3)] == [
+        str(second),
+        str(third),
+        str(first),
+    ]
+    assert widget.fn_to_index[str(first)] == 2
+    assert table.item(2, FILE_COL_STATE).data(FILE_SORT_ROLE) == 2
+    # Clicking the same header again reverses the order.
+    widget.sort_file_list_by_column(FILE_COL_STATE)
+    assert [widget._file_path_at(row) for row in range(3)] == [
+        str(first),
+        str(third),
+        str(second),
+    ]
+
+    # apply_row_state() re-reads the state from the database as well.
+    third_row = widget.fn_to_index[str(third)]
+    triage.transition_images(repository, [third_id], "submit")
+    widget.files.apply_row_state(third_row)
+    assert table.item(third_row, FILE_COL_STATE).text() == "Pending Review"
+    assert table.item(third_row, FILE_COL_STATE).data(FILE_SORT_ROLE) == 2
 
 
 def test_split_action_writes_database_and_preserves_existing_keys(
@@ -1014,6 +1170,10 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
         assert cells[FILE_COL_SHAPES].text() == "0"
         assert cells[FILE_COL_SPLIT].text() == "None"
         assert cells[FILE_COL_IMPORT_TIME].text() == "—"
+        # T32: without a dataset the state column falls back to "Unlabeled".
+        assert cells[FILE_COL_STATE].text() == "Unlabeled"
+        assert cells[FILE_COL_STATE].data(FILE_SORT_ROLE) == 0
+        assert "State: Unlabeled" in cells[FILE_COL_NAME].toolTip()
         assert (
             cells[FILE_COL_NAME].checkState()
             == QtCore.Qt.CheckState.Unchecked
@@ -1029,6 +1189,7 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
             0,
             SPLIT_NONE,
         )
+        assert meta.state == STATE_UNLABELED
         assert meta.import_time == 0.0
         assert controller._split_for_path(str(image), row) == SPLIT_NONE
 
@@ -1036,6 +1197,7 @@ def test_file_table_without_database_ignores_legacy_sidecar(tmp_path):
         assert controller.table.item(row, FILE_COL_SHAPES).text() == "0"
         assert controller.table.item(row, FILE_COL_SPLIT).text() == "None"
         assert controller.table.item(row, FILE_COL_IMPORT_TIME).text() == "—"
+        assert controller.table.item(row, FILE_COL_STATE).text() == "Unlabeled"
         name_item = controller.table.item(row, FILE_COL_NAME)
         assert name_item.data(QtCore.Qt.ItemDataRole.UserRole) is None
         assert "Check" not in name_item.toolTip()
@@ -1233,6 +1395,7 @@ def test_file_table_has_no_tags_column(window, tmp_path):
         "Import Time",
         "Inference",
         "Split",
+        "State",
     ]
     # Tags are still image metadata; the attributes editor owns them.
     assert widget.image_tags_widget.tags == ["defect", "blur"]

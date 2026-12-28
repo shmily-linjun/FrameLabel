@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
 from ..app_info import __appname__
 from ..widgets.frameless import FramelessWindow, window_state
 from .labeling.label_wrapper import LabelingWrapper
+from .labeling.logger import logger
 from .labeling.pointcloud.icons import get_icon
 from .labeling.utils.theme import get_theme
 from .labeling.widgets.dataset_chip import DatasetChip
@@ -195,6 +196,27 @@ class MainWindow(FramelessWindow):
         self._install_fullscreen_button()
         self._restore_menu_visibility()
         self._restore_window_geometry()
+
+    def showEvent(self, event):  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        if getattr(self, "_triage_reminder_checked", False):
+            return
+        self._triage_reminder_checked = True
+        # Deferred so the window paints first.  The check is read-only and
+        # non-modal: without an existing inbox database (or with nothing
+        # overdue) it does not show anything, and it never blocks startup.
+        QtCore.QTimer.singleShot(
+            0, self._check_triage_reminder_on_startup
+        )
+
+    def _check_triage_reminder_on_startup(self):
+        """Show the 30-day review reminder once, non-modally, after startup."""
+
+        try:
+            view = self.labeling_widget.view
+            view.check_triage_reminder(show_if_none=False)
+        except Exception:  # noqa: BLE001 - reminders must never block startup
+            logger.exception("startup review reminder failed")
 
     def _install_window_actions(self):
         """Add window-level actions (full screen) to the View menu."""

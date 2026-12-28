@@ -57,6 +57,9 @@ def test_file_meta_has_no_checked_field():
         "import_time",
         "tags",
         "editor",
+        # T32 appends the image-level triage state with an ``unlabeled``
+        # default; ``checked`` stays absent.
+        "state",
     ]
     assert not hasattr(file_meta_module, "_normalize_checked")
 
@@ -100,7 +103,9 @@ def test_read_file_meta_and_sidecar_helpers_were_removed():
     functions = {
         node.name for node in tree.body if isinstance(node, ast.FunctionDef)
     }
-    assert functions == {"format_import_time"}
+    # T32 adds the pure ``normalize_state`` helper next to the split/time
+    # helpers; no sidecar reader or writer returns.
+    assert functions == {"format_import_time", "normalize_state"}
 
 
 def test_module_does_not_read_sidecars():

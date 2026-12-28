@@ -1,10 +1,11 @@
 -- ============================================================================
--- X-AnyLabeling 数据集数据库 schema v4（评估结果表）
+-- X-AnyLabeling 数据集数据库 schema v5（图级 triage 状态与审计）
 -- 文件：<数据集根目录>/xanylabeling.db
--- 版本：PRAGMA user_version = 4（v2 增加 image_file.content_sha256；
---       v3 用 category.status/updated_by 取代 in_class_list；
---       v4 增加 evaluation_run/evaluation_image/evaluation_prediction）
--- 规模：11 表 / 121 列 / 3 视图
+-- 版本：PRAGMA user_version = 5（v2 增加 image_file.content_sha256；
+--       v3 用 category.status/updated_by 取代 in_class_list，见 fork.85；
+--       v4 增加 evaluation_run/evaluation_image/evaluation_prediction；
+--       v5 增加 image_file.state 与只追加审计表 image_state_audit）
+-- 规模：12 表 / 131 列 / 3 视图
 -- 本轮变更（见 ../数据库设计-讨论稿.md §2.6）：
 --   * D1  dataset.task（主任务提示，不限制数据用途）
 --   * D6  image_file.editor / modified_at（归属过渡列；JSON author → DB editor）
@@ -15,6 +16,10 @@
 --   * v3  category.status（enabled/reserved/disabled）+ updated_by，替代
 --         in_class_list；状态只约束标注入口，不改变导出类别顺序
 --   * v4  模型评估运行、逐图结果、逐对象预测；评估数据与标注对象分表
+--   * v5  图级 triage 状态 image_file.state（unlabeled/labeling/review/
+--         finalized/rejected）+ 只追加审计表 image_state_audit；审计
+--         image_id 不设外键，图片彻底删除后审计仍保留；对象级
+--         review_status 保留，不建 checked（旧 JSON checked 忽略）
 -- 维护：本文件是讨论稿的 DDL 源，与 ../数据库设计-讨论稿.md §5 字段表及
 --       本目录 demo.db / queries.sql / report.txt 同步维护。
 -- 说明：
@@ -26,7 +31,7 @@
 --   * 几何格式版本随 schema 版本走（PRAGMA user_version），不另设几何版本列。
 -- ============================================================================
 
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 -- 文件类型标识（'XALB' = 0x58414C42），防止把非本程序数据库当数据集打开
 PRAGMA application_id = 1480674370;
 
@@ -108,6 +113,10 @@ CREATE TABLE image_file (
     content_sha256       TEXT    NOT NULL DEFAULT '',  -- 文件字节 SHA-256（精确去重）
     split                TEXT    NOT NULL DEFAULT 'none'
                                  CHECK (split IN ('none', 'train', 'val', 'test')),
+    -- 图级 triage 状态（T32）：由 triage 服务/内容保存维护；对象级 review_status 保留
+    state                TEXT    NOT NULL DEFAULT 'unlabeled'
+                                 CHECK (state IN ('unlabeled', 'labeling', 'review',
+                                                  'finalized', 'rejected')),
     description          TEXT    NOT NULL DEFAULT '',
     flags_json           TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(flags_json)),
     extra_json           TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(extra_json)),
@@ -131,7 +140,28 @@ CREATE INDEX ix_image_file_session ON image_file(import_session_id);
 CREATE INDEX ix_image_file_trash   ON image_file(dataset_id, deleted_at) WHERE is_deleted = 1;
 
 -- ----------------------------------------------------------------------------
--- 5. 标注对象表（一行一个对象，原 shapes[] 元素）
+-- 5. 图片 triage 状态审计（只追加；无外键：图片彻底删除后审计仍保留）
+-- ----------------------------------------------------------------------------
+CREATE TABLE image_state_audit (
+    id          INTEGER PRIMARY KEY,
+    image_id    INTEGER NOT NULL,                  -- 不设外键：purge 后审计保留
+    rel_path    TEXT    NOT NULL DEFAULT '',       -- 事件发生时的路径快照
+    from_state  TEXT    NOT NULL DEFAULT ''
+                        CHECK (from_state IN ('', 'unlabeled', 'labeling',
+                                              'review', 'finalized', 'rejected')),
+    to_state    TEXT    NOT NULL
+                        CHECK (to_state IN ('unlabeled', 'labeling', 'review',
+                                            'finalized', 'rejected')),
+    editor      TEXT    NOT NULL DEFAULT '',       -- 操作员名；空串=初始/导入
+    reason      TEXT    NOT NULL DEFAULT '',       -- content_saved/动作名/import/...
+    source      TEXT    NOT NULL DEFAULT '',       -- save_annotation/ui/import/...
+    created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX ix_image_state_audit_image   ON image_state_audit(image_id, id);
+CREATE INDEX ix_image_state_audit_created ON image_state_audit(created_at);
+
+-- ----------------------------------------------------------------------------
+-- 6. 标注对象表（一行一个对象，原 shapes[] 元素）
 -- ----------------------------------------------------------------------------
 CREATE TABLE annotation_object (
     id               INTEGER PRIMARY KEY,
@@ -169,7 +199,7 @@ CREATE INDEX ix_object_review   ON annotation_object(review_status) WHERE is_del
 CREATE INDEX ix_object_score    ON annotation_object(score);
 
 -- ----------------------------------------------------------------------------
--- 6. 图片标签（原 tags[]，自由文本，不与类别绑定）
+-- 7. 图片标签（原 tags[]，自由文本，不与类别绑定）
 -- ----------------------------------------------------------------------------
 CREATE TABLE image_tag (
     image_id   INTEGER NOT NULL REFERENCES image_file(id) ON DELETE CASCADE,
@@ -180,7 +210,7 @@ CREATE TABLE image_tag (
 CREATE INDEX ix_image_tag_tag ON image_tag(tag);
 
 -- ----------------------------------------------------------------------------
--- 7. 对象关系（原 relations[]；外键指向对象）
+-- 8. 对象关系（原 relations[]；外键指向对象）
 -- ----------------------------------------------------------------------------
 CREATE TABLE object_relation (
     id                INTEGER PRIMARY KEY,
@@ -197,7 +227,7 @@ CREATE UNIQUE INDEX ux_relation
     ON object_relation(image_id, subject_object_id, object_object_id, label);
 
 -- ----------------------------------------------------------------------------
--- 8. 模型评估（只读结果，与标注对象分表）
+-- 9. 模型评估（只读结果，与标注对象分表）
 -- ----------------------------------------------------------------------------
 CREATE TABLE evaluation_run (
     id                 INTEGER PRIMARY KEY,
@@ -249,7 +279,7 @@ CREATE TABLE evaluation_prediction (
 CREATE INDEX ix_evaluation_prediction_image ON evaluation_prediction(image_id);
 
 -- ----------------------------------------------------------------------------
--- 9. 视图（口径封装，不是性能手段）
+-- 10. 视图（口径封装，不是性能手段）
 -- ----------------------------------------------------------------------------
 CREATE VIEW v_image_summary AS
 SELECT
@@ -311,7 +341,7 @@ WHERE c.is_deleted = 0
 GROUP BY c.id, f.split;
 
 -- ----------------------------------------------------------------------------
--- 9. 首次建库种子（由程序在导入时写入；此处只示意，不自动执行）
+-- 11. 首次建库种子（由程序在导入时写入；此处只示意，不自动执行）
 -- ----------------------------------------------------------------------------
 -- INSERT INTO dataset (uuid, name, task, app_version) VALUES (..., 'detect', ...);
 -- INSERT INTO schema_migration (version, description) VALUES (1, '初始 schema：8 表 3 视图（v0.13）');

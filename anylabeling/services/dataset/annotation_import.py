@@ -150,6 +150,7 @@ def store_annotation(
     preserve_existing=False,
     source_label_path=None,
     source_label_format="",
+    sync_state=True,
 ):
     """Write one converted payload into the dataset.
 
@@ -160,6 +161,10 @@ def store_annotation(
     ``source_label_path``/``source_label_format`` record provenance (fork.90)
     for importers that read one annotation file per image; the source file is
     only read, never moved or rewritten.
+
+    ``sync_state=False`` is for callers that preserve an explicit triage state
+    they already wrote (for example an inbox transfer); ordinary uploads keep
+    the default so the content change moves ``unlabeled`` to ``labeling``.
     """
 
     try:
@@ -181,6 +186,7 @@ def store_annotation(
             annotation,
             editor=annotation.editor or None,
             modified_at=annotation.modified_at or None,
+            sync_state=sync_state,
         )
         if source_label_path is not None:
             repository.set_source_label(
@@ -197,6 +203,7 @@ def store_annotations(
     items,
     *,
     preserve_existing=False,
+    sync_state=True,
 ):
     """Store an iterable of ``(image_path, payload)`` pairs.
 
@@ -212,6 +219,7 @@ def store_annotations(
             image_path,
             payload,
             preserve_existing=preserve_existing,
+            sync_state=sync_state,
         )
         if outcome == OUTCOME_WRITTEN:
             result.written.append((str(image_path), count))

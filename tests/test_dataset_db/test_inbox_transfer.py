@@ -12,6 +12,7 @@ import pytest
 
 from anylabeling.services.app_state import APP_SCHEMA_STATEMENTS
 from anylabeling.services.dataset import inbox_transfer
+from anylabeling.services.dataset import triage
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import (
     DATABASE_FILENAME,
@@ -2627,3 +2628,366 @@ def test_execute_validation_errors(dataset_tmp):
     same = TransferPlan(**{**plan.__dict__, "target_db_path": str(source_db)})
     with pytest.raises(InboxTransferError):
         execute_inbox_transfer(same)
+
+
+def test_execute_transfer_preserves_triage_state_and_audit(dataset_tmp):
+    """Move/copy carry the source triage state; only an import audit is added."""
+
+    inbox = dataset_tmp / "inbox"
+    target = dataset_tmp / "target"
+    platform = dataset_tmp / "platform.db"
+    source_db = _build_dataset(
+        inbox,
+        "收件箱",
+        images=[
+            {
+                "rel_path": "review.jpg",
+                "payload": b"review-bytes",
+                "shapes": [
+                    {
+                        "shape_id": "triage-review-shape",
+                        "label": "cat",
+                        "points": [[1, 1], [4, 4]],
+                    }
+                ],
+            },
+            {
+                "rel_path": "finalized.jpg",
+                "payload": b"finalized-bytes",
+                "shapes": [
+                    {
+                        "shape_id": "triage-finalized-shape",
+                        "label": "cat",
+                        "points": [[2, 2], [5, 5]],
+                    }
+                ],
+            },
+            {"rel_path": "plain.jpg", "payload": b"plain-bytes"},
+        ],
+    )
+    target_db = _build_dataset(target, "Project")
+
+    ids = _image_ids(source_db)
+    database = DatasetDatabase.open(source_db)
+    try:
+        repository = DatasetRepository(database)
+        triage.transition_images(
+            repository, [ids["review.jpg"]], "submit", editor="alice"
+        )
+        triage.transition_images(
+            repository, [ids["finalized.jpg"]], "submit", editor="alice"
+        )
+        triage.transition_images(
+            repository, [ids["finalized.jpg"]], "approve", editor="alice"
+        )
+        source_audit = {
+            rel_path: triage.audit_history(repository, image_id)
+            for rel_path, image_id in ids.items()
+        }
+    finally:
+        database.close()
+
+    assert [row["to_state"] for row in source_audit["review.jpg"]] == [
+        "labeling",
+        "review",
+    ]
+    assert [
+        row["to_state"] for row in source_audit["finalized.jpg"]
+    ] == ["labeling", "review", "finalized"]
+    assert source_audit["plain.jpg"] == []
+
+    # Move review.jpg + plain.jpg; copy finalized.jpg.
+    move_plan = plan_inbox_transfer(
+        source_db_path=str(source_db),
+        target_db_path=str(target_db),
+        image_ids=[ids["review.jpg"], ids["plain.jpg"]],
+    )
+    move_report = execute_inbox_transfer(
+        move_plan,
+        operator_name="alice",
+        platform_db_path=str(platform),
+    )
+    assert move_report.moved == 2
+    assert move_report.failed == 0
+    copy_plan = plan_inbox_transfer(
+        source_db_path=str(source_db),
+        target_db_path=str(target_db),
+        image_ids=[ids["finalized.jpg"]],
+        mode="copy",
+    )
+    copy_report = execute_inbox_transfer(
+        copy_plan,
+        operator_name="alice",
+        platform_db_path=str(platform),
+    )
+    assert copy_report.copied == 1
+    assert copy_report.failed == 0
+
+    # --- target: states are preserved; one import audit row each -----------
+    database = DatasetDatabase.open(target_db, read_only=True)
+    try:
+        repository = DatasetRepository(database)
+        rows = {
+            row["rel_path"]: row for row in repository.list_images()
+        }
+        assert {
+            rel_path: row["state"] for rel_path, row in rows.items()
+        } == {
+            "review.jpg": "review",
+            "plain.jpg": "unlabeled",
+            "finalized.jpg": "finalized",
+        }
+        review_row = rows["review.jpg"]
+        assert triage.get_state(repository, review_row["id"]) == "review"
+        review_history = triage.audit_history(
+            repository, review_row["id"]
+        )
+        assert len(review_history) == 1
+        entry = review_history[0]
+        assert entry["from_state"] == ""
+        assert entry["to_state"] == "review"
+        assert entry["editor"] == ""
+        assert entry["reason"] == "inbox_transfer"
+        assert entry["source"] == "import"
+        assert entry["rel_path"] == "review.jpg"
+        assert entry["created_at"].endswith("Z")
+
+        finalized_row = rows["finalized.jpg"]
+        finalized_history = triage.audit_history(
+            repository, finalized_row["id"]
+        )
+        assert len(finalized_history) == 1
+        assert finalized_history[0]["to_state"] == "finalized"
+        assert finalized_history[0]["reason"] == "inbox_transfer"
+        assert finalized_history[0]["source"] == "import"
+        assert finalized_history[0]["from_state"] == ""
+        assert finalized_history[0]["rel_path"] == "finalized.jpg"
+
+        assert triage.audit_history(
+            repository, rows["plain.jpg"]["id"]
+        ) == []
+        # The transferred content save must not emit a content_saved row: the
+        # review/finalized state is preserved rather than reset to labeling.
+        assert all(
+            item["reason"] != "content_saved"
+            for row in rows.values()
+            for item in triage.audit_history(repository, row["id"])
+        )
+    finally:
+        database.close()
+
+    # --- source: moved rows are gone but their audit trail is preserved; the
+    # copied image's state and audit are untouched ---------------------------
+    database = DatasetDatabase.open(source_db, read_only=True)
+    try:
+        repository = DatasetRepository(database)
+        assert {
+            row["rel_path"] for row in repository.list_images()
+        } == {"finalized.jpg"}
+        # Moved image row is purged, yet the append-only trail remains.
+        assert triage.audit_history(
+            repository, ids["review.jpg"]
+        ) == source_audit["review.jpg"]
+        with pytest.raises(triage.TriageError):
+            triage.get_state(repository, ids["review.jpg"])
+        # Copied image keeps its state and audit unchanged.
+        assert triage.get_state(
+            repository, ids["finalized.jpg"]
+        ) == "finalized"
+        assert triage.audit_history(
+            repository, ids["finalized.jpg"]
+        ) == source_audit["finalized.jpg"]
+    finally:
+        database.close()
+
+
+def test_failed_move_rollback_restores_triage_state_and_history(
+    dataset_tmp, monkeypatch
+):
+    """A rolled-back move re-attaches the triage trail to the restored row."""
+
+    inbox = dataset_tmp / "inbox"
+    target = dataset_tmp / "target"
+    platform = dataset_tmp / "platform.db"
+    source_db = _build_dataset(
+        inbox,
+        "收件箱",
+        images=[
+            {
+                "rel_path": "a.jpg",
+                "payload": b"a-bytes",
+                "shapes": [
+                    {
+                        "shape_id": "rollback-a-shape",
+                        "label": "cat",
+                        "points": [[1, 1], [2, 2]],
+                    }
+                ],
+            },
+            {
+                "rel_path": "b.jpg",
+                "payload": b"b-bytes",
+                "shapes": [
+                    {
+                        "shape_id": "rollback-b-shape",
+                        "label": "cat",
+                        "points": [[3, 3], [4, 4]],
+                    }
+                ],
+            },
+            {"rel_path": "c.jpg", "payload": b"c-bytes"},
+        ],
+    )
+    target_db = _build_dataset(target, "Target")
+    ids = _image_ids(source_db)
+    database = DatasetDatabase.open(source_db)
+    try:
+        repository = DatasetRepository(database)
+        triage.transition_images(
+            repository, [ids["a.jpg"]], "submit", editor="alice"
+        )
+        assert triage.get_state(repository, ids["a.jpg"]) == "review"
+        before_audit = triage.audit_history(repository, ids["a.jpg"])
+    finally:
+        database.close()
+    assert [row["to_state"] for row in before_audit] == [
+        "labeling",
+        "review",
+    ]
+
+    original_delete = inbox_transfer._delete_source_file
+
+    def flaky_delete(path):
+        if Path(path).name == "a.jpg":
+            raise OSError("a.jpg is locked")
+        return original_delete(path)
+
+    monkeypatch.setattr(
+        inbox_transfer, "_delete_source_file", flaky_delete
+    )
+    plan = plan_inbox_transfer(
+        source_db_path=str(source_db),
+        target_db_path=str(target_db),
+        image_ids=[ids["a.jpg"], ids["b.jpg"]],
+    )
+    report = execute_inbox_transfer(
+        plan, platform_db_path=str(platform)
+    )
+    assert [result.status for result in report.results] == [
+        "error",
+        "moved",
+    ]
+    assert report.failed == 1
+    assert report.moved == 1
+    assert report.ledger_count == 1
+
+    database = DatasetDatabase.open(source_db, read_only=True)
+    try:
+        repository = DatasetRepository(database)
+        rows = {
+            row["rel_path"]: row for row in repository.list_images()
+        }
+        assert set(rows) == {"a.jpg", "c.jpg"}
+        restored = rows["a.jpg"]
+        # The restored row got a fresh image id; its state and history follow.
+        assert restored["id"] != ids["a.jpg"]
+        assert restored["state"] == "review"
+        assert triage.get_state(repository, restored["id"]) == "review"
+        restored_history = triage.audit_history(
+            repository, restored["id"]
+        )
+        assert [row["to_state"] for row in restored_history] == [
+            "labeling",
+            "review",
+        ]
+        assert [row["editor"] for row in restored_history] == [
+            "none",
+            "alice",
+        ]
+        assert [row["reason"] for row in restored_history] == [
+            "content_saved",
+            "submit",
+        ]
+        # The originals stay untouched under the old image id (append-only).
+        assert (
+            triage.audit_history(repository, ids["a.jpg"])
+            == before_audit
+        )
+        assert (
+            repository.load_annotation(restored["id"]).shapes[0]["shape_id"]
+            == "rollback-a-shape"
+        )
+    finally:
+        database.close()
+
+
+def test_copy_from_a_schema_v4_source_derives_content_state(dataset_tmp):
+    """A read-only v4 inbox source stays v4; the copy derives labeling."""
+
+    inbox = dataset_tmp / "inbox"
+    target = dataset_tmp / "target"
+    platform = dataset_tmp / "platform.db"
+    source_db = _build_dataset(
+        inbox,
+        "收件箱",
+        images=[
+            {
+                "rel_path": "legacy.jpg",
+                "payload": b"legacy-bytes",
+                "shapes": [
+                    {
+                        "shape_id": "legacy-shape",
+                        "label": "cat",
+                        "points": [[1, 1], [3, 3]],
+                    }
+                ],
+            }
+        ],
+    )
+    target_db = _build_dataset(target, "Target")
+    database = DatasetDatabase.open(source_db)
+    try:
+        # Turn the source into a schema v4 shape (no state / audit table).
+        database.execute("DROP TABLE image_state_audit")
+        database.execute("ALTER TABLE image_file DROP COLUMN state")
+        database.execute(
+            "DELETE FROM schema_migration WHERE version = 5"
+        )
+        database.execute("PRAGMA user_version = 4")
+    finally:
+        database.close()
+    ids = _image_ids(source_db)
+
+    plan = plan_inbox_transfer(
+        source_db_path=str(source_db),
+        target_db_path=str(target_db),
+        image_ids=[ids["legacy.jpg"]],
+        mode="copy",
+    )
+    report = execute_inbox_transfer(
+        plan, platform_db_path=str(platform)
+    )
+    assert report.copied == 1
+    assert report.failed == 0
+
+    database = DatasetDatabase.open(target_db, read_only=True)
+    try:
+        repository = DatasetRepository(database)
+        row = repository.find_image("legacy.jpg")
+        assert row["state"] == "labeling"
+        history = triage.audit_history(repository, row["id"])
+        assert len(history) == 1
+        assert history[0]["to_state"] == "labeling"
+        assert history[0]["reason"] == "inbox_transfer"
+        assert history[0]["source"] == "import"
+        assert history[0]["from_state"] == ""
+    finally:
+        database.close()
+
+    # Copy mode opens the source read-only: it must stay v4 and unmodified.
+    check = DatasetDatabase.open(source_db, read_only=True)
+    try:
+        assert check.query_one("PRAGMA user_version")["user_version"] == 4
+        assert not check.has_column("image_file", "state")
+    finally:
+        check.close()

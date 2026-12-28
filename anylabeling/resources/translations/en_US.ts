@@ -10432,6 +10432,156 @@ Reset the label as {}.</translation>
         <source>Could not open the dataset database in &lt;b&gt;%s&lt;/b&gt;.</source>
         <translation>Could not open the dataset database in &lt;b&gt;%s&lt;/b&gt;.</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="119" />
+        <source>Submit for Review</source>
+        <translation>Submit for Review</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="123" />
+        <source>Move the selected images to review</source>
+        <translation>Move the selected images to review</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="126" />
+        <source>Approve and Finalize</source>
+        <translation>Approve and Finalize</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="130" />
+        <source>Approve the selected images as finalized</source>
+        <translation>Approve the selected images as finalized</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="133" />
+        <source>Reject</source>
+        <translation>Reject</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="137" />
+        <source>Reject the selected images</source>
+        <translation>Reject the selected images</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="140" />
+        <source>Reopen</source>
+        <translation>Reopen</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="144" />
+        <source>Reopen the selected images for labeling</source>
+        <translation>Reopen the selected images for labeling</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="147" />
+        <source>Review Reminder (30 days)…</source>
+        <translation>Review Reminder (30 days)…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\builder.py" line="151" />
+        <source>Show images that have been waiting for review for 30 days or more</source>
+        <translation>Show images that have been waiting for review for 30 days or more</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\actions\menus.py" line="25" />
+        <source>Triage</source>
+        <translation>Triage</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="151" />
+        <source>State</source>
+        <translation>State</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="262" />
+        <source>Labeling</source>
+        <translation>Labeling</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="263" />
+        <source>Pending Review</source>
+        <translation>Pending Review</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="264" />
+        <source>Finalized</source>
+        <translation>Finalized</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="265" />
+        <source>Rejected</source>
+        <translation>Rejected</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="271" />
+        <source>State: %s</source>
+        <translation>State: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="910" />
+        <source>submit for review</source>
+        <translation>submit for review</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="911" />
+        <source>approve</source>
+        <translation>approve</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="912" />
+        <source>reject</source>
+        <translation>reject</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="913" />
+        <source>reopen</source>
+        <translation>reopen</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="951" />
+        <source>Open a dataset before changing review states.</source>
+        <translation>Open a dataset before changing review states.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="957" />
+        <source>Select one or more images to change their review state.</source>
+        <translation>Select one or more images to change their review state.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="986" />
+        <source>None of the selected images are part of the current dataset.</source>
+        <translation>None of the selected images are part of the current dataset.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="993" />
+        <source>Cannot %s: the selected images are not in a state that allows it.</source>
+        <translation>Cannot %s: the selected images are not in a state that allows it.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1018" />
+        <source>Could not update review state: %s</source>
+        <translation>Could not update review state: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1051" />
+        <source>Review state of %s set to %s</source>
+        <translation>Review state of %s set to %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1056" />
+        <source>Review states of %d images set to %s</source>
+        <translation>Review states of %d images set to %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1062" />
+        <source>%d selected image(s) were skipped.</source>
+        <translation>%d selected image(s) were skipped.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1099" />
+        <source>Could not read review reminders: %s</source>
+        <translation>Could not read review reminders: %s</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -18695,6 +18845,69 @@ If not, please manually modify the `Name` field value.</translation>
         <location filename="..\..\views\labeling\widgets\inbox_transfer_dialog.py" line="241" />
         <source>Move removes the image from the inbox after the target write succeeds; the ledger records the mode as move.</source>
         <translation>Move removes the image from the inbox after the target write succeeds; the ledger records the mode as move.</translation>
+    </message>
+</context>
+  <context>
+    <name>TriageReminderDialog</name>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="50" />
+        <source>Review Reminder</source>
+        <translation>Review Reminder</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="95" />
+        <source>Image</source>
+        <translation>Image</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="96" />
+        <source>State</source>
+        <translation>State</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="97" />
+        <source>Days</source>
+        <translation>Days</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="128" />
+        <source>Open Inbox</source>
+        <translation>Open Inbox</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="135" />
+        <source>The inbox has not been created yet.</source>
+        <translation>The inbox has not been created yet.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="137" />
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="181" />
+        <source>%s: %d</source>
+        <translation>%s: %d</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="201" />
+        <source>%d images have been waiting more than %d days.</source>
+        <translation>%d images have been waiting more than %d days.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="208" />
+        <source>No images have been waiting more than %d days.</source>
+        <translation>No images have been waiting more than %d days.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="221" />
+        <source>Oldest waiting time: %d days</source>
+        <translation>Oldest waiting time: %d days</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\triage_reminder_dialog.py" line="249" />
+        <source>Showing the %d oldest images.</source>
+        <translation>Showing the %d oldest images.</translation>
     </message>
 </context>
 </TS>

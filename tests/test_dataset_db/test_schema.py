@@ -76,14 +76,55 @@ def test_package_schema_has_expected_shape():
             len(connection.execute(f"PRAGMA table_info({table})").fetchall())
             for table in tables
         )
-        assert len(tables) == 11
+        assert len(tables) == 12
         assert len(views) == 3
-        assert columns == 121
+        assert columns == 131
         image_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(image_file)")
         }
-        assert {"editor", "modified_at", "deleted_at", "content_sha256"} <= image_columns
+        assert {
+            "editor",
+            "modified_at",
+            "deleted_at",
+            "content_sha256",
+            "state",
+        } <= image_columns
         assert "checked" not in image_columns
+        assert "image_state_audit" in tables
+        audit_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info(image_state_audit)"
+            )
+        }
+        assert audit_columns == {
+            "id",
+            "image_id",
+            "rel_path",
+            "from_state",
+            "to_state",
+            "editor",
+            "reason",
+            "source",
+            "created_at",
+        }
+        # The audit trail must survive a purged image: no foreign key.
+        assert (
+            connection.execute(
+                "PRAGMA foreign_key_list(image_state_audit)"
+            ).fetchall()
+            == []
+        )
+        audit_indexes = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA index_list(image_state_audit)"
+            )
+        }
+        assert {
+            "ix_image_state_audit_image",
+            "ix_image_state_audit_created",
+        } <= audit_indexes
         category_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(category)")
         }
@@ -151,6 +192,254 @@ def test_v2_database_is_migrated_to_the_category_status(dataset_tmp):
             for row in database.query("SELECT name, status FROM category")
         }
         assert rows == {"keep": "enabled", "hidden": "disabled"}
-        assert database.schema_version == 4
+        assert database.schema_version == 5
+    finally:
+        database.close()
+
+
+def test_new_database_is_v5_with_state_default_and_audit_constraints(
+    dataset_tmp,
+):
+    from anylabeling.services.dataset.connection import DatasetDatabase
+    from anylabeling.services.dataset.repository import DatasetRepository
+    from anylabeling.services.dataset.schema import SCHEMA_VERSION
+
+    assert SCHEMA_VERSION == 5
+    path = dataset_tmp / "new.db"
+    database = DatasetDatabase.create(path, name="demo")
+    try:
+        assert database.schema_version == 5
+        assert database.query_one("PRAGMA user_version")["user_version"] == 5
+        assert database.has_column("image_file", "state")
+        repository = DatasetRepository(database)
+        image_id = repository.add_image("images/a.png")
+        assert repository.find_image("images/a.png")["state"] == "unlabeled"
+        assert repository.get_image(image_id)["state"] == "unlabeled"
+        assert repository.image_summaries()[0]["state"] == "unlabeled"
+        # The state column is constrained to the five triage states.
+        try:
+            database.execute(
+                "UPDATE image_file SET state = 'checked' WHERE id = ?",
+                (image_id,),
+            )
+        except sqlite3.IntegrityError:
+            pass
+        else:  # pragma: no cover - the CHECK must reject unknown states
+            raise AssertionError("image_file.state accepted an invalid state")
+        # Audit to_state must be a legal state; from_state may be '' (initial).
+        try:
+            database.execute(
+                "INSERT INTO image_state_audit (image_id, to_state) "
+                "VALUES (?, 'bogus')",
+                (image_id,),
+            )
+        except sqlite3.IntegrityError:
+            pass
+        else:  # pragma: no cover - the CHECK must reject unknown states
+            raise AssertionError("to_state accepted an invalid state")
+        database.execute(
+            "INSERT INTO image_state_audit "
+            "(image_id, rel_path, from_state, to_state, editor, reason, source) "
+            "VALUES (?, 'images/a.png', '', 'labeling', '', 'import', 'import')",
+            (image_id,),
+        )
+        # No foreign key: an audit row for a purged image stays insertable.
+        database.execute(
+            "INSERT INTO image_state_audit "
+            "(image_id, rel_path, from_state, to_state, reason, source) "
+            "VALUES (999999, 'gone.png', 'labeling', 'review', 'submit', 'ui')"
+        )
+        rows = database.query(
+            "SELECT image_id, to_state FROM image_state_audit ORDER BY id"
+        )
+        assert [(row["image_id"], row["to_state"]) for row in rows] == [
+            (image_id, "labeling"),
+            (999999, "review"),
+        ]
+    finally:
+        database.close()
+
+
+def _downgrade_to_v4(database_path):
+    """Turn a freshly created DB into a schema-v4 shape (no state/audit)."""
+
+    from anylabeling.services.dataset.connection import DatasetDatabase
+
+    database = DatasetDatabase.create(database_path, name="legacy")
+    try:
+        database.execute("DROP TABLE image_state_audit")
+        database.execute("ALTER TABLE image_file DROP COLUMN state")
+        database.execute(
+            "DELETE FROM schema_migration WHERE version = 5"
+        )
+        database.execute(
+            "INSERT INTO schema_migration (version, description) "
+            "VALUES (4, 'legacy v4')"
+        )
+        database.execute("PRAGMA user_version = 4")
+    finally:
+        database.close()
+
+
+def _seed_legacy_v4(path):
+    """Insert v4-shaped rows that exercise every backfill condition."""
+
+    connection = sqlite3.connect(str(path))
+    connection.execute("PRAGMA foreign_keys = ON")
+    try:
+        connection.execute(
+            "INSERT INTO category (id, dataset_id, name) "
+            "VALUES (1, 1, 'cat')"
+        )
+        points = '{"schema_version":1,"outer":[[0,0],[1,0],[1,1],[0,1]],"holes":[]}'
+
+        def image(rel_path, *, description="", flags_json="{}", deleted=0):
+            cursor = connection.execute(
+                "INSERT INTO image_file "
+                "(dataset_id, rel_path, file_name, description, flags_json, "
+                " is_deleted) VALUES (1, ?, ?, ?, ?, ?)",
+                (rel_path, rel_path, description, flags_json, deleted),
+            )
+            return int(cursor.lastrowid)
+
+        def obj(image_id, uuid, is_deleted=0):
+            cursor = connection.execute(
+                "INSERT INTO annotation_object "
+                "(uuid, image_id, category_id, shape_type, points_json, "
+                " is_deleted) VALUES (?, ?, 1, 'rectangle', ?, ?)",
+                (uuid, image_id, points, is_deleted),
+            )
+            return int(cursor.lastrowid)
+
+        labeled = image("labeled.png")
+        obj(labeled, "obj-labeled")
+
+        tagged = image("tagged.png")
+        connection.execute(
+            "INSERT INTO image_tag (image_id, tag) VALUES (?, 'tag')",
+            (tagged,),
+        )
+
+        image("described.png", description="a note")
+        image("flagged.png", flags_json='{"blurry": true}')
+        image("empty.png")
+        image("empty-flags.png", flags_json="{}")
+
+        # A relation whose objects were all soft-deleted: still content.
+        related = image("related.png")
+        related_subject = obj(related, "obj-r1", is_deleted=1)
+        related_object = obj(related, "obj-r2", is_deleted=1)
+        connection.execute(
+            "INSERT INTO object_relation "
+            "(image_id, subject_object_id, object_object_id, label) "
+            "VALUES (?, ?, ?, 'near')",
+            (related, related_subject, related_object),
+        )
+
+        # Soft-deleted object only -> no active content.
+        empty_obj = image("empty-object.png")
+        obj(empty_obj, "obj-gone", is_deleted=1)
+
+        # Trashed image with an active object: still backfilled consistently.
+        trashed = image("trashed.png", deleted=1)
+        obj(trashed, "obj-trashed")
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def test_v4_database_migrates_to_v5_and_backfills_content_state(
+    dataset_tmp,
+):
+    from anylabeling.services.dataset.connection import (
+        DatasetDatabase,
+        MIGRATION_DESCRIPTIONS,
+        MIGRATIONS,
+    )
+    from anylabeling.services.dataset.repository import DatasetRepository
+
+    path = dataset_tmp / "v4.db"
+    _downgrade_to_v4(path)
+    _seed_legacy_v4(path)
+
+    database = DatasetDatabase.open(path)
+    try:
+        assert database.schema_version == 5
+        assert database.query_one("PRAGMA user_version")["user_version"] == 5
+        assert database.has_column("image_file", "state")
+        # v5 migration is recorded and the audit table starts empty.
+        versions = [
+            row["version"] for row in database.query(
+                "SELECT version FROM schema_migration ORDER BY version"
+            )
+        ]
+        assert 5 in versions
+        assert database.query_one(
+            "SELECT COUNT(*) AS count FROM image_state_audit"
+        )["count"] == 0
+        assert MIGRATIONS[5][0].startswith("ALTER TABLE image_file ADD COLUMN state")
+        assert MIGRATIONS[5][1].startswith("UPDATE image_file SET state")
+        assert "image_state_audit" in MIGRATIONS[5][2]
+        assert "image_file.state" in MIGRATION_DESCRIPTIONS[5]
+
+        states = {
+            row["rel_path"]: row["state"]
+            for row in database.query(
+                "SELECT rel_path, state FROM image_file ORDER BY id"
+            )
+        }
+        assert states == {
+            "labeled.png": "labeling",
+            "tagged.png": "labeling",
+            "described.png": "labeling",
+            "flagged.png": "labeling",
+            "empty.png": "unlabeled",
+            "empty-flags.png": "unlabeled",
+            "related.png": "labeling",
+            "empty-object.png": "unlabeled",
+            "trashed.png": "labeling",
+        }
+
+        # Constraints, foreign keys and views work after the migration.
+        repository = DatasetRepository(database)
+        assert repository.find_image("labeled.png")["state"] == "labeling"
+        assert repository.image_summaries()[0]["state"] in {
+            "labeling",
+            "unlabeled",
+        }
+        for view in (
+            "v_image_summary",
+            "v_object_detail",
+            "v_category_split_stats",
+        ):
+            database.query(f"SELECT * FROM {view}")
+        assert database.query_one(
+            "SELECT COUNT(*) AS count FROM v_image_summary"
+        )["count"] == 8
+        try:
+            database.execute(
+                "UPDATE image_file SET state = 'processing' WHERE id = 1"
+            )
+        except sqlite3.IntegrityError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("migrated state CHECK is missing")
+        try:
+            database.execute(
+                "INSERT INTO annotation_object "
+                "(uuid, image_id, category_id, shape_type, points_json) "
+                "VALUES ('bad-fk', 999999, 1, 'rectangle', '[]')"
+            )
+        except sqlite3.IntegrityError:
+            pass
+        else:  # pragma: no cover
+            raise AssertionError("foreign keys are not enforced")
+        # The audit table stays usable after the migration.
+        database.execute(
+            "INSERT INTO image_state_audit "
+            "(image_id, rel_path, from_state, to_state, editor, reason, source) "
+            "VALUES (1, 'labeled.png', '', 'labeling', '', 'import', 'import')"
+        )
+        assert repository.get_image(1)["state"] == "labeling"
     finally:
         database.close()

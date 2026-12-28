@@ -205,7 +205,12 @@ def test_file_meta_is_sidecar_free_and_removed_api_stays_gone():
         "SPLIT_TEST",
         "SPLIT_TRAIN",
         "SPLIT_VAL",
+        # T32: the triage state order and normalizer shared with the file
+        # table and the 30-day reminder dialog.
+        "STATE_KEYS",
+        "STATE_UNLABELED",
         "format_import_time",
+        "normalize_state",
     }
 
 

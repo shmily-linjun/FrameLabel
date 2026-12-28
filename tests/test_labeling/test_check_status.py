@@ -4,8 +4,8 @@ The legacy XLABEL ``checked`` field is input-only and is ignored: the dataset
 database has no ``checked`` column, saving never writes one and an old value
 does not reach the annotation payload.  The checked review actions, menu,
 shortcuts, status helpers and the file-table checkbox/tooltip are gone.  T32
-owns the replacement image-level review state (``asset.state``) and is not
-implemented here; object-level ``review_status`` is retained.
+adds the replacement image-level review state (``image_file.state``, schema
+v5) with its own Triage menu; object-level ``review_status`` is retained.
 """
 
 import copy
@@ -150,11 +150,11 @@ def test_legacy_checked_is_ignored_and_review_ui_is_removed(window, tmp_path):
     assert [shape["label"] for shape in annotation.shapes] == ["object_0"]
     assert "checked" not in widget.other_data
     assert not widget.dataset_database.has_column("image_file", "checked")
-    # T32 asset.state is not implemented here; schema v4 is unchanged.
-    assert SCHEMA_VERSION == 4
-    assert not widget.dataset_database.has_column("image_file", "state")
+    # T32 adds image_file.state (schema v5); ``checked`` stays absent.
+    assert SCHEMA_VERSION == 5
+    assert widget.dataset_database.has_column("image_file", "state")
 
-    # 2. The review actions, menu, status helpers and shortcuts are gone.
+    # 2. The old checked actions, menu, status helpers and shortcuts are gone.
     for name in _REMOVED_ACTION_NAMES:
         assert not hasattr(widget.actions, name), name
     for name in _REMOVED_WIDGET_API:

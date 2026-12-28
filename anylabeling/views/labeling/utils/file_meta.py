@@ -10,6 +10,11 @@ transition helper ``read_file_meta()`` and its import-time sidecar helpers
 were removed in T29 Batch 4; file-list, tag, search and statistics code must
 not reintroduce a JSON fallback here.  T29 Batch 3c removed the legacy
 image-level ``checked`` metadata as well.
+
+T32 added the image-level triage state (``asset.state``, stored in
+``image_file.state``).  ``STATE_KEYS`` mirrors ``triage.STATES``; the file
+table sorts the state column by that order and falls back to ``unlabeled``
+for an empty or unknown value.
 """
 
 import dataclasses
@@ -29,6 +34,23 @@ SPLIT_LABELS = {
     SPLIT_TEST: {"zh": "测试", "en": "Test"},
 }
 
+STATE_UNLABELED = "unlabeled"
+STATE_LABELING = "labeling"
+STATE_REVIEW = "review"
+STATE_FINALIZED = "finalized"
+STATE_REJECTED = "rejected"
+
+#: Image-level triage states in display / sort order.  Mirrors
+#: ``anylabeling.services.dataset.triage.STATES`` (T32); tests assert both
+#: sequences stay equal.  Unknown or empty values fall back to ``unlabeled``.
+STATE_KEYS = (
+    STATE_UNLABELED,
+    STATE_LABELING,
+    STATE_REVIEW,
+    STATE_FINALIZED,
+    STATE_REJECTED,
+)
+
 _EMPTY_TIME_LABEL = "—"
 _TIME_FORMAT = "%Y-%m-%d %H:%M"
 
@@ -43,6 +65,16 @@ class FileMeta:
     import_time: float
     tags: tuple = ()
     editor: str = ""
+    #: Image-level triage state (T32); appended last so existing positional
+    #: construction keeps working.
+    state: str = STATE_UNLABELED
+
+
+def normalize_state(state):
+    """Return a known triage state; empty/unknown values become ``unlabeled``."""
+
+    value = str(state or "").strip().lower()
+    return value if value in STATE_KEYS else STATE_UNLABELED
 
 
 def format_import_time(ts):

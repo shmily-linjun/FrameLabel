@@ -4,7 +4,8 @@ This module is the fast, Qt-light boundary for the checked removal:
 
 * no checked action/menu/shortcut/status helper/source reference remains;
 * an old XLABEL ``checked`` value is input-only and ignored by the importer;
-* the dataset schema still has no ``checked`` column and no T32 ``asset.state``;
+* the dataset schema still has no ``checked`` column; T32 ``image_file.state``
+  is allowed (schema v5) but never stores a legacy ``checked`` value;
 * object-level ``review_status`` round-trips unchanged.
 
 The window-level end-to-end checks live in ``test_check_status.py``.
@@ -208,6 +209,9 @@ def test_runtime_checked_api_is_removed():
         "import_time",
         "tags",
         "editor",
+        # T32 appends the image-level triage state with an ``unlabeled``
+        # default; ``checked`` stays absent.
+        "state",
     ]
 
 
@@ -279,7 +283,9 @@ def test_import_ignores_legacy_checked_and_preserves_source_json(tmp_path):
     try:
         repository = DatasetRepository(database)
         assert not database.has_column("image_file", "checked")
-        assert not database.has_column("image_file", "state")
+        # T32 (schema v5) adds the triage state column; it never carries the
+        # legacy ``checked`` value, and the old JSON input above stays ignored.
+        assert database.has_column("image_file", "state")
         assert not database.has_column("annotation_object", "checked")
         assert database.has_column("annotation_object", "review_status")
         rows = database.query(
@@ -306,15 +312,17 @@ def test_import_ignores_legacy_checked_and_preserves_source_json(tmp_path):
     assert json_snapshot(folder) == before
 
 
-def test_database_schema_has_no_checked_or_asset_state(tmp_path):
+def test_database_schema_has_no_checked_and_triage_state(tmp_path):
     root = tmp_path / "schema"
     root.mkdir()
     database = DatasetDatabase.create(root / "xanylabeling.db", name="schema")
     try:
-        assert SCHEMA_VERSION == 4
-        assert database.query("PRAGMA user_version")[0]["user_version"] == 4
+        assert SCHEMA_VERSION == 5
+        assert database.query("PRAGMA user_version")[0]["user_version"] == 5
         assert not database.has_column("image_file", "checked")
-        assert not database.has_column("image_file", "state")
+        # T32 image-level triage state lives in image_file.state (schema v5);
+        # it is managed by the triage service and is not a ``checked`` flag.
+        assert database.has_column("image_file", "state")
         assert not database.has_column("annotation_object", "checked")
         assert database.has_column("annotation_object", "review_status")
         rows = database.query(

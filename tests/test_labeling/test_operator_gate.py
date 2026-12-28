@@ -27,6 +27,22 @@ except Exception:
 SHAPES = [{"label": "cat", "points": [[0, 0], [1, 1]]}]
 FLAGS = {}
 
+#: T32 triage writes ``asset.state`` + audit and therefore needs an operator;
+#: the read-only reminder action must stay outside the gate.
+TRIAGE_REQUIRED_ACTIONS = (
+    "triage_submit",
+    "triage_approve",
+    "triage_reject",
+    "triage_reopen",
+)
+
+
+def test_triage_actions_are_operator_required():
+    for name in TRIAGE_REQUIRED_ACTIONS:
+        assert name in OPERATOR_REQUIRED_ACTIONS, name
+    assert "triage_reminder" not in OPERATOR_REQUIRED_ACTIONS
+    assert set(OPERATOR_MODE_ACTIONS) & set(TRIAGE_REQUIRED_ACTIONS) == set()
+
 
 class _Action:
     def __init__(self):

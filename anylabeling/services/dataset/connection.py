@@ -18,12 +18,56 @@ from .errors import DatasetError, DatasetNotFoundError
 from .schema import APPLICATION_ID, SCHEMA_SQL, SCHEMA_VERSION
 
 DATABASE_FILENAME = "xanylabeling.db"
-SCHEMA_DESCRIPTION = "schema v4：增加模型评估运行/逐图/逐对象结果表"
+SCHEMA_DESCRIPTION = (
+    "schema v5：增加图级 triage 状态 image_file.state 与只追加审计表 "
+    "image_state_audit"
+)
 MIGRATION_DESCRIPTIONS = {
     2: "image_file.content_sha256：文件内容 SHA-256，用于精确去重",
     3: "category.status/updated_by：类别启用状态（替代 in_class_list）",
     4: "evaluation_run/evaluation_image/evaluation_prediction：模型评估结果（与标注对象分表）",
+    5: "image_file.state + image_state_audit：图级 triage 状态机与只追加审计（旧库有内容回填 labeling）",
 }
+
+# -- schema v5: image-level triage state + append-only audit -----------------
+_V5_ALTER_STATE = (
+    "ALTER TABLE image_file ADD COLUMN state TEXT NOT NULL DEFAULT "
+    "'unlabeled' CHECK (state IN ('unlabeled', 'labeling', 'review', "
+    "'finalized', 'rejected'))"
+)
+_V5_BACKFILL_STATE = (
+    "UPDATE image_file SET state = 'labeling' WHERE "
+    "EXISTS (SELECT 1 FROM annotation_object o "
+    "WHERE o.image_id = image_file.id AND o.is_deleted = 0) "
+    "OR EXISTS (SELECT 1 FROM image_tag t WHERE t.image_id = image_file.id) "
+    "OR EXISTS (SELECT 1 FROM object_relation r "
+    "WHERE r.image_id = image_file.id) "
+    "OR description <> '' "
+    "OR (CASE WHEN json_valid(flags_json) THEN "
+    "json_type(flags_json) = 'object' AND "
+    "EXISTS (SELECT 1 FROM json_each(flags_json)) ELSE 0 END)"
+)
+_V5_AUDIT_TABLE = (
+    "CREATE TABLE image_state_audit ("
+    "id INTEGER PRIMARY KEY, "
+    "image_id INTEGER NOT NULL, "
+    "rel_path TEXT NOT NULL DEFAULT '', "
+    "from_state TEXT NOT NULL DEFAULT '' CHECK (from_state IN ('', "
+    "'unlabeled', 'labeling', 'review', 'finalized', 'rejected')), "
+    "to_state TEXT NOT NULL CHECK (to_state IN ('unlabeled', 'labeling', "
+    "'review', 'finalized', 'rejected')), "
+    "editor TEXT NOT NULL DEFAULT '', "
+    "reason TEXT NOT NULL DEFAULT '', "
+    "source TEXT NOT NULL DEFAULT '', "
+    "created_at TEXT NOT NULL DEFAULT "
+    "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))"
+)
+_V5_AUDIT_INDEXES = (
+    "CREATE INDEX ix_image_state_audit_image "
+    "ON image_state_audit(image_id, id)",
+    "CREATE INDEX ix_image_state_audit_created "
+    "ON image_state_audit(created_at)",
+)
 MIGRATIONS = {
     2: (
         "ALTER TABLE image_file ADD COLUMN content_sha256 TEXT NOT NULL "
@@ -72,7 +116,116 @@ MIGRATIONS = {
         "PRIMARY KEY (run_id, image_id, sort_index)) WITHOUT ROWID",
         "CREATE INDEX ix_evaluation_prediction_image ON evaluation_prediction(image_id)",
     ),
+    5: (
+        _V5_ALTER_STATE,
+        _V5_BACKFILL_STATE,
+        _V5_AUDIT_TABLE,
+        *_V5_AUDIT_INDEXES,
+    ),
 }
+
+
+def _table_names(connection) -> set[str]:
+    return {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+
+
+def _column_names(connection, table: str) -> set[str]:
+    try:
+        return {
+            row[1]
+            for row in connection.execute(f"PRAGMA table_info({table})")
+        }
+    except sqlite3.Error:
+        return set()
+
+
+def _v5_backfill_statement(connection, tables: set[str]) -> str | None:
+    """Return the content backfill UPDATE for the tables that actually exist.
+
+    Real v4 databases always have the full content tables, so this produces
+    the same condition set as :data:`_V5_BACKFILL_STATE`.  Hand-built legacy
+    fixtures may only carry part of the schema; the backfill then only looks
+    at what is present instead of failing the whole migration.
+    """
+
+    conditions: list[str] = []
+    object_columns = _column_names(connection, "annotation_object")
+    if "annotation_object" in tables and {"image_id", "is_deleted"} <= object_columns:
+        conditions.append(
+            "EXISTS (SELECT 1 FROM annotation_object o "
+            "WHERE o.image_id = image_file.id AND o.is_deleted = 0)"
+        )
+    if "image_tag" in tables and "image_id" in _column_names(
+        connection, "image_tag"
+    ):
+        conditions.append(
+            "EXISTS (SELECT 1 FROM image_tag t "
+            "WHERE t.image_id = image_file.id)"
+        )
+    if "object_relation" in tables and "image_id" in _column_names(
+        connection, "object_relation"
+    ):
+        conditions.append(
+            "EXISTS (SELECT 1 FROM object_relation r "
+            "WHERE r.image_id = image_file.id)"
+        )
+    image_columns = _column_names(connection, "image_file")
+    if "description" in image_columns:
+        conditions.append("description <> ''")
+    if "flags_json" in image_columns:
+        conditions.append(
+            "(CASE WHEN json_valid(flags_json) THEN "
+            "json_type(flags_json) = 'object' AND "
+            "EXISTS (SELECT 1 FROM json_each(flags_json)) ELSE 0 END)"
+        )
+    if not conditions:
+        return None
+    return (
+        "UPDATE image_file SET state = 'labeling' WHERE "
+        + " OR ".join(conditions)
+    )
+
+
+def _apply_v5_migration(connection) -> None:
+    """Apply schema v5 (ALTER + content backfill + audit table/indexes).
+
+    The ALTER/backfill pair is guarded by the tables and columns actually
+    present, so a minimal legacy fixture still upgrades while a full v4
+    database gets exactly the canonical backfill from ``MIGRATIONS[5]``.
+    """
+
+    tables = _table_names(connection)
+    if "image_file" in tables and "state" not in _column_names(
+        connection, "image_file"
+    ):
+        connection.execute(_V5_ALTER_STATE)
+        backfill = _v5_backfill_statement(connection, tables)
+        if backfill:
+            connection.execute(backfill)
+    connection.execute(
+        _V5_AUDIT_TABLE.replace(
+            "CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1
+        )
+    )
+    for statement in _V5_AUDIT_INDEXES:
+        connection.execute(
+            statement.replace(
+                "CREATE INDEX ", "CREATE INDEX IF NOT EXISTS ", 1
+            )
+        )
+
+
+def _apply_migration(connection, version: int) -> None:
+    if version == 5:
+        _apply_v5_migration(connection)
+        return
+    for statement in MIGRATIONS[version]:
+        connection.execute(statement)
 
 
 def _migrate_dataset(connection, from_version: int) -> None:
@@ -81,8 +234,7 @@ def _migrate_dataset(connection, from_version: int) -> None:
     connection.execute("BEGIN")
     try:
         for version in range(from_version + 1, SCHEMA_VERSION + 1):
-            for statement in MIGRATIONS[version]:
-                connection.execute(statement)
+            _apply_migration(connection, version)
             connection.execute(f"PRAGMA user_version = {version}")
             connection.execute(
                 "INSERT INTO schema_migration (version, description) "
@@ -150,30 +302,73 @@ class DatasetDatabase:
         except Exception:
             connection.close()
             raise
-        return cls(target, connection, False)
+        database = cls(target, connection, False)
+        database.schema_version = SCHEMA_VERSION
+        return database
 
     @classmethod
-    def open_for_reading(cls, path: str | Path) -> "DatasetDatabase":
+    def open_for_reading(
+        cls,
+        path: str | Path,
+        *,
+        immutable: bool = False,
+        fallback_writable: bool = True,
+    ) -> "DatasetDatabase":
         """Open for reading, falling back to a normal connection.
 
         A WAL database that is currently written by the labeling window (or
         another process) can refuse the ``mode=ro`` URI; the fallback keeps
         read-only callers (overview, registry validation, merge sources)
         working instead of reporting a false "cannot open" error.
+
+        ``immutable=True`` is for side-effect-free snapshots such as the
+        startup inbox reminder: when the WAL is absent or empty the file is
+        opened with SQLite's ``immutable=1`` flag, so no ``-wal``/``-shm``
+        sidecar is created or touched.  If the WAL holds uncheckpointed data
+        the normal read-only path is used so the snapshot is not stale.
+
+        ``fallback_writable=False`` keeps strict read-only callers (the inbox
+        reminder) from opening a non-migrated or corrupt file read-write: the
+        open error is raised instead of risking a file/schema modification.
         """
 
+        target = Path(path)
+        if immutable and not cls._wal_has_data(target):
+            try:
+                return cls.open(target, read_only=True, immutable=True)
+            except Exception:
+                pass
         try:
             return cls.open(path, read_only=True)
         except Exception:
+            if not fallback_writable:
+                raise
             return cls.open(path)
 
+    @staticmethod
+    def _wal_has_data(path: Path) -> bool:
+        try:
+            wal = Path(str(path) + "-wal")
+            return wal.is_file() and wal.stat().st_size > 0
+        except OSError:
+            # Conservative: let the normal read-only path decide.
+            return True
+
     @classmethod
-    def open(cls, path: str | Path, *, read_only: bool = False) -> "DatasetDatabase":
+    def open(
+        cls,
+        path: str | Path,
+        *,
+        read_only: bool = False,
+        immutable: bool = False,
+    ) -> "DatasetDatabase":
         target = Path(path)
         if not target.is_file():
             raise DatasetNotFoundError(f"dataset database not found: {target}")
         if read_only:
-            uri = target.resolve().as_uri() + "?mode=ro"
+            uri = target.resolve().as_uri() + (
+                "?mode=ro&immutable=1" if immutable else "?mode=ro"
+            )
             connection = sqlite3.connect(uri, uri=True, isolation_level=None)
         else:
             connection = sqlite3.connect(str(target), isolation_level=None)
@@ -287,6 +482,7 @@ class DatasetDatabase:
             "evaluation_run",
             "evaluation_image",
             "evaluation_prediction",
+            "image_state_audit",
         )
         return {
             table: self.connection.execute(

@@ -1,7 +1,7 @@
 """Controller for the labeling file list.
 
-The controller owns the five-column file table, its row index, sorting and
-column layout, thumbnails, the per-row split decorations and the
+The controller owns the six-column file table, its row index, sorting and
+column layout, thumbnails, the per-row split/state decorations and the
 multi-row commands.  It is deliberately separate from
 :class:`anylabeling.views.labeling.label_widget.LabelingWidget` so the
 file-list rules can be read, tested and changed without touching the
@@ -58,7 +58,10 @@ from ..utils.file_meta import (
     FileMeta,
     SPLIT_KEYS,
     SPLIT_NONE,
+    STATE_KEYS,
+    STATE_UNLABELED,
     format_import_time,
+    normalize_state,
 )
 from ..utils.style import get_file_table_style
 from ..utils.thumbnail import THUMBNAIL_SIZE, ThumbnailLoader
@@ -69,6 +72,7 @@ from .constants import (
     FILE_COL_NAME,
     FILE_COL_SHAPES,
     FILE_COL_SPLIT,
+    FILE_COL_STATE,
     FILE_COL_NAME_WIDTH,
     FILE_COLUMN_COUNT,
     FILE_COLUMN_WIDTHS,
@@ -144,6 +148,7 @@ class FileListController:
                 host.tr("Import Time"),
                 host.tr("Inference"),
                 host.tr("Split"),
+                host.tr("State"),
             ]
         )
         table.setSelectionBehavior(
@@ -249,6 +254,29 @@ class FileListController:
             "test": host.tr("Test"),
         }.get(split, host.tr("None"))
 
+    def state_text(self, state):
+        """Render a triage state for the state column and reminders."""
+        host = self.host
+        return {
+            "unlabeled": host.tr("Unlabeled"),
+            "labeling": host.tr("Labeling"),
+            "review": host.tr("Pending Review"),
+            "finalized": host.tr("Finalized"),
+            "rejected": host.tr("Rejected"),
+        }.get(normalize_state(state), host.tr("Unlabeled"))
+
+    def _state_tooltip(self, meta):
+        """State (and editor, when known) shown on the state/name cells."""
+        host = self.host
+        tooltip = host.tr("State: %s") % self.state_text(meta.state)
+        if meta.editor:
+            tooltip += "\n" + host.tr("Editor: %s") % meta.editor
+        return tooltip
+
+    def _name_tooltip(self, path, meta):
+        """Path plus the state/editor details used by the name column."""
+        return path + "\n" + self._state_tooltip(meta)
+
     # ------------------------------------------------------------------
     # Database row metadata
     # ------------------------------------------------------------------
@@ -301,6 +329,7 @@ class FileListController:
             import_time or 0.0,
             tuple(annotation.tags),
             str(annotation.editor or image.get("editor") or ""),
+            normalize_state(image.get("state")),
         )
 
     def _db_meta_or_default(self, file):
@@ -332,6 +361,17 @@ class FileListController:
             return SPLIT_KEYS[key]
         return None
 
+    def _row_state(self, row):
+        """Return the triage state currently shown in a row (row cache)."""
+
+        item = self.table.item(row, FILE_COL_STATE)
+        if item is None:
+            return None
+        key = item.data(FILE_SORT_ROLE)
+        if isinstance(key, int) and 0 <= key < len(STATE_KEYS):
+            return STATE_KEYS[key]
+        return None
+
     def _row_meta_from_cells(self, row, path):
         """Build metadata from the visible cells as a last-resort fallback."""
 
@@ -355,6 +395,7 @@ class FileListController:
             shape_count,
             split,
             self._import_times.get(path, 0.0),
+            state=self._row_state(row) or STATE_UNLABELED,
         )
 
     def _meta_for_row(self, row, path):
@@ -408,7 +449,7 @@ class FileListController:
     # Row construction and refresh
     # ------------------------------------------------------------------
     def build_row_cells(self, file, label_file=None, meta=None):
-        """Build the five cells of one file-table row.
+        """Build the six cells of one file-table row.
 
         ``label_file`` is accepted only for legacy callers and ignored:
         metadata comes from the dataset database (or the row fallback), never
@@ -431,11 +472,8 @@ class FileListController:
         # T29 Batch 3c removed the legacy image-level ``checked`` state: the
         # name cell carries only the path (``FILE_PATH_ROLE``) and the
         # "exists" check state, never a review status in ``UserRole`` or the
-        # tooltip.  Image-level review arrives later as T32 ``asset.state``.
-        tooltip = file
-        if meta.editor:
-            tooltip += "\n" + self.host.tr("Editor: %s") % meta.editor
-        name_item.setToolTip(tooltip)
+        # tooltip.  T32 ``asset.state`` is shown in its own state column.
+        name_item.setToolTip(self._name_tooltip(file, meta))
 
         shapes_item = FileTableItem(
             str(meta.shape_count), sort_key=meta.shape_count
@@ -457,12 +495,19 @@ class FileListController:
         split_item = FileTableItem(
             self.split_text(split), sort_key=SPLIT_KEYS.index(split)
         )
+
+        state = normalize_state(meta.state)
+        state_item = FileTableItem(
+            self.state_text(state), sort_key=STATE_KEYS.index(state)
+        )
+        state_item.setToolTip(self._state_tooltip(meta))
         cells = [
             name_item,
             shapes_item,
             time_item,
             inference_item,
             split_item,
+            state_item,
         ]
         row_flags = (
             QtCore.Qt.ItemFlag.ItemIsEnabled
@@ -503,17 +548,38 @@ class FileListController:
         if panel is not None:
             panel.invalidate()
 
-    def apply_row_state(self, row, shape_count=None):
-        """Update the object-count cell for ``row``."""
+    def _apply_state_item(self, row, state):
+        """Write ``state`` into the state column and its sort key."""
+
+        state = normalize_state(state)
+        state_item = self.table.item(row, FILE_COL_STATE)
+        if state_item is None:
+            return
+        state_item.setText(self.state_text(state))
+        state_item.setData(FILE_SORT_ROLE, STATE_KEYS.index(state))
+
+    def apply_row_state(self, row, shape_count=None, state=None):
+        """Update the object-count and triage-state cells for ``row``.
+
+        ``shape_count``/``state`` may be passed when the caller already read
+        the row metadata (``refresh_row``); otherwise the database (or the
+        visible cells without a dataset) is read again so a state changed by
+        the repository's content sync is reflected in the table.
+        """
+
+        path = self.path_at(row)
+        if shape_count is None or state is None:
+            meta = self._meta_for_row(row, path)
+            if shape_count is None:
+                shape_count = meta.shape_count
+            if state is None:
+                state = meta.state
         shapes_item = self.table.item(row, FILE_COL_SHAPES)
         if shapes_item is None:
             return
-        if shape_count is None:
-            path = self.path_at(row)
-            meta = self._meta_for_row(row, path)
-            shape_count = meta.shape_count
         shapes_item.setText(str(shape_count))
         shapes_item.setData(FILE_SORT_ROLE, shape_count)
+        self._apply_state_item(row, state)
 
     def apply_inference_counts(self, counts_by_path):
         """Show evaluation prediction counts in the Inference column.
@@ -555,14 +621,14 @@ class FileListController:
                 if meta.exists
                 else QtCore.Qt.CheckState.Unchecked
             )
-            tooltip = path
-            if meta.editor:
-                tooltip += "\n" + self.host.tr("Editor: %s") % meta.editor
-            name_item.setToolTip(tooltip)
+            name_item.setToolTip(self._name_tooltip(path, meta))
         effective_count = (
             meta.shape_count if shape_count is None else shape_count
         )
-        self.apply_row_state(row, effective_count)
+        self.apply_row_state(row, effective_count, state=meta.state)
+        state_item = self.table.item(row, FILE_COL_STATE)
+        if state_item is not None:
+            state_item.setToolTip(self._state_tooltip(meta))
         split_item = self.table.item(row, FILE_COL_SPLIT)
         if split_item is not None:
             split = meta.split if meta.split in SPLIT_KEYS else SPLIT_NONE
@@ -912,6 +978,7 @@ class FileListController:
         thumbnail_action = None
         remove_action = None
         trash_action = None
+        triage_actions = {}
         if targets:
             menu.addSeparator()
             copy_name_action = menu.addAction(
@@ -953,6 +1020,41 @@ class FileListController:
             tags_action = menu.addAction(
                 utils.new_icon("tag", "svg"), host.tr("Set Tags…")
             )
+            if repository is not None:
+                triage_menu = menu.addMenu(host.tr("Triage"))
+                allowed_triage = self._allowed_triage_actions(targets)
+                for key, text, tip in (
+                    (
+                        "submit",
+                        host.tr("Submit for Review"),
+                        host.tr(
+                            "Move the selected images to review"
+                        ),
+                    ),
+                    (
+                        "approve",
+                        host.tr("Approve and Finalize"),
+                        host.tr(
+                            "Approve the selected images as finalized"
+                        ),
+                    ),
+                    (
+                        "reject",
+                        host.tr("Reject"),
+                        host.tr("Reject the selected images"),
+                    ),
+                    (
+                        "reopen",
+                        host.tr("Reopen"),
+                        host.tr(
+                            "Reopen the selected images for labeling"
+                        ),
+                    ),
+                ):
+                    triage_action = triage_menu.addAction(text)
+                    triage_action.setToolTip(tip)
+                    triage_action.setEnabled(key in allowed_triage)
+                    triage_actions[triage_action] = key
             if inbox_active:
                 transfer_action = menu.addAction(
                     utils.new_icon("folder-tree", "svg"),
@@ -1005,6 +1107,9 @@ class FileListController:
         if transfer_action is not None and chosen is transfer_action:
             host.transfer_inbox_images(paths)
             return
+        if chosen in triage_actions:
+            host.apply_triage_action(triage_actions[chosen], paths)
+            return
         if chosen is copy_name_action:
             host.copy_file_path(
                 "\n".join(osp.basename(path) for path in paths)
@@ -1024,6 +1129,22 @@ class FileListController:
                 self.remove_rows(targets)
         elif chosen in split_actions:
             self.set_split_rows(targets, split_actions[chosen])
+
+    def _allowed_triage_actions(self, rows):
+        """Union of triage actions allowed by the states of ``rows``.
+
+        The context menu uses this to grey out actions that no selected row
+        can take; the menu-bar actions stay clickable and explain an invalid
+        transition when triggered.
+        """
+
+        from anylabeling.services.dataset import triage
+
+        allowed = set()
+        for row in rows:
+            state = self._row_state(row) or STATE_UNLABELED
+            allowed.update(triage.allowed_actions(state))
+        return allowed
 
     # ------------------------------------------------------------------
     # Row mutations
@@ -1191,6 +1312,11 @@ class FileListController:
             modified_at=format_timestamp(),
         )
         self._sync_open_image_tags(result)
+        # Adding/removing tags is an annotation content change: the repository
+        # moves the image to ``labeling``, so re-read the state column of the
+        # rows that were actually written (batch operations keep the state
+        # column in sync with the database, not just the open image).
+        self.refresh_state_rows(result.updated)
         if result.failed:
             host.status(
                 host.tr("Failed to update tags for %d files")
@@ -1225,6 +1351,14 @@ class FileListController:
             if widget is not None:
                 widget.set_tags(tags)
             return
+
+    def refresh_state_rows(self, paths):
+        """Re-read the state column of rows after a content write."""
+
+        for path in paths or ():
+            row = self.row_of(str(path))
+            if row is not None:
+                self.refresh_row(row)
 
     def trash_rows(self, rows, confirm=True):
         """Move dataset rows to the recycle bin (file list context menu)."""
