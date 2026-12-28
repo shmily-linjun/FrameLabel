@@ -6,6 +6,48 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.130 — 2026-12-29
+
+T26 标准键收敛第二批（用户确认方案 B）：`Delete` 按焦点分派——画布有焦点删除选中对象，文件表有焦点把选中行移入回收站（需确认）；`Ctrl+D` 仅画布焦点快速复制对象；文本框/对象列表/类别表等保持原生编辑。
+
+### 1. 交互口径（用户 2026-12-29 确认）
+
+- **文件表焦点 + Delete（方案 B）**：把当前选中的文件表行**移入回收站**（弹确认，复用右键“移入回收站”的确认/事务/光标回落规则）；无选中提示“请选择一张或多张图片移入回收站。”，未打开数据集提示“请先打开数据集，再将图片移入回收站。”；两种情况都不弹确认、不删盘、不改画布对象。
+- **画布焦点 + Delete**：仍删除选中对象（含关系/顶点等既有语义不变）。
+- **Ctrl+D**：仅画布焦点快速复制选中对象；文件表、文本框等焦点时不触发对象复制（也不新增文件复制）。
+- **其它控件**：文本框（搜索/属性/编辑等）保持原生删除/编辑；对象列表、类别页/统计页表格等不再被画布 Delete/Ctrl+D 抢走。
+- 菜单/右键显式“删除”“移入回收站”条目行为不变；`Ctrl+Delete`（删除当前标签文件）/`Ctrl+Shift+Delete`（删除当前图像文件）不变。
+
+### 2. 实现
+
+- `actions/builder.py`：`delete`、`duplicate` 的 shortcut context 改为 `WidgetWithChildrenShortcut`，并加入 `host.canvas.addAction(...)`（与 fork.94 的 copy/paste/undo 一致），不再作为窗口级快捷键。
+- `file_list/controller.py`：新增表级 `delete_action`（`WidgetWithChildrenShortcut`，文本“Move to Recycle Bin”，默认快捷键取 `shortcuts.delete_polygon`，tooltip 同）→ `delete_selected_rows()`：仅对 `table.selected_rows()` 调 `trash_rows(confirm=True)`；无数据集/无选中走状态提示。`delete_action` 由 `table.addAction` 加入文件表。
+- `settings/runtime_applier.py`：`apply_shortcuts` 在 `shortcuts.delete_polygon` 变化时同时更新画布 `actions.delete` 与文件表 `delete_action`（支持单键/多键/清空）；`shortcuts.duplicate_polygon` 仅作用于画布 `duplicate`。
+- 不改回收站/确认/事务/光标规则（fork.93）、不新增 `Ctrl+Z` 撤销文件删除、不改快捷键默认值（`delete_polygon=Delete`、`duplicate_polygon=Ctrl+D`）与 `Ctrl+Delete`/`Ctrl+Shift+Delete`。
+- i18n +2：`Select one or more images to move to the recycle bin.`→`请选择一张或多张图片移入回收站。`、`Open a dataset before moving images to the recycle bin.`→`请先打开数据集，再将图片移入回收站。`；四语言各 **3646** 条，ja/ko 各 **1137** 条 unfinished；`.qm` 重编。
+
+### 3. 文档
+
+- 用户手册 §7.1 快捷键表（`Delete`、`Ctrl+D`）新增“标准编辑键归属”后的 Delete/Ctrl+D 焦点规则段；
+- 设计书 v2.15：§4.5 将“暂未收敛”替换为 T26/fork.130 口径与实现/边界/测试；状态与变更日志；
+- `开始.md` T26 已完成、设计书 v2.15、下一批 T28（已确认 MVP，进行中）/T1/T4/T6；
+- 结构报告（版本/计数/§5.25/验证/自检）；本 CHANGELOG；版本 fork.130。
+
+### 4. 测试
+
+- 新增 `tests/test_labeling/test_delete_shortcuts.py` **7 项**：文件表 Delete 移入回收站（确认、行/DB/磁盘/.trash、当前图保持）；取消不改；画布焦点 Delete 删对象不删文件；搜索框 Delete 原生编辑（不删对象/行）；Ctrl+D 仅画布复制对象；`delete_polygon` 改键同步画布与文件表、清空同步；无选中/无数据集提示且不删盘。
+- 定向回归：`test_relations.py`（画布 Delete，含关系删除）、`test_file_table.py`、`test_delete_shortcuts.py`、`test_settings`、`test_pointcloud/test_workspace_controls.py`、`test_widgets/test_mainwindow_state.py` → **168 passed / 1 failed / 1 skipped / 9 subtests**；唯一失败 `test_pointcloud/test_workspace_controls.py::test_loading_blocks_file_actions_and_restores_edit_controls` 已用 `d745cab` 基线 worktree 复现同一失败（既有环境/基线）。
+- 全量：`tests/test_labeling` **见 §5**（前版 549/4）；`tests/test_dataset_db + test_widgets + test_i18n + test_architecture + test_settings` **见 §5**（前版 425/1）。
+- `app.py version` → `4.3.2+fork.130`；`git diff --check` 通过；未跑真实桌面/`black`/`flake8`。
+
+### 5. 验证
+
+- `tests/test_labeling` 全量：**556 passed / 4 failed / 54 subtests**（4 条为既有基线：`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3；新增 Delete/Ctrl+D 7 项全过；前版 549/4）。
+- `tests/test_dataset_db + tests/test_widgets + tests/test_i18n + tests/test_architecture + tests/test_settings`：**479 passed / 1 failed / 1 skipped / 11 subtests**（唯一失败为既有 `test_font_tokens` 139>136 基线；1 skipped 为既有跳过；含 settings 全量）。
+- 定向回归：168 passed / 1 既有基线失败 / 1 skipped（如上）；新增 7 项全过。
+- 真窗口 offscreen 复核：文件表选中 2 行 → `Delete` → 确认 → 行/DB 移入 `.trash`；画布选中对象 → `Delete` → 仅对象减少；搜索框 `Delete` 仅改文本；文件表/画布 `Ctrl+D` 行为按焦点区分。
+- 文档：设计书 v2.15、用户手册、开始.md、结构报告、本 CHANGELOG；版本 fork.130。
+
 ## 4.3.2+fork.129 — 2026-12-28
 
 T5 项目文件（`.xalp`）与双击打开：打开数据集文件夹自动创建/修复项目清单；双击 `.xalp`、命令行/`--filename`、打开文件过滤器、拖入均可打开项目；提供可选的 Windows 按用户文件关联脚本（免管理员），也可不安装关联便携使用。

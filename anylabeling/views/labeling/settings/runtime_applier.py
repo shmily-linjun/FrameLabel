@@ -631,6 +631,16 @@ class SettingsRuntimeApplier:
         if action is None:
             return
         self._set_action_shortcut(action, value)
+        if key == "shortcuts.delete_polygon":
+            # T26/fork.130: the file table's Delete action follows the same
+            # configurable recording shortcut as the canvas Delete action.
+            file_action = getattr(
+                getattr(self._widget, "files", None),
+                "delete_action",
+                None,
+            )
+            if file_action is not None:
+                self._set_action_shortcut(file_action, value)
         if key in {"shortcuts.zoom_in", "shortcuts.zoom_out"}:
             self.update_zoom_shortcut_hint()
         self._widget.auto_labeling_widget.update_shortcut_button_texts(

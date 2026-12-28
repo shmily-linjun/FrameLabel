@@ -10624,6 +10624,16 @@ Reset the label as {}.</source>
         <source>Project files (*.xalp)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1542" />
+        <source>Open a dataset before moving images to the recycle bin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_list\controller.py" line="1550" />
+        <source>Select one or more images to move to the recycle bin.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

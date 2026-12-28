@@ -1746,7 +1746,18 @@ def build_actions(host):  # noqa: C901
     # Ctrl+Z keep their annotation meaning only while the canvas owns the
     # keyboard; a file list, object list or text field in the same window keeps
     # the platform behaviour instead of being stolen by the canvas (fork.94).
-    for canvas_shortcut in (copy, paste, undo, undo_last_point):
+    # fork.130 (T26): Delete and Ctrl+D follow the same focus rule.  Delete in
+    # the file list moves selected rows to the recycle bin (table-scoped action
+    # in FileListController); Delete/Ctrl+D in the canvas edit/duplicate
+    # objects; text fields and other tables keep their native behaviour.
+    for canvas_shortcut in (
+        copy,
+        paste,
+        undo,
+        undo_last_point,
+        delete,
+        duplicate,
+    ):
         canvas_shortcut.setShortcutContext(
             Qt.ShortcutContext.WidgetWithChildrenShortcut
         )

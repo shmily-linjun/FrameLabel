@@ -126,6 +126,7 @@ class FileListController:
         )
         self._thumbnail_rows = set()
         self.table = self._create_table()
+        self.delete_action = self._create_delete_action()
         self._thumbnail_timer = QtCore.QTimer(self.table)
         self._thumbnail_timer.setSingleShot(True)
         self._thumbnail_timer.timeout.connect(self.request_visible_thumbnails)
@@ -133,6 +134,37 @@ class FileListController:
             self.request_visible_thumbnails
         )
         self.apply_config()
+
+    def _create_delete_action(self):
+        """T26/fork.130: Delete while the file table has focus trashes rows.
+
+        The canvas Delete action is scoped to the canvas (see
+        ``actions/builder.py``); this table-scoped action uses the same
+        configurable ``delete_polygon`` shortcut so pressing Delete with the
+        file list focused moves the selected rows to the dataset recycle bin
+        (with confirmation), never deleting canvas objects.
+        """
+
+        host = self.host
+        action = QtGui.QAction(host.tr("Move to Recycle Bin"), self.table)
+        action.setShortcutContext(
+            QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        action.setToolTip(host.tr("Move to Recycle Bin"))
+        action.triggered.connect(self.delete_selected_rows)
+        shortcut = (
+            host._config.get("shortcuts", {}).get(
+                "delete_polygon", "Delete"
+            )
+        )
+        if isinstance(shortcut, (list, tuple)):
+            action.setShortcuts(
+                [QtGui.QKeySequence(str(item)) for item in shortcut if item]
+            )
+        elif shortcut:
+            action.setShortcut(QtGui.QKeySequence(str(shortcut)))
+        self.table.addAction(action)
+        return action
 
     # ------------------------------------------------------------------
     # Construction
@@ -1495,6 +1527,32 @@ class FileListController:
             )
         if not moved:
             host.status(host.tr("No images were moved to the recycle bin."))
+
+    def delete_selected_rows(self):
+        """T26/fork.130: Delete with the file table focused -> recycle bin.
+
+        Only the selected rows are targeted.  No dataset (legacy list) or no
+        selection reports a status message and never touches disk files.
+        """
+
+        host = self.host
+        repository = getattr(host, "dataset_repository", None)
+        if repository is None:
+            host.status(
+                host.tr(
+                    "Open a dataset before moving images to the recycle bin."
+                )
+            )
+            return
+        rows = sorted(self.table.selected_rows())
+        if not rows:
+            host.status(
+                host.tr(
+                    "Select one or more images to move to the recycle bin."
+                )
+            )
+            return
+        self.trash_rows(rows, confirm=True)
 
     def remove_row(self, row):
         self.remove_rows([row])
