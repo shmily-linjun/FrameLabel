@@ -137,45 +137,39 @@ class TestCanvasAdjustmentWidget(unittest.TestCase):
         ]
         self.assertEqual(xs, sorted(xs))
 
-        # labeling -> 标注中 checked; submit allowed.
+        # fork.128: all four radios are direct status choices and stay enabled
+        # for every state; the checked one only reflects the current state.
+        for state, checked in (
+            ("labeling", "reopen"),
+            ("review", "submit"),
+            ("finalized", "approve"),
+            ("rejected", "reject"),
+        ):
+            self.widget.set_review_state(state)
+            self.assertEqual(self._checked_review_action(), checked, state)
+            self.assertTrue(
+                all(radio.isEnabled() for radio in radios.values()), state
+            )
+
+        # Optional explicit gating is still honoured when a caller passes
+        # allowed actions (kept for tests/backward compatibility).
         self.widget.set_review_state("labeling", ("submit",))
         self.assertEqual(self._checked_review_action(), "reopen")
         self.assertTrue(radios["submit"].isEnabled())
         self.assertFalse(radios["approve"].isEnabled())
         self.assertFalse(radios["reject"].isEnabled())
 
-        # review -> 提交审核 checked; approve/reject/labeling allowed.
-        self.widget.set_review_state(
-            "review", ("approve", "reject", "reopen")
-        )
-        self.assertEqual(self._checked_review_action(), "submit")
-        for action in ("approve", "reject", "reopen"):
-            self.assertTrue(radios[action].isEnabled(), action)
-
-        # finalized -> 通过 checked; only return-to-labeling allowed.
-        self.widget.set_review_state("finalized", ("reopen",))
-        self.assertEqual(self._checked_review_action(), "approve")
-        self.assertTrue(radios["reopen"].isEnabled())
-        self.assertFalse(radios["reject"].isEnabled())
-
-        # rejected -> 驳回 checked; submit/labeling allowed.
-        self.widget.set_review_state("rejected", ("submit", "reopen"))
-        self.assertEqual(self._checked_review_action(), "reject")
-        self.assertTrue(radios["submit"].isEnabled())
-        self.assertFalse(radios["approve"].isEnabled())
-
-        # unlabeled has no review radio: nothing checked, all disabled.
-        self.widget.set_review_state("unlabeled", ())
+        # unlabeled has no checked radio, but every choice is enabled so an
+        # image without annotations can still be reviewed directly.
+        self.widget.set_review_state("unlabeled")
         self.assertEqual(self._checked_review_action(), "")
         self.assertFalse(any(radio.isChecked() for radio in radios.values()))
-        self.assertFalse(any(radio.isEnabled() for radio in radios.values()))
+        self.assertTrue(all(radio.isEnabled() for radio in radios.values()))
 
-    def test_review_radio_click_emits_only_for_an_allowed_change(self):
+    def test_review_radio_click_emits_for_a_new_choice(self):
         radios = self.widget.review_radios
         spy = QtTest.QSignalSpy(self.widget.review_action_requested)
-        self.widget.set_review_state(
-            "review", ("approve", "reject", "reopen")
-        )
+        self.widget.set_review_state("review")
 
         # Clicking the already-checked radio does nothing.
         radios["submit"].click()
@@ -187,11 +181,15 @@ class TestCanvasAdjustmentWidget(unittest.TestCase):
         self.assertEqual(spy[0][0], "reject")
 
         # In a real window the host resyncs after the transition; emulate the
-        # resulting state and verify the next allowed action is emitted.
-        self.widget.set_review_state("rejected", ("submit", "reopen"))
+        # resulting state and verify the next choice is emitted (direct
+        # selection: Approve is enabled from rejected too).
+        self.widget.set_review_state("rejected")
         radios["submit"].click()
         self.assertEqual(len(spy), 2)
         self.assertEqual(spy[1][0], "submit")
+        radios["approve"].click()
+        self.assertEqual(len(spy), 3)
+        self.assertEqual(spy[2][0], "approve")
 
     def _checked_review_action(self):
         for action, radio in self.widget.review_radios.items():

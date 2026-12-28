@@ -414,7 +414,7 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
 
         self.setLayout(layout)
         self.adjustSize()
-        self.set_review_state("unlabeled", ())
+        self.set_review_state("unlabeled")
 
         self._bc_update_timer = QtCore.QTimer(self)
         self._bc_update_timer.setSingleShot(True)
@@ -682,19 +682,22 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
             return
         self.review_action_requested.emit(action)
 
-    def set_review_state(self, state, allowed_actions=()):
-        """Show ``state`` and which review actions are currently allowed.
+    def set_review_state(self, state, allowed_actions=None):
+        """Show ``state``; all four review radios are direct status choices.
 
-        The radio matching the current state stays checked and clickable (so
-        the selected item does not look disabled); other radios are enabled
-        only when the T32 state machine allows that transition.  ``unlabeled``
-        has no review state yet, so nothing is checked and every radio is
-        disabled until the image has annotation content.
+        fork.128: the radios are a direct state selector (approve / reject /
+        submit / labeling), so every radio stays enabled for every state,
+        including ``unlabeled`` (where nothing is checked).  The checked one
+        reflects the current state.  ``allowed_actions`` is retained only for
+        callers/tests that explicitly want to restrict the radios; the host
+        passes ``None`` so the user can pick any review result at any time.
         """
 
         state = str(state or "unlabeled")
         checked_action = self.REVIEW_STATE_ACTIONS.get(state, "")
-        allowed = set(allowed_actions or ())
+        allowed = (
+            None if allowed_actions is None else set(allowed_actions)
+        )
         self._review_state = state
         self._checked_review_action = checked_action
         # QRadioButton inside an exclusive QButtonGroup refuses to clear the
@@ -708,7 +711,11 @@ class CanvasAdjustmentWidget(QtWidgets.QWidget):
         self.review_group.setExclusive(True)
         for action, radio in self.review_radios.items():
             radio.blockSignals(True)
-            radio.setEnabled(action in allowed or action == checked_action)
+            radio.setEnabled(
+                True
+                if allowed is None
+                else (action in allowed or action == checked_action)
+            )
             radio.blockSignals(False)
 
     def review_state(self):

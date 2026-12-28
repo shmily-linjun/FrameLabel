@@ -703,6 +703,104 @@ def transition_images(
     return results
 
 
+def set_images_state(
+    repository,
+    image_ids: Iterable[int],
+    target_state: str,
+    *,
+    action: str = "",
+    editor: str = "",
+    reason: str = "",
+    source: str = "ui",
+    now: str | None = None,
+) -> list[dict[str, Any]]:
+    """Directly set the review state of several images (fork.128 UI).
+
+    The review radios and the Triage menu select a result state directly:
+    ``approve``/``reject``/``submit``/``reopen`` map to
+    ``finalized``/``rejected``/``review``/``labeling`` and may be chosen from
+    **any** current state (including ``unlabeled``).  This helper writes the
+    target state and one audit row per changed image; images already in the
+    target state are left untouched (no audit row) and omitted from the
+    result.  All ids are validated before any write and the batch is atomic.
+
+    ``transition_images`` remains the strict workflow API (submit before
+    approve, etc.); only the UI uses this direct selection.
+    """
+
+    target_state = _validate_state(target_state, label="target_state")
+    if action and action not in _ACTION_TRANSITIONS:
+        raise TriageTransitionError(f"unsupported triage action: {action!r}")
+    _require_state_support(repository)
+
+    raw_ids = image_ids if image_ids is not None else ()
+    if isinstance(raw_ids, (int, str)):
+        raw_ids = (raw_ids,)
+    try:
+        iterator = iter(raw_ids)
+    except TypeError as error:
+        raise TriageTransitionError(
+            f"image_ids must be an iterable of ids: {image_ids!r}"
+        ) from error
+
+    ids: list[int] = []
+    for raw in iterator:
+        try:
+            image_id = int(raw)
+        except (TypeError, ValueError) as error:
+            raise TriageTransitionError(
+                f"invalid image id: {raw!r}"
+            ) from error
+        if image_id not in ids:
+            ids.append(image_id)
+    if not ids:
+        return []
+
+    editor_value = _normalize_editor(editor)
+    reason_value = _normalize_reason(reason, action or target_state)
+    source_value = _normalize_source(source)
+    created_at = _format_now(now)
+    results: list[dict[str, Any]] = []
+
+    with repository.db.transaction():
+        planned: list[tuple[dict[str, Any], str]] = []
+        for image_id in ids:
+            image = repository.get_image(image_id)
+            if image is None:
+                raise TriageTransitionError(f"image not found: {image_id}")
+            state = _validate_state(image.get("state"))
+            if state == target_state:
+                continue
+            planned.append((image, state))
+
+        for image, state in planned:
+            repository.db.execute(
+                "UPDATE image_file SET state = ? "
+                "WHERE id = ? AND dataset_id = ?",
+                (target_state, int(image["id"]), repository.dataset_id),
+            )
+            append_audit(
+                repository.db.connection,
+                image_id=int(image["id"]),
+                from_state=state,
+                to_state=target_state,
+                rel_path=str(image.get("rel_path") or ""),
+                editor=editor_value,
+                reason=reason_value,
+                source=source_value,
+                created_at=created_at,
+            )
+            results.append(
+                {
+                    "image_id": int(image["id"]),
+                    "from_state": state,
+                    "to_state": target_state,
+                    "changed": True,
+                }
+            )
+    return results
+
+
 # ---------------------------------------------------------------------------
 # 30-day unresolved reminders
 # ---------------------------------------------------------------------------

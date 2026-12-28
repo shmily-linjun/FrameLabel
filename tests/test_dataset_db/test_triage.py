@@ -472,6 +472,112 @@ def test_transition_action_matrix(dataset_tmp, state, action):
         database.close()
 
 
+def test_set_images_state_is_a_direct_choice_from_any_state(dataset_tmp):
+    """fork.128: the UI review radios/menu set the target state directly."""
+
+    _database, repository = make_repository(dataset_tmp)
+    states = ("unlabeled", "labeling", "review", "finalized", "rejected")
+    ids = {
+        state: make_in_state(repository, state, f"images/{state}.png")
+        for state in states
+    }
+    before = {
+        state: triage.audit_history(repository, image_id)
+        for state, image_id in ids.items()
+    }
+
+    # Every current state (including unlabeled) can be approved directly.
+    changes = triage.set_images_state(
+        repository,
+        list(ids.values()),
+        "finalized",
+        action="approve",
+        editor="tester",
+        now="2026-12-28T09:00:00Z",
+    )
+    # The image already in finalized is skipped (no audit row for it).
+    assert len(changes) == len(states) - 1
+    assert {change["from_state"] for change in changes} == set(
+        states
+    ) - {"finalized"}
+    assert {change["to_state"] for change in changes} == {"finalized"}
+    for state, image_id in ids.items():
+        assert repository.find_image(f"images/{state}.png")["state"] == (
+            "finalized"
+        )
+        history = triage.audit_history(repository, image_id)
+        if state == "finalized":
+            assert history == before[state]
+            continue
+        assert len(history) == len(before[state]) + 1
+        assert history[-1]["from_state"] == state
+        assert history[-1]["to_state"] == "finalized"
+        assert history[-1]["editor"] == "tester"
+        assert history[-1]["reason"] == "approve"
+        assert history[-1]["source"] == "ui"
+        assert history[-1]["created_at"] == "2026-12-28T09:00:00.000Z"
+
+    # Choosing the same state is a no-op: no audit row, no changed entry.
+    audits_before = {
+        state: triage.audit_history(repository, image_id)
+        for state, image_id in ids.items()
+    }
+    assert (
+        triage.set_images_state(
+            repository, list(ids.values()), "finalized", action="approve"
+        )
+        == []
+    )
+    for state, image_id in ids.items():
+        assert triage.audit_history(repository, image_id) == audits_before[
+            state
+        ]
+
+    # Directly move one image back to rejected, then to review/labeling.
+    first_id = ids["unlabeled"]
+    triage.set_images_state(
+        repository, [first_id], "rejected", action="reject", editor="rev"
+    )
+    assert repository.get_image(first_id)["state"] == "rejected"
+    triage.set_images_state(
+        repository, [first_id], "review", action="submit", editor="rev"
+    )
+    assert repository.get_image(first_id)["state"] == "review"
+    triage.set_images_state(
+        repository, [first_id], "labeling", action="reopen", editor="rev"
+    )
+    assert repository.get_image(first_id)["state"] == "labeling"
+    reasons = [
+        entry["reason"]
+        for entry in triage.audit_history(repository, first_id)
+    ]
+    assert reasons[-3:] == ["reject", "submit", "reopen"]
+
+    # A missing image fails atomically and leaves every state unchanged.
+    audits_before = {
+        state: triage.audit_history(repository, image_id)
+        for state, image_id in ids.items()
+    }
+    with pytest.raises(TriageTransitionError):
+        triage.set_images_state(
+            repository, [first_id, 999999], "finalized", action="approve"
+        )
+    assert repository.get_image(first_id)["state"] == "labeling"
+    for state, image_id in ids.items():
+        assert triage.audit_history(repository, image_id) == audits_before[
+            state
+        ]
+
+    # Invalid target/action are rejected before any write.
+    with pytest.raises(TriageError):
+        triage.set_images_state(repository, [first_id], "checked")
+    with pytest.raises(TriageTransitionError):
+        triage.set_images_state(
+            repository, [first_id], "finalized", action="bogus"
+        )
+    assert repository.get_image(first_id)["state"] == "labeling"
+
+
 def test_transition_defaults_and_overrides(dataset_tmp):
     database, repository = make_repository(dataset_tmp)
     try:

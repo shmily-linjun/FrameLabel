@@ -931,24 +931,35 @@ class FileSession:
             image = repository.find_image(relative) if relative else None
         except (OSError, TypeError, ValueError):
             image = None
-        if not image or not image.get("state"):
-            return "unlabeled"
-        return normalize_state(image.get("state"))
+        if image and image.get("state"):
+            return normalize_state(image.get("state"))
+        # Fallback for non-canonical paths (for example an image opened via
+        # Open File with different casing): the file-table row is cached from
+        # the database and is the next best source.
+        files = getattr(host, "files", None)
+        row_of = getattr(files, "row_of", None)
+        row_state = getattr(files, "_row_state", None)
+        if callable(row_of) and callable(row_state):
+            row = row_of(str(current))
+            if row is not None:
+                state = row_state(row)
+                if state:
+                    return normalize_state(state)
+        return "unlabeled"
 
     def sync_review_controls(self):
-        """Sync the bottom-left review radios with the open image's state."""
+        """Sync the bottom-left review radios with the open image's state.
+
+        The four radios are direct status choices (fork.128): every radio is
+        enabled for every state, including ``unlabeled``; only the checked
+        one reflects the current state.
+        """
 
         widget = getattr(self.host, "canvas_adjustment", None)
         if widget is None:
             return
-        from ...services.dataset import triage
-
         state = self.current_triage_state()
-        try:
-            allowed = triage.allowed_actions(state)
-        except triage.TriageError:
-            allowed = ()
-        widget.set_review_state(state, allowed)
+        widget.set_review_state(state)
 
     def apply_current_review_action(self, action):
         """Apply one review radio action to the open image only.
@@ -984,17 +995,19 @@ class FileSession:
                 files.refresh_row(row)
 
     def apply_triage_action(self, action, paths=None):
-        """Apply one T32 triage action to selected rows or the open image.
+        """Directly set the review state for selected rows or the open image.
 
         Targets: an explicit path list (file-list context menu), else the
         selected file-table rows (multi-select), else the current image.  The
-        action needs a logged-in operator, an open dataset and at least one
-        image whose current state allows the transition; images whose state
-        does not allow it are skipped (with a status message) so a mixed
-        selection never blocks the valid rows.  Only ``asset.state`` and the
-        audit row are written (through ``triage``): annotation content, JSON
-        sidecars, the dirty flag and the open document are untouched.  Returns
-        the list of transition dicts, or ``None`` when nothing was written.
+        review radios and Triage menu choose the result state directly
+        (fork.128): ``approve``/``reject``/``submit``/``reopen`` set
+        ``finalized``/``rejected``/``review``/``labeling`` from any current
+        state, including ``unlabeled``.  Images already in the target state
+        and paths outside the dataset are skipped (with a status message).
+        Only ``asset.state`` and the audit row are written (through
+        ``triage.set_images_state``): annotation content, JSON sidecars, the
+        dirty flag and the open document are untouched.  Returns the list of
+        change dicts (possibly empty), or ``None`` when nothing was written.
         """
 
         host = self.host
@@ -1021,10 +1034,11 @@ class FileSession:
         from ...services.dataset import triage
 
         root_path = Path(root).resolve()
+        target_state = self._TRIAGE_TARGET_STATES[action]
         allowed_ids = []
         allowed_paths = []
         foreign = []
-        disallowed = []
+        unchanged = []
         for path in target_paths:
             relative = self._triage_relative_path(path, root_path)
             image = (
@@ -1034,13 +1048,27 @@ class FileSession:
                 foreign.append(path)
                 continue
             state = normalize_state(image.get("state"))
-            if action not in triage.allowed_actions(state):
-                disallowed.append(path)
+            if state == target_state:
+                unchanged.append(path)
                 continue
             allowed_ids.append(int(image["id"]))
             allowed_paths.append(path)
         if not allowed_ids:
-            if foreign and not disallowed:
+            files = getattr(host, "files", None)
+            state_label = (
+                files.state_text(target_state)
+                if files is not None
+                else target_state
+            )
+            if unchanged:
+                message = host.tr("Review state is already %s.") % state_label
+                if foreign:
+                    message += " " + (
+                        host.tr("%d selected image(s) were skipped.")
+                        % len(foreign)
+                    )
+                host.status(message)
+            elif foreign:
                 host.status(
                     host.tr(
                         "None of the selected images are part of the "
@@ -1048,14 +1076,8 @@ class FileSession:
                     )
                 )
             else:
-                host.status(
-                    host.tr(
-                        "Cannot %s: the selected images are not in a state "
-                        "that allows it."
-                    )
-                    % self._triage_action_verb(action)
-                )
-            return None
+                host.status(host.tr("No review state was changed."))
+            return []
 
         session = getattr(
             getattr(host, "operator_service", None), "session", None
@@ -1064,10 +1086,11 @@ class FileSession:
         if session is not None and getattr(session, "is_logged_in", False):
             editor = str(getattr(session, "operator_name", "") or "")
         try:
-            changes = triage.transition_images(
+            changes = triage.set_images_state(
                 repository,
                 allowed_ids,
-                action,
+                target_state,
+                action=action,
                 editor=editor,
                 source="ui",
             )
@@ -1091,13 +1114,6 @@ class FileSession:
         if not changes:
             return changes
 
-        target_state = self._TRIAGE_TARGET_STATES[action]
-        for change in changes:
-            target_state = str(
-                change.get("to_state")
-                or change.get("state")
-                or target_state
-            )
         files = getattr(host, "files", None)
         state_label = (
             files.state_text(target_state)
@@ -1105,10 +1121,7 @@ class FileSession:
             else target_state
         )
         if len(changes) == 1:
-            relative = str(changes[0].get("rel_path") or "")
-            name = osp.basename(relative) or osp.basename(
-                allowed_paths[0]
-            )
+            name = osp.basename(allowed_paths[0])
             message = host.tr("Review state of %s set to %s") % (
                 name,
                 state_label,
@@ -1117,7 +1130,7 @@ class FileSession:
             message = host.tr(
                 "Review states of %d images set to %s"
             ) % (len(changes), state_label)
-        skipped = len(foreign) + len(disallowed)
+        skipped = len(foreign) + len(unchanged)
         if skipped:
             message += " " + (
                 host.tr("%d selected image(s) were skipped.") % skipped

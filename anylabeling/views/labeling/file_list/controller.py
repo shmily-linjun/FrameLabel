@@ -238,7 +238,27 @@ class FileListController:
 
     def row_of(self, path):
         mapping = self.fn_to_index or {}
-        return mapping.get(str(path))
+        if path is None:
+            return None
+        key = str(path)
+        row = mapping.get(key)
+        if row is not None:
+            return row
+        # A current image opened through Open File or a dataset shortcut may
+        # carry a different path spelling (case, separators, relative form)
+        # than the canonical row key.  Match normalized absolute paths so
+        # Triage refreshes and radio sync still find the row.
+        try:
+            target = osp.normcase(osp.abspath(key))
+        except (OSError, TypeError, ValueError):
+            return None
+        for candidate, candidate_row in mapping.items():
+            try:
+                if osp.normcase(osp.abspath(str(candidate))) == target:
+                    return candidate_row
+            except (OSError, TypeError, ValueError):
+                continue
+        return None
 
     def item_by_path(self, path):
         row = self.row_of(path)
@@ -1181,20 +1201,17 @@ class FileListController:
             self.set_split_rows(targets, split_actions[chosen])
 
     def _allowed_triage_actions(self, rows):
-        """Union of triage actions allowed by the states of ``rows``.
+        """Triage actions offered for ``rows`` (fork.128 direct selection).
 
-        The context menu uses this to grey out actions that no selected row
-        can take; the menu-bar actions stay clickable and explain an invalid
-        transition when triggered.
+        The review radios and Triage actions choose the result state directly
+        from any current state, so every action is available whenever there
+        is at least one target row.  Per-row applicability (same state or a
+        path outside the dataset) is resolved when the action executes.
         """
 
-        from anylabeling.services.dataset import triage
-
-        allowed = set()
-        for row in rows:
-            state = self._row_state(row) or STATE_UNLABELED
-            allowed.update(triage.allowed_actions(state))
-        return allowed
+        if not rows:
+            return set()
+        return {"submit", "approve", "reject", "reopen"}
 
     def _training_history_path(self, paths):
         """Image the ``Training History…`` entry asks about.

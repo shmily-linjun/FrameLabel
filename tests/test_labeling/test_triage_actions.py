@@ -532,22 +532,35 @@ def test_triage_actions_target_selected_rows_and_skip_invalid(
     assert table.item(2, FILE_COL_STATE).text() == "Pending Review"
     assert table.item(1, FILE_COL_STATE).text() == "Unlabeled"
 
-    # Mixed selection: first (review -> approve) is valid, second (unlabeled)
-    # is skipped instead of blocking the valid row.
+    # Direct selection (fork.128): Approve works even for the unlabeled
+    # second image, no prior Submit/Review step is required.
     _select_rows(view, [0, 1])
     view.triage_approve()
     app.processEvents()
     assert _state(view, "first.png") == "finalized"
-    assert _state(view, "second.png") == "unlabeled"
+    assert _state(view, "second.png") == "finalized"
     assert statuses[-1] == (
-        "Review state of first.png set to Finalized "
-        "1 selected image(s) were skipped."
+        "Review states of 2 images set to Finalized"
     )
     assert table.item(0, FILE_COL_STATE).text() == "Finalized"
-    assert table.item(1, FILE_COL_STATE).text() == "Unlabeled"
+    assert table.item(1, FILE_COL_STATE).text() == "Finalized"
 
-    # Context-menu paths are explicit targets too: pass row ids for the second
-    # and third rows while the open image stays first.
+    # Choosing the same state again skips those rows (no state/audit change).
+    second_id = int(view.dataset_repository.find_image("second.png")["id"])
+    audit_before = triage.audit_history(view.dataset_repository, second_id)
+    _select_rows(view, [0, 1])
+    view.triage_approve()
+    app.processEvents()
+    assert _state(view, "first.png") == "finalized"
+    assert _state(view, "second.png") == "finalized"
+    assert (
+        triage.audit_history(view.dataset_repository, second_id)
+        == audit_before
+    )
+    assert statuses[-1] == "Review state is already Finalized."
+
+    # Context-menu paths are explicit targets too: pass row ids for the third
+    # row while the open image stays first.
     third_row = view.fn_to_index[str(_third)]
     view.files.refresh_row(third_row)
     _select_rows(view, [third_row])
@@ -555,6 +568,18 @@ def test_triage_actions_target_selected_rows_and_skip_invalid(
     app.processEvents()
     assert _state(view, "third.png") == "labeling"
     assert _state(view, "first.png") == "finalized"
+
+    # Explicit paths outside the dataset are skipped without blocking the
+    # valid row; the status reports the skip.
+    outside = tmp_path / "outside.png"
+    view.apply_triage_action("reopen", [str(first), str(outside)])
+    app.processEvents()
+    assert _state(view, "first.png") == "labeling"
+    assert _state(view, "third.png") == "labeling"
+    assert statuses[-1] == (
+        "Review state of first.png set to Labeling "
+        "1 selected image(s) were skipped."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -570,7 +595,8 @@ def test_context_menu_has_triage_submenu_and_keeps_existing_entries(
     login_operator(view)
     app.processEvents()
 
-    # first.png imports as labeling: only submit is allowed.
+    # fork.128: the Triage submenu is a direct status selector, so all four
+    # entries are available for every row/state.
     captured = _open_context_menu(view, 0, monkeypatch)
     triage_menu = captured["submenus"].get("Triage")
     assert triage_menu is not None
@@ -579,9 +605,9 @@ def test_context_menu_has_triage_submenu_and_keeps_existing_entries(
         for action in triage_menu.actions()
     } == {
         "Submit for Review": True,
-        "Approve and Finalize": False,
-        "Reject": False,
-        "Return to Labeling": False,
+        "Approve and Finalize": True,
+        "Reject": True,
+        "Return to Labeling": True,
     }
     # T31/T29 entries are unchanged next to the new submenu.
     assert "Split" in captured["submenus"]
@@ -595,32 +621,33 @@ def test_context_menu_has_triage_submenu_and_keeps_existing_entries(
         assert label in captured["entries"], label
     assert "Transfer to Project Dataset…" not in captured["entries"]
 
-    # second.png is unlabeled: no triage action is allowed.
+    # second.png is unlabeled: it can still be reviewed directly.
     captured = _open_context_menu(view, 1, monkeypatch)
     triage_menu = captured["submenus"].get("Triage")
     assert triage_menu is not None
-    assert all(
-        not action.isEnabled() for action in triage_menu.actions()
-    )
+    assert all(action.isEnabled() for action in triage_menu.actions())
 
-    # Choosing the submenu entry applies the action and refreshes the row.
+    # Choosing Approve on the labeling image sets Finalized directly and
+    # refreshes the row (no separate Submit step).
     statuses = _record_status(view, monkeypatch)
-    _open_context_menu(view, 0, monkeypatch, choose="Submit for Review")
+    _open_context_menu(
+        view, 0, monkeypatch, choose="Approve and Finalize"
+    )
     app.processEvents()
-    assert _state(view, "first.png") == "review"
+    assert _state(view, "first.png") == "finalized"
     assert view.file_list_widget.item(
         0, FILE_COL_STATE
-    ).text() == "Pending Review"
+    ).text() == "Finalized"
     assert statuses[-1] == (
-        "Review state of first.png set to Pending Review"
+        "Review state of first.png set to Finalized"
     )
-    # Now the review-state actions are enabled for the same row.
+    # All four choices stay available for the same row.
     captured = _open_context_menu(view, 0, monkeypatch)
     assert {
         action.text(): action.isEnabled()
         for action in captured["submenus"]["Triage"].actions()
     } == {
-        "Submit for Review": False,
+        "Submit for Review": True,
         "Approve and Finalize": True,
         "Reject": True,
         "Return to Labeling": True,
@@ -629,9 +656,9 @@ def test_context_menu_has_triage_submenu_and_keeps_existing_entries(
 
 
 # ---------------------------------------------------------------------------
-# Invalid transitions
+# Direct state selection from the Triage menu (fork.128)
 # ---------------------------------------------------------------------------
-def test_invalid_triage_actions_report_error_and_keep_state(
+def test_triage_menu_actions_set_state_directly_from_any_state(
     window, tmp_path, monkeypatch
 ):
     app = QtWidgets.QApplication.instance()
@@ -645,65 +672,77 @@ def test_invalid_triage_actions_report_error_and_keep_state(
     table = view.file_list_widget
     statuses = _record_status(view, monkeypatch)
 
-    # unlabeled -> submit is invalid: clear error, no state/audit change.
+    # Unlabeled -> Submit directly: the menu action changes the state, writes
+    # the audit row and refreshes the row and the radio.
     second_id = int(repo.find_image("second.png")["id"])
     assert view.actions.triage_submit.isEnabled()
     view.actions.triage_submit.trigger()
     app.processEvents()
-    assert _state(view, "second.png") == "unlabeled"
-    assert triage.audit_history(repo, second_id) == []
+    assert _state(view, "second.png") == "review"
     assert table.item(
         view.fn_to_index[str(second)], FILE_COL_STATE
-    ).text() == "Unlabeled"
+    ).text() == "Pending Review"
     assert statuses[-1] == (
-        "Cannot submit for review: the selected images are not in a "
-        "state that allows it."
+        "Review state of second.png set to Pending Review"
     )
+    assert (
+        triage.audit_history(repo, second_id)[-1]["from_state"]
+        == "unlabeled"
+    )
+    assert triage.audit_history(repo, second_id)[-1]["to_state"] == "review"
+    assert view.canvas_adjustment.review_radios["submit"].isChecked()
 
-    # labeling -> approve is invalid.
+    # Labeling -> Approve directly (no prior Submit): this is the menu-bar
+    # path reported by the user; the file list row must change immediately.
     open_image(view, first)
     app.processEvents()
     first_id = int(repo.find_image("first.png")["id"])
-    audit_before = triage.audit_history(repo, first_id)
+    first_row = view.fn_to_index[str(first)]
     view.actions.triage_approve.trigger()
     app.processEvents()
-    assert _state(view, "first.png") == "labeling"
-    assert triage.audit_history(repo, first_id) == audit_before
+    assert _state(view, "first.png") == "finalized"
+    assert table.item(first_row, FILE_COL_STATE).text() == "Finalized"
+    assert table.item(
+        first_row, FILE_COL_STATE
+    ).data(QtCore.Qt.ItemDataRole.ForegroundRole) is not None
     assert statuses[-1] == (
-        "Cannot approve: the selected images are not in a state that "
-        "allows it."
+        "Review state of first.png set to Finalized"
     )
+    assert (
+        triage.audit_history(repo, first_id)[-1]["from_state"]
+        == "labeling"
+    )
+    assert triage.audit_history(repo, first_id)[-1]["to_state"] == (
+        "finalized"
+    )
+    assert triage.audit_history(repo, first_id)[-1]["reason"] == "approve"
+    assert view.canvas_adjustment.review_radios["approve"].isChecked()
 
-    # finalized -> approve is invalid; reopen is the only valid action.
-    triage.transition_images(repo, [first_id], "submit")
-    triage.transition_images(repo, [first_id], "approve")
-    view.files.refresh_row(view.fn_to_index[str(first)])
+    # Selecting the same state is a no-op (no new audit row, clear status).
     audit_before = triage.audit_history(repo, first_id)
     view.actions.triage_approve.trigger()
     app.processEvents()
     assert _state(view, "first.png") == "finalized"
     assert triage.audit_history(repo, first_id) == audit_before
-    assert statuses[-1] == (
-        "Cannot approve: the selected images are not in a state that "
-        "allows it."
-    )
-    assert table.item(
-        view.fn_to_index[str(first)], FILE_COL_STATE
-    ).text() == "Finalized"
+    assert statuses[-1] == "Review state is already Finalized."
 
-    # rejected -> approve is invalid too; submit/reopen are allowed.
-    triage.transition_images(repo, [first_id], "reopen")
-    triage.transition_images(repo, [first_id], "submit")
-    triage.transition_images(repo, [first_id], "reject")
-    view.files.refresh_row(view.fn_to_index[str(first)])
-    audit_before = triage.audit_history(repo, first_id)
-    view.actions.triage_approve.trigger()
+    # Any other direct choice works from any state: finalized -> rejected.
+    view.actions.triage_reject.trigger()
     app.processEvents()
     assert _state(view, "first.png") == "rejected"
-    assert triage.audit_history(repo, first_id) == audit_before
-    assert table.item(
-        view.fn_to_index[str(first)], FILE_COL_STATE
-    ).text() == "Rejected"
+    assert table.item(first_row, FILE_COL_STATE).text() == "Rejected"
+    assert statuses[-1] == "Review state of first.png set to Rejected"
+    assert (
+        triage.audit_history(repo, first_id)[-1]["from_state"]
+        == "finalized"
+    )
+    assert view.canvas_adjustment.review_radios["reject"].isChecked()
+
+    view.actions.triage_submit.trigger()
+    app.processEvents()
+    assert _state(view, "first.png") == "review"
+    assert table.item(first_row, FILE_COL_STATE).text() == "Pending Review"
+    assert view.canvas_adjustment.review_radios["submit"].isChecked()
 
 
 # ---------------------------------------------------------------------------
@@ -739,8 +778,43 @@ def test_triage_action_without_dataset_reports_and_writes_nothing(
     assert not Path(inbox_root()).exists()
 
 
+def test_review_changes_refresh_rows_for_an_equivalent_current_path(
+    window, tmp_path, monkeypatch
+):
+    """A current path in another spelling must still refresh its row."""
+
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    images, first, _second, _third = _make_dataset(tmp_path)
+    view.import_image_folder(str(images))
+    open_image(view, first)
+    login_operator(view)
+    app.processEvents()
+    table = view.file_list_widget
+    row = view.fn_to_index[str(first)]
+    # Same file, non-canonical spelling (as an Open File/dataset shortcut may
+    # provide): the row lookup must normalize it.
+    dotted = str(first.parent / "." / first.name)
+    view.image_path = dotted
+    assert view.current_triage_state() == "labeling"
+
+    # Menu action: state, row text and radio all update.
+    view.actions.triage_approve.trigger()
+    app.processEvents()
+    assert _state(view, "first.png") == "finalized"
+    assert table.item(row, FILE_COL_STATE).text() == "Finalized"
+    assert view.canvas_adjustment.review_radios["approve"].isChecked()
+
+    # Radio action: same guarantee for the direct state choice.
+    view.canvas_adjustment.review_radios["reject"].click()
+    app.processEvents()
+    assert _state(view, "first.png") == "rejected"
+    assert table.item(row, FILE_COL_STATE).text() == "Rejected"
+    assert view.canvas_adjustment.review_radios["reject"].isChecked()
+
+
 # ---------------------------------------------------------------------------
-# Bottom-left review radios (fork.127)
+# Bottom-left review radios (fork.127; direct choices fork.128)
 # ---------------------------------------------------------------------------
 def test_review_radios_drive_review_state_and_row_colors(
     window, tmp_path, monkeypatch
@@ -765,11 +839,10 @@ def test_review_radios_drive_review_state_and_row_colors(
         "Submit",
         "Labeling",
     ]
-    # first.png is labeling: 标注中 checked, only submit enabled.
+    # first.png is labeling: 标注中 checked; all four choices are enabled
+    # because the radios are a direct status selector.
     assert radios["reopen"].isChecked()
-    assert radios["submit"].isEnabled()
-    assert not radios["approve"].isEnabled()
-    assert not radios["reject"].isEnabled()
+    assert all(radio.isEnabled() for radio in radios.values())
     assert table.item(row, FILE_COL_STATE).data(
         QtCore.Qt.ItemDataRole.ForegroundRole
     ) is None
@@ -777,36 +850,14 @@ def test_review_radios_drive_review_state_and_row_colors(
         view.fn_to_index[str(second)], FILE_COL_STATE
     ).data(QtCore.Qt.ItemDataRole.ForegroundRole) is None
 
-    # Submit for review via the radio -> pending review (yellow) and the
-    # checked radio moves to 提交审核.
-    radios["submit"].click()
-    app.processEvents()
-    assert _state(view, "first.png") == "review"
-    assert table.item(row, FILE_COL_STATE).text() == "Pending Review"
-    assert radios["submit"].isChecked()
-    assert all(
-        radios[action].isEnabled()
-        for action in ("approve", "reject", "reopen")
-    )
-    color = table.item(row, FILE_COL_STATE).data(
-        QtCore.Qt.ItemDataRole.ForegroundRole
-    )
-    assert color is not None
-    assert color.color().name() == QtGui.QColor(
-        theme["warning_text"]
-    ).name()
-    assert statuses[-1] == (
-        "Review state of first.png set to Pending Review"
-    )
-
-    # Approve -> finalized (green).
+    # Approve directly from labeling -> finalized (green); the row, radio and
+    # audit all follow.  No separate Submit/Review step is required.
     radios["approve"].click()
     app.processEvents()
     assert _state(view, "first.png") == "finalized"
     assert table.item(row, FILE_COL_STATE).text() == "Finalized"
     assert radios["approve"].isChecked()
-    assert radios["reopen"].isEnabled()
-    assert not radios["reject"].isEnabled()
+    assert all(radio.isEnabled() for radio in radios.values())
     color = table.item(row, FILE_COL_STATE).data(
         QtCore.Qt.ItemDataRole.ForegroundRole
     )
@@ -814,21 +865,11 @@ def test_review_radios_drive_review_state_and_row_colors(
     assert color.color().name() == QtGui.QColor(
         theme["success_text"]
     ).name()
+    assert statuses[-1] == (
+        "Review state of first.png set to Finalized"
+    )
 
-    # Return to labeling -> default black/white text, 标注中 checked.
-    radios["reopen"].click()
-    app.processEvents()
-    assert _state(view, "first.png") == "labeling"
-    assert table.item(row, FILE_COL_STATE).text() == "Labeling"
-    assert radios["reopen"].isChecked()
-    assert table.item(row, FILE_COL_STATE).data(
-        QtCore.Qt.ItemDataRole.ForegroundRole
-    ) is None
-    assert statuses[-1] == "Review state of first.png set to Labeling"
-
-    # Submit then reject -> rejected (red).
-    radios["submit"].click()
-    app.processEvents()
+    # Reject directly from finalized -> rejected (red).
     radios["reject"].click()
     app.processEvents()
     assert _state(view, "first.png") == "rejected"
@@ -841,6 +882,43 @@ def test_review_radios_drive_review_state_and_row_colors(
     assert color.color().name() == QtGui.QColor(
         theme["error_text"]
     ).name()
+    assert statuses[-1] == "Review state of first.png set to Rejected"
+
+    # Return to labeling -> default black/white text, 标注中 checked.
+    radios["reopen"].click()
+    app.processEvents()
+    assert _state(view, "first.png") == "labeling"
+    assert table.item(row, FILE_COL_STATE).text() == "Labeling"
+    assert radios["reopen"].isChecked()
+    assert table.item(row, FILE_COL_STATE).data(
+        QtCore.Qt.ItemDataRole.ForegroundRole
+    ) is None
+    assert statuses[-1] == "Review state of first.png set to Labeling"
+
+    # Submit directly -> pending review (yellow) ...
+    radios["submit"].click()
+    app.processEvents()
+    assert _state(view, "first.png") == "review"
+    assert table.item(row, FILE_COL_STATE).text() == "Pending Review"
+    assert radios["submit"].isChecked()
+    color = table.item(row, FILE_COL_STATE).data(
+        QtCore.Qt.ItemDataRole.ForegroundRole
+    )
+    assert color is not None
+    assert color.color().name() == QtGui.QColor(
+        theme["warning_text"]
+    ).name()
+    assert statuses[-1] == (
+        "Review state of first.png set to Pending Review"
+    )
+
+    # ... then Approve -> finalized (green) again.
+    radios["approve"].click()
+    app.processEvents()
+    assert _state(view, "first.png") == "finalized"
+    assert table.item(row, FILE_COL_STATE).text() == "Finalized"
+    assert radios["approve"].isChecked()
+    assert all(radio.isEnabled() for radio in radios.values())
 
     # The third image is still labeling (default text colour): the radio
     # changed only the current image.
@@ -855,11 +933,18 @@ def test_review_radios_drive_review_state_and_row_colors(
         view.dataset_repository.find_image("first.png")["id"],
     )
     assert [entry["to_state"] for entry in audit][-5:] == [
-        "review",
         "finalized",
+        "rejected",
         "labeling",
         "review",
+        "finalized",
+    ]
+    assert [entry["from_state"] for entry in audit][-5:] == [
+        "labeling",
+        "finalized",
         "rejected",
+        "labeling",
+        "review",
     ]
     assert all(entry["source"] == "ui" for entry in audit[-5:])
 
@@ -877,23 +962,32 @@ def test_review_radios_unlabeled_multi_select_and_login_gate(
     radios = panel.review_radios
     table = view.file_list_widget
 
-    # Unlabeled image: no review radio checked, all disabled.
+    # Unlabeled image: no review radio checked, but every choice is enabled
+    # so it can be reviewed directly.
     open_image(view, second)
     app.processEvents()
     assert view.current_triage_state() == "unlabeled"
     assert not any(radio.isChecked() for radio in radios.values())
-    assert not any(radio.isEnabled() for radio in radios.values())
+    assert all(radio.isEnabled() for radio in radios.values())
+    radios["approve"].click()
+    app.processEvents()
+    assert _state(view, "second.png") == "finalized"
+    assert radios["approve"].isChecked()
+    assert table.item(
+        view.fn_to_index[str(second)], FILE_COL_STATE
+    ).text() == "Finalized"
 
-    # Multi-selected rows: the radio targets the open image only.
+    # Multi-selected rows: the radio targets the open image only.  Reject is
+    # a direct choice from labeling.
     open_image(view, first)
     app.processEvents()
     _select_rows(view, [0, 2])
     assert radios["reopen"].isChecked()
-    radios["submit"].click()
+    radios["reject"].click()
     app.processEvents()
-    assert _state(view, "first.png") == "review"
+    assert _state(view, "first.png") == "rejected"
     assert _state(view, "third.png") == "labeling"
-    assert table.item(0, FILE_COL_STATE).text() == "Pending Review"
+    assert table.item(0, FILE_COL_STATE).text() == "Rejected"
     assert table.item(2, FILE_COL_STATE).text() == "Labeling"
 
     # Login gate: a cancelled prompt must not change the state and must leave
@@ -903,7 +997,7 @@ def test_review_radios_unlabeled_multi_select_and_login_gate(
     monkeypatch.setattr(view, "_ensure_operator", lambda: False)
     radios["approve"].click()
     app.processEvents()
-    assert _state(view, "first.png") == "review"
-    assert radios["submit"].isChecked()
+    assert _state(view, "first.png") == "rejected"
+    assert radios["reject"].isChecked()
     assert not radios["approve"].isChecked()
-    assert table.item(0, FILE_COL_STATE).text() == "Pending Review"
+    assert table.item(0, FILE_COL_STATE).text() == "Rejected"

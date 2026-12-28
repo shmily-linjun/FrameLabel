@@ -10609,6 +10609,16 @@ Reset the label as {}.</source>
         <source>return to labeling</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1064" />
+        <source>Review state is already %s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="1079" />
+        <source>No review state was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>

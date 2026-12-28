@@ -6,6 +6,68 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.128 — 2026-12-28
+
+T32 审核 UI 修正（用户反馈）：菜单栏“审核”改状态后文件表“审核”列不变、左下角单选无法选择。根因是 fork.127 仍按 T32 严格流转（`标注中` 只能提交审核、`未标注` 四项全禁用、菜单“通过/驳回”在非法流转下只提示不改状态），叠加非规范当前路径刷新不到行/读不到状态；现改为**四选一直接设置状态**，并从路径解析上兜底。
+
+### 1. 根因与修正
+
+- **① 菜单改状态后文件表“审核”列不变**：fork.127 中 `apply_triage_action` 仍用 `triage.allowed_actions(state)` 过滤——`标注中` 图片点“通过/驳回/退回”、`未标注` 点任何动作都被视为非法流转，只显示 “Cannot …: not in a state that allows it.”，数据库/审计/行都不变；菜单/右键虽可点击，但看起来“没反应”。另外 `_refresh_triage_rows` 用精确 `row_of(path)`，当前图路径若是等价但不同拼写（`Open File`/快捷方式/大小写/`.` 等），刷新不到对应行。
+- **② 左下角单选无法选择**：`set_review_state` 按 `allowed_actions` 启用——`标注中` 时“通过/驳回/退回”禁用、`未标注` 时四个全禁用；而读当前状态依赖同一路径解析，解析失败会回退 `unlabeled`，也会表现为全禁用。
+- **修正**：四个动作和四个单选改为**直接选择结果状态**，可从任意当前状态（包括 `未标注`）直接设置；四个单选**始终可点**；菜单/右键直接写入目标状态；`row_of` 增加归一化匹配；`current_triage_state` 在 DB 路径解析失败时回退文件表当前行缓存。
+
+### 2. 直接状态语义（fork.128）
+
+| 选择/动作 | 目标状态 | 文件表显示/颜色 | 说明 |
+| --- | --- | --- | --- |
+| 提交审核 `submit` | `review` | Pending Review / 黄（`warning_text`） | 可从任意状态直接提交（含未标注） |
+| 通过 `approve` | `finalized` | Finalized / 绿（`success_text`） | `标注中`/`未标注`/`已驳回` 都可直接通过，不再要求先“提交审核” |
+| 驳回 `reject` | `rejected` | Rejected / 红（`error_text`） | 可从任意状态直接驳回（含已定稿） |
+| 标注中 `reopen` | `labeling` | Labeling / 默认黑/白 | 退回标注；“未标注”也可直接设为标注中 |
+
+- 左下角四个单选：选中=当前状态；`unlabeled` 无选中但四项均可点；点击已选中项不触发；点击其它项即对**当前图**执行直接设置；登录门禁/取消回退/加载/保存/文件表当前行刷新/关闭同步不变。
+- 菜单/右键：四项始终可用（顶部菜单仍受登录门禁；右键菜单四项全部启用）；目标=当前状态时 no-op，不写审计，提示 `Review state is already <状态>.`（zh `审核状态已是<状态>。`）；多选中「同状态」和「数据集外路径」跳过并提示跳过数量，其余全部写入。
+- 审计：每次直接变化写一条 `image_state_audit`（`from_state`→`to_state`，`reason`=动作，`source=ui`）；不自动补写中间的“提交审核”记录；同状态 no-op 不写审计。
+- 保留规则：内容保存自动状态（有内容→`labeling`、清空→`unlabeled`、review/finalized/rejected 编辑→`labeling`）不变；`transition_images` 严格流转 API 与 `allowed_actions` 不变（供程序化调用/提醒/既有服务测试）；提醒仍只统计 `unlabeled/labeling/review`；schema/审计表/JSON/导出不变。
+- 列名/颜色/措辞沿用 fork.127：`审核`/`Review` 列；绿=已定稿/通过、红=已驳回、黄=待审核/提交审核、默认=标注中/未标注；“重新打开/Reopen”→“退回标注/Return to Labeling”，第四个单选标“标注中”；无“重新打开”字样。
+
+### 3. 服务与实现
+
+- `services/dataset/triage.py`：新增 `set_images_state(repository, image_ids, target_state, *, action="", editor="", reason="", source="ui", now=None)`：校验目标/动作/图片、原子事务、同状态跳过、变化图片写一条 `from→to` 审计；`transition_images`/`allowed_actions` 保持严格。
+- `FileSession.apply_triage_action`：改为直接选择（不再按 `allowed_actions` 过滤）；foreign/同状态跳过；调用 `set_images_state`；刷新行/单选/状态消息；`_triage_action_verb` 仅保留为兼容辅助；`sync_review_controls` 不再传 allowed；`current_triage_state` 增加文件表行状态回退；`apply_current_review_action` 仍只针对当前图。
+- `FileListController.row_of`：精确键失败后按 `normcase(abspath)` 归一化查找（不改变 `fn_to_index` 键）；`_allowed_triage_actions` 对任一目标行返回全部四项（右键菜单全启用）；`_apply_state_item` 继续同步单选；`state_color`/列名不变。
+- `CanvasAdjustmentWidget.set_review_state(state, allowed_actions=None)`：`None`（宿主调用）→四项全部启用；显式传 allowed 仍可按旧方式限制（保留单测兼容）；`unlabeled` 无选中；`REVIEW_STATE_ACTIONS` 映射不变。
+- i18n +2：`Review state is already %s.`→`审核状态已是%s。`、`No review state was changed.`→`没有更改审核状态。`；四语言各 **3643** 条，ja/ko 各 **1134** 条 unfinished；`.qm` 重编；旧 `Cannot %s: …` 等未使用串保留不 prune。
+
+### 4. 测试
+
+- `tests/test_dataset_db/test_triage.py`：新增 `test_set_images_state_is_a_direct_choice_from_any_state`（任意状态→finalized、已 finalized 跳过、同状态 no-op、unlabeled→rejected→review→labeling、原因/操作员/来源/时间、缺图原子失败、非法目标/动作）。
+- `tests/test_labeling/test_triage_actions.py`：
+  - 新增 `test_triage_menu_actions_set_state_directly_from_any_state`（未标注→提交；标注中→通过直接改行/颜色/单选/审计；同状态 no-op；已定稿→驳回→提交）；
+  - 新增 `test_review_changes_refresh_rows_for_an_equivalent_current_path`（等价非规范路径下菜单与单选都刷新行/单选）；
+  - 单选测试改为四个始终可点、直接通过/驳回/退回/提交与颜色/审计序列、未标注四个可点并可直接通过、多选只改当前图、登录取消回退；
+  - 多选/右键/非法流转测试改为直接语义（未标注可直接通过、右键四项全启用、同状态/foreign 跳过、直接 no-op）；
+  - 保留 `test_triage_actions_apply_to_current_image...`、未登录/无数据集/不保存/不改内容/仅当前图/颜色/列名/工具提示等断言。
+- `tests/test_widgets/test_canvas_adjustment.py`：四单选状态映射改为「四个始终可点、选中=当前、unlabeled 无选中但可点」；点击信号测试改为直接选择（rejected 下可点通过）；保留显式 allowed 限制的兼容断言。
+- `tests/test_file_table.py`/`test_training_lineage_dialog.py`/`test_checked_removed.py` 不需改动（列名/颜色/菜单文本/旧 checked API 断言不变）。
+- 验证：见 §5；`app.py version` → `4.3.2+fork.128`；`git diff --check` 通过；未跑真实桌面/`black`/`flake8`。
+
+### 5. 验证（本机 conda env，`QT_QPA_PLATFORM=offscreen`）
+
+- `tests/test_labeling` 全量：**545 passed / 4 failed / 54 subtests**（4 条为既有基线：`test_optional_qtmultimedia` 1 + `test_upload_shape_attributes` 3；新增的直接菜单/单选/等价路径用例全过；前版 544/4）。
+- `tests/test_widgets` + `tests/test_dataset_db` + `tests/test_i18n` + `tests/test_architecture`：**414 passed / 1 failed**（唯一失败为既有 `test_font_tokens` 139>136 基线；`test_dataset_db` 全过含新增 `set_images_state` 直接选择测试）。
+- 定向：`test_labeling/test_triage_actions.py + test_dataset_db/test_triage.py + test_widgets/test_canvas_adjustment.py` → **66 passed / 2 subtests**。
+- 真窗口 offscreen 复核：未标注图片四个单选均启用且 click 通过 → DB finalized、行 Finalized、单选通过；标注中图片菜单“通过” → DB finalized、行 Finalized、单选通过；已定稿 radio 驳回 → rejected/Rejected。
+- 文档：设计书 v2.13（fork.128 记录、T32 记录/状态/§4.2.4 更新、变更日志）；`开始.md` T32 行追加 fork.128、设计书 v2.13；用户手册 2.9/文件表说明；结构报告（计数/验证/边界）；版本 fork.128。
+
+### 已知边界
+
+- 界面直接选择**不再强制 T32“先提交审核再通过/驳回”工作流**；严格流转仅保留在 `transition_images` 服务 API 与提醒的 `allowed_actions` 判定；如需界面恢复严格流转，可再按需求调整。
+- `unlabeled` 可直接审核，因此空图也可处于 finalized/rejected/review；内容保存自动回 labeling/unlabeled 的规则仍生效（例如已通过空图后新增并保存标注内容会变 labeling）。
+- 每次直接设置只写一条 from→to 审计，不补写中间“提交审核”记录；同状态 no-op 不写审计；多选跳过同状态/数据集外路径并提示；未登录/取消登录不改状态。
+- 颜色/列名/措辞边界同 fork.127（黄=主题 `warning_text` 琥珀；选择高亮优先；旧 `.ts` 未用串保留；英文/ja/ko 手册冻结）。
+- 其它遗留：T26（Delete/Ctrl+D 作用域需先定语义）、T28（图片分析仅登记未授权）、T1/T4/T5/T6、T12；T23/T27/... 边界见前版；`数据库设计-讨论稿.md`/demo.db/report.txt 未同步 schema v5。
+
 ## 4.3.2+fork.127 — 2026-12-28
 
 T32 审核 UI 优化（用户反馈，fork.127）：文件表“状态”列更名为“审核”并按审核结果着色；画布左下角显示调整面板新增四个并排审核单选（通过/驳回/提交审核/标注中）；把有歧义的“重新打开/Reopen”统一改为“退回标注/Return to Labeling”（状态仍为“标注中”）。不改 DB 状态机/schema/审计/导出。
