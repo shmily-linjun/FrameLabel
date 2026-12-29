@@ -1787,13 +1787,29 @@ class LabelingWidget(LabelDialog):
                 event.ignore()
                 return
         # T23: every parallel training window must approve the exit before any
-        # of them is closed; one refusal leaves all of them untouched.
-        for window in _training_window_candidates(self):
-            if not window.prepare_for_application_close():
-                event.ignore()
-                return
-        for window in _training_window_candidates(self):
-            window.close()
+        # of them is closed; one refusal leaves all of them untouched.  With
+        # multiple main windows (T12), closing one of several windows is NOT
+        # an application exit: training sessions stay open until the last
+        # main window closes.
+        close_application = True
+        try:
+            from ..window_manager import get_window_manager
+
+            manager = get_window_manager(QtWidgets.QApplication.instance())
+            main_window = self.window()
+            if manager is not None and manager.is_registered(main_window):
+                close_application = not manager.other_visible_windows(
+                    main_window
+                )
+        except Exception:  # noqa: BLE001 - never block closing on bookkeeping
+            logger.exception("failed to check other main windows on close")
+        if close_application:
+            for window in _training_window_candidates(self):
+                if not window.prepare_for_application_close():
+                    event.ignore()
+                    return
+            for window in _training_window_candidates(self):
+                window.close()
         if event.isAccepted() and hasattr(self, "video_classifier_window"):
             if self.video_classifier_window is not None:
                 self.video_classifier_window.close()

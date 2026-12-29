@@ -6,6 +6,60 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.134 — 2026-12-29
+
+T12 多窗口数据集（方案 B 分步 MVP）：多个主窗口各自打开**不同**数据集；同一数据集互斥；全局状态同步。用户 2026-12-29 批准方案 B（先不同数据集多窗口，再同数据集并发/写冲突）。
+
+### 1. 多窗口（T12 方案 B）
+
+- **入口**：`文件 → 新建窗口`（`New Window`）；新窗口为独立 `MainWindow`，默认空数据集，可正常打开/切换/关闭数据集；窗口标题显示 `应用名 — 数据集名`（无数据集时为应用名）。
+- **每窗口独立**：各自的 `LabelingWidget` 视图、数据集库连接、当前图、文件表选择、筛选/搜索、撤销栈、对比视图等；关闭一个窗口只处理该窗口的未保存确认并释放其数据集，其他窗口继续运行；只有关闭最后一个主窗口才退出应用。
+- **同一数据集互斥（本期核心边界）**：新增 `anylabeling/views/window_manager.py`（`WindowManager`，挂载在 `QApplication` 实例上，非模块全局），维护数据集根目录 → 主窗口归属。若目标数据集已由另一窗口打开，当前窗口被拦截并聚焦已有窗口，状态栏提示“该数据集已在另一个窗口中打开。”，不建立第二个 SQLite 连接、不改变当前窗口数据集；同一窗口内重复/刷新允许；切换数据集/关闭数据集/关闭窗口时释放归属，之后其他窗口可打开。
+- **全局状态同步**：
+  - 快捷键、字体等设置：配置字典在窗口间共享；任一窗口设置保存后 `WindowManager.broadcast_settings` 将变更 key 应用到其他窗口的 runtime applier（打开对话框窗口内的预览/取消语义不变）。渲染快捷键、动作、提示即时更新。
+  - 主题：`WindowManager.broadcast_theme` 同步配置与其他窗口主题勾选；视觉主题仍沿用既有“重启生效”规则（未改变）。
+  - 操作员会话：保持进程级 `OperatorSession`（非每窗口独立），登录/退出经既有订阅刷新所有窗口的菜单/工具门禁/操作员条/归属基线。
+  - 每窗口本地状态：当前图、选择、撤销、筛选/搜索、最近文件/目录、窗口布局与面板可见性不同步。
+- **启动副作用**：30 天审核提醒与更新检查仅由首个主窗口触发；新窗口 `skip_triage_reminder=True`，不创建第二个 `UpdateController`。
+- **T23 边界**：关闭**非最后**主窗口不触发训练窗口退出确认/关闭；关闭**最后一个**主窗口仍执行两阶段退出确认（任一训练窗口拒绝则不关闭任何训练窗口），T23 回归保持。多个训练窗口仍共享宿主主窗口的当前 DB；T12 解决的是多主窗口各自的数据集。
+- **隔离/安全**：数据集归属仅对本应用主窗口生效（手动打开 DB/只读工具仍受 SQLite 文件锁约束）；归属键规范化路径（Windows 大小写不敏感）。
+- **改动文件**：新增 `views/window_manager.py`（221 行，1 类）；修改 `views/mainwindow.py`（菜单动作、`open_new_window`、标题、关闭注销、新窗口跳过启动提醒）、`views/labeling/file_session.py`（打开前守卫、打开 claim、关闭 release）、`views/labeling/label_widget.py`（T23 仅最后主窗口）、`views/labeling/widgets/workspace.py`（设置保存广播）、`views/labeling/appearance.py`（主题勾选同步）。
+
+### 2. 文档与 i18n
+
+- 设计书 v2.19：新增 **§4.2.9 多窗口打开数据集（T12 方案 B MVP）**（决策、入口/生命周期、归属互斥、全局状态、启动副作用、T23 边界、实现落点、测试、边界、验收映射）；R12 决策行与“打开方式”补 2026-12-29 方案 B 更新；T4/T5.7/T23 边界措辞同步；变更记录 v2.19。
+- 结构报告：新增 **§5.30** 与 fork.134 自检；基线/版本/计数/当前状态更新（616 应用文件 / 262 测试 / 951 类·868 唯一 / 345 services / i18n 3658·ja-ko 1149 / 报告 480 链接）；T29 完成状态补 T12 方案 B。
+- 开始.md：T12 行更新为“方案 B MVP 已完成（fork.134）”，列出完成范围、测试与**下一阶段边界**；T23/T4/T29 相关边界与“当前剩余”同步（T16 真实环境验证、T12 后续）。
+- 用户手册（中文）：新增 **§2.12 多窗口（T12 方案 B，fork.134）**（新建窗口、每窗口独立、同数据集互斥、全局状态同步、每窗口本地状态、边界）；目录补 2.10/2.11/2.12 链接。英文/ja/ko 手册仍冻结（本批未改）。
+- i18n：+3 条中文（`MainWindow`：“New Window”→“新建窗口”、“Open another window for a different dataset”→“为另一个数据集打开新窗口”；`LabelingWidget`：“This dataset is already open in another window.”→“该数据集已在另一个窗口中打开。”）；四语言各 3658 条、ja/ko 各 1149 条 unfinished；`compile_languages.py --no-resources` 已编译 en_US/zh_CN `.qm`（ja/ko 新串为 unfinished，沿用既有行为）。
+- 版本：`4.3.2+fork.134`。
+
+### 3. 验证与测试
+
+- 新增 `tests/test_labeling/test_multi_window.py` **8 项**（`QT_QPA_PLATFORM=offscreen`）：
+  1. `test_new_window_action_creates_an_independent_window`：菜单动作存在、触发新建、独立视图、共享操作员服务、关闭后仅剩原窗口。
+  2. `test_two_windows_open_different_datasets_with_independent_connections`：两窗口各开 A/B；root/仓库/数据库对象/路径/行数独立；窗口标题包含各自数据集名；A 写标签不影响 B；关闭第二窗口后第一窗口仍可读。
+  3. `test_same_dataset_is_blocked_in_second_window_until_released`：第二窗口打开同一数据集被拒并提示；拥有窗口切到 B 后释放 A；第二窗口随后可打开 A。
+  4. `test_closing_one_window_keeps_the_other_window_and_dataset`：关闭第一窗口后第二窗口/数据库/行数/归属保留；关闭最后窗口后 manager 清空。
+  5. `test_saved_shortcuts_apply_to_every_open_window`：设置控制器保存 `shortcuts.open_next=Ctrl+Alt+F9`，两窗口动作快捷键与 config 一致。
+  6. `test_theme_choice_syncs_to_other_windows`：主题选择后两窗口 config/勾选同步（Popup 调用一次）。
+  7. `test_operator_session_is_shared_across_windows`：窗口 1 登录/退出，窗口 2 门禁与操作员条同步。
+  8. `test_training_windows_close_only_with_the_last_main_window`：关闭非最后窗口不调用训练窗口 `prepare/close`；关闭最后窗口才调用（T23 两阶段确认保持）。
+- T23 回归：`tests/test_auto_training/test_training_sessions.py` **30 passed**。
+- 文件表回归：`tests/test_labeling/test_file_table.py` **64 passed**（含标题栏全屏按钮/标题相关、开关数据集、数据集归属领取等既有行为）。
+- 其他套件：`tests/test_i18n tests/test_architecture tests/test_settings tests/test_widgets` → **215 passed / 1 skipped / 1 failed**；唯一失败 `tests/test_widgets/test_font_tokens.py::TestFontTokens::test_hardcoded_font_sizes_do_not_grow`（139 > MAX 136）。该失败为**既有基线问题**：`HEAD`（fork.133）中 `anylabeling/views` 已存在 139 处硬编码 `font-size: Npx`，T12 改动未新增任何 `font-size`（`git diff` 无相关行）；本轮未修改该 ratchet 与样式。
+- 全量 `tests/test_labeling`（按文件均分 4 块并行）：**564 passed / 4 failed / 54 subtests passed**。失败均为既有基线：`test_upload_shape_attributes.py::TestUploadShapeAttributes::test_valid_upload_preserves_object_attributes`（1 failed + 2 subtests）与 `test_optional_qtmultimedia.py::test_unrelated_video_classifier_import_error_is_not_suppressed`（1 failed）；均已在 `7c723c7`（fork.133）worktree 单独复现同失败，T12 未修改相关上传/可选多媒体代码。
+- 未验证：真实桌面双窗口/多显示器交互、多进程同时写同一 SQLite、`black`/`flake8`、打包；同数据集并发/写冲突未实现（下一阶段）。
+- 既有基线：`test_dialog.py::test_data_tab_loads_a_dataset_and_exposes_the_mapping`（fork.133 已用 `feeebcf` worktree 复核）不在本轮测试范围，仍为既有失败。
+
+### 4. 边界（下一阶段，未宣称完成）
+
+- 同一数据集在两个窗口同时打开且数据一致、写入互不覆盖、跨窗口实时刷新/统计同步、写冲突（行级/最后写入）提示；
+- 跨窗口拖拽/标签库/筛选同步；每窗口独立操作员会话；窗口会话恢复/分屏记忆；多进程同库写入；数据集归属 UI 之外的只读工具/CLI 仍按 SQLite 锁；
+- T23 训练窗口仍共享宿主主窗口当前 DB；T12 只解决多主窗口各自数据集；
+- 原 T12 验收中“同一数据集可在两个窗口打开且数据一致；写入互不覆盖”属下一阶段，本批按用户批准的方案 B 范围交付。
+- T16 真实 RF-DETR 环境冒烟训练+导出仍待用户环境验证。
+
 ## 4.3.2+fork.133 — 2026-12-29
 
 T1 数据库设计文档定稿合并；T4 训练/评估导出核对关闭。纯文档/版本变更，无 Python/测试/schema/i18n 改动。

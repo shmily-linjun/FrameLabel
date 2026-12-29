@@ -24,6 +24,7 @@ from .utils.style import (
     get_ok_btn_style,
 )
 from .widgets.popup import Popup
+from ..window_manager import get_window_manager
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
@@ -143,6 +144,11 @@ class AppearanceController:
         if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.host._config["theme"] = mode
             save_config(self.host._config)
+            manager = get_window_manager()
+            if manager is not None:
+                # T12: keep theme checkmarks/config in sync in every window;
+                # the visual theme still applies after restart (existing rule).
+                manager.broadcast_theme(self.host, mode)
             popup = Popup(
                 text=self.host.tr(
                     "Please restart the application to apply changes."

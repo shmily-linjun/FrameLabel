@@ -2,7 +2,7 @@
 
 import os
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtWidgets import (
     QMenu,
     QStatusBar,
@@ -18,6 +18,7 @@ from .labeling.pointcloud.icons import get_icon
 from .labeling.utils.theme import get_theme
 from .labeling.widgets.dataset_chip import DatasetChip
 from .labeling.widgets.toolbar import ToolBarScrollArea
+from .window_manager import get_window_manager
 
 # Toolbar positions supported by the labeling toolbar. They are persisted by
 # name so the saved value stays readable and independent of Qt enum values.
@@ -143,10 +144,17 @@ class MainWindow(FramelessWindow):
         output=None,
         output_file=None,
         output_dir=None,
+        skip_triage_reminder=False,
     ):
         super().__init__(frameless=_resolve_frameless(config))
         self.app = app
         self.config = config
+        self._skip_triage_reminder = bool(skip_triage_reminder)
+        self._window_manager = get_window_manager(app)
+        if self._window_manager is not None:
+            # Registered before the labeling widget opens a startup dataset so
+            # FileSession can claim it for this window (T12).
+            self._window_manager.register_window(self)
         self.set_app_title(__appname__)
         self.set_display_title(__appname__)
         self.apply_theme(get_theme())
@@ -171,6 +179,10 @@ class MainWindow(FramelessWindow):
             self.labeling_widget.view.register_dataset(
                 self.labeling_widget.view.dataset_root
             )
+            if self._window_manager is not None:
+                self._window_manager.claim_dataset(
+                    self, self.labeling_widget.view.dataset_root
+                )
         widget = QWidget()
         widget.setLayout(main_layout)
         self.set_content_widget(widget)
@@ -199,6 +211,9 @@ class MainWindow(FramelessWindow):
 
     def showEvent(self, event):  # noqa: N802 - Qt naming
         super().showEvent(event)
+        if getattr(self, "_skip_triage_reminder", False):
+            self._triage_reminder_checked = True
+            return
         if getattr(self, "_triage_reminder_checked", False):
             return
         self._triage_reminder_checked = True
@@ -226,6 +241,38 @@ class MainWindow(FramelessWindow):
             return
         view_menu.addSeparator()
         view_menu.addAction(self.fullscreen_action)
+        file_menu = getattr(getattr(view, "menus", None), "file", None)
+        if file_menu is not None:
+            self.new_window_action = QtGui.QAction(
+                self.tr("New Window"), self
+            )
+            self.new_window_action.setToolTip(
+                self.tr("Open another window for a different dataset")
+            )
+            self.new_window_action.triggered.connect(
+                lambda _checked=False: self.open_new_window()
+            )
+            before = getattr(view.actions, "import_files", None)
+            if before is not None and before in file_menu.actions():
+                file_menu.insertAction(before, self.new_window_action)
+            else:
+                file_menu.addAction(self.new_window_action)
+
+    def open_new_window(self, filename=None):
+        """Open another main window (T12 plan B: different dataset per window)."""
+
+        window = MainWindow(
+            self.app,
+            config=self.config,
+            filename=filename,
+            skip_triage_reminder=True,
+        )
+        if self.isVisible():
+            window.move(self.x() + 28, self.y() + 28)
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        return window
 
     def _install_fullscreen_button(self):
         """Place the single full-screen toggle in the window chrome.
@@ -394,6 +441,7 @@ class MainWindow(FramelessWindow):
         root = getattr(view, "dataset_root", None)
         if not root:
             chip.set_dataset(None, None)
+            self._set_window_dataset_title("")
             return
         name = ""
         try:
@@ -414,12 +462,18 @@ class MainWindow(FramelessWindow):
         if not name:
             name = os.path.basename(root.rstrip("/\\")) or root
         chip.set_dataset(name, root)
+        self._set_window_dataset_title(name)
         # The chip resized itself; re-centre it so the longer label is not
         # squeezed against the window buttons (fork.76).
         title_bar = getattr(self, "title_bar", None)
         position = getattr(title_bar, "_position_center_widget", None)
         if callable(position):
             position()
+
+    def _set_window_dataset_title(self, name):
+        title = f"{__appname__} — {name}" if name else __appname__
+        self.set_app_title(title)
+        self.set_display_title(title)
 
     # -- toolbar docking ---------------------------------------------------
     def _install_toolbar(self):
@@ -644,6 +698,8 @@ class MainWindow(FramelessWindow):
             # toolbar whose restored geometry breaks the window on Windows.
             self.settings.remove("window/state")
         super().closeEvent(event)
+        if self._window_manager is not None:
+            self._window_manager.unregister_window(self)
 
     def _restore_window_geometry(self):
         if self._is_wsl_environment:

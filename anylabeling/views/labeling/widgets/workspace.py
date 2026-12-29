@@ -33,6 +33,7 @@ from ..pointcloud.icons import get_icon
 from ..settings import SettingsController
 from ..utils.style import get_scrollbar_style, get_tab_widget_style
 from ..utils.theme import get_theme
+from ...window_manager import get_window_manager
 from ..widgets import (
     AttributionLabel,
     AutoLabelingWidget,
@@ -872,6 +873,13 @@ def restore_session_state(host, filename, output_file, output_dir, config):
         defer_runtime_apply=True,
         preview_keys={"shape.line_width", "canvas.crosshair.width"},
     )
+    manager = get_window_manager()
+    if manager is not None:
+        # T12: a saved setting must reach every open main window, not only
+        # the window whose settings dialog is open.
+        host._settings_controller.save_succeeded.connect(
+            functools.partial(manager.broadcast_settings, host)
+        )
     host._settings_runtime_applier.build_shortcut_action_map()
 
     host.set_text_editing(False)

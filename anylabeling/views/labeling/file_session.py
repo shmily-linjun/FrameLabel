@@ -37,6 +37,7 @@ from .utils.file_search import (
     matches_query_label_data,
     parse_search_query,
 )
+from ..window_manager import get_window_manager
 from anylabeling.views.file_dialogs import choose_directory, choose_open_file, choose_open_files
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
@@ -258,8 +259,34 @@ class FileSession:
         self._register_dataset(directory)
         return True
 
+    def _window_ownership(self):
+        """Return ``(manager, main_window)`` when this host belongs to a window."""
+
+        manager = get_window_manager(QtWidgets.QApplication.instance())
+        window = self.host.window() if hasattr(self.host, "window") else None
+        if manager is None or not manager.is_registered(window):
+            return None, None
+        return manager, window
+
     def _open_dataset_for_folder(self, directory):
         """Open ``<directory>/xanylabeling.db``; False means a hard error."""
+
+        # T12 plan B: one dataset belongs to one window.  If another main
+        # window already owns it, bring that window forward instead of
+        # opening a second SQLite connection; same-dataset concurrency and
+        # write-conflict handling are the next T12 phase.
+        manager, window = self._window_ownership()
+        resolved_directory = str(Path(directory).resolve())
+        if manager is not None:
+            owner = manager.dataset_owner(resolved_directory)
+            if owner is not None and owner is not window:
+                manager.focus_window(owner)
+                self.host.status(
+                    self.host.tr(
+                        "This dataset is already open in another window."
+                    )
+                )
+                return False
 
         database_path = Path(directory) / "xanylabeling.db"
         if not database_path.is_file():
@@ -285,6 +312,8 @@ class FileSession:
         self.host.dataset_root = str(Path(directory).resolve())
         self.host.dataset_image_id = None
         self.host.output_dir = None
+        if manager is not None:
+            manager.claim_dataset(window, self.host.dataset_root)
         self._emit_dataset_changed()
         self._register_dataset(directory)
         # The DB's imported_at is authoritative; a legacy JSON-mode sidecar
@@ -302,6 +331,9 @@ class FileSession:
         return repository
 
     def _close_dataset(self):
+        manager, window = self._window_ownership()
+        if manager is not None and getattr(self.host, "dataset_root", None):
+            manager.release_dataset(window, self.host.dataset_root)
         database = getattr(self.host, "dataset_database", None)
         if database is not None:
             try:

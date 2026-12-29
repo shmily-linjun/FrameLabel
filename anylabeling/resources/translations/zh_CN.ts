@@ -10739,6 +10739,11 @@ Reset the label as {}.</source>
         <source>Select one or more images to move to the recycle bin.</source>
         <translation>请选择一张或多张图片移入回收站。</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="285" />
+        <source>This dataset is already open in another window.</source>
+        <translation>该数据集已在另一个窗口中打开。</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -10772,6 +10777,16 @@ Reset the label as {}.</source>
         <location filename="..\..\views\mainwindow.py" line="567" />
         <source>Hide Toolbar</source>
         <translation>隐藏工具栏</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="247" />
+        <source>New Window</source>
+        <translation>新建窗口</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="250" />
+        <source>Open another window for a different dataset</source>
+        <translation>为另一个数据集打开新窗口</translation>
     </message>
 </context><context>
     <name>MergeDialog</name>
