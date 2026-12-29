@@ -180,9 +180,16 @@ class MainWindow(FramelessWindow):
                 self.labeling_widget.view.dataset_root
             )
             if self._window_manager is not None:
-                self._window_manager.claim_dataset(
-                    self, self.labeling_widget.view.dataset_root
-                )
+                if getattr(
+                    self.labeling_widget.view, "dataset_read_only", False
+                ):
+                    self._window_manager.add_reader(
+                        self, self.labeling_widget.view.dataset_root
+                    )
+                else:
+                    self._window_manager.claim_dataset(
+                        self, self.labeling_widget.view.dataset_root
+                    )
         widget = QWidget()
         widget.setLayout(main_layout)
         self.set_content_widget(widget)
@@ -234,29 +241,73 @@ class MainWindow(FramelessWindow):
             logger.exception("startup review reminder failed")
 
     def _install_window_actions(self):
-        """Add window-level actions (full screen) to the View menu."""
+        """Add window-level actions (full screen, refresh, takeover)."""
+
         view = getattr(self.labeling_widget, "view", None)
+        self._read_only_timer = QtCore.QTimer(self)
+        self._read_only_timer.setInterval(1000)
+        self._read_only_timer.timeout.connect(self._poll_read_only_dataset)
+        self._read_only_database = None
+        self._read_only_data_version = None
+        self.refresh_action = QtGui.QAction(self.tr("Refresh Dataset"), self)
+        self.refresh_action.setToolTip(
+            self.tr("Reload the current dataset from disk")
+        )
+        self.refresh_action.setEnabled(False)
+        self.refresh_action.triggered.connect(
+            lambda _checked=False: self._refresh_current_dataset()
+        )
+        self.take_over_action = QtGui.QAction(
+            self.tr("Take Over Editing"), self
+        )
+        self.take_over_action.setToolTip(
+            self.tr("Make this read-only window the dataset editor")
+        )
+        self.take_over_action.setEnabled(False)
+        self.take_over_action.triggered.connect(
+            lambda _checked=False: self._take_over_editing()
+        )
         view_menu = getattr(getattr(view, "menus", None), "view", None)
-        if view_menu is None:
-            return
-        view_menu.addSeparator()
-        view_menu.addAction(self.fullscreen_action)
+        if view_menu is not None:
+            view_menu.addSeparator()
+            view_menu.addAction(self.fullscreen_action)
         file_menu = getattr(getattr(view, "menus", None), "file", None)
         if file_menu is not None:
             self.new_window_action = QtGui.QAction(
                 self.tr("New Window"), self
             )
             self.new_window_action.setToolTip(
-                self.tr("Open another window for a different dataset")
+                self.tr(
+                    "Open another window (same dataset opens read-only)"
+                )
             )
             self.new_window_action.triggered.connect(
                 lambda _checked=False: self.open_new_window()
             )
             before = getattr(view.actions, "import_files", None)
-            if before is not None and before in file_menu.actions():
-                file_menu.insertAction(before, self.new_window_action)
-            else:
-                file_menu.addAction(self.new_window_action)
+            for action in (
+                self.new_window_action,
+                self.take_over_action,
+                self.refresh_action,
+            ):
+                if before is not None and before in file_menu.actions():
+                    file_menu.insertAction(before, action)
+                else:
+                    file_menu.addAction(action)
+
+    def _refresh_current_dataset(self):
+        view = getattr(self.labeling_widget, "view", None)
+        if view is None:
+            return
+        if getattr(view, "refresh_dataset", None) is not None:
+            view.refresh_dataset()
+
+    def _take_over_editing(self):
+        view = getattr(self.labeling_widget, "view", None)
+        if view is None:
+            return
+        if getattr(view, "take_over_editing", None) is not None:
+            view.take_over_editing()
 
     def open_new_window(self, filename=None):
         """Open another main window (T12 plan B: different dataset per window)."""
@@ -439,9 +490,19 @@ class MainWindow(FramelessWindow):
         if chip is None or view is None:
             return
         root = getattr(view, "dataset_root", None)
+        read_only = bool(getattr(view, "dataset_read_only", False))
+        refresh_action = getattr(self, "refresh_action", None)
+        take_over_action = getattr(self, "take_over_action", None)
         if not root:
             chip.set_dataset(None, None)
+            chip.setEnabled(True)
             self._set_window_dataset_title("")
+            if refresh_action is not None:
+                refresh_action.setEnabled(False)
+            if take_over_action is not None:
+                take_over_action.setEnabled(False)
+            self._set_recent_menu_enabled(True)
+            self._sync_read_only_timer(False, None)
             return
         name = ""
         try:
@@ -462,7 +523,16 @@ class MainWindow(FramelessWindow):
         if not name:
             name = os.path.basename(root.rstrip("/\\")) or root
         chip.set_dataset(name, root)
-        self._set_window_dataset_title(name)
+        chip.setEnabled(not read_only)
+        self._set_window_dataset_title(name, read_only=read_only)
+        if refresh_action is not None:
+            refresh_action.setEnabled(True)
+        if take_over_action is not None:
+            take_over_action.setEnabled(read_only)
+        self._set_recent_menu_enabled(not read_only)
+        self._sync_read_only_timer(
+            read_only, getattr(view, "dataset_database", None)
+        )
         # The chip resized itself; re-centre it so the longer label is not
         # squeezed against the window buttons (fork.76).
         title_bar = getattr(self, "title_bar", None)
@@ -470,8 +540,76 @@ class MainWindow(FramelessWindow):
         if callable(position):
             position()
 
-    def _set_window_dataset_title(self, name):
-        title = f"{__appname__} — {name}" if name else __appname__
+    def _set_recent_menu_enabled(self, enabled):
+        view = getattr(self.labeling_widget, "view", None)
+        menus = getattr(view, "menus", None)
+        recent = getattr(menus, "recent_files", None)
+        if recent is not None:
+            try:
+                recent.setEnabled(bool(enabled))
+            except Exception:  # noqa: BLE001 - menu may be gone on close
+                pass
+
+    def _sync_read_only_timer(self, read_only, database):
+        timer = getattr(self, "_read_only_timer", None)
+        if timer is None:
+            return
+        if read_only and database is not None:
+            if self._read_only_database is not database:
+                self._read_only_database = database
+                try:
+                    self._read_only_data_version = database.data_version()
+                except Exception:  # noqa: BLE001 - polling is best effort
+                    self._read_only_data_version = None
+            if not timer.isActive():
+                timer.start()
+            return
+        if timer.isActive():
+            timer.stop()
+        self._read_only_database = None
+        self._read_only_data_version = None
+
+    def _poll_read_only_dataset(self):
+        """Refresh a read-only viewer when the writer commits changes."""
+
+        view = getattr(self.labeling_widget, "view", None)
+        if view is None or not getattr(view, "dataset_read_only", False):
+            return
+        if not self.isActiveWindow():
+            return
+        app = QtWidgets.QApplication.instance()
+        if app is not None and app.activePopupWidget() is not None:
+            return
+        search = getattr(view, "file_search", None)
+        if search is not None and search.hasFocus():
+            return
+        database = getattr(view, "dataset_database", None)
+        if database is None:
+            return
+        try:
+            version = database.data_version()
+        except Exception:  # noqa: BLE001 - polling is best effort
+            return
+        if self._read_only_database is not database:
+            self._read_only_database = database
+            self._read_only_data_version = version
+            return
+        if self._read_only_data_version is None:
+            self._read_only_data_version = version
+            return
+        if version != self._read_only_data_version:
+            self._read_only_data_version = version
+            refresh = getattr(view, "refresh_dataset", None)
+            if callable(refresh):
+                refresh(automatic=True)
+
+    def _set_window_dataset_title(self, name, read_only=False):
+        if name and read_only:
+            title = f"{__appname__} — {name} [{self.tr('Read-only')}]"
+        elif name:
+            title = f"{__appname__} — {name}"
+        else:
+            title = __appname__
         self.set_app_title(title)
         self.set_display_title(title)
 

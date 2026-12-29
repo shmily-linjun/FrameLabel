@@ -1030,6 +1030,7 @@ class FileListController:
     def pop_context_menu(self, point):
         host = self.host
         repository = getattr(host, "dataset_repository", None)
+        read_only = bool(getattr(host, "dataset_read_only", False))
         item = self.table.itemAt(point)
         menu = QtWidgets.QMenu(self.table)
         new_dataset_action = menu.addAction(
@@ -1048,8 +1049,13 @@ class FileListController:
             utils.new_icon("folder-open", "svg"),
             host.tr("Open New Folder (Switch Dataset)"),
         )
-        import_images_action.setEnabled(repository is not None)
-        import_folder_action.setEnabled(repository is not None)
+        new_dataset_action.setEnabled(not read_only)
+        import_images_action.setEnabled(
+            repository is not None and not read_only
+        )
+        import_folder_action.setEnabled(
+            repository is not None and not read_only
+        )
 
         targets = self.context_target_rows(item)
         paths = [self.path_at(row) for row in targets]
@@ -1092,6 +1098,7 @@ class FileListController:
             )
             menu.addSeparator()
             split_menu = menu.addMenu(host.tr("Split"))
+            split_menu.setEnabled(not read_only)
             split_group = QtGui.QActionGroup(split_menu)
             split_group.setExclusive(True)
             splits = {
@@ -1112,8 +1119,10 @@ class FileListController:
             tags_action = menu.addAction(
                 utils.new_icon("tag", "svg"), host.tr("Set Tags…")
             )
+            tags_action.setEnabled(not read_only)
             if repository is not None:
                 triage_menu = menu.addMenu(host.tr("Triage"))
+                triage_menu.setEnabled(not read_only)
                 allowed_triage = self._allowed_triage_actions(targets)
                 for key, text, tip in (
                     (
@@ -1145,7 +1154,9 @@ class FileListController:
                 ):
                     triage_action = triage_menu.addAction(text)
                     triage_action.setToolTip(tip)
-                    triage_action.setEnabled(key in allowed_triage)
+                    triage_action.setEnabled(
+                        key in allowed_triage and not read_only
+                    )
                     triage_actions[triage_action] = key
             # T33 read-only training lineage for the selected image(s).
             training_history_action = menu.addAction(
@@ -1157,11 +1168,13 @@ class FileListController:
                     utils.new_icon("folder-tree", "svg"),
                     host.tr("Transfer to Project Dataset…"),
                 )
+                transfer_action.setEnabled(not read_only)
             menu.addSeparator()
             move_action = menu.addAction(
                 utils.new_icon("folder-tree", "svg"),
                 host.tr("Move to Folder…"),
             )
+            move_action.setEnabled(not read_only)
             remove_action = menu.addAction(
                 (
                     host.tr("Move %d Files to Recycle Bin") % len(paths)
@@ -1175,11 +1188,14 @@ class FileListController:
                     else host.tr("Remove from List")
                 )
             )
+            remove_action.setEnabled(not read_only)
             if repository is not None:
                 trash_action = menu.addAction(host.tr("Open Recycle Bin"))
+                trash_action.setEnabled(not read_only)
         elif repository is not None:
             menu.addSeparator()
             trash_action = menu.addAction(host.tr("Open Recycle Bin"))
+            trash_action.setEnabled(not read_only)
 
         chosen = menu.exec(self.table.viewport().mapToGlobal(point))
         if chosen is None:
@@ -1268,6 +1284,16 @@ class FileListController:
     # ------------------------------------------------------------------
     # Row mutations
     # ------------------------------------------------------------------
+    def _read_only_blocked(self):
+        """Return True when this window is viewing the dataset read-only."""
+
+        if getattr(self.host, "dataset_read_only", False):
+            self.host.status(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return True
+        return False
+
     def set_split(self, row, split):
         self.set_split_rows([row], split)
 
@@ -1281,6 +1307,8 @@ class FileListController:
     def set_split_rows(self, rows, split):
         """Store ``split`` for every row; one status message for the batch."""
         host = self.host
+        if self._read_only_blocked():
+            return
         targets = [
             row
             for row in dict.fromkeys(rows)
@@ -1343,6 +1371,8 @@ class FileListController:
         needs a logged-in operator; the dialog lets the user add tags to the
         existing list or replace it.  Unchanged images are skipped.
         """
+        if self._read_only_blocked():
+            return
         targets = [
             row
             for row in dict.fromkeys(rows)
@@ -1361,6 +1391,8 @@ class FileListController:
         imported rows, even when the current search hides some of them.
         """
 
+        if self._read_only_blocked():
+            return
         unique = []
         for path in paths or ():
             if not path:
@@ -1483,6 +1515,8 @@ class FileListController:
         """Move dataset rows to the recycle bin (file list context menu)."""
 
         host = self.host
+        if self._read_only_blocked():
+            return
         repository = getattr(host, "dataset_repository", None)
         if repository is None:
             return self.remove_rows(rows, confirm=confirm)
@@ -1536,6 +1570,8 @@ class FileListController:
         """
 
         host = self.host
+        if self._read_only_blocked():
+            return
         repository = getattr(host, "dataset_repository", None)
         if repository is None:
             host.status(
@@ -1560,6 +1596,8 @@ class FileListController:
     def remove_rows(self, rows, confirm=True, advance=True):
         """Remove rows from the list (images and JSON files stay on disk)."""
         host = self.host
+        if self._read_only_blocked():
+            return
         targets = sorted(
             {row for row in rows if 0 <= row < self.table.rowCount()}
         )
@@ -1621,6 +1659,8 @@ class FileListController:
     def move_rows_to_folder(self, rows):
         """Move selected images and sidecars inside the dataset root."""
         host = self.host
+        if self._read_only_blocked():
+            return
         targets = sorted(
             {row for row in rows if 0 <= row < self.table.rowCount()}
         )
@@ -1790,6 +1830,8 @@ class FileListController:
     def remove_missing_path(self, path):
         """Remove a file whose image is gone, without a second prompt."""
         host = self.host
+        if self._read_only_blocked():
+            return
         path = str(path)
         row = self.fn_to_index.get(path)
         if row is None:

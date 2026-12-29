@@ -64,6 +64,10 @@ from anylabeling.views.labeling.widgets.searchable_model_dropdown import (
     SearchableModelDropdownPopup,
 )
 
+# ``parent.tr(...)`` in the read-only guards resolves to the labeling host's
+# translation context (see scripts/translation_scan.py).
+TR_CONTEXT = "LabelingWidget"
+
 
 def update_model_selection_scroll_area_height(scroll_area):
     content_widget = scroll_area.widget()
@@ -1146,6 +1150,13 @@ class AutoLabelingWidget(QWidget):
 
     def run_prediction(self):
         """Run prediction"""
+        if getattr(self.parent, "dataset_read_only", False):
+            self.parent.status(
+                self.parent.tr(
+                    "Read-only window: take over editing first."
+                )
+            )
+            return
         if self.parent.filename is not None:
             if not self._confirm_replace_if_needed():
                 return
@@ -1192,6 +1203,13 @@ class AutoLabelingWidget(QWidget):
 
     def on_segment_everything_clicked(self):
         """Trigger prompt-free full-image segmentation."""
+        if getattr(self.parent, "dataset_read_only", False):
+            self.parent.status(
+                self.parent.tr(
+                    "Read-only window: take over editing first."
+                )
+            )
+            return
         if not self._amg_warning_confirmed:
             reply = QMessageBox.warning(
                 self,
@@ -1212,6 +1230,13 @@ class AutoLabelingWidget(QWidget):
 
     def run_vl_prediction(self):
         """Run visual-language prediction"""
+        if getattr(self.parent, "dataset_read_only", False):
+            self.parent.status(
+                self.parent.tr(
+                    "Read-only window: take over editing first."
+                )
+            )
+            return
         if self.parent.filename is not None and self.edit_text:
             self.model_manager.set_auto_labeling_marks([])
             self.model_manager.predict_shapes_threading(

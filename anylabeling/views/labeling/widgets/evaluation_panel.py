@@ -38,6 +38,9 @@ from .external_prediction_import_dialog import (
     ExternalPredictionImportDialog,
 )
 
+# ``host.tr(...)`` in the read-only guards resolves to the labeling context.
+TR_CONTEXT = "LabelingWidget"
+
 
 def _snapshot_hash(rows, annotations):
     """Snapshot hash shared with the external CSV evaluator.
@@ -572,10 +575,13 @@ class EvaluationPanel(QtWidgets.QWidget):
         store_ready = self.store is not None
         busy = self._is_busy()
         external = self._is_external_selected()
-        editable = store_ready and not busy and not external
+        read_only = bool(getattr(self.host, "dataset_read_only", False))
+        editable = store_ready and not busy and not external and not read_only
         self.model_combo.setEnabled(not busy)
         self.import_button.setEnabled(not busy)
-        self.csv_import_button.setEnabled(store_ready and not busy)
+        self.csv_import_button.setEnabled(
+            store_ready and not busy and not read_only
+        )
         self.compare_button.setEnabled(store_ready and not busy)
         self.run_button.setEnabled(editable)
         self.conf_spin.setEnabled(editable)
@@ -935,6 +941,11 @@ class EvaluationPanel(QtWidgets.QWidget):
         return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
     def use_for_auto_labeling(self):
+        if getattr(self.host, "dataset_read_only", False):
+            self.status_label.setText(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return
         if self._is_external_selected():
             self.status_label.setText(
                 self.tr(
@@ -960,6 +971,11 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.status_label.setText(self.tr("Selected in auto labeling."))
 
     def run_evaluation(self):
+        if getattr(self.host, "dataset_read_only", False):
+            self.status_label.setText(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return
         if self.store is None:
             return
         if self._is_external_selected():
@@ -1135,6 +1151,11 @@ class EvaluationPanel(QtWidgets.QWidget):
 
     # -- external prediction CSV import -----------------------------------
     def _import_external_predictions(self):
+        if getattr(self.host, "dataset_read_only", False):
+            self.status_label.setText(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return
         if self.store is None:
             self.status_label.setText(
                 self.tr("Open a dataset database to run evaluation.")

@@ -10744,6 +10744,51 @@ Reset the label as {}.</source>
         <source>This dataset is already open in another window.</source>
         <translation>该数据集已在另一个窗口中打开。</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="306" />
+        <source>Read-only window: take over editing first.</source>
+        <translation>只读窗口：请先接管编辑。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="435" />
+        <source>Dataset refreshed from another window.</source>
+        <translation>已从另一个窗口刷新数据集。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="438" />
+        <source>Dataset refreshed.</source>
+        <translation>数据集已刷新。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="530" />
+        <source>Another window is training or evaluating; finish it before taking over editing.</source>
+        <translation>另一个窗口正在训练或评估，请先结束后再接管编辑。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="538" />
+        <source>Take over editing cancelled.</source>
+        <translation>已取消接管编辑。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="558" />
+        <source>Could not switch the other window to read-only; takeover cancelled.</source>
+        <translation>无法将另一个窗口切换为只读，已取消接管编辑。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="575" />
+        <source>Editing taken over.</source>
+        <translation>已接管编辑。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="3978" />
+        <source>Read-only mode: another window is editing this dataset.</source>
+        <translation>只读模式：另一个窗口正在编辑此数据集。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\status.py" line="94" />
+        <source>Read-only</source>
+        <translation>只读</translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -10787,6 +10832,36 @@ Reset the label as {}.</source>
         <location filename="..\..\views\mainwindow.py" line="250" />
         <source>Open another window for a different dataset</source>
         <translation>为另一个数据集打开新窗口</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="252" />
+        <source>Refresh Dataset</source>
+        <translation>刷新数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="254" />
+        <source>Reload the current dataset from disk</source>
+        <translation>从磁盘重新加载当前数据集</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="261" />
+        <source>Take Over Editing</source>
+        <translation>接管编辑</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="264" />
+        <source>Make this read-only window the dataset editor</source>
+        <translation>将此只读窗口设为该数据集的编辑窗口</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="280" />
+        <source>Open another window (same dataset opens read-only)</source>
+        <translation>打开另一个窗口（同一数据集以只读方式打开）</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="608" />
+        <source>Read-only</source>
+        <translation>只读</translation>
     </message>
 </context><context>
     <name>MergeDialog</name>

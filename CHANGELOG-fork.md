@@ -6,6 +6,46 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.137 — 2026-12-29
+
+T12 第二阶段 2A：同一数据集只读副窗口 + 显式接管编辑 + 刷新（用户确认“先 A 再 B”）。
+
+### 1. 归属与模式（`views/window_manager.py`）
+
+- 数据集归属由“独占写者”扩为“**写者 + 只读窗口列表 + 每窗口模式**”；`claim_dataset` 仍只设写者（首个窗口），新增 `add_reader`/`dataset_readers`/`dataset_mode`/`set_writer`（写者转移时旧写者降级读者）；`release_dataset`/`unregister_window` 按角色释放；写者关闭后其余只读窗口保持只读、不自动升级；读者切到无人拥有的数据集会成为该数据集写者。
+- 同数据集第二窗口不再被拦截，改为以 `DatasetDatabase.open(read_only=True)` 打开并注册为只读窗口；首个窗口保持唯一写者，不建立第二个写连接。
+
+### 2. 只读门禁（`views/labeling/operator/read_only.py` + 各写入口守卫）
+
+- 新增 `ReadOnlyGate`：只读窗口禁用写向 QAction（保存/编辑/对象/关系/标签/划分/审核/删除/移动/回收站/导入/上传/新建/外部打开/数据集中心/自动标注/共享工作区等）与 `upload_*`；画布 `set_read_only(True)`；标签、类别、标签库编辑与审核单选禁用；`OperatorGate` 叠加后只读窗口**即使登录操作员也不解锁编辑**。
+- 只读窗口保留：浏览/翻图、搜索/筛选、选择、对比、评估结果查看/对比/复制、导出（只读数据源）、训练与训练血缘（只读数据库源）、设置/主题/语言/操作员登录、`文件 → 打开文件夹`（切换数据集）、刷新与接管。
+- 数据层直接守卫（非仅禁用按钮）：`FileSession` 保存/删除/回收站/移动/导入/上传/外部打开/收件箱/项目/新建/数据集中心/审核动作；`AnnotationEditor.save_labels`/`save_database_labels`；`FileListController` 划分/标签/移动/回收站/删除/移除/右键写项；`AutoLabelingWidget` 单图/VL/全图分割与 `run_all_images`；`EvaluationPanel` 运行/CSV 导入/用于自动标注；只读时审核单选禁用。
+- 只读窗口数据集 chip 禁用、最近文件菜单禁用；标题追加 `[只读]`（`Read-only`），窗口激活态约 1 秒检测写者提交。
+
+### 3. 刷新（`DatasetDatabase.data_version()` + `MainWindow` 1s 轮询 + 手动刷新）
+
+- 新增 `DatasetDatabase.data_version()`（`PRAGMA data_version`）；`MainWindow` 为只读窗口安装 1 秒 `QTimer`，窗口激活时比较版本（跳过搜索框聚焦/弹出菜单），写者提交后自动刷新；`文件 → 刷新数据集` 可随时手动刷新（写者有未保存修改时仍走保存/放弃/取消确认）。
+- `FileSession.refresh_dataset` 重读文件表/类别/统计/标签库/评估面板并**保留当前图与搜索词**；当前图被移动/回收时打开首个匹配行，无行则清空；写者不做轮询；2A 仅覆盖同进程多窗口。
+
+### 4. 接管编辑（`文件 → 接管编辑`）
+
+- 只读窗口可接管：旧写者有进行中训练/评估时拒绝并提示；否则旧写者 `may_continue`（保存/放弃/取消；“放弃”由接管流程清 dirty 后丢弃）；先以读写连接打开本窗口，再转移写者并让旧写者以只读连接重开；失败回滚（写者还原旧窗口、本窗口回只读）。写者关闭后只读窗口可直接接管；不回写/不自动迁移训练窗口。
+- 成功后两端标题/动作/只读轮询/状态同步；`ReadOnlyGate.restore` + `OperatorGate` 重新计算写窗口能力；`DocumentStatus._window_title` 保留只读后缀。
+
+### 5. i18n、测试与文档
+
+- i18n +15（`LabelingWidget`：只读提示/刷新/接管/失败/只读模式/`Read-only`；`MainWindow`：`Refresh Dataset`/`Reload the current dataset from disk`/`Take Over Editing`/`Make this read-only window the dataset editor`/`Read-only`/新窗口 tooltip）；四语言 3673 条、ja/ko 1164 条 unfinished；`.ts` 追加新条目并重编 `.qm`。
+- `tests/test_labeling/test_multi_window.py` 8→**10 项**：同数据集只读打开与写入口/登录/自动标注/评估/回收站/标签门禁；按需+轮询刷新、当前图/搜索保留；接管取消/训练忙碌/放弃 dirty 成功/回接管；读者切换数据集保持原写者；写者关闭后读者保持只读并可接管。回归：`tests/test_labeling` 全量 **566 passed / 4 failed / 54 subtests passed**（失败与 fork.134 基线一致：upload_shape_attributes 1 failed + 2 subtests、optional_qtmultimedia 1 failed；较基线 +2 即 multi_window 8→10）；i18n+architecture+app_info **26 passed**；`tests/test_dataset_db` **264 passed**；file_table+browse+operator **82 passed**；triage+delete+image_tags+label_manager **69 passed / 2 subtests**；training_sessions+auto_labeling_finish **33 passed**；`translation_scan` 0 未解析/四语言 0 缺失；`git diff --check`、`compileall` 通过；报告 480 链接 0 断链（全量运行后仅微调 `ReadOnlyGate.restore`：`save`/`delete_file` 交由 `DocumentStatus` 管理；调整后多窗口 10 + file_table/browse/operator/delete 89 passed）。
+- 设计书 v2.22（§4.2.9 重写为方案 B + 2A、§5/§6.6 边界、状态、变更记录）；用户手册 §2.12 与 T23 边界；结构报告 §5.32 + fork.137 自检；`docs/开始.md` T12/T4/T23/T29；版本 `4.3.2+fork.137`。
+- 无 schema 变更（仍 v5）；无新增测试文件；新增 1 个应用文件 `views/labeling/operator/read_only.py`（1 类 `ReadOnlyGate`）；计数 617/262/952·869/345，i18n 3673/1164。
+
+### 6. 边界与未验证
+
+- **2B 未开始**：两窗口同时写同一数据集、图片级/对象级乐观并发与冲突提示、数据集级/批量独占锁、跨窗口事件增量刷新、自动升级写者、每窗口独立操作员会话、跨窗口拖拽/标签、多进程同库写。
+- T23 训练窗口仍共享宿主当前 DB；2A 允许只读窗口查看/启动训练与导出，旧写者有进行中训练/评估时禁止接管；空闲训练窗口不自动迁移。
+- 未真实桌面双窗口/多显示器目视；未跑 `black`/`flake8`；未做多进程同库写。
+- **下一步**：2B（双写 + 图片级乐观并发/写冲突）待实施；T16 GPU/DB 源复验待环境；RF-DETR DB 物化缺口（T19）待排期；T7/T22/T28 用户项保留。
+
 ## 4.3.2+fork.136 — 2026-12-29
 
 排期表状态清理（纯文档；无代码/测试/schema/i18n 变更）。

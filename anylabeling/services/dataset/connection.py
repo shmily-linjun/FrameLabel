@@ -469,6 +469,17 @@ class DatasetDatabase:
     ) -> sqlite3.Row | None:
         return self.connection.execute(sql, parameters).fetchone()
 
+    def data_version(self) -> int:
+        """Return SQLite's per-connection change counter.
+
+        ``PRAGMA data_version`` changes when another connection commits to
+        the database file; read-only viewers use it to detect edits made by
+        the writer window without polling the dataset tables.
+        """
+
+        row = self.connection.execute("PRAGMA data_version").fetchone()
+        return int(row[0]) if row is not None else 0
+
     def table_counts(self) -> dict[str, int]:
         tables = (
             "dataset",

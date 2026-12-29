@@ -1,9 +1,10 @@
-"""T12 plan B (fork.134): multiple main windows, different datasets.
+"""T12 multi-window tests (plan B fork.134 + phase 2A fork.137).
 
 Plan B scope:
 * each main window owns its own dataset connection and view state;
-* one dataset is exclusive to one window (a second window is sent to the
-  owner); same-dataset concurrency/write conflicts are the next phase;
+* T12 phase 2A adds same-dataset viewing: the first window is the single
+  writer, additional windows open the dataset read-only and refresh from the
+  writer; "Take Over Editing" transfers the writer role explicitly;
 * application-level state (shortcuts, theme choice, process-wide operator
   session) is shared and stays in sync across windows;
 * closing one window keeps the other windows and their datasets alive; the
@@ -28,6 +29,7 @@ from anylabeling.resources import resources  # noqa: F401
 from anylabeling.views.labeling import appearance as appearance_module
 from anylabeling.views.labeling import label_widget as label_widget_module
 from anylabeling.views.labeling.settings.schema import load_template_config
+from anylabeling.views.labeling.schema import IMAGE_TAGS_FIELD
 from anylabeling.views.mainwindow import MainWindow
 from anylabeling.views.window_manager import get_window_manager
 from tests.test_labeling.db_ui_helpers import login_operator
@@ -167,7 +169,249 @@ def test_two_windows_open_different_datasets_with_independent_connections(
     assert first_view.file_list_widget.rowCount() == 2
 
 
-def test_same_dataset_is_blocked_in_second_window_until_released(
+def test_second_window_opens_same_dataset_read_only_and_refreshes(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    manager = get_window_manager(app)
+    dataset_a = _make_images(tmp_path / "dataset_a", "a1.png", "a2.png")
+    second = window.open_new_window()
+    app.processEvents()
+    first_view = _view(window)
+    second_view = _view(second)
+
+    first_view.import_image_folder(str(dataset_a))
+    app.processEvents()
+    second_view.import_image_folder(str(dataset_a))
+    app.processEvents()
+
+    # The first window keeps the single writer role; the second is a viewer.
+    assert manager.dataset_owner(dataset_a) is window
+    assert manager.dataset_readers(dataset_a) == [second]
+    assert manager.dataset_mode(window, dataset_a) == "writer"
+    assert manager.dataset_mode(second, dataset_a) == "reader"
+    assert first_view.dataset_read_only is False
+    assert second_view.dataset_read_only is True
+    assert second_view.dataset_database.read_only is True
+    assert first_view.dataset_database.read_only is False
+    assert second_view.file_list_widget.rowCount() == 2
+    assert "dataset_a" in second.windowTitle()
+    assert "[Read-only]" in second.windowTitle()
+    assert second.take_over_action.isEnabled()
+    assert second.refresh_action.isEnabled()
+    assert second_view.actions.export_yolo_hbb_annotation.isEnabled()
+    assert second_view.actions.ultralytics_train.isEnabled()
+    assert not second_view.actions.save.isEnabled()
+    assert not second_view.actions.import_files.isEnabled()
+    assert not second_view.actions.open.isEnabled()
+    assert not second_view.actions.dataset_center.isEnabled()
+    assert not second_view.actions.show_trash.isEnabled()
+    assert not second_view.actions.upload_yolo_hbb_annotation.isEnabled()
+    assert not second_view.actions.delete_image_file.isEnabled()
+    assert not second_view.actions.triage_approve.isEnabled()
+    assert not second_view.actions.toggle_auto_labeling_widget.isEnabled()
+    assert not second_view.actions.run_all_images.isEnabled()
+    assert second_view.canvas.is_read_only()
+    assert all(
+        not radio.isEnabled()
+        for radio in second_view.canvas_adjustment.review_radios.values()
+    )
+
+    # Read-only mutation entry points are blocked (not only the QActions).
+    messages = []
+    monkeypatch.setattr(
+        second_view,
+        "status",
+        lambda message, delay=5000: messages.append(message),
+    )
+    second_view.files.set_split(0, "val")
+    assert messages[-1] == "Read-only window: take over editing first."
+    assert second_view.dataset_repository.list_images()[0]["split"] == "none"
+    assert second_view.save_file() is False
+    assert messages[-1] == "Read-only window: take over editing first."
+    assert second_view.apply_triage_action("approve") is None
+    assert second_view.import_images_dialog() is None
+    assert second_view.delete_file() is False
+    assert second_view.files.trash_rows([0]) is None
+    second_view.files.set_tags_rows([0])
+    second_view.auto_labeling_widget.run_prediction()
+    assert messages[-1] == "Read-only window: take over editing first."
+    assert second_view.evaluation_panel.run_button.isEnabled() is False
+    assert second_view.dataset_repository.list_images()[0]["state"] == "unlabeled"
+
+    # Login must not unlock a read-only viewer.
+    login_operator(second_view, name="viewer")
+    app.processEvents()
+    assert second_view.operator_gate.logged_in()
+    assert not second_view.actions.edit.isEnabled()
+    assert not second_view.actions.save.isEnabled()
+    assert second_view.canvas.is_read_only()
+    assert second_view._ensure_operator() is False
+    assert messages[-1] == "Read-only window: take over editing first."
+    second_view.operator_service.session.logout()
+    app.processEvents()
+
+    # The writer commits; the viewer catches up on demand and via polling.
+    first_view.files.set_split(0, "val")
+    app.processEvents()
+    second.refresh_action.trigger()
+    app.processEvents()
+    assert second_view.files.table.item(0, 4).text() == second_view.files.split_text(
+        "val"
+    )
+    assert second_view.dataset_repository.list_images()[0]["split"] == "val"
+    assert second_view.filename == second_view._file_path_at(0)
+
+    # A writer commit refreshes the active viewer inside one timer tick.
+    image = second_view.dataset_repository.list_images()[0]
+    annotation = first_view.dataset_repository.load_annotation(image["id"])
+    annotation.tags = ["from-writer"]
+    first_view.dataset_repository.save_annotation(image["id"], annotation)
+    monkeypatch.setattr(second, "isActiveWindow", lambda: True)
+    second._poll_read_only_dataset()
+    app.processEvents()
+    assert second_view.other_data[IMAGE_TAGS_FIELD] == ["from-writer"]
+
+    # Current image and search filter survive a refresh.
+    second_view.file_search.setText("a1")
+    second_view.file_search_changed()
+    app.processEvents()
+    assert second_view.file_list_widget.rowCount() == 1
+    second_view.file_list_widget.setCurrentRow(0)
+    app.processEvents()
+    current = second_view.filename
+    assert current is not None
+    first_view.files.set_split(0, "test")
+    app.processEvents()
+    second.refresh_action.trigger()
+    app.processEvents()
+    assert second_view.filename == current
+    assert second_view.file_search.text() == "a1"
+    assert second_view.file_list_widget.rowCount() == 1
+    assert second_view.files.table.item(0, 4).text() == second_view.files.split_text(
+        "test"
+    )
+
+    second_view.dirty = False
+    second.close()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is window
+    assert manager.dataset_readers(dataset_a) == []
+
+    # Closing the writer leaves the viewer read-only until it takes over.
+    first_view.dirty = False
+    window.close()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is None
+
+
+def test_take_over_editing_transfers_writer_role(window, tmp_path, monkeypatch):
+    app = QtWidgets.QApplication.instance()
+    manager = get_window_manager(app)
+    dataset_a = _make_images(tmp_path / "dataset_a", "a1.png")
+    second = window.open_new_window()
+    app.processEvents()
+    first_view = _view(window)
+    second_view = _view(second)
+    first_view.import_image_folder(str(dataset_a))
+    second_view.import_image_folder(str(dataset_a))
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is window
+    assert second_view.dataset_read_only is True
+
+    # The old writer's unsaved edits cancel takeover; roles stay unchanged.
+    original_may_continue = first_view.may_continue
+    monkeypatch.setattr(
+        second_view,
+        "status",
+        lambda message, delay=5000: setattr(
+            second_view, "_last_status", message
+        ),
+    )
+    first_view.dirty = True
+    monkeypatch.setattr(first_view, "may_continue", lambda: False)
+    second_view.take_over_editing()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is window
+    assert second_view.dataset_read_only is True
+    assert first_view.dataset_read_only is False
+    assert getattr(second_view, "_last_status", "").startswith(
+        "Take over editing cancelled."
+    )
+    first_view.dirty = False
+    monkeypatch.setattr(first_view, "may_continue", original_may_continue)
+
+    # Training/evaluation in the old writer blocks takeover.
+    monkeypatch.setattr(first_view, "has_active_training", lambda: True)
+    second_view.take_over_editing()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is window
+    assert getattr(second_view, "_last_status", "").startswith(
+        "Another window is training or evaluating"
+    )
+    monkeypatch.setattr(first_view, "has_active_training", lambda: False)
+
+    # Explicit takeover transfers the writer role and updates both windows.
+    # Simulate "Discard" in the old writer's unsaved-edits prompt: the dirty
+    # buffer must not block the demotion.
+    first_view.dirty = True
+    monkeypatch.setattr(first_view, "may_continue", lambda: True)
+    second.take_over_action.trigger()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is second
+    assert manager.dataset_mode(second, dataset_a) == "writer"
+    assert manager.dataset_mode(window, dataset_a) == "reader"
+    assert second_view.dataset_read_only is False
+    assert first_view.dataset_read_only is True
+    assert first_view.dirty is False
+    assert second.take_over_action.isEnabled() is False
+    assert first_view.actions.save.isEnabled() is False
+    assert "[Read-only]" in window.windowTitle()
+    assert "[Read-only]" not in second.windowTitle()
+    assert first_view.canvas.is_read_only() is True
+    assert second_view.actions.import_files.isEnabled()
+    assert not first_view.actions.import_files.isEnabled()
+
+    # The new writer can write; the demoted window is blocked.
+    second_view.files.set_split(0, "val")
+    app.processEvents()
+    assert second_view.dataset_repository.list_images()[0]["split"] == "val"
+    messages = []
+    monkeypatch.setattr(
+        first_view,
+        "status",
+        lambda message, delay=5000: messages.append(message),
+    )
+    first_view.files.set_split(0, "test")
+    assert first_view.dataset_repository.list_images()[0]["split"] == "val"
+    assert messages[-1] == "Read-only window: take over editing first."
+
+    # A demoted writer can take the role back.
+    first_view.take_over_editing()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is window
+    assert second_view.dataset_read_only is True
+    assert first_view.dataset_read_only is False
+
+    # The viewer remains read-only when the writer closes, and can then take
+    # over without an old writer to demote.
+    first_view.dirty = False
+    window.close()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is None
+    assert second_view.dataset_read_only is True
+    second_view.take_over_editing()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is second
+    assert second_view.dataset_read_only is False
+    assert second_view.dataset_database.read_only is False
+    second_view.dirty = False
+    second.close()
+    app.processEvents()
+    assert manager.dataset_owner(dataset_a) is None
+
+
+def test_reader_switching_dataset_keeps_original_writer(
     window, tmp_path, monkeypatch
 ):
     app = QtWidgets.QApplication.instance()
@@ -178,40 +422,32 @@ def test_same_dataset_is_blocked_in_second_window_until_released(
     app.processEvents()
     first_view = _view(window)
     second_view = _view(second)
-
     first_view.import_image_folder(str(dataset_a))
-    app.processEvents()
-    assert manager.dataset_owner(dataset_a) is window
-
-    messages = []
-    monkeypatch.setattr(
-        second_view,
-        "status",
-        lambda message, delay=5000: messages.append(message),
-    )
     second_view.import_image_folder(str(dataset_a))
     app.processEvents()
-    assert second_view.dataset_root is None
-    assert messages[-1] == (
-        "This dataset is already open in another window."
-    )
-    assert manager.dataset_owner(dataset_a) is window
-    assert first_view.file_list_widget.rowCount() == 1
 
-    # Switching the owning window to another dataset releases the first one.
+    # A reader that opens an unowned dataset becomes that dataset's writer
+    # without disturbing the first writer.
+    second_view.import_image_folder(str(dataset_b))
+    app.processEvents()
+    assert second_view.dataset_root == str(dataset_b.resolve())
+    assert second_view.dataset_read_only is False
+    assert manager.dataset_owner(dataset_b) is second
+    assert manager.dataset_owner(dataset_a) is window
+    assert manager.dataset_readers(dataset_a) == []
+    assert first_view.dataset_root == str(dataset_a.resolve())
+
+    # Switching the original writer away releases dataset A, so the reader
+    # can reopen it as writer.
     first_view.import_image_folder(str(dataset_b))
     app.processEvents()
-    assert first_view.dataset_root == str(dataset_b.resolve())
     assert manager.dataset_owner(dataset_a) is None
-    assert manager.dataset_owner(dataset_b) is window
-
+    assert manager.dataset_readers(dataset_b) == [window]
     second_view.import_image_folder(str(dataset_a))
     app.processEvents()
-    assert second_view.dataset_root == str(dataset_a.resolve())
-    assert second_view.file_list_widget.rowCount() == 1
     assert manager.dataset_owner(dataset_a) is second
-    assert first_view.dataset_root == str(dataset_b.resolve())
-
+    assert second_view.dataset_read_only is False
+    assert first_view.dataset_read_only is True
     second_view.dirty = False
     second.close()
     app.processEvents()

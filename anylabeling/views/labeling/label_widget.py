@@ -28,7 +28,7 @@ from .label_loop import LabelLoop
 from .label_loop import _find_next_label_loop_shape  # noqa: F401 (re-export)
 from .logger import logger
 from .object_editor import ObjectEditor
-from .operator import OperatorGate
+from .operator import OperatorGate, ReadOnlyGate
 from .operator import (  # noqa: F401 (re-exported gate contract)
     OPERATOR_MODE_ACTIONS,
     OPERATOR_REQUIRED_ACTIONS,
@@ -148,6 +148,9 @@ class LabelingWidget(LabelDialog):
         self.dataset_repository = None
         self.dataset_root = None
         self.dataset_image_id = None
+        # T12 phase 2A (fork.137): a second window viewing a dataset already
+        # opened elsewhere is read-only; only the owning writer may mutate it.
+        self.dataset_read_only = False
         self._cli_output_dir = output_dir
         self.classes_file = None
         self.attributes = {}
@@ -191,6 +194,7 @@ class LabelingWidget(LabelDialog):
             else get_operator_service()
         )
         self.operator_gate = OperatorGate(self, self.operator_service)
+        self.read_only_gate = ReadOnlyGate(self)
         self.auto_labeling_handoff = AutoLabelingHandoff(self)
 
         # set default shape colors
@@ -591,9 +595,15 @@ class LabelingWidget(LabelDialog):
 
     def _on_operator_session_changed(self, session=None):
         self.operator_gate.on_session_changed(session)
+        # Logging in must not unlock a read-only dataset viewer.
+        self.read_only_gate.apply()
 
     def _apply_operator_gate(self):
+        # Restore first so leaving read-only mode can re-evaluate every
+        # action; operator policy then applies, and read-only removes writes.
+        self.read_only_gate.restore()
         self.operator_gate.apply()
+        self.read_only_gate.apply()
 
     def open_operator_login(self):
         return self.operator_gate.open_login()
@@ -602,9 +612,23 @@ class LabelingWidget(LabelDialog):
         self.operator_gate.logout()
 
     def _ensure_operator(self):
+        if getattr(self, "dataset_read_only", False):
+            self.status(
+                self.tr(
+                    "Read-only window: take over editing first."
+                )
+            )
+            return False
         return self.operator_gate.ensure_operator()
 
     def _ensure_operator_for_edit(self):
+        if getattr(self, "dataset_read_only", False):
+            self.status(
+                self.tr(
+                    "Read-only window: take over editing first."
+                )
+            )
+            return False
         return self.operator_gate.ensure_for_edit()
 
     def _prepare_attribution(self, shapes, flags):
@@ -2097,6 +2121,23 @@ class LabelingWidget(LabelDialog):
 
     def close_dataset(self):
         return FileSession(self).close_dataset()
+
+    # -- T12 phase 2A (fork.137): read-only viewers / explicit takeover ----
+    def refresh_dataset(self, automatic=False):
+        return FileSession(self).refresh_dataset(automatic=automatic)
+
+    def take_over_editing(self):
+        return FileSession(self).take_over_editing()
+
+    def _reopen_dataset_access(self, read_only):
+        return FileSession(self)._reopen_dataset(read_only=read_only)
+
+    def _apply_dataset_access_mode(self):
+        """Recompute action/canvas gates and chrome after a mode change."""
+
+        self._apply_operator_gate()
+        self.update_progress_title()
+        self.dataset_changed.emit()
 
     @property
     def image_list(self):

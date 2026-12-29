@@ -89,9 +89,14 @@ class DocumentStatus:
         self.host._refresh_document_status()
 
     def _window_title(self):
+        suffix = ""
+        if getattr(self.host, "dataset_read_only", False):
+            suffix = f" [{self.host.tr('Read-only')}]"
         if self.host.filename is None:
-            return __appname__
-        return f"{__appname__} - {self.host._document_status_text()}"
+            return f"{__appname__}{suffix}"
+        return (
+            f"{__appname__} - {self.host._document_status_text()}{suffix}"
+        )
 
     def update_progress_title(self):
         self.host.parent.parent.setWindowTitle(self.host._window_title())

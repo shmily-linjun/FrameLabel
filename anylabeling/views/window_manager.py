@@ -1,15 +1,16 @@
-"""Application-level main-window registry for T12 (fork.134, plan B).
+"""Application-level main-window registry for T12 (fork.134 + fork.137).
 
-T12 plan B delivers **multiple main windows, each owning a different
-dataset**: every window keeps its own database connection, current image,
-file table, selection and undo state, while application-level state
-(shortcut/theme settings, the process-wide operator session) is shared and
-kept in sync.
+T12 plan B (fork.134) delivers **multiple main windows, each owning a
+different dataset**.  T12 phase 2A (fork.137) extends this to the same
+dataset with a **single writer** model: the first window to open a dataset
+is its writer; additional windows open the same dataset read-only, and
+write permission can be handed over explicitly with "Take Over Editing".
+Every window keeps its own database connection, current image, file table,
+selection and undo state, while application-level state (shortcut/theme
+settings, the process-wide operator session) is shared and kept in sync.
 
-The same dataset is intentionally **exclusive to one window** in this phase:
-a second window that tries to open it is sent to the owning window instead
-of opening a second SQLite connection.  Same-dataset concurrency and write
-conflict resolution are the next T12 phase.
+Write conflict handling for two simultaneous writers is the next T12 phase
+(2B) and is intentionally not implemented here.
 
 The manager is stored on the ``QApplication`` instance rather than in a
 module global so tests can create/destroy application instances cleanly.
@@ -60,8 +61,14 @@ class WindowManager(QtCore.QObject):
         super().__init__(app)
         self.app = app
         self._windows = []
+        #: dataset key -> writer window (only one per dataset in phase 2A).
         self._dataset_owners = {}
+        #: dataset key -> list of read-only windows viewing the dataset.
+        self._dataset_readers = {}
+        #: window -> dataset key it currently has open (writer or reader).
         self._window_datasets = {}
+        #: window -> "writer" | "reader" for its current dataset.
+        self._window_modes = {}
 
     # -- window lifecycle --------------------------------------------------
     def register_window(self, window):
@@ -133,20 +140,107 @@ class WindowManager(QtCore.QObject):
             return owner
         previous = self._window_datasets.get(window)
         if previous is not None and previous != key:
-            if self._dataset_owners.get(previous) is window:
-                self._dataset_owners.pop(previous, None)
+            self._release_key(window, previous)
+        self._dataset_owners[key] = window
+        self._dataset_readers[key] = [
+            item
+            for item in self._dataset_readers.get(key, [])
+            if item is not window
+        ]
+        self._window_datasets[window] = key
+        self._window_modes[window] = "writer"
+        return None
+
+    def add_reader(self, window, root):
+        """Register ``window`` as a read-only viewer of ``root``.
+
+        Returns the current writer (possibly another window).  A window has
+        at most one role; switching to reader removes any writer/reader claim
+        it had on another dataset.
+        """
+
+        if window is None or not root:
+            return None
+        key = _dataset_key(root)
+        previous = self._window_datasets.get(window)
+        if previous is not None and previous != key:
+            self._release_key(window, previous)
+        elif previous == key and self._dataset_owners.get(key) is window:
+            # A writer reopening as reader is a demotion; the caller normally
+            # transfers the writer role first, so avoid leaving a duplicate.
+            self._dataset_owners.pop(key, None)
+        readers = self._dataset_readers.setdefault(key, [])
+        if window not in readers:
+            readers.append(window)
+        self._window_datasets[window] = key
+        self._window_modes[window] = "reader"
+        return self._dataset_owners.get(key)
+
+    def dataset_readers(self, root):
+        if not root:
+            return []
+        key = _dataset_key(root)
+        return [
+            window
+            for window in self._dataset_readers.get(key, [])
+            if window is not None
+        ]
+
+    def dataset_mode(self, window, root=None):
+        """Return ``"writer"``/``"reader"`` for ``window``'s current dataset."""
+
+        if window is None:
+            return None
+        key = _dataset_key(root) if root else self._window_datasets.get(window)
+        if key is None or self._window_datasets.get(window) != key:
+            return None
+        return self._window_modes.get(window)
+
+    def set_writer(self, root, window):
+        """Transfer the writer role of ``root`` to ``window``.
+
+        The previous writer, when different, becomes a read-only viewer.
+        Returns the previous writer.
+        """
+
+        if window is None or not root:
+            return None
+        key = _dataset_key(root)
+        previous = self._dataset_owners.get(key)
+        readers = self._dataset_readers.setdefault(key, [])
+        if previous is not None and previous is not window:
+            if previous not in readers:
+                readers.append(previous)
+            self._window_datasets[previous] = key
+            self._window_modes[previous] = "reader"
+        self._dataset_readers[key] = [
+            item for item in readers if item is not window
+        ]
         self._dataset_owners[key] = window
         self._window_datasets[window] = key
-        return None
+        self._window_modes[window] = "writer"
+        return previous
+
+    def _release_key(self, window, key):
+        if self._dataset_owners.get(key) is window:
+            self._dataset_owners.pop(key, None)
+        readers = self._dataset_readers.get(key)
+        if readers is not None:
+            self._dataset_readers[key] = [
+                item for item in readers if item is not window
+            ]
+            if not self._dataset_readers[key]:
+                self._dataset_readers.pop(key, None)
 
     def release_dataset(self, window, root=None):
         if window is None:
             return
         key = _dataset_key(root) if root else self._window_datasets.get(window)
-        if key is not None and self._dataset_owners.get(key) is window:
-            self._dataset_owners.pop(key, None)
+        if key is not None:
+            self._release_key(window, key)
         if key is not None and self._window_datasets.get(window) == key:
             self._window_datasets.pop(window, None)
+            self._window_modes.pop(window, None)
 
     # -- application-level state sync --------------------------------------
     def broadcast_settings(self, source_view, *_args):

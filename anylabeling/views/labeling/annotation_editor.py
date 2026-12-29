@@ -301,6 +301,11 @@ class AnnotationEditor:
         fallback (T29 Batch 2): without a dataset the save fails explicitly.
         """
 
+        if getattr(self.host, "dataset_read_only", False):
+            self.host.status(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return False
         # Get current shapes
         # Excluding auto labeling special shapes
         shapes = [
@@ -342,6 +347,11 @@ class AnnotationEditor:
         are shared by both save entry points.
         """
 
+        if getattr(self.host, "dataset_read_only", False):
+            self.host.status(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return False
         image_id = getattr(self.host, "dataset_image_id", None)
         if image_id is None:
             self.host.error_message(

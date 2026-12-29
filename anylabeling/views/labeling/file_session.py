@@ -271,29 +271,25 @@ class FileSession:
     def _open_dataset_for_folder(self, directory):
         """Open ``<directory>/xanylabeling.db``; False means a hard error."""
 
-        # T12 plan B: one dataset belongs to one window.  If another main
-        # window already owns it, bring that window forward instead of
-        # opening a second SQLite connection; same-dataset concurrency and
-        # write-conflict handling are the next T12 phase.
+        # T12 phase 2A: the first window is the dataset's single writer;
+        # another main window opening the same dataset becomes a read-only
+        # viewer (``read_only=True``).  Only explicit takeover changes the
+        # writer; conflict handling for two writers is the next phase (2B).
         manager, window = self._window_ownership()
         resolved_directory = str(Path(directory).resolve())
+        read_only = False
         if manager is not None:
             owner = manager.dataset_owner(resolved_directory)
-            if owner is not None and owner is not window:
-                manager.focus_window(owner)
-                self.host.status(
-                    self.host.tr(
-                        "This dataset is already open in another window."
-                    )
-                )
-                return False
+            read_only = owner is not None and owner is not window
 
         database_path = Path(directory) / "xanylabeling.db"
         if not database_path.is_file():
             return None
         from ...services.dataset import DatasetDatabase, DatasetRepository
         try:
-            database = DatasetDatabase.open(database_path)
+            database = DatasetDatabase.open(
+                database_path, read_only=read_only
+            )
             repository = DatasetRepository(database)
         except Exception as exc:  # noqa: BLE001 - reported to the operator
             if "database" in locals():
@@ -312,14 +308,34 @@ class FileSession:
         self.host.dataset_root = str(Path(directory).resolve())
         self.host.dataset_image_id = None
         self.host.output_dir = None
+        self.host.dataset_read_only = read_only
         if manager is not None:
-            manager.claim_dataset(window, self.host.dataset_root)
+            if read_only:
+                manager.add_reader(window, self.host.dataset_root)
+            else:
+                existing = manager.claim_dataset(
+                    window, self.host.dataset_root
+                )
+                if existing is not None and existing is not window:
+                    # Defensive fallback: a writer appeared after the
+                    # ownership check; view the dataset read-only instead of
+                    # creating a second writer connection.
+                    database.close()
+                    database = DatasetDatabase.open(
+                        database_path, read_only=True
+                    )
+                    repository = DatasetRepository(database)
+                    self.host.dataset_database = database
+                    self.host.dataset_repository = repository
+                    self.host.dataset_read_only = True
+                    read_only = True
+                    manager.add_reader(window, self.host.dataset_root)
         self._emit_dataset_changed()
         self._register_dataset(directory)
         # The DB's imported_at is authoritative; a legacy JSON-mode sidecar
         # would only confuse users and is no longer read in DB mode.
         legacy_sidecar = Path(directory) / ".xanylabeling_import_time.json"
-        if legacy_sidecar.is_file():
+        if not read_only and legacy_sidecar.is_file():
             try:
                 legacy_sidecar.unlink()
                 logger.info("Removed legacy import-time sidecar: %s", legacy_sidecar)
@@ -344,6 +360,7 @@ class FileSession:
         self.host.dataset_repository = None
         self.host.dataset_root = None
         self.host.dataset_image_id = None
+        self.host.dataset_read_only = False
         self._emit_dataset_changed()
         # A widget from the previous dataset must not stay visible in the
         # "Classes" tab or the object-edit dialog (fork.92).
@@ -355,6 +372,208 @@ class FileSession:
         )
         if refresh_categories is not None:
             refresh_categories()
+
+    # -- T12 phase 2A: read-only viewer / refresh / takeover ---------------
+    def _read_only_blocked(self):
+        """Return True (with a status hint) when this window is read-only."""
+
+        if getattr(self.host, "dataset_read_only", False):
+            self.host.status(
+                self.host.tr("Read-only window: take over editing first.")
+            )
+            return True
+        return False
+
+    def refresh_dataset(self, automatic=False):
+        """Re-read the current dataset from SQLite and refresh this window.
+
+        Used by read-only viewers when the writer commits (``automatic``
+        polling) and by the File -> Refresh Dataset action.  The current image
+        and search filter are preserved; if the current image disappeared
+        (moved/trashed in the writer) the first matching row is opened, or
+        the view is cleared when no rows remain.
+        """
+
+        host = self.host
+        repository = getattr(host, "dataset_repository", None)
+        root = getattr(host, "dataset_root", None)
+        if repository is None or not root:
+            return False
+        read_only = bool(getattr(host, "dataset_read_only", False))
+        if getattr(host, "dirty", False):
+            if read_only or automatic:
+                return False
+            if not host.may_continue():
+                return False
+        current = getattr(host, "filename", None)
+        search_widget = getattr(host, "file_search", None)
+        search_text = (
+            search_widget.text() if search_widget is not None else ""
+        )
+        self._load_database_folder(
+            Path(root),
+            repository,
+            load=False,
+            pattern=search_text or None,
+            select_first=False,
+        )
+        target_row = None
+        if current and str(current) in host.fn_to_index:
+            target_row = host.fn_to_index[str(current)]
+        elif host.file_list_widget.count() > 0:
+            target_row = 0
+        if target_row is not None:
+            self._select_and_load_row(target_row)
+            host.toggle_actions(True)
+            host.update_browse_actions()
+        else:
+            host.reset_state()
+            host.toggle_actions(False)
+        self._emit_dataset_changed()
+        if read_only:
+            host.status(
+                host.tr("Dataset refreshed from another window.")
+            )
+        elif not automatic:
+            host.status(host.tr("Dataset refreshed."))
+        return True
+
+    def _reopen_dataset(self, read_only):
+        """Reopen the current dataset connection in the requested mode."""
+
+        host = self.host
+        root = getattr(host, "dataset_root", None)
+        if not root:
+            return False
+        if getattr(host, "dirty", False):
+            # Never silently drop or write unsaved edits during a mode switch.
+            return False
+        database_path = Path(root) / "xanylabeling.db"
+        if not database_path.is_file():
+            return False
+        from ...services.dataset import DatasetDatabase, DatasetRepository
+
+        try:
+            database = DatasetDatabase.open(
+                database_path, read_only=bool(read_only)
+            )
+            repository = DatasetRepository(database)
+        except Exception as exc:  # noqa: BLE001 - keep the old connection
+            host.error_message(
+                host.tr("Error opening dataset"),
+                host.tr("<b>%s</b><br/>%s") % (database_path, exc),
+            )
+            return False
+        old_database = getattr(host, "dataset_database", None)
+        host.dataset_database = database
+        host.dataset_repository = repository
+        host.dataset_read_only = bool(read_only)
+        if old_database is not None and old_database is not database:
+            try:
+                old_database.close()
+            except Exception:  # noqa: BLE001 - best effort on mode switch
+                logger.exception("failed to close dataset database")
+        # Reload rows/annotations from the new connection while keeping the
+        # current image when it still exists.
+        self.refresh_dataset(automatic=True)
+        apply_mode = getattr(host, "_apply_dataset_access_mode", None)
+        if callable(apply_mode):
+            apply_mode()
+        return True
+
+    @staticmethod
+    def _view_busy(view):
+        """True when another window has training/evaluation in flight."""
+
+        try:
+            active_training = getattr(view, "has_active_training", None)
+            if callable(active_training) and active_training():
+                return True
+        except Exception:  # noqa: BLE001 - a busy check must not break takeover
+            pass
+        panel = getattr(view, "evaluation_panel", None)
+        busy = getattr(panel, "_is_busy", None)
+        if callable(busy):
+            try:
+                if busy():
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+        return False
+
+    def take_over_editing(self):
+        """Promote this read-only viewer to writer and demote the old writer.
+
+        Only allowed while the old writer has no training/evaluation in
+        flight and accepts saving/discarding its unsaved edits.  If the
+        connection swap fails, the previous writer keeps the role.
+        """
+
+        host = self.host
+        manager, window = self._window_ownership()
+        root = getattr(host, "dataset_root", None)
+        if manager is None or window is None or not root:
+            return False
+        if not getattr(host, "dataset_read_only", False):
+            return False
+        writer = manager.dataset_owner(root)
+        if writer is window:
+            return False
+        old_view = None
+        if writer is not None and manager.is_registered(writer):
+            old_view = getattr(
+                getattr(writer, "labeling_widget", None), "view", None
+            )
+            if old_view is not None:
+                if self._view_busy(old_view):
+                    host.status(
+                        host.tr(
+                            "Another window is training or evaluating; "
+                            "finish it before taking over editing."
+                        )
+                    )
+                    return False
+                if not old_view.may_continue():
+                    host.status(
+                        host.tr("Take over editing cancelled.")
+                    )
+                    return False
+                if getattr(old_view, "dirty", False):
+                    # ``may_continue`` returns True for "Discard" without
+                    # clearing the flag (the old image is about to be
+                    # replaced).  The demotion reloads from the DB, so treat
+                    # that choice as discarded here.
+                    old_view.dirty = False
+        # Promote the viewer first; until the ownership transfer below the
+        # old writer keeps its role, so an open failure leaves it intact.
+        if not self._reopen_dataset(read_only=False):
+            return False
+        if old_view is not None:
+            manager.set_writer(root, window)
+            if not old_view._reopen_dataset_access(read_only=True):
+                # Roll back to the old writer; this window returns to viewer.
+                manager.set_writer(root, writer)
+                self._reopen_dataset(read_only=True)
+                host.status(
+                    host.tr(
+                        "Could not switch the other window to read-only; "
+                        "takeover cancelled."
+                    )
+                )
+                apply_mode = getattr(
+                    old_view, "_apply_dataset_access_mode", None
+                )
+                if callable(apply_mode):
+                    apply_mode()
+                host._apply_dataset_access_mode()
+                return False
+        else:
+            manager.set_writer(root, window)
+        host._apply_dataset_access_mode()
+        if old_view is not None:
+            old_view._apply_dataset_access_mode()
+        host.status(host.tr("Editing taken over."))
+        return True
 
     # -- T31 import destination / inbox helpers ---------------------------
     @staticmethod
@@ -699,6 +918,8 @@ class FileSession:
         first.
         """
 
+        if self._read_only_blocked():
+            return False
         if not filename:
             return False
         filename = str(filename)
@@ -849,6 +1070,8 @@ class FileSession:
     def import_external_files(self, files, *, check_continue=True):
         """Unified entry for drag & drop and ``Import Files…``."""
 
+        if self._read_only_blocked():
+            return
         supported = []
         seen = set()
         for raw in files or ():
@@ -1003,6 +1226,12 @@ class FileSession:
             return
         state = self.current_triage_state()
         widget.set_review_state(state)
+        if getattr(self.host, "dataset_read_only", False):
+            # The radios are direct triage writes; a read-only viewer shows
+            # the current state but cannot submit/approve/reject/reopen.
+            radios = getattr(widget, "review_radios", {}) or {}
+            for radio in radios.values():
+                radio.setEnabled(False)
 
     def apply_current_review_action(self, action):
         """Apply one review radio action to the open image only.
@@ -1054,6 +1283,9 @@ class FileSession:
         """
 
         host = self.host
+        if self._read_only_blocked():
+            self.sync_review_controls()
+            return None
         if action not in self._TRIAGE_TARGET_STATES:
             raise ValueError(f"unknown triage action: {action!r}")
         ensure_operator = getattr(host, "_ensure_operator", None)
@@ -1269,6 +1501,8 @@ class FileSession:
     def open_inbox(self):
         """Materialize (on first use) and open the default inbox dataset."""
 
+        if self._read_only_blocked():
+            return
         if not self.host.may_continue():
             return
         from ...services.dataset.inbox import ensure_default_inbox
@@ -1325,6 +1559,8 @@ class FileSession:
     def open_inbox_ledger(self):
         """Show the inbox transfer ledger (filtered when the inbox is open)."""
 
+        if self._read_only_blocked():
+            return
         from .widgets.inbox_ledger_dialog import InboxLedgerDialog
 
         root = getattr(self.host, "dataset_root", None)
@@ -1602,6 +1838,8 @@ class FileSession:
     def transfer_inbox_images(self, paths):
         """Move/copy selected inbox images into a project dataset (T31)."""
 
+        if self._read_only_blocked():
+            return
         root = getattr(self.host, "dataset_root", None)
         repository = getattr(self.host, "dataset_repository", None)
         if repository is None or not root:
@@ -1776,6 +2014,8 @@ class FileSession:
     def import_project_dialog(self):
         """Import X-AnyLabeling JSON files into a dataset DB, then open it."""
 
+        if self._read_only_blocked():
+            return
         directory = choose_directory(
             self.host,
             self.host.tr("Import Project (X-AnyLabeling)"),
@@ -1847,6 +2087,8 @@ class FileSession:
         self.host.import_image_folder(directory, load=True)
 
     def show_trash_dialog(self):
+        if self._read_only_blocked():
+            return
         if getattr(self.host, "dataset_repository", None) is None:
             self.host.status(
                 self.host.tr("Recycle bin is available in dataset mode only.")
@@ -1868,6 +2110,8 @@ class FileSession:
         :meth:`_trash_current_image` used by the file-list context menu.
         """
 
+        if self._read_only_blocked():
+            return 0, []
         repository = getattr(self.host, "dataset_repository", None)
         root = getattr(self.host, "dataset_root", None)
         if repository is None or not root:
@@ -2152,7 +2396,10 @@ class FileSession:
     def _load_database_folder(
         self, directory, repository, load=True, pattern=None, select_first=True
     ):
-        self._ensure_project_file(directory, repository)
+        # A read-only viewer must not create the project sidecar; the writer
+        # already did so when it opened/created the dataset.
+        if not getattr(self.host, "dataset_read_only", False):
+            self._ensure_project_file(directory, repository)
         self.host.last_open_dir = str(directory)
         self.host.filename = None
         self.host.update_browse_actions()
@@ -2676,6 +2923,8 @@ class FileSession:
     def save_file(self, _value=False):
         """Save the open annotation to the dataset database (DB-only)."""
 
+        if self._read_only_blocked():
+            return False
         if getattr(self.host, "dataset_repository", None) is None:
             self.host.status(
                 self.host.tr("Open a dataset before saving annotations.")
@@ -2697,6 +2946,8 @@ class FileSession:
         library click): the dataset row is the only save target.
         """
 
+        if self._read_only_blocked():
+            return False
         if getattr(self.host, "dataset_repository", None) is None:
             self.host.status(
                 self.host.tr("Open a dataset before saving annotations.")
@@ -2781,6 +3032,8 @@ class FileSession:
     def _trash_current_dataset_image(self):
         """Confirm and recycle-bin the open image (DB-only delete entry)."""
 
+        if self._read_only_blocked():
+            return False
         repository = getattr(self.host, "dataset_repository", None)
         if repository is None or getattr(
             self.host, "dataset_image_id", None
@@ -2855,6 +3108,8 @@ class FileSession:
         return osp.dirname(str(self.host.filename)) if self.host.filename else "."
 
     def import_files_dialog(self):
+        if self._read_only_blocked():
+            return
         if not self.host.may_continue():
             return
         default_dir = self.host.last_open_dir
@@ -2880,6 +3135,8 @@ class FileSession:
     def import_images_dialog(self):
         """Import selected image files into the currently open dataset."""
 
+        if self._read_only_blocked():
+            return
         if not self._require_import_dataset():
             return
         default_dir = self.host.last_open_dir
@@ -2906,6 +3163,8 @@ class FileSession:
     def import_folder_to_dataset_dialog(self):
         """Import all images of a folder into the currently open dataset."""
 
+        if self._read_only_blocked():
+            return
         if not self._require_import_dataset():
             return
         default_dir = self.host.last_open_dir
@@ -2933,6 +3192,8 @@ class FileSession:
     def new_empty_dataset_dialog(self):
         """Create an empty dataset in an empty folder and open it."""
 
+        if self._read_only_blocked():
+            return
         if not self.host.may_continue():
             return
         default_dir = self.host.last_open_dir
@@ -3515,6 +3776,8 @@ class FileSession:
         the class source (fork.66).
         """
 
+        if self._read_only_blocked():
+            return
         from ...services.dataset.yolo_dataset import (
             import_yolo_dataset,
             read_yolo_dataset,
@@ -3629,6 +3892,8 @@ class FileSession:
     def open_dataset_center(self):
         """Show the dataset center window (one instance per labeling window)."""
 
+        if self._read_only_blocked():
+            return
         from ..dataset_center import DatasetCenterWindow
 
         window = getattr(self.host, "_dataset_center_window", None)
@@ -3708,7 +3973,13 @@ class FileSession:
             pattern=pattern,
             select_first=select_first,
         )
-        if getattr(self, "_created_empty_dataset", False):
+        if getattr(self.host, "dataset_read_only", False):
+            self.host.status(
+                self.host.tr(
+                    "Read-only mode: another window is editing this dataset."
+                )
+            )
+        elif getattr(self, "_created_empty_dataset", False):
             self.host.status(
                 self.host.tr("Empty dataset created: %s") % dirpath
             )

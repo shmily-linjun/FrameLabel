@@ -10684,6 +10684,51 @@ Reset the label as {}.</source>
         <source>This dataset is already open in another window.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\annotation_editor.py" line="306" />
+        <source>Read-only window: take over editing first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="435" />
+        <source>Dataset refreshed from another window.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="438" />
+        <source>Dataset refreshed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="530" />
+        <source>Another window is training or evaluating; finish it before taking over editing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="538" />
+        <source>Take over editing cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="558" />
+        <source>Could not switch the other window to read-only; takeover cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="575" />
+        <source>Editing taken over.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\file_session.py" line="3978" />
+        <source>Read-only mode: another window is editing this dataset.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\status.py" line="94" />
+        <source>Read-only</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context><context>
     <name>MainWindow</name>
     <message>
@@ -10726,6 +10771,36 @@ Reset the label as {}.</source>
     <message>
         <location filename="..\..\views\mainwindow.py" line="250" />
         <source>Open another window for a different dataset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="252" />
+        <source>Refresh Dataset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="254" />
+        <source>Reload the current dataset from disk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="261" />
+        <source>Take Over Editing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="264" />
+        <source>Make this read-only window the dataset editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="280" />
+        <source>Open another window (same dataset opens read-only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="..\..\views\mainwindow.py" line="608" />
+        <source>Read-only</source>
         <translation type="unfinished"></translation>
     </message>
 </context><context>

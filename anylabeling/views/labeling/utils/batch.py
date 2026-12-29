@@ -1105,6 +1105,9 @@ def show_progress_dialog_and_process(self):
 
 
 def run_all_images(self):
+    if getattr(self, "dataset_read_only", False):
+        self.status(self.tr("Read-only window: take over editing first."))
+        return
     if getattr(self, "_batch_processing_active", False):
         logger.warning("Batch processing is already running.")
         return
