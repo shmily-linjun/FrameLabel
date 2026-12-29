@@ -6,6 +6,42 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.133 — 2026-12-29
+
+T1 数据库设计文档定稿合并；T4 训练/评估导出核对关闭。纯文档/版本变更，无 Python/测试/schema/i18n 改动。
+
+### 1. T1：数据库设计定稿并合并
+
+- **讨论稿定稿 v1.0**（`docs/dev/数据库设计-讨论稿.md`，原 v0.22）：
+  - 标题/状态/基线/规模更新：定稿（fork.133）；schema v5 **12 表/131 列/3 视图/21 索引**（v4 的 11 表 121 列 + `image_file.state` + `image_state_audit` 9 列）。
+  - 新增 §2.7（T32 图级审核五态/只追加审计/直接选择/30 天提醒/不建 checked）；§3 更新 `user_version=5`、迁移历史、`.xalp`、机器级 `platform.db` v4 边界；§4.1 增评估 3 表 + `image_state_audit`；§5.3 补 `content_sha256`/`state` 行；新增 §5.10 `image_state_audit` 与 v5 迁移/语义；§7 更新图级审核与归属行；§11 补 T4 实际实现；§15.4/§16 更新资产时点与 v1.0 记录。
+  - 资产：`schema.sql`（v5）与 `schema.py` 的表/列/视图逐项一致（T1 核对 12/131/3）；`demo.db`/`queries.sql`/`report.txt`/ER 图明确为 v0.13 历史快照（8 表/86 列/user_version=1），不作 v5 验收依据；重建需重写生成脚本。
+- **设计书 v2.18**（`docs/dev/工业机器视觉数据平台-设计书.md`）：
+  - §5 开头明确“§5–§5.3 为目标模型（二期 asset/annotation_revision/dataset_item 等，不得当作现有能力）；当前落地见 §5.4–§5.7”；§5 审计条目改为 T32 已落地表述。
+  - 新增 §5.4 当前落地数据库结构（文件/参数、12 表清单与列数/关键列、3 视图、21 索引、几何、状态语义、迁移、资产时点）。
+  - 新增 §5.5 导入契约（唯一写入路径、入口、目标范围/冲突、字段映射、归属/批次、幂等/追溯、证据）。
+  - 新增 §5.6 训练/评估数据契约（DB→产物方向、DB 源/物化、训练窗口适配器、评估两输入、T4 验收映射与证据、边界）。
+  - 新增 §5.7 迁移/验证/备份/已知边界；§6.6 增 T4 核对；§4.2.3 迁移方案标为“原始方案，已实施”；§6.8 修正 schema 表述；头部版本/日期/文件名说明更新。
+- **结构报告**：新增 §5.29（T1/T4 核对摘要），更新基线/版本/计数说明与 T29 状态行；其他既有 DB/训练/评估章节交叉引用。
+- **开始.md**：文档清单同步（设计书 v2.18；讨论稿为定稿 v1.0 并合并、demo 资产为历史快照）；T1 关闭；阅读顺序/版本说明更新。
+
+### 2. T4：训练/评估导出核对关闭（无代码变更）
+
+- 核对结论：T4 验收点已满足——
+  - 训练窗口默认数据库源：`services/training/dataset/source.py` 只读打开 `xanylabeling.db`，`readers/database.py` 直接读库；`view.py::build_database_training_view` 物化 Ultralytics 可消费的 `images/ + labels/ + data.yaml`（uuid 分目录、数据库指纹复用、缺失图片拒绝、`class_map.yaml`），**不经 JSON 中间文件**；
+  - 训练窗口 `TrainingFrameworkController` 适配器接入 Ultralytics/RF-DETR，模型导出格式由 `export_formats` 声明（T21：Ultralytics 14 格式、RF-DETR ONNX）；
+  - 桌面评估只读当前数据集库真值（`evaluation_*` 三表）或外部 CSV（T30），不写标注/导出/训练；训练运行/图片级血缘写 `platform.db`（T33）。
+- 证据：`test_auto_training/test_db_dataset.py`（YOLO 渲染/DB 快照/物化/指纹/映射/缺失图）、`test_dialog.py::test_database_source_materializes_the_training_dataset`、`test_export_selector.py`、`test_rfdetr_dialog.py`、`test_training_window.py`、`test_training_window_lineage.py` → **102 passed / 1 failed**；唯一失败 `test_dialog.py::test_data_tab_loads_a_dataset_and_exposes_the_mapping` 已在 `feeebcf` 基线 worktree 复现同失败（既有基线，非 T4 引入）。
+- 边界：远程训练包 zip/runner 与讨论稿 §11 中的 `DatasetExportService` 命名仍属设计书 §6.6 后续方向；RF-DETR 使用自有数据页；T12 多窗口数据集未做。T4 按“训练对话框可导出/物化并启动训练；其他框架可按适配器接入”核对关闭。
+
+### 3. 验证与文档
+
+- T1：`schema.sql` 与 `schema.py` 表/列/视图逐项一致（脚本核对 12 表/131 列/3 视图）；讨论稿/设计书/报告/开始对 schema v5、T6 归属、T32 triage/audit、导入与训练评估契约表述核对；本地链接 0 断链。
+- T4：定向 **102 passed / 1 既有基线失败**（已用 `feeebcf` 基线 worktree 复核）；无代码变更，未重跑全量；未跑真实训练/导出/真实桌面/`black`/`flake8`。
+- 文档：讨论稿 v1.0 定稿；设计书 v2.18（§5.4–§5.7、§6.6、状态/变更日志）；结构报告 §5.29 + 基线/状态；开始.md 文档清单/T1/T4/下一步；本 CHANGELOG；版本 fork.133。
+- 计数：应用文件 615 / 测试 261 / 类 950·唯一 867 / services 345 / i18n 3655·ja-ko 1146 均不变；报告 480 本地链接。
+- 剩余：**T12 多窗口数据集**（属 U12 后续升级，需先确认范围与隔离/冲突语义）；T28 后续 GUI/DB/候选扩展待确认；T1/T4/T6/T25 已关闭。
+
 ## 4.3.2+fork.132 — 2026-12-29
 
 T25 导出 UI 壳化收尾：MASK/PPOCR/VLM-R1-OVD 全部改用共享目的地壳（VLM 新增单文件模式），移除导出链路中的目录删除，导出写盘循环迁入 Qt-free 控制器；同时核对并关闭 T6（项目数据库操作员归属）。
