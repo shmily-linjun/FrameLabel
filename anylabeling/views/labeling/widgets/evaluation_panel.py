@@ -13,9 +13,10 @@ from pathlib import Path
 
 from PyQt6 import QtCore, QtWidgets
 
-from anylabeling.services.auto_labeling.onnx_import import (
-    TYPE_TASKS,
-    task_for_type,
+from anylabeling.services.auto_labeling.onnx_import import TYPE_TASKS
+from anylabeling.services.evaluation.preparation import (
+    NoMatchingEvaluationImagesError,
+    prepare_model_run,
 )
 from anylabeling.services.evaluation.external_predictions import (
     external_csv_key,
@@ -1010,66 +1011,29 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._id_to_path = {
             image_id: path for path, image_id in path_to_id.items()
         }
-        tasks = []
-        annotations = {}
-        rows = []
-        for path in paths:
-            image_id = path_to_id.get(osp.normcase(osp.abspath(str(path))))
-            if image_id is None:
-                continue
-            try:
-                annotation = repository.load_annotation(image_id)
-            except Exception as exc:  # noqa: BLE001
-                self.status_label.setText(
-                    self.tr("Could not load annotation: %s") % exc
-                )
-                continue
-            annotations[image_id] = {
-                "shapes": annotation.shapes,
-                "flags": annotation.flags,
-            }
-            tasks.append(
-                {
-                    "image_id": image_id,
-                    "path": str(path),
-                    "ground_truth": annotation.shapes,
-                    "ground_truth_flags": annotation.flags,
-                }
+        try:
+            prepared = prepare_model_run(
+                repository,
+                self.store,
+                paths=paths,
+                path_to_id=path_to_id,
+                model_key=model_key,
+                config=config,
+                conf=float(self.conf_spin.value()),
+                app_version=self._app_version(),
             )
-            rows.append({"id": image_id, "updated_at": "", "object_count": len(annotation.shapes)})
-        if not tasks:
+        except NoMatchingEvaluationImagesError:
             self.status_label.setText(
                 self.tr("No matching dataset images were found.")
             )
             return
-        conf = float(self.conf_spin.value())
-        params = {
-            "conf": conf,
-            "iou": config.get("iou_threshold")
-            or config.get("nms_threshold")
-            or config.get("iou"),
-        }
-        task_name = task_for_type(config.get("type", ""))
-        try:
-            run = self.store.create_run(
-                model_key=model_key,
-                model_name=str(config.get("display_name") or model_key),
-                model_type=str(config.get("type") or ""),
-                model_path=str(config.get("model_path") or ""),
-                classes=config.get("classes"),
-                params=params,
-                match_params={"match_iou": 0.5, "tn_scope": "image"},
-                snapshot_hash=_snapshot_hash(rows, annotations),
-                image_count=len(tasks),
-                app_version=self._app_version(),
-            )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - surface create_run failure
             self.status_label.setText(
                 self.tr("Could not start evaluation: %s") % exc
             )
             return
-        run_id = int(run["id"])
-        self.progress.setRange(0, len(tasks))
+        run_id = int(prepared.run["id"])
+        self.progress.setRange(0, len(prepared.tasks))
         self.progress.setValue(0)
         self.progress.setVisible(True)
         self.status_label.setText(self.tr("Evaluating…"))
@@ -1077,8 +1041,8 @@ class EvaluationPanel(QtWidgets.QWidget):
             store=self.store,
             run_id=run_id,
             config=config,
-            tasks=tasks,
-            params=params,
+            tasks=prepared.tasks,
+            params=prepared.params,
             id_to_path=path_to_id,
             match_iou=0.5,
         )

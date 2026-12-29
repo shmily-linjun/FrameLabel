@@ -64,6 +64,18 @@ T12 第二阶段 2A：同一数据集只读副窗口 + 显式接管编辑 + 刷�
 - 影响：仅修改 `docs/开始.md`（追加 T34/T35，不改历史项）、`CODE_STRUCTURE_REPORT.md`（§10.5.5 标注与文末补充记录）、本 CHANGELOG；代码/schema/i18n 未改，版本保持 `4.3.2+fork.137`；本地提交不 push（T35 是否立即进入代码实施待用户回复确认）。
 - 验证：T34/T35 行均为 5 列（待办表 T16 历史行存在未转义竖线导致多列，属既有问题，按 §五.4 未顺带修改）；新增 1 个相对链接指向 `开始.md`，已核验有效。
 
+### 附：2026-12-29 T35 评估准备下沉 Qt-free 实施（内部重构，不升 fork 版本、本地提交不 push）与待办更新
+
+- **背景与判定**：用户明确指令“T35 现在就动手实施”（核心范围：`run_evaluation` 的读库真值、组 tasks、snapshot、`create_run` 移入 `services/evaluation`；独立评估门面/CLI 后置未做）。实现后对外行为、公开方法签名、翻译文案、schema 与运行线程均保持不变，按 `开始.md` §八.3 判定为不改变外部可观察行为的**纯内部重构，不升 fork 版本号**（保持 `4.3.2+fork.137`），按 §八.8 仅本地提交、不自动 push。
+- **实现与涉及文件**：
+  - 新增 `anylabeling/services/evaluation/preparation.py`（142 行，Qt-free）：`prepare_model_run()` 按原面板逻辑执行路径归一查 `image_id` → 逐图 `repository.load_annotation`（异常记入 `load_errors` 跳过）→ 组 `tasks`/`annotations`/`rows` → 无任务抛 `NoMatchingEvaluationImagesError`（不建 run）→ 组 `params`（`iou` 优先级 `iou_threshold`/`nms_threshold`/`iou` 不变）→ 共享 `snapshot.snapshot_hash` → `store.create_run`（`match_params` 等参数原样）。同模块定义 `PreparedModelRun` dataclass 与 `NoMatchingEvaluationImagesError`。
+  - 修改 `anylabeling/views/labeling/widgets/evaluation_panel.py`：清理死局部 `task_for_type` 调用及未用 import（模块 `_snapshot_hash` 薄包装保留供测试兼容）；`run_evaluation`（`:974-1049`，76 行，原 113 行）保留原只读/外部源/互斥/repository/模型/scope 守卫与 `_path_to_id_cache`/`_id_to_path` 同步顺序，调用服务后按原四条 `self.tr` 文案映射结果并调 `_controller.start`。文件 1372→1336 行，类 1317→1280 行。
+  - 新增 `tests/test_evaluation/test_preparation.py`：10 个测试函数/14 参数化用例（10 个 Qt-free 服务用例 + 4 个面板集成用例，面板模块共用 1 个离屏 `MainWindow` 并在窗口构造前做 `_svg_renderer` LRU 测试缓存清理）。
+  - 文档同批：`CODE_STRUCTURE_REPORT.md`（§4/§5.12/新增 §5.33/§6.1/§8/§10/§13.2/§16/文末自检同步）；`docs/开始.md`（T35 标记已完成并写落点；T16 行内反引号中 3 个竖线转义 `\|` 修正表格 5 列；新增 T36 数据集维护服务化、T37 `host` Protocol+固定 `FileSession`、T38 解 `repository↔triage` 环+SCC 棘轮 3 条待办，记录用户对顺序无硬性要求及建议顺序 T38→T36→T37→T34）；本 CHANGELOG。
+- **验证（实际执行）**：conda `x-anylabeling-cpu` 在 `PYTHONPATH=temporary/aclshim`、`OPENBLAS_NUM_THREADS=1`、`QT_QPA_PLATFORM=offscreen` 下默认 `addopts` 分进程串行：`tests/test_evaluation` 全包 **120 passed in 33.71s**；`tests/test_architecture + tests/test_i18n + tests/test_dataset_db/test_schema.py + tests/test_app_info.py` **31 passed in 8.10s**（Qt-free 守卫、i18n 注册与 `.ts/.qm` 一致性、schema 资产一致性全过）；`graph3.py` 复核 346 个 services 0 Qt/0 views、SCC 6/16/最大 4；报告 0 断链 0 越界（链接数与锚点数同步更新于报告文末）。
+- **验证中如实记录的非 T35 代码干扰**：首轮并行跑/逐用例新建重型 `MainWindow` 时，`test_evaluation` 同进程合跑触发既有 `_svg_renderer` LRU 缓存跨测试残留已销毁 `QSvgRenderer`（`pointcloud/icons.py:321` `RuntimeError`，§16 此前已记录该现象），并在半初始化窗口 GC 时引发原生 Qt `Fatal error: Aborted`。通过本测试夹具内共享单窗口 + 建窗前 `cache_clear()` 隔离后全套通过；产品 `icons.py` 未在本批改（属于后续可另立专项排查的既有测试隔离隐患）。
+- **未执行与已知边界**：未跑全仓 pytest、真实桌面点击评估、大库准备压测、`black`/`flake8`（环境未安装）；准备仍在 GUI 线程同步执行（T35 判据默认），大库准备耗时未减少；独立评估门面/CLI 未实施；T34、T36–T38 仅登记为待办未改代码。
+
 ## 4.3.2+fork.136 — 2026-12-29
 
 排期表状态清理（纯文档；无代码/测试/schema/i18n 变更）。
