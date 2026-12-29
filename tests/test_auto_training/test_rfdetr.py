@@ -89,6 +89,46 @@ def test_validate_rejects_a_variant_for_the_other_task(tmp_path):
     assert any("cannot run the Detect task" in problem for problem in problems)
 
 
+def test_cpu_training_uses_bounded_loader_and_scale_defaults(tmp_path):
+    args = _args(
+        tmp_path, device="cpu", batch_size=2, resolution=144
+    )
+
+    kwargs = rf_worker._build_train_kwargs(args, str(tmp_path / "out"))
+
+    assert kwargs["num_workers"] == 0
+    assert kwargs["multi_scale"] is False
+    assert kwargs["eval_batch_size"] == 1
+    assert kwargs["resolution"] == 144
+
+
+def test_explicit_cpu_loader_and_scale_options_win(tmp_path):
+    args = _args(
+        tmp_path,
+        device="cpu",
+        batch_size=2,
+        num_workers=1,
+        multi_scale=True,
+        eval_batch_size=2,
+    )
+
+    kwargs = rf_worker._build_train_kwargs(args, str(tmp_path / "out"))
+
+    assert kwargs["num_workers"] == 1
+    assert kwargs["multi_scale"] is True
+    assert kwargs["eval_batch_size"] == 2
+
+
+def test_accelerator_training_keeps_framework_defaults(tmp_path):
+    args = _args(tmp_path, device="mps", batch_size=2)
+
+    kwargs = rf_worker._build_train_kwargs(args, str(tmp_path / "out"))
+
+    assert "num_workers" not in kwargs
+    assert "multi_scale" not in kwargs
+    assert "eval_batch_size" not in kwargs
+
+
 def test_environment_binds_the_rfdetr_worker_and_data_root(monkeypatch):
     monkeypatch.setattr(
         runtime, "get_work_directory", lambda: "/work"

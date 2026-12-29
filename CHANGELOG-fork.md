@@ -6,6 +6,38 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.135 — 2026-12-29
+
+T16 真实环境验证（CPU / 无 GPU，部分完成）+ RF-DETR CPU 低内存默认。验证专用环境为 `E:\dev-GitHub\.venvs\rfdetr-t16`（独立 venv，非应用运行依赖）。
+
+### 1. 环境与兼容性
+
+- 环境：Python 3.10.20、**rfdetr 1.12.1**、**torch 2.6.0+cpu**、torchvision 0.21.0、**transformers 5.1.0**、pytorch_lightning 2.6.6、torchmetrics 1.8.2、onnxruntime（CPU）；无 NVIDIA GPU。本机 Windows 页面文件 800MB，可用提交内存约 3.6–4.3GB。
+- 兼容性发现：rfdetr 1.12.1 + transformers 5.20.2 导入报 `BackboneConfigMixin` 缺失；torch 2.4.1 会被 transformers 禁用（需 ≥2.6）；PyPI 最新 rfdetr 1.14.2 要求 Python≥3.11/torch≥2.5，本次按项目文档的 1.12.1 契约验证。
+- 数据集：合成 YOLO-Seg 2 类（`red_box`/`blue_box`）、train 8 张 / val 2 张、256×256、`data.yaml`（`train: images/train`、`val: images/val`）；RF-DETR 仍不物化数据库训练视图（T19 缺口），故走 YOLO `data.yaml` 数据源；DB 首选源与 COCO 源未验证。
+
+### 2. 真实训练 / 导出 / 自动标注推理
+
+- **直接 RF-DETR 训练**（与 worker 相同参数 + CPU 低内存项）：`res=144, batch=1, epochs=1, num_workers=0, multi_scale=False, eval_batch_size=1, device=cpu` → 完成 1 epoch（16.8s）；`val/mAP_50=0.500`、`val/mAP_50_95=0.451`、`val/segm_mAP_50=0.500`、`val/segm_mAP_50_95=0.470`；产出 `checkpoint_best_regular.pth`、`checkpoint_best_total.pth`（126.4MB）与 `last.ckpt`（378.9MB）。
+- **应用 worker/manager 路径**：`rfdetr-worker probe` 返回 `environment_detected`（CPU、rfdetr 1.12.1、torch 2.6.0+cpu）；`RFDETRTrainingManager` 启动真实 worker 后完成训练/验证并写出 `checkpoint_best_regular.pth`，但在保存完整 `last.ckpt`（约 379MB）时触发 `MemoryError`/`unexpected pos`，未收到 `training_completed`；res 120 同样；res 96 与一次直接 worker 运行在提交内存压力下以访问冲突退出（本机页面文件/可用提交内存不足；直接库运行曾成功保存完整 checkpoint）。**GPU 或更大页面文件环境待复验 manager 全链路 `training_completed`**。
+- **导出**：worker `export` 从 `checkpoint_best_total.pth` 成功导出 `rfdetr-seg-nano.onnx`（123.1MB）；ONNX 输入 **静态 `[1,3,144,144]`**，输出 `dets [1,100,4]`、`labels [1,100,3]`、`masks [1,100,36,36]`。
+- **注册/推理**：`create_rfdetr_auto_labeling_config` 生成 `rfdetr_seg` 配置（0 基 classes `{0: red_box, 1: blue_box}`、相对 `model_path`、无 `input_width/height`）；`RFDETR` 适配器加载成功（`safe_check_model` 子进程校验并写 `.validated`）；对 `val_00.png` 真实推理得到 `blue_box` 多边形（score **0.684**，28 点）；res 192 导出时为 `blue_box` 0.625（12 点）；1 epoch 合成数据在默认 0.5 阈值下未检出 `red_box`（训练不足，非链路失败）。**静态导出无需补 `input_width/height`**；动态输入导出未验证。
+- **注意**：独立脚本调用模型校验时需 `if __name__ == "__main__":` 守卫，否则 Windows spawn 子进程会重复执行脚本并把 ONNX 误判为损坏（应用入口已有守卫）。
+
+### 3. CPU 低内存默认（worker.py）
+
+- `services/auto_training/rfdetr/worker.py`：CPU-only（或 auto 且无 CUDA/MPS）训练默认 `num_workers=0`、`multi_scale=False`、`eval_batch_size=1`；`_cpu_only_training()` 按 device 与 torch 可用性判断；显式 `num_workers/multi_scale/eval_batch_size` 参数优先；GPU/MPS 保持 RF-DETR 默认。解决本机 DataLoader 子进程 `MemoryError` 与多尺度峰值内存。
+- `tests/test_auto_training/test_rfdetr.py` 新增 3 项（CPU 默认、显式覆盖、加速器保持默认）→ **15 passed**；定向回归 `test_rfdetr + test_rfdetr_dialog + test_rfdetr_export + test_training_window + test_training_sessions + test_architecture` → **79 passed**。
+- 无新增应用/测试文件；计数保持 616 应用文件 / 262 测试 / 951 类·868 唯一 / 345 services；i18n 无新串（3658/ja-ko 1149）。
+
+### 4. 文档与状态
+
+- 设计书 v2.20：§6.6.3 增 **T16 真实环境验证**（环境、兼容性、数据、训练、worker/manager 限制、导出/注册/推理、CPU 默认、边界/待复验）；状态与变更记录更新。
+- 结构报告 §5.31 + fork.135 自检；开始.md T16 行改为“真实环境验证（CPU，部分完成，fork.135）”，T29 当前剩余同步；本 CHANGELOG；版本 `4.3.2+fork.135`。
+- 验证临时产物：`temporary/t16-smoke/`（数据、checkpoint、ONNX、配置、日志；不入库）、验证脚本 `temporary/audit-20261227/t16-*.py`、独立 venv `E:\dev-GitHub\.venvs\rfdetr-t16`（未加入应用依赖/仓库）。
+- **T16 状态**：不关闭为“完整验收”——CPU 真实链路（训练核心/验证/最佳权重、导出、注册、自动标注推理）已验证；GPU/CUDA、Detect 真实训练、多 epoch/真实数据质量、DB 源物化（T19）与 COCO 源、以及本机受限的 manager 完整 `training_completed` 待复验。**建议**：在 GPU 环境或更大页面文件的机器上重跑 manager 全链路；若要 CPU 完整训练，需进一步降低 full-state checkpoint/优化器状态内存或允许跳过 full-state checkpoint（本批未改 RF-DETR 框架行为）。
+- 下一步：T12 后续（同一数据集并发/写冲突，需确认范围）；T16 GPU/DB 源/完整 manager 链路的复验。
+
 ## 4.3.2+fork.134 — 2026-12-29
 
 T12 多窗口数据集（方案 B 分步 MVP）：多个主窗口各自打开**不同**数据集；同一数据集互斥；全局状态同步。用户 2026-12-29 批准方案 B（先不同数据集多窗口，再同数据集并发/写冲突）。

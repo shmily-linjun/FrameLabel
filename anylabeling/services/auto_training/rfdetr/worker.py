@@ -111,6 +111,9 @@ def _build_train_kwargs(args, output_dir):
         "early_stopping_patience": int,
         "eval_interval": int,
         "tensorboard": bool,
+        "num_workers": int,
+        "eval_batch_size": int,
+        "multi_scale": bool,
     }
     for key, caster in optional.items():
         value = args.get(key)
@@ -140,7 +143,40 @@ def _build_train_kwargs(args, output_dir):
 
     if kwargs["batch_size"] == "auto" and kwargs.get("device") == "cpu":
         raise ValueError("CPU 训练不支持 batch_size='auto'，请填写具体值")
+    # CPU-only machines (and CPU training on a GPU host) have no spare
+    # DataLoader processes and far less memory than CUDA.  RF-DETR's defaults
+    # (2 workers, multi-scale up to ~20% larger images) can fail on Windows
+    # with a small pagefile; keep CPU runs deterministic and memory-bounded.
+    # GPU/MPS runs keep the framework defaults, and explicit args still win.
+    if _cpu_only_training(kwargs.get("device")):
+        kwargs.setdefault("num_workers", 0)
+        kwargs.setdefault("multi_scale", False)
+        kwargs.setdefault("eval_batch_size", 1)
     return kwargs
+
+
+def _cpu_only_training(device):
+    """True when the selected device has no CUDA/MPS accelerator."""
+
+    selected = (device or "").strip().lower()
+    if selected == "cpu":
+        return True
+    if selected and selected not in ("auto", "cuda") and not selected.startswith(
+        "cuda:"
+    ):
+        # mps/xla or another explicit accelerator: leave framework defaults.
+        return False
+    if selected.startswith("cuda"):
+        return False
+    try:
+        import torch
+
+        mps = getattr(torch.backends, "mps", None)
+        return not torch.cuda.is_available() and not (
+            mps is not None and mps.is_available()
+        )
+    except Exception:  # noqa: BLE001 - torch missing is reported by train()
+        return selected in ("", "auto", "cpu")
 
 
 def find_best_weights(output_dir):

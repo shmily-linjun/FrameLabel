@@ -911,6 +911,7 @@ T10 起，`上传` 菜单里的 **COCO（检测/分割/关键点）、VOC（检�
 
 - **Ultralytics**：可选 `ONNX`（默认）、`TorchScript`、`OpenVINO`、`TensorRT`、`CoreML`、`TensorFlow SavedModel`、`TensorFlow Lite`、`TensorFlow Edge TPU`、`TensorFlow.js`、`PaddlePaddle`、`MNN`、`NCNN`、`IMX500`、`RKNN`；选择后导出即按该格式执行（格式由 Ultralytics 导出器处理；部分格式需要额外依赖包，缺少时导出会失败并在日志/错误提示中说明，不会静默改回 ONNX）。
 - **RF-DETR**：仅 `ONNX`，不显示格式下拉框（按钮仍为 `Export ONNX`）。
+- **RF-DETR 环境与 CPU 训练（fork.135 验证）**：需使用兼容的 `rfdetr` / `torch` / `transformers` 组合（本次验证：rfdetr 1.12.1 + torch 2.6.0+cpu + transformers 5.1.0；更新的 transformers 可能与 1.12.1 不兼容）；无 GPU 的 CPU 训练默认 `num_workers=0`、关闭 multi-scale、eval batch=1（GPU/MPS 保持框架默认）。RF-DETR 仍不物化数据库训练视图（T19 缺口），数据源为 YOLO `data.yaml` / COCO 目录；真实环境验证范围与边界见设计书 §6.6.3。
 - 训练未完成/无最佳权重时选择器与导出按钮都不可用；训练开始/失败/停止时与导出按钮一起禁用；完成并有权重后启用。选择不持久化，每次运行默认 ONNX。
 - **只有 ONNX 会注册为自动标注模型**：ONNX 导出完成后沿用原流程（写自动标注配置并加载到自动标注面板）；选择其它格式时，导出文件正常生成并记入训练血缘（T33 的导出模型路径），但不会写自动标注配置/加载模型，日志提示“仅 ONNX 导出会注册为自动标注”，不会弹“应用错误”。
 - 导出中仍保持原有按钮行为（可停止）；格式在点击导出时确定，运行中再改下拉框不会改变已启动的导出；完成事件携带的格式优先。
