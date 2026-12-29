@@ -46,6 +46,18 @@ T12 第二阶段 2A：同一数据集只读副窗口 + 显式接管编辑 + 刷�
 - 未真实桌面双窗口/多显示器目视；未跑 `black`/`flake8`；未做多进程同库写。
 - **下一步**：2B（双写 + 图片级乐观并发/写冲突）待实施；T16 GPU/DB 源复验待环境；RF-DETR DB 物化缺口（T19）待排期；T7/T22/T28 用户项保留。
 
+### 附：2026-12-29 结构报告全文勘误与多角色 MVC/SRP 复核（纯文档补充，不升 fork 版本）
+
+- **背景与原因**：fork.113–137 连续变更后，`docs/dev/CODE_STRUCTURE_REPORT.md` 正文（§1–§16 当前表述）仍残留多处 fork.112–128 的统计、已删除 API/JSON 工作模式/`checked` 描述、重复章节号、缺列表格行与漂移锚点；同时用户要求基于核对后的报告做符合 `开始.md` 约束的多角色 MVC/SRP 客观分析。经用户明确决策：严格按 `开始.md` §八.3 纯文档**不升级 fork 版本**（区别于 fork.136 的升版做法），只在本 CHANGELOG 当前版本下记补充说明，验证后本地 Git 提交、不 push。
+- **涉及文件与改动范围**：仅修改 `docs/dev/CODE_STRUCTURE_REPORT.md` 与 `CHANGELOG-fork.md`；`anylabeling/app_info.py` 保持 `4.3.2+fork.137` 不变；无 Python/测试/schema/配置/`.ts/.qm`/设计书/开始.md 改动。报告顶部与 §17/§16 及文末的历史 `fork.N` 记录、历次验证日志按快照约定保留不改写。
+- **主要勘误与补漏**：
+  - 规模与类指标按 AST/`splitlines()` 重算对齐 fork.137：`services/` 333→345 文件（0 Qt/0 views 不变），非生成应用 `.py` 617（`anylabeling` `.py` 共 618）/tests 262/类 952·869（原正文残留 606/942·859、610/609）；`label_widget.py` 2271（类 2164/334 方法/268 单语句/231 控制器委托），`FileSession` 文件 3986/类 3891/112 方法，`LabelConverter` 2894（类 2551/53），视图 shim 27 行，`UltralyticsDialog` 41 行工厂；§5.11 行数清单与 §8 类表规模、`__init__`/`closeEvent`/最长方法跨度重算；核心类表补遗漏的 `WindowManager`（50/65→51/66）。
+  - 删除/已完成能力仍写成现状的清账：`LabelFile.save`/JSON 上传写分支、§5.12 导出“仅 YOLO/tlabel 读库其余待 Batch 4”、`_reject_dataset_mode_upload` 拒绝残留、`checked` 保留与检查状态菜单、文件表五列（漏第 6 列审核 `Review`）、`LabelManagerPanel` JSON 分支、`vqa/utils.py` 读标签 JSON、`user_version=4`、账号库 `operators.db` 旧路径与“只存账号”、T6 操作员列未落地、VQA `LabelFile` 保存、统计刷新读 JSON、`TrainingWindow` 关窗 `stop_training`（实为 `closeEvent` 隐藏后台运行）等。
+  - 结构/链接/交叉引用：§4 训练血缘行 7 列补为 8 列（并修正导出持久化行多余竖线），全 17 张表列数一致；重复 `### 5.14` 中 Triage 一节改为 `5.14A`（沿用 `5.2A` 惯例，保持 §5.15–§5.32 编号不变，避免破坏开始.md/设计书/讨论稿对 §5.29、§5.32 的外部引用）；`§5.14A` 同步 fork.128 `set_images_state` 直接状态选择与 fork.127 审核列/单选现状；§4.3 失效引用改 §4；`graph3.py` 同口径依赖/SCC 更新为 6 SCC/16 文件/最大 4（新增 `services/dataset` 分量）、`views→services` 46→56 文件；补全/修正失效与越界 `#L` 锚点，最终本地 Markdown 链接 485 个（含 #L 锚点 43 个）0 断链 0 越界、章节编号 0 重复。
+- **MVC/SRP 复核落点**：报告 §10.5 重写为基于 fork.137 实测的完整分析（区分类行数/文件行数与明确 `Name`/`Attribute` 口径；按 `开始.md` §三.10 四维口径评估上帝类，不给单一“是/否”标签；从产品/最终用户/现场操作员/程序员/调试测试/架构视角只展开有真实代码证据的冲突）。核心结论：后端 0 Qt/0 views 边界达标，整体为“Qt View 持有会话 Model + 宿主回调控制器”而非严格 MVC；训练壳最接近规范 MVC，图片分析/导出控制器/训练内核是正向 Qt-free 服务样板；主要债在 `FileSession`（3891 类行/112 方法/49 处每次新建实例）、`DatasetRepository ↔ triage` 新环、视图分散的 FS+DB 事务与多点只读守卫、`host` 隐式契约（27 类/309 属性/554 组合）与 `LabelingWidget` 继承 `LabelDialog` 泄漏 41 个方法、遗留全局单例与训练全局 manager getter 并存。改进方向仅为建议，未改代码、未擅自登记 T 待办。
+- **实际验证**：内存 SQLite 核对 schema v5（12 表/131 列/3 视图/21 索引）与 platform v4（7 表）；XML 核对四语言 `.ts` 3673、ja/ko unfinished 1164；运行既有只读审计脚本 `graph3.py`/`lead_metrics.py` 复核 SCC 与指标；conda python 跑 pytest：不设 `aclshim`/OpenBLAS 线程数时实测到 OpenBLAS 子进程内存分配失败（5 passed/1 failed）与 `tmp_path` 的 `pytest-of-Gingam` `WinError 5`（21 passed/1 error，失败均在 setup/子进程内存而非产品断言）；设 `PYTHONPATH=temporary/aclshim`、`OPENBLAS_NUM_THREADS=1`、`QT_QPA_PLATFORM=offscreen` 后 `test_architecture + test_schema.py + tests/test_formats + test_app_info.py` **74 passed（3.23s）**；`app.py version` 输出 `4.3.2+fork.137`；链接/锚点/表列数/章节重复检查通过。
+- **已知边界**：未跑全量 pytest、真实桌面双窗口交互、真实训练/推理/导出全链路、`black`/`flake8`（本环境未安装，按规则未安装）；报告指出的架构与行为风险（如 `Model.load_image_from_filename` 在残留含 `imageData` JSON 时优先读内嵌图）仅记录，是否修改由后续需求授权决定。
+
 ## 4.3.2+fork.136 — 2026-12-29
 
 排期表状态清理（纯文档；无代码/测试/schema/i18n 变更）。
