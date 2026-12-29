@@ -58,6 +58,12 @@ T12 第二阶段 2A：同一数据集只读副窗口 + 显式接管编辑 + 刷�
 - **实际验证**：内存 SQLite 核对 schema v5（12 表/131 列/3 视图/21 索引）与 platform v4（7 表）；XML 核对四语言 `.ts` 3673、ja/ko unfinished 1164；运行既有只读审计脚本 `graph3.py`/`lead_metrics.py` 复核 SCC 与指标；conda python 跑 pytest：不设 `aclshim`/OpenBLAS 线程数时实测到 OpenBLAS 子进程内存分配失败（5 passed/1 failed）与 `tmp_path` 的 `pytest-of-Gingam` `WinError 5`（21 passed/1 error，失败均在 setup/子进程内存而非产品断言）；设 `PYTHONPATH=temporary/aclshim`、`OPENBLAS_NUM_THREADS=1`、`QT_QPA_PLATFORM=offscreen` 后 `test_architecture + test_schema.py + tests/test_formats + test_app_info.py` **74 passed（3.23s）**；`app.py version` 输出 `4.3.2+fork.137`；链接/锚点/表列数/章节重复检查通过。
 - **已知边界**：未跑全量 pytest、真实桌面双窗口交互、真实训练/推理/导出全链路、`black`/`flake8`（本环境未安装，按规则未安装）；报告指出的架构与行为风险（如 `Model.load_image_from_filename` 在残留含 `imageData` JSON 时优先读内嵌图）仅记录，是否修改由后续需求授权决定。
 
+### 附：2026-12-29 待办登记补充（T34/T35，纯文档，不升 fork 版本）
+
+- 用户后续指令：将“`LabelingWidget` 继承 `LabelDialog` 改为继承 `QWidget`”单独立项登记为 `docs/开始.md` **T34**（待办），将“评估 `run_evaluation` 准备下沉 Qt-free”登记为 **T35**（待办，用户确认要做；独立评估门面/CLI 注明须先确认产品契约后置）。
+- 影响：仅修改 `docs/开始.md`（追加 T34/T35，不改历史项）、`CODE_STRUCTURE_REPORT.md`（§10.5.5 标注与文末补充记录）、本 CHANGELOG；代码/schema/i18n 未改，版本保持 `4.3.2+fork.137`；本地提交不 push（T35 是否立即进入代码实施待用户回复确认）。
+- 验证：T34/T35 行均为 5 列（待办表 T16 历史行存在未转义竖线导致多列，属既有问题，按 §五.4 未顺带修改）；新增 1 个相对链接指向 `开始.md`，已核验有效。
+
 ## 4.3.2+fork.136 — 2026-12-29
 
 排期表状态清理（纯文档；无代码/测试/schema/i18n 变更）。

@@ -1685,16 +1685,18 @@ classDiagram
   - **评估模块**：模型须先加入应用模型库为自定义兼容模型，GT 强制来自当前打开的 `xanylabeling.db`（外部标注须先导入建库），外部预测已支持 CSV（T30，限检测+分割，缺 confidence 时 AP/mAP 为 `None`）；评估本身没有脱离 `MainWindow`/右侧 `EvaluationPanel` 的独立服务门面或 CLI（§5.12 明确“仍无 CLI 评估入口”）。因此“外部模型/外部预测独立进入评估”目前只能在 GUI 内半独立完成，距离 §1.3 要求的模块间显式契约解耦还差一个 Qt-free 评估门面/任务入口。
   - **正面参照**：T28 `services/image_analysis` 用纯 Python 输入契约 + JSON/CSV 输出版本化契约 + CLI 做到了完全独立；训练内核 `services/training/dataset` 与 T25 导出 `services/export/controller.py`/`source.py` 也证明“把用例下沉 Qt-free 服务、视图留薄壳”在本仓库可落地。架构债集中在把标注/评估的剩余编排从 Widget 中剥出来，而不是再做一轮目录搬迁。
 
-#### 10.5.5 建议优先级（仅作分析建议，未获用户授权不执行、不擅自新增 T 编号）
+#### 10.5.5 建议优先级（分析建议与已登记待办区分）
+
+> 待办状态更新（2026-12-29 同日后续用户指令）：第 2 条的“评估准备下沉”部分已登记为 [开始.md](../开始.md) **T35**（用户确认要做，独立门面/CLI 标注为视契约后置）；第 6 条中“`LabelingWidget` 改继承 `QWidget`”已单独立项登记为 **T34**。两者当前均为**待办**、未改代码，实施须按 §五.3 先确认方案（T34 尤其须先确认键位与父对象影响清单）。其余第 1、3、4 条与 `ChatbotDialog` 等仅为建议，未登记 T 编号。
 
 按“数据安全/契约收益 ÷ 改动风险”排序，遵循最小必要改动、不做大跃进：
 
 1. **数据集维护用例服务化（收益最高，直接降低误删/回滚分叉）**：抽 Qt-free `TrashService`/`DatasetMaintenanceService`（或并入 `services/dataset/` 维护模块），集中回收站恢复/清空、移动/移出、数据集删除的“二次登录结果校验→备份→FS 变更→DB/注册表→审计→失败回滚”不变量；`TrashDialog`/`DatasetCenterWindow`/`FileListController`/`FileSession` 只传已确认输入并刷新。只读/权限前置检查下沉到用例入口而非散在各视图按钮与方法里。
-2. **评估用例准备下沉 + 独立评估门面**：在 `services/evaluation/` 增加 Qt-free 的运行准备/任务构建函数（读 GT、组 tasks、算 snapshot、`create_run`），`EvaluationPanel` 只收集参数与展示；如产品确认对齐 §1.3 的独立评估目标，再评估包一层不依赖 `LabelingWidget` 的评估服务门面与 CLI（需先定契约，不默认做）。
+2. **评估用例准备下沉 + 独立评估门面**（准备下沉已登记为 T35，门面后置）：在 `services/evaluation/` 增加 Qt-free 的运行准备/任务构建函数（读 GT、组 tasks、算 snapshot、`create_run`），`EvaluationPanel` 只收集参数与展示；如产品确认对齐 §1.3 的独立评估目标，再评估包一层不依赖 `LabelingWidget` 的评估服务门面与 CLI（需先定契约，不默认做）。
 3. **收敛宿主契约与 `FileSession` 实例语义**：为 `host` 逐步定义 `Protocol`（先覆盖 `FileSession`/`FileListController`/`AnnotationEditor`），明确无状态委托控制器与单实例会话服务的边界——例如把真正需要跨调用状态的导入编排改为 `LabelingWidget` 持有的单个 `FileSession`/导入会话服务实例，消除 `49` 处临时 `FileSession(self)` 与实例字段混用的陷阱。
 4. **解 `services/dataset` 新增循环与补测试护栏**：`triage.inbox_reminder` 改为接收只读打开所需的参数或使用不依赖 `DatasetRepository` 聚合类的轻量查询（或把仓储传给它的依赖倒置），并去掉 `repository.py` 经包 `__init__` 属性的耦合边；可在 `tests/test_architecture` 增加“SCC 数量/规模不增长”的棘轮测试（需用户授权后实施）。
 5. **确认两处后端残留旁路的全局语义（需用户决策后再改）**：① `Model.load_image_from_filename()` 是否仍在 DB-only 场景优先读 `<stem>.json` 内嵌 `imageData`（建议默认直接读图片文件或仅接受显式传入的 image bytes，旧内嵌 JSON 仅作为显式导入源）；② `get_training_manager()`/`get_export_manager()` 遗留全局单例的实际调用点排查，避免误用返回非会话实例。
-6. **大体量对话框按真实热点拆装配/业务，不追行数**：优先把 `ChatbotDialog` 805 行 `__init__` 分段为纯布局函数并把 OpenAI 请求/配置读写移出对话框；`PointCloudDialog`（类 3069 行）在下次点云需求批次顺带剥离 sidecar IO；`LabelingWidget` 改继承 `QWidget` 与 `LabelConverter` 继续按格式 adapter 化作为中期专项，需单独确认兼容影响面（继承改动会影响外部 `isinstance`/`issubclass` 与潜在调用方）。
+6. **大体量对话框按真实热点拆装配/业务，不追行数**：优先把 `ChatbotDialog` 805 行 `__init__` 分段为纯布局函数并把 OpenAI 请求/配置读写移出对话框；`PointCloudDialog`（类 3069 行）在下次点云需求批次顺带剥离 sidecar IO；`LabelingWidget` 改继承 `QWidget`（已单独立项为 T34，实施前先交方案确认）与 `LabelConverter` 继续按格式 adapter 化作为中期专项（继承改动会影响外部 `isinstance`/`issubclass` 与潜在调用方）。
 7. **验证环境可复现性**：本机跑 pytest 固定使用项目已有的 `aclshim`（`PYTHONPATH=temporary/aclshim`）与 `OPENBLAS_NUM_THREADS=1`（必要时 `QT_QPA_PLATFORM=offscreen`），并把该运行口径写进测试运行说明；基线失败与真实回归分开对比（本轮验证记录见 §16 与文末）。
 
 **fork.112 已落地且本次复核仍然成立的结构收益**：`services`/`core` 0 Qt/0 views 方向守护有效（`services` 345 文件仍 0/0）；自动标注与评估共用 `InferenceSession`（93 模型类型注册表懒加载）；评估 worker 生命周期/落库归 `EvaluationController`、引擎 Qt-free；图片导入扫描/执行由 `ImportJob` 后台线程 + `ImportJobRunner` QTimer 轮询；YOLO 行编解码收敛到 `formats/adapters/yolo.py` 并经 `registry`/`LabelConverter` 复用；Canvas 阶段 1–4 拆出的 8 个模块与 `Shape` 边界转换测试仍在；T29 后内部标注写盘与 GUI 导出/训练物化统一以 SQLite 为源（旧 JSON 仅只读输入兼容，除上文点名的 `Model.load_image_from_filename` 图像内嵌数据兜底）。
@@ -2228,3 +2230,6 @@ classDiagram
 4. CLI 与静态格式：`D:\soft\miniconda3\envs\x-anylabeling-cpu\python.exe anylabeling/app.py version` 输出 `4.3.2+fork.137`；链接/锚点脚本、Markdown 表列数检查、章节编号重复检查通过；提交前 `git diff --check` 与 `git status` 复核（不含任何代码或临时文件入库）。
 
 **本轮未执行**：全量 pytest、真实桌面 GUI 交互/双窗口目视、真实模型推理/训练/导出全链路、`black`/`flake8`（已确认当前 conda 环境未安装 black/flake8/pre-commit，按规则未自行安装）。Task 2 的 MVC/SRP 结论与改进建议仅落在 §10.5 与本回复中，属分析建议而非已确认需求，故未写入设计书或 `开始.md` 待办表；如需把其中某项立项，请用户确认后另行授权与登记 T 编号。
+
+
+**待办补充记录（2026-12-29 同日稍后，纯文档、版本仍 `4.3.2+fork.137`）：**按用户后续指令，`docs/开始.md` 待办表追加 **T34**（`LabelingWidget` 改继承 `QWidget` 单独立项）与 **T35**（`run_evaluation` 准备下沉 Qt-free，独立评估门面/CLI 视契约后置），本报告 §10.5.5 同步标注；其余三条架构建议仍待用户理解说明后决定是否登记。代码、schema、i18n 均未改动。
