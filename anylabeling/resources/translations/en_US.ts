@@ -4771,6 +4771,51 @@ Merge with existing files? Files with the same names will be overwritten.</trans
         <translation>Failed to create the export directory:
 %s</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="92" />
+        <source>File name</source>
+        <translation>File name</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="169" />
+        <source>Final file: —</source>
+        <translation>Final file: —</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="189" />
+        <source>Final file: %s</source>
+        <translation>Final file: %s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="231" />
+        <source>The final path is a folder, not a file.</source>
+        <translation>The final path is a folder, not a file.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="238" />
+        <source>Please enter a file name.</source>
+        <translation>Please enter a file name.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="239" />
+        <source>The file name cannot contain path separators or any of \ / : * ? " &lt; &gt; |.</source>
+        <translation>The file name cannot contain path separators or any of \ / : * ? " &lt; &gt; |.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="243" />
+        <source>The file name cannot end with a space or a dot.</source>
+        <translation>The file name cannot end with a space or a dot.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="246" />
+        <source>The file name is reserved by Windows.</source>
+        <translation>The file name is reserved by Windows.</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="249" />
+        <source>The file name is too long (max 100 characters).</source>
+        <translation>The file name is too long (max 100 characters).</translation>
+    </message>
 </context><context>
     <name>ExportDialog</name>
     <message>

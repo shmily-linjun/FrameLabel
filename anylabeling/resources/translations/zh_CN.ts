@@ -4769,6 +4769,51 @@ Merge with existing files? Files with the same names will be overwritten.</sourc
         <translation>创建导出目录失败：
 %s</translation>
     </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="92" />
+        <source>File name</source>
+        <translation>文件名</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="169" />
+        <source>Final file: —</source>
+        <translation>最终文件：—</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="189" />
+        <source>Final file: %s</source>
+        <translation>最终文件：%s</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="231" />
+        <source>The final path is a folder, not a file.</source>
+        <translation>最终路径是文件夹，不是文件。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="238" />
+        <source>Please enter a file name.</source>
+        <translation>请输入文件名。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="239" />
+        <source>The file name cannot contain path separators or any of \ / : * ? " &lt; &gt; |.</source>
+        <translation>文件名不能包含路径分隔符或以下字符：\ / : * ? " &lt; &gt; |。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="243" />
+        <source>The file name cannot end with a space or a dot.</source>
+        <translation>文件名不能以空格或点结尾。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="246" />
+        <source>The file name is reserved by Windows.</source>
+        <translation>该文件名是 Windows 保留名称。</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\export_destination_dialog.py" line="249" />
+        <source>The file name is too long (max 100 characters).</source>
+        <translation>文件名过长（最多 100 个字符）。</translation>
+    </message>
 </context><context>
     <name>ExportDialog</name>
     <message>

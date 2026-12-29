@@ -6,6 +6,60 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.132 — 2026-12-29
+
+T25 导出 UI 壳化收尾：MASK/PPOCR/VLM-R1-OVD 全部改用共享目的地壳（VLM 新增单文件模式），移除导出链路中的目录删除，导出写盘循环迁入 Qt-free 控制器；同时核对并关闭 T6（项目数据库操作员归属）。
+
+### 1. T25：共享目的地壳覆盖全部格式
+
+- **MASK**：不再自建“导出路径 + 目录已存在”对话框；选择颜色映射表后使用共享 `ExportDestinationDialog`（父目录 + 名称，默认 `masks`；`Include images without labels?` 选项注入 `content_layout`）；目标目录非空只“合并/重命名/取消”。移除旧 `shutil.rmtree(save_path)`。
+- **PPOCR Rec/KIE**：不再自建对话框；共享壳默认 `ppocr_rec` / `ppocr_kie`；非空只“合并/重命名/取消”。移除旧 `shutil.rmtree(save_path)` 与 `crop_img` 整目录删除。
+- **VLM-R1-OVD**：单文件导出改用同一壳的 `file_mode=True`（父目录 + 文件名，默认 `vlm_r1_ovd.jsonl`；前缀/类别文件控件注入 `content_layout`）；目标文件已存在时询问“覆盖/重命名/取消”（沿用旧“File Exists!”文案），覆盖由写入器替换该文件（不预先删除旧文件）；移除旧的自建路径对话框与文件存在检查。
+- **文件模式（`services/export/destination.py` + `ExportDestinationDialog`）**：`validate_file_name`、`file_destination_path`、`validate_file_destination_path`（拒绝目录/源目录内部）、`file_state`、`prepare_file_destination`；`choose_export_destination(..., file_mode=True)` 处理缺失/覆盖/重命名/取消；错误文案“文件/文件夹”区分，新增 9 条 i18n。
+- **无目录删除**：导出视图/controller/source/destination 均无 `shutil.rmtree`；VLM 覆盖确认后由写入器（`jsonlines.open(..., mode="w")`）截断替换，`prepare_file_destination` 只创建父目录/拒绝目录、**不预删旧文件**（转换器初始化失败时旧文件保留）。PPOCR 为保持追加型输出幂等，在 controller `_reset_ppocr_output` 中重置自有 `Label.txt`/`rec_gt.txt`/`ppocr_kie.json`（`crop_img` 旧裁剪图不删）；MASK 合并保留无关旧文件、同名掩码覆盖；需要干净目录请用“重命名”。
+
+### 2. T25：导出控制器与服务层拆分
+
+- 新增 `anylabeling/services/export/controller.py`（Qt-free，仅标准库 + formats/tlabel）：
+  - `run_converter_export`（COCO/MOT/MOTS/ODVG/VLM-R1-OVD；`ExportThread.run` 仅做 Qt 线程适配并委托它，保留 `time.sleep(1)` 兼容测试）；
+  - `run_yolo_export`（split 目录、空标注、图像复制、Skip empty 清理、data.yaml、`on_image` 错误跟踪）；
+  - `run_voc_export`、`run_dota_export`、`run_mask_export`、`run_ppocr_export`、`run_tlabel_export`（返回 `TlabelExportResult` 汇总）；
+  - 统一 `progress`/`is_cancelled`/`on_image` 回调，保持原 QProgressDialog 取值/取消时机；PPOCR 重置集中 `_reset_ppocr_output`。
+- 新增 `anylabeling/services/export/source.py`（Qt-free）：`ordered_unique_images`、`dataset_category_names`、`dataset_annotation_data`、`collect_dataset_annotations`、`empty_annotation_data`、`get_yolo_source_root`、`validate_yolo_export_path`、`strip_images_prefix`、`get_yolo_export_files`、`yolo_split_for_image`、`write_yolo_data_yaml`、`tlabel_source`、`tlabel_image_size`、`tlabel_grade_tag_count`；仍只读数据集数据库（T29 Batch 4），不读 sidecar。
+- `views/labeling/utils/export.py` 只保留壳（配置/类别选择、`choose_export_destination`、`create_export_directory`、`QProgressDialog`、`Popup`/错误处理）与 `ExportThread` Qt 适配；旧 helper 以同名 shim 导入（`_export_mask_files` 保留进度对象兼容包装），既有测试全部保留。
+- 设计书 §4.2.1 更新为“全部格式走壳、无目录删除、控制器 Qt-free、视图只做壳”。
+
+### 3. T6：操作员归属核对并关闭
+
+- 核对结论：D6 归属列已落地且与 JSON 契约一致——`image_file.editor`/`modified_at` 为数据集 schema 固列（当前 schema v5；随首个数据集建表即存在，无单独 ALTER；讨论稿 §2.5-D6/§12A 已记录列名与语义）。
+- JSON→DB：`services/dataset/codec.py` 将 `author` 读入 `editor`（空且解析出对象时为 `none`，否则空串）、`modified_at` 同名；`annotation_import.py` 携带；`store_annotation` 缺省不清空已有归属（fork.90）；画布保存（`annotation_editor.py`）与批量路径（`batch_tags` 等）统一写入/盖章 `editor`/`modified_at`；tlabel 导入将 `annotatedBy`/`annotatedAt` 映射为 `editor`/`modified_at`；旧 XLABEL JSON 迁移保留 `legacy-author`→`editor` 与 `modified_at`。
+- 证据测试：`test_dataset_db/test_schema.py`、`test_annotation_import.py`、`test_batch_tags.py`、`test_labeling/test_json_mode_exit.py::test_legacy_xlabel_folder_import_creates_dataset_without_rewriting_json`、`test_label_file_author.py`、`test_operator_gate.py` → 定向 **47 passed**。
+- 边界：一期仅图片级过渡列；对象级/历史审计属二期 B8；`updated_at` 只作行级时间，不替代 `modified_at`；`数据库设计-讨论稿.md`、demo.db/report.txt 等 schema 资产仍为 v5 对应版本（本轮无 schema 变更）。
+- 文档：`docs/开始.md` T6 关闭；设计书 §3.4 增“T6 核对”；讨论稿两处 stale“T6 待落地/T6 补”更新。
+
+### 4. 测试
+
+- 新增 `tests/test_utils/test_export_controller.py` **12 项**（Qt-free 子进程断言、converter 委托、YOLO split/回调/取消/错误跟踪/空标注、VOC、DOTA、MASK 取消、PPOCR rec 重置/幂等与 KIE 类别、tlabel 汇总/错误、destination 文件规则）。
+- 新增 `tests/test_utils/test_export_shell_migration.py` **7 项**（file_mode 校验/预览/覆盖/取消/重命名；MASK 合并取消/合并不删目录；PPOCR 合并两次幂等且旧 crop 保留；VLM 取消/覆盖；视图无 rmtree/旧对话框/9 处共享壳调用）。
+- 定向：`test_export + test_export_db + test_tlabel_export + test_label_converter + test_export_controller + test_export_shell_migration + test_architecture + test_i18n` → **167 passed / 6 subtests**；`tests/test_utils` 全量 → **450 passed / 131 subtests**；T6 定向 → **47 passed**。
+- 全量：`tests/test_labeling` 见 §5；`tests/test_dataset_db + test_widgets + test_i18n + test_architecture + test_settings + test_image_analysis` 见 §5。
+- `app.py version` → `4.3.2+fork.132`；`git diff --check` 通过；未跑真实桌面/`black`/`flake8`。
+
+### 5. 验证
+
+- `tests/test_labeling` 全量：**556 passed / 4 failed / 54 subtests**（4 条既有基线，与前版一致；本轮未改标注/画布逻辑）。
+- `tests/test_dataset_db + tests/test_widgets + tests/test_i18n + tests/test_architecture + tests/test_settings + tests/test_image_analysis`：**490 passed / 1 failed / 1 skipped / 11 subtests**（唯一失败为既有 `test_font_tokens` 139>136 基线；1 skipped 既有）。
+- `tests/test_utils` 全量 **450 passed / 131 subtests**；导出/控制器/壳/架构/i18n 定向 **167 passed / 6 subtests**；T6 定向 **47 passed**。
+- 真实窗口 offscreen：MASK 合并保留旧文件并生成掩码；PPOCR 合并两次仅一份 Label/rec_gt、旧 crop 保留；VLM 取消保留旧文件、覆盖写新 JSONL；file_mode 校验/预览/覆盖/取消/重命名均在测试覆盖。
+- 文档：设计书 v2.17（§4.2.1、§3.4、状态、变更日志）；用户手册导出位置/§4.5 MASK/§4.8 PPOCR/§4.9 VLM 更新；开始.md T6/T25 关闭、设计书 v2.17；讨论稿 T6 stale 更新；结构报告（615 应用文件/261 测试/950 类/867 唯一/345 services、i18n 3655/1146）；本 CHANGELOG；版本 fork.132。
+
+### 6. 边界与后续
+
+- 导出不删除目录；合并保留输出目录内不相关旧文件（MASK 旧掩码/PPOCR 旧 crop/其他旧标签）；需要干净结果用“重命名”。PPOCR 仅重置自身追加文件；VLM 覆盖只删目标单文件。
+- VLM 仍默认 `.jsonl` 但共享壳不强制扩展名（旧手动输入同样不强制；浏览旧逻辑曾自动补 `.jsonl`，现由用户填写/默认名保证）。
+- 无新 GUI 入口、无 DB/schema 变更、无快捷键变更；`Ctrl+Delete`/回收站/审核/训练/评估边界不变。
+- 剩余排期：T1（讨论稿定稿合并）、T4（训练/评估导出插件化，需评估 RF-DETR 物化等缺口）、T12（多窗口数据集）；T28 后续 GUI/DB/候选扩展待另行确认；T25 已关闭。
+
 ## 4.3.2+fork.131 — 2026-12-29
 
 T28 图片分析模块 MVP（用户确认范围）：独立 Qt-free 服务包 + CLI/JSON/CSV，实现亮度直方图、曝光/对比度/动态范围与 Laplacian 方差、Tenengrad 清晰度分析；不依赖标注/训练/评估/数据集库，不含 GUI。

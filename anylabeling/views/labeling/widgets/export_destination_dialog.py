@@ -15,6 +15,7 @@ from PyQt6.QtCore import QCoreApplication, Qt
 
 from anylabeling.services.export.destination import (
     DESTINATION_CONTAINS_SOURCE,
+    DESTINATION_IS_DIRECTORY,
     DESTINATION_INSIDE_SOURCE,
     DESTINATION_IS_FILE,
     EMPTY_DESTINATION,
@@ -28,9 +29,14 @@ from anylabeling.services.export.destination import (
     DestinationError,
     destination_path,
     directory_state,
+    file_destination_path,
+    file_state,
     prepare_destination,
+    prepare_file_destination,
     validate_dataset_name,
     validate_destination_path,
+    validate_file_destination_path,
+    validate_file_name,
     validate_parent,
 )
 from anylabeling.views.file_dialogs import choose_directory
@@ -52,9 +58,11 @@ class ExportDestinationDialog(QtWidgets.QDialog):
         source_root,
         parent_dir,
         dataset_name,
+        file_mode=False,
     ):
         super().__init__(parent)
         self._source_root = source_root
+        self._file_mode = bool(file_mode)
         self.setWindowTitle(self.tr("Export options"))
         self.setMinimumWidth(500)
         self.setStyleSheet(get_export_option_style())
@@ -79,7 +87,11 @@ class ExportDestinationDialog(QtWidgets.QDialog):
         parent_row.addWidget(self.browse_button)
         self._layout.addLayout(parent_row)
 
-        self._layout.addWidget(QtWidgets.QLabel(self.tr("Dataset name")))
+        self._layout.addWidget(
+            QtWidgets.QLabel(
+                self.tr("File name") if self._file_mode else self.tr("Dataset name")
+            )
+        )
         self.name_edit = QtWidgets.QLineEdit(dataset_name or "")
         self._layout.addWidget(self.name_edit)
 
@@ -153,15 +165,32 @@ class ExportDestinationDialog(QtWidgets.QDialog):
         parent = self.parent_edit.text().strip()
         name = self.name_edit.text().strip()
         if not parent or not name:
-            self.preview_label.setText(self.tr("Final directory: —"))
+            self.preview_label.setText(
+                self.tr("Final file: —")
+                if self._file_mode
+                else self.tr("Final directory: —")
+            )
             return
         try:
-            path = destination_path(parent, name)
+            path = (
+                file_destination_path(parent, name)
+                if self._file_mode
+                else destination_path(parent, name)
+            )
         except DestinationError:
-            self.preview_label.setText(self.tr("Final directory: —"))
+            self.preview_label.setText(
+                self.tr("Final file: —")
+                if self._file_mode
+                else self.tr("Final directory: —")
+            )
             return
         self.preview_label.setText(
-            self.tr("Final directory: %s") % path
+            (
+                self.tr("Final file: %s")
+                if self._file_mode
+                else self.tr("Final directory: %s")
+            )
+            % path
         )
 
     def _error_text(self, error):
@@ -199,21 +228,55 @@ class ExportDestinationDialog(QtWidgets.QDialog):
                 "The final directory cannot contain the loaded image "
                 "directory."
             ),
+            DESTINATION_IS_DIRECTORY: self.tr(
+                "The final path is a folder, not a file."
+            ),
         }
+        if self._file_mode:
+            messages.update(
+                {
+                    EMPTY_NAME: self.tr("Please enter a file name."),
+                    INVALID_NAME: self.tr(
+                        "The file name cannot contain path separators or any "
+                        "of \\ / : * ? \" < > |."
+                    ),
+                    NAME_TRAILING_DOT_OR_SPACE: self.tr(
+                        "The file name cannot end with a space or a dot."
+                    ),
+                    NAME_RESERVED: self.tr(
+                        "The file name is reserved by Windows."
+                    ),
+                    NAME_TOO_LONG: self.tr(
+                        "The file name is too long (max 100 characters)."
+                    ),
+                    DESTINATION_IS_FILE: self.tr(
+                        "The final path is a folder, not a file."
+                    ),
+                }
+            )
         return messages.get(code, self.tr("The export destination is invalid."))
 
     def accept(self):
         try:
             parent = validate_parent(self.parent_edit.text())
-            name = validate_dataset_name(self.name_edit.text())
-            path = destination_path(parent, name)
-            validate_destination_path(self._source_root, path)
+            if self._file_mode:
+                name = validate_file_name(self.name_edit.text())
+                path = file_destination_path(parent, name)
+                validate_file_destination_path(self._source_root, path)
+            else:
+                name = validate_dataset_name(self.name_edit.text())
+                path = destination_path(parent, name)
+                validate_destination_path(self._source_root, path)
         except DestinationError as error:
             self.error_label.setText(self._error_text(error))
             return
         super().accept()
 
     def final_path(self):
+        if self._file_mode:
+            return file_destination_path(
+                self.parent_edit.text(), self.name_edit.text()
+            )
         return destination_path(
             self.parent_edit.text(), self.name_edit.text()
         )
@@ -272,6 +335,54 @@ def _ask_existing_directory(host, path):
     return "merge"
 
 
+def _ask_existing_file(host, path):
+    """Ask whether to replace an existing single-file export destination.
+
+    Returns ``overwrite``, ``rename`` or ``cancel``.  Replacing a file (unlike
+    deleting a directory) is a normal file-export confirmation and reuses the
+    old VLM-R1 OVD wording; the caller lets
+    ``services/export/destination.py::prepare_file_destination`` do the one
+    permitted removal.
+    """
+
+    msg_box = QtWidgets.QMessageBox(host)
+    msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+    msg_box.setWindowTitle(QCoreApplication.translate("LabelingWidget", "File Exists!"))
+    msg_box.setText(
+        QCoreApplication.translate(
+            "LabelingWidget", "File already exists. Choose an action:"
+        )
+    )
+    msg_box.setInformativeText(
+        QCoreApplication.translate(
+            "LabelingWidget",
+            "• Overwrite - Replace existing file\n"
+            "• Cancel - Abort export",
+        )
+    )
+    overwrite_button = msg_box.addButton(
+        QCoreApplication.translate("LabelingWidget", "Overwrite"),
+        QtWidgets.QMessageBox.ButtonRole.YesRole,
+    )
+    rename_button = msg_box.addButton(
+        QCoreApplication.translate("ExportDestinationDialog", "Rename"),
+        QtWidgets.QMessageBox.ButtonRole.ActionRole,
+    )
+    cancel_button = msg_box.addButton(
+        QCoreApplication.translate("LabelingWidget", "Cancel"),
+        QtWidgets.QMessageBox.ButtonRole.RejectRole,
+    )
+    msg_box.setDefaultButton(cancel_button)
+    msg_box.setStyleSheet(get_msg_box_style())
+    msg_box.exec()
+    clicked = msg_box.clickedButton()
+    if clicked is overwrite_button:
+        return "overwrite"
+    if clicked is rename_button:
+        return "rename"
+    return "cancel"
+
+
 def choose_export_destination(
     host,
     *,
@@ -279,6 +390,7 @@ def choose_export_destination(
     default_parent,
     default_name,
     configure=None,
+    file_mode=False,
 ):
     """Show the destination dialog until a usable directory is chosen.
 
@@ -295,12 +407,32 @@ def choose_export_destination(
             source_root=source_root,
             parent_dir=parent_dir,
             dataset_name=dataset_name,
+            file_mode=file_mode,
         )
         if configure is not None:
             configure(dialog)
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return None
         path = dialog.final_path()
+        if file_mode:
+            state = file_state(path)
+            if state == "directory":
+                # Validation rejects this; treat a stale/scripted choice as
+                # "rename" rather than silently overwriting a folder.
+                parent_dir, dataset_name = osp.dirname(path), osp.basename(path)
+                continue
+            if state == "file":
+                action = _ask_existing_file(host, path)
+                if action == "cancel":
+                    return None
+                if action == "rename":
+                    parent_dir, dataset_name = (
+                        osp.dirname(path),
+                        osp.basename(path),
+                    )
+                    continue
+            prepare_file_destination(path)
+            return path, dialog
         state = directory_state(path)
         if state == "non_empty":
             action = _ask_existing_directory(host, path)

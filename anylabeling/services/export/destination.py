@@ -39,6 +39,7 @@ NAME_RESERVED = "name_reserved"
 NAME_TOO_LONG = "name_too_long"
 EMPTY_DESTINATION = "empty_destination"
 DESTINATION_IS_FILE = "destination_is_file"
+DESTINATION_IS_DIRECTORY = "destination_is_directory"
 DESTINATION_INSIDE_SOURCE = "destination_inside_source"
 DESTINATION_CONTAINS_SOURCE = "destination_contains_source"
 
@@ -101,6 +102,20 @@ def destination_path(parent: str, name: str) -> str:
     )
 
 
+def validate_file_name(name: str) -> str:
+    """Validate one file name (same Windows safety rules as folders)."""
+
+    return validate_dataset_name(name)
+
+
+def file_destination_path(parent: str, name: str) -> str:
+    """Absolute final **file** path for a validated parent/file-name pair."""
+
+    return osp.abspath(
+        osp.join(validate_parent(parent), validate_file_name(name))
+    )
+
+
 def validate_destination_path(source_root: str, path: str) -> str:
     """Validate an already resolved destination against the loaded folder.
 
@@ -131,6 +146,33 @@ def validate_destination_path(source_root: str, path: str) -> str:
     return value
 
 
+def validate_file_destination_path(source_root: str, path: str) -> str:
+    """Validate a single-file export destination (VLM-R1 OVD JSONL).
+
+    A file destination may replace an existing file (the dialog asks first),
+    but it may not point at an existing folder, nor live inside the loaded
+    image directory.
+    """
+
+    value = str(path or "").strip()
+    if not value:
+        raise DestinationError(EMPTY_DESTINATION)
+    value = osp.abspath(osp.expanduser(value))
+    if osp.isdir(value):
+        raise DestinationError(DESTINATION_IS_DIRECTORY)
+    if not source_root:
+        return value
+    source = osp.realpath(source_root)
+    target = osp.realpath(value)
+    try:
+        common = osp.commonpath((source, target))
+    except ValueError:
+        return value
+    if common == source:
+        raise DestinationError(DESTINATION_INSIDE_SOURCE)
+    return value
+
+
 def directory_state(path: str) -> str:
     """Return ``missing``, ``empty``, ``non_empty`` or ``file``."""
 
@@ -147,7 +189,34 @@ def directory_state(path: str) -> str:
         return "non_empty"
 
 
+def file_state(path: str) -> str:
+    """Return ``missing``, ``file`` or ``directory`` for a file destination."""
+
+    if not osp.exists(path):
+        return "missing"
+    return "directory" if osp.isdir(path) else "file"
+
+
 def prepare_destination(path: str) -> None:
     """Create the destination directory (and parents) if needed."""
 
     os.makedirs(path, exist_ok=True)
+
+
+def prepare_file_destination(path: str) -> None:
+    """Prepare a single-file destination.
+
+    Only the parent folder is created and an existing **directory** is
+    rejected.  An existing file is intentionally left untouched here: after
+    the dialog's overwrite confirmation the format writer replaces it with
+    its normal truncating write.  This keeps the old file intact if the
+    converter fails to initialise and means export code never deletes a
+    directory (fork.88/fork.132).
+    """
+
+    value = osp.abspath(osp.expanduser(str(path)))
+    parent = osp.dirname(value)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    if osp.isdir(value):
+        raise DestinationError(DESTINATION_IS_DIRECTORY)

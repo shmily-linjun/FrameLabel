@@ -1,11 +1,6 @@
 import json
-import os
 import os.path as osp
-import pathlib
-import shutil
 import time
-
-import yaml
 
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QCoreApplication, Qt, QThread, pyqtSignal
@@ -17,7 +12,21 @@ from PyQt6.QtWidgets import (
 
 from anylabeling.services.export.destination import (
     default_dataset_name,
-    validate_destination_path,
+)
+from anylabeling.services.export import controller as export_controller
+from anylabeling.services.export.source import (
+    collect_dataset_annotations as _collect_dataset_annotations,
+    dataset_annotation_data as _dataset_annotation_data,
+    dataset_category_names as _dataset_category_names,
+    empty_annotation_data as _empty_annotation_data,
+    get_yolo_export_files as _get_yolo_export_files,
+    get_yolo_source_root as _get_yolo_source_root,
+    ordered_unique_images as _ordered_unique_images,
+    tlabel_grade_tag_count as _tlabel_grade_tag_count,
+    tlabel_image_size as _tlabel_image_size,
+    tlabel_source as _tlabel_source,
+    validate_yolo_export_path as _validate_yolo_export_path,
+    yolo_split_for_image as _yolo_split_for_image,
 )
 from anylabeling.views.labeling.label_converter import (
     LabelConverter,
@@ -32,8 +41,10 @@ from anylabeling.views.labeling.widgets.export_destination_dialog import (
 )
 from anylabeling.views.labeling.utils.qt import new_icon_path
 from anylabeling.views.labeling.utils.style import *
-from anylabeling.views.labeling.utils.dataset_statistics import normalize_split
-from anylabeling.views.file_dialogs import choose_directory, choose_open_file, choose_save_file
+from anylabeling.views.file_dialogs import (
+    choose_open_file,
+    choose_save_file,  # kept as a patch point for legacy export tests
+)
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
@@ -69,42 +80,14 @@ class ExportThread(QThread):
     def run(self):
         try:
             time.sleep(1)
-
-            if self.mode == "vlm_r1_ovd":
-                self.converter.custom_to_vlm_r1_ovd(
-                    self.image_list,
-                    "",
-                    self.save_path,
-                    self.prefix,
-                    annotations=self.annotations,
-                )
-            elif self.mode == "mot":
-                self.converter.custom_to_mot(
-                    "",
-                    self.save_path,
-                    annotations=self.annotations,
-                )
-            elif self.mode == "mots":
-                self.converter.custom_to_mots(
-                    "",
-                    self.save_path,
-                    annotations=self.annotations,
-                )
-            elif self.mode == "odvg":
-                self.converter.custom_to_odvg(
-                    self.image_list,
-                    "",
-                    self.save_path,
-                    annotations=self.annotations,
-                )
-            else:
-                self.converter.custom_to_coco(
-                    self.image_list,
-                    "",
-                    self.save_path,
-                    self.mode,
-                    annotations=self.annotations,
-                )
+            export_controller.run_converter_export(
+                self.converter,
+                self.image_list,
+                self.save_path,
+                self.mode,
+                prefix=self.prefix,
+                annotations=self.annotations,
+            )
             self.finished.emit(True, "")
         except Exception as e:
             self.finished.emit(False, str(e))
@@ -174,28 +157,6 @@ def _check_filename_exist(self):
     return True
 
 
-def _dataset_category_names(host):
-    """Return the Classes-tab order for a DB dataset, or an empty list.
-
-    In DB mode the ``category`` table is authoritative and the Classes tab
-    edits its ``sort_index``; asking for a separate classes.txt would let the
-    two diverge.  Callers keep the classes-file picker fallback only when the
-    repository has no categories yet (or is unavailable).
-    """
-    repository = getattr(host, "dataset_repository", None)
-    if repository is None:
-        return []
-    try:
-        return [
-            str(row["name"])
-            for row in repository.category_counts()
-            if row.get("name")
-        ]
-    except Exception as error:  # noqa: BLE001 - preserve the export path
-        logger.warning(f"Failed to read dataset categories: {error}")
-        return []
-
-
 def _show_yolo_export_error(parent, image_file, error):
     image_path = osp.abspath(image_file) if image_file else None
     message = (
@@ -238,277 +199,6 @@ def _show_yolo_export_error(parent, image_file, error):
     )
     if image_path and image_path != loaded_image_path:
         parent.load_file(image_file)
-
-
-def _get_yolo_source_root(filename, last_open_dir):
-    source_root = osp.dirname(osp.abspath(filename))
-    if not last_open_dir:
-        return source_root
-
-    last_open_dir = osp.abspath(last_open_dir)
-    try:
-        if osp.commonpath((last_open_dir, source_root)) == last_open_dir:
-            return last_open_dir
-    except ValueError:
-        pass
-    return source_root
-
-
-def _validate_yolo_export_path(source_root, save_path):
-    """Backward-compatible wrapper around the shared destination rules."""
-
-    try:
-        validate_destination_path(source_root, save_path)
-    except ValueError as error:
-        code = getattr(error, "code", "")
-        if code == "empty_destination":
-            raise ValueError(
-                "Please select an export root directory."
-            ) from error
-        if code == "destination_is_file":
-            raise ValueError(
-                "The export root path must be a directory."
-            ) from error
-        if code == "destination_inside_source":
-            raise ValueError(
-                "The export root directory cannot be the loaded image "
-                "directory or one of its subdirectories."
-            ) from error
-        if code == "destination_contains_source":
-            raise ValueError(
-                "The export root directory cannot contain the loaded image "
-                "directory."
-            ) from error
-        raise
-
-
-def _strip_images_prefix(relative_path):
-    """Drop a leading ``images`` component from a dataset-relative path.
-
-    When the loaded folder is the dataset root, image paths are relative to
-    that root (``images/foo.jpg``); the YOLO layout already adds ``images``,
-    so keeping the component would produce ``images/train/images/foo.jpg``.
-    """
-    parts = relative_path.replace("/", os.sep).split(os.sep)
-    if len(parts) > 1 and parts[0].lower() == "images":
-        return osp.join(*parts[1:])
-    return relative_path
-
-
-def _get_yolo_export_files(
-    image_list, source_root, save_path, split_by_image=None
-):
-    export_files = []
-    label_destinations = {}
-    split_layout = split_by_image is not None
-    for image_file in image_list:
-        try:
-            relative_image_path = osp.relpath(image_file, source_root)
-        except ValueError:
-            relative_image_path = osp.basename(image_file)
-        if (
-            relative_image_path == osp.pardir
-            or relative_image_path.startswith(osp.pardir + osp.sep)
-        ):
-            relative_image_path = osp.basename(image_file)
-        relative_image_path = _strip_images_prefix(relative_image_path)
-        relative_label_path = (
-            osp.splitext(relative_image_path)[0] + ".txt"
-        )
-        if split_layout:
-            split = split_by_image.get(image_file, "none")
-            relative_label_path = osp.join(
-                "labels", split, relative_label_path
-            )
-            relative_image_path = osp.join(
-                "images", split, relative_image_path
-            )
-        destination_key = osp.normcase(osp.normpath(relative_label_path))
-        if destination_key in label_destinations:
-            raise ValueError(
-                "Multiple images map to the same YOLO label file "
-                f"'{relative_label_path}':\n"
-                f"{label_destinations[destination_key]}\n{image_file}"
-            )
-        label_destinations[destination_key] = image_file
-        export_files.append(
-            (
-                image_file,
-                osp.join(save_path, relative_label_path),
-                osp.join(save_path, relative_image_path),
-            )
-        )
-    return export_files
-
-
-YOLO_SPLITS = ("train", "val", "test", "none")
-
-
-def _yolo_split_for_image(host, image_file):
-    """Return the dataset split for one image from the dataset database.
-
-    The database stores the authoritative split in ``image_file.split``.
-    A JSON sidecar is never consulted; missing or malformed metadata falls
-    back to ``none``.
-    """
-    repository = getattr(host, "dataset_repository", None)
-    dataset_root = getattr(host, "dataset_root", None)
-    if repository is None or not dataset_root:
-        return "none"
-    try:
-        relative = osp.relpath(image_file, dataset_root).replace(
-            os.sep, "/"
-        )
-        row = repository.find_image(relative)
-    except Exception as error:  # noqa: BLE001 - split must not block export
-        logger.warning(
-            "Failed to read the split of %s: %s", image_file, error
-        )
-        return "none"
-    if row is None:
-        return "none"
-    return normalize_split(row.get("split"))
-
-
-def _dataset_annotation_data(host, image_file):
-    """Return XLABEL-shaped annotation data from the dataset database.
-
-    This is the only annotation source for GUI export (T29 Batch 4): the
-    helper never reads a JSON sidecar, and ``None`` means the image is not
-    registered (or its annotation/image size cannot be read), which callers
-    treat as "no annotation" according to each format's old missing-JSON
-    semantics.  ``None`` is never a signal to fall back to a sidecar.
-    """
-
-    repository = getattr(host, "dataset_repository", None)
-    root = getattr(host, "dataset_root", None)
-    if repository is None or not root:
-        return None
-    try:
-        relative = osp.relpath(image_file, root).replace(os.sep, "/")
-        row = repository.find_image(relative)
-    except Exception as error:  # noqa: BLE001 - export must not stop here
-        logger.warning(
-            "Failed to locate %s in the dataset: %s", image_file, error
-        )
-        row = None
-    if row is None:
-        logger.warning(
-            "Image is not registered in the dataset: %s", image_file
-        )
-        return None
-    try:
-        annotation = repository.load_annotation(int(row["id"]))
-    except Exception as error:  # noqa: BLE001 - export must not stop here
-        logger.warning(
-            "Failed to read the annotation of %s: %s", image_file, error
-        )
-        return None
-    width = int(row.get("width") or 0)
-    height = int(row.get("height") or 0)
-    if width <= 0 or height <= 0:
-        try:
-            from PIL import Image
-
-            with Image.open(image_file) as image:
-                width, height = image.size
-        except Exception as error:  # noqa: BLE001 - skip this image
-            logger.warning(
-                "Failed to read the image size of %s: %s", image_file, error
-            )
-            return None
-    return {
-        "imagePath": osp.basename(image_file),
-        "imageWidth": int(width),
-        "imageHeight": int(height),
-        "shapes": list(annotation.shapes),
-    }
-
-
-def _ordered_unique_images(host):
-    """Return the export image list, deduplicated and order-preserving."""
-    raw = host.image_list if host.image_list else [host.filename]
-    images = []
-    seen = set()
-    for image_file in raw:
-        if not image_file:
-            continue
-        key = osp.normcase(osp.abspath(image_file))
-        if key in seen:
-            continue
-        seen.add(key)
-        images.append(image_file)
-    return images
-
-
-def _collect_dataset_annotations(host, image_list):
-    """Snapshot ``{abspath(image_file): XLABEL data}`` on the GUI thread.
-
-    Images whose DB row/annotation cannot be read are omitted (and logged by
-    :func:`_dataset_annotation_data`) so exporters treat them like the old
-    "missing sidecar" case.  The snapshot is handed to ``ExportThread`` so
-    worker threads never touch the repository.
-    """
-    annotations = {}
-    for image_file in image_list:
-        data = _dataset_annotation_data(host, image_file)
-        if data is None:
-            continue
-        annotations[osp.abspath(image_file)] = data
-    return annotations
-
-
-def _empty_annotation_data(image_file):
-    """XLABEL data with no shapes for an image absent from the dataset.
-
-    A few formats (VOC, YOLO) used to emit an empty annotation file when the
-    JSON sidecar was missing.  Their DB-only path keeps that output while
-    reading the image size (never an annotation JSON) for the empty payload.
-    """
-    width, height = 0, 0
-    try:
-        from PIL import Image
-
-        with Image.open(image_file) as image:
-            width, height = image.size
-    except Exception as error:  # noqa: BLE001 - reported as an empty export
-        logger.warning(
-            "Failed to read the image size of %s: %s", image_file, error
-        )
-    return {
-        "imagePath": osp.basename(image_file),
-        "imageWidth": int(width),
-        "imageHeight": int(height),
-        "shapes": [],
-    }
-
-
-def _write_yolo_data_yaml(save_path, classes):
-    """Write the Ultralytics ``data.yaml`` for a split-aware export."""
-    if not isinstance(classes, (list, tuple)):
-        classes = ()
-    names = {
-        index: str(name)
-        for index, name in enumerate(classes)
-    }
-    payload = {
-        "path": osp.abspath(save_path),
-        "train": "images/train",
-        "val": "images/val",
-        "test": "images/test",
-        "nc": len(names),
-        "names": names,
-    }
-    text = yaml.safe_dump(
-        payload, allow_unicode=True, sort_keys=False
-    )
-    text += (
-        "# none: images/none (unassigned images; not used for training)\n"
-    )
-    with open(
-        osp.join(save_path, "data.yaml"), "w", encoding="utf-8"
-    ) as stream:
-        stream.write(text)
 
 
 def _add_export_options(layout):
@@ -693,15 +383,6 @@ def export_yolo_annotation(self, mode):
             if response == QtWidgets.QMessageBox.StandardButton.No:
                 obb_boundary_policy = "skip"
 
-    if split_layout:
-        for split in YOLO_SPLITS:
-            os.makedirs(
-                osp.join(save_path, "images", split), exist_ok=True
-            )
-            os.makedirs(
-                osp.join(save_path, "labels", split), exist_ok=True
-            )
-
     progress_dialog = QProgressDialog(
         QCoreApplication.translate("LabelingWidget", "Exporting..."),
         QCoreApplication.translate("LabelingWidget", "Cancel"),
@@ -720,45 +401,28 @@ def export_yolo_annotation(self, mode):
     )
 
     current_image_file = None
+
+    def track_image(image_file):
+        nonlocal current_image_file
+        current_image_file = image_file
+
     try:
-        for i, (image_file, dst_file, image_dst) in enumerate(export_files):
-            current_image_file = image_file
-            db_data = annotations.get(osp.abspath(image_file))
-            if db_data is None:
-                # Old "missing sidecar" behavior: emit an empty label file
-                # (removed below when Skip empty labels is on).
-                db_data = _empty_annotation_data(image_file)
-            os.makedirs(osp.dirname(dst_file), exist_ok=True)
-
-            converter_kwargs = {
-                "skip_empty_files": skip_empty_files,
-                "obb_boundary_policy": obb_boundary_policy,
-            }
-            is_empty_file = converter.custom_to_yolo(
-                "",
-                dst_file,
-                mode,
-                data=db_data,
-                **converter_kwargs,
-            )
-
-            if save_images and not (skip_empty_files and is_empty_file):
-                os.makedirs(osp.dirname(image_dst), exist_ok=True)
-                shutil.copy(image_file, image_dst)
-
-            if skip_empty_files and is_empty_file and osp.exists(dst_file):
-                os.remove(dst_file)
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        current_image_file = None
+        export_controller.run_yolo_export(
+            converter,
+            export_files,
+            annotations,
+            mode=mode,
+            save_path=save_path,
+            save_images=save_images,
+            skip_empty_files=skip_empty_files,
+            obb_boundary_policy=obb_boundary_policy,
+            split_layout=split_layout,
+            classes=getattr(converter, "classes", ()),
+            progress=progress_dialog.setValue,
+            is_cancelled=progress_dialog.wasCanceled,
+            on_image=track_image,
+        )
         progress_dialog.close()
-        if split_layout:
-            _write_yolo_data_yaml(
-                save_path, getattr(converter, "classes", ())
-            )
         template = QCoreApplication.translate(
             "LabelingWidget",
             "Exporting annotations successfully!\n"
@@ -831,40 +495,17 @@ def export_voc_annotation(self, mode):
     )
 
     try:
-        for i, image_file in enumerate(image_list):
-            image_file_name = osp.basename(image_file)
-            dst_file_name = osp.splitext(image_file_name)[0] + ".xml"
-            dst_file = osp.join(save_path, dst_file_name)
-            db_data = annotations.get(osp.abspath(image_file))
-            if db_data is None and skip_empty_files:
-                progress_dialog.setValue(i)
-                if progress_dialog.wasCanceled():
-                    break
-                continue
-            if db_data is None:
-                # Old "missing sidecar" behavior: write an empty VOC file.
-                db_data = _empty_annotation_data(image_file)
-
-            is_empty_file = converter.custom_to_voc(
-                image_file,
-                "",
-                dst_file,
-                mode,
-                skip_empty_files,
-                data=db_data,
-            )
-
-            if save_images and not (skip_empty_files and is_empty_file):
-                image_dst = osp.join(save_path, image_file_name)
-                shutil.copy(image_file, image_dst)
-
-            if skip_empty_files and is_empty_file and osp.exists(dst_file):
-                os.remove(dst_file)
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
+        export_controller.run_voc_export(
+            converter,
+            image_list,
+            annotations,
+            save_path,
+            mode,
+            save_images=save_images,
+            skip_empty_files=skip_empty_files,
+            progress=progress_dialog.setValue,
+            is_cancelled=progress_dialog.wasCanceled,
+        )
         progress_dialog.close()
         template = self.tr(
             "Exporting annotations successfully!\n"
@@ -1045,21 +686,14 @@ def export_dota_annotation(self):
     )
 
     try:
-        for i, image_file in enumerate(image_list):
-            image_file_name = osp.basename(image_file)
-            dst_file_name = osp.splitext(image_file_name)[0] + ".txt"
-            dst_file = osp.join(save_path, dst_file_name)
-            db_data = annotations.get(osp.abspath(image_file))
-
-            if db_data is None:
-                pathlib.Path(dst_file).touch()
-            else:
-                converter.custom_to_dota("", dst_file, data=db_data)
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
+        export_controller.run_dota_export(
+            converter,
+            image_list,
+            annotations,
+            save_path,
+            progress=progress_dialog.setValue,
+            is_cancelled=progress_dialog.wasCanceled,
+        )
         progress_dialog.close()
         template = self.tr(
             "Exporting annotations successfully!\n"
@@ -1095,24 +729,18 @@ def _export_mask_files(
     annotations,
     progress_dialog,
 ):
-    for i, image_file in enumerate(image_list):
-        image_file_name = osp.basename(image_file)
-        dst_file_name = osp.splitext(image_file_name)[0] + ".png"
-        dst_file = osp.join(save_path, dst_file_name)
-        data = annotations.get(osp.abspath(image_file))
+    """Backward-compatible wrapper around the mask export controller."""
 
-        if data is not None:
-            converter.custom_to_mask(
-                "", dst_file, mapping_table, data=data
-            )
-        elif include_null_images:
-            converter.custom_image_to_empty_mask(
-                image_file, dst_file, mapping_table
-            )
-
-        progress_dialog.setValue(i + 1)
-        if progress_dialog.wasCanceled():
-            break
+    return export_controller.run_mask_export(
+        converter,
+        image_list,
+        save_path,
+        mapping_table,
+        include_null_images,
+        annotations,
+        progress=progress_dialog.setValue,
+        is_cancelled=progress_dialog.wasCanceled,
+    )
 
 
 def export_mask_annotation(self):
@@ -1132,111 +760,33 @@ def export_mask_annotation(self):
     with open(color_map_file, "r", encoding="utf-8") as f:
         mapping_table = json.load(f)
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export options"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
-
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export path"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
     base_dir = getattr(self, "dataset_root", None) or osp.dirname(
         self.filename
     )
-
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(osp.realpath(osp.join(base_dir, "..", "masks")))
-    path_edit.setPlaceholderText(self.tr("Select Export Directory"))
-
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            self.tr("Select Export Directory"),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-
-    options_label = QtWidgets.QLabel(self.tr("Export Options"))
-    layout.addWidget(options_label)
-
-    include_null_images_checkbox = QtWidgets.QCheckBox(
-        self.tr("Include images without labels?")
+    source_root = getattr(self, "dataset_root", None) or osp.dirname(
+        self.filename
     )
-    include_null_images_checkbox.setChecked(False)
-    layout.addWidget(include_null_images_checkbox)
 
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
+    def configure(dialog):
+        dialog.export_include_null = QtWidgets.QCheckBox(
+            self.tr("Include images without labels?")
+        )
+        dialog.export_include_null.setChecked(False)
+        dialog.content_layout.addWidget(dialog.export_include_null)
 
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    chosen = choose_export_destination(
+        self,
+        source_root=source_root,
+        default_parent=osp.realpath(osp.join(base_dir, "..")),
+        default_name="masks",
+        configure=configure,
+    )
+    if chosen is None:
         return
-
-    save_path = path_edit.text()
-    include_null_images = include_null_images_checkbox.isChecked()
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("Output Directory Exists!"))
-        msg_box.setText(self.tr("Directory already exists. Choose an action:"))
-        msg_box.setInformativeText(
-            self.tr(
-                "• Overwrite - Overwrite existing directory\n"
-                "• Cancel - Abort export"
-            )
-        )
-
-        msg_box.addButton(
-            self.tr("Overwrite"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        cancel_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == cancel_button:
-            return
-        else:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-    else:
-        os.makedirs(save_path)
+    save_path, destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
+    include_null_images = destination_dialog.export_include_null.isChecked()
 
     converter = LabelConverter()
     image_list = _ordered_unique_images(self)
@@ -1385,119 +935,24 @@ def export_pporc_annotation(self, mode):
     if not _check_filename_exist(self):
         return
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export options"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
-
-    layout = QVBoxLayout()
-    layout.setContentsMargins(24, 24, 24, 24)
-    layout.setSpacing(16)
-
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export path"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
     base_dir = getattr(self, "dataset_root", None) or osp.dirname(
         self.filename
     )
-
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(
-        osp.realpath(osp.join(base_dir, "..", f"ppocr_{mode}"))
+    source_root = getattr(self, "dataset_root", None) or osp.dirname(
+        self.filename
     )
-    path_edit.setPlaceholderText(self.tr("Select Export Directory"))
 
-    def browse_export_path():
-        path = choose_directory(
-            self,
-            self.tr("Select Export Directory"),
-            path_edit.text(),
-        )
-        if path:
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_path)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    layout.addLayout(path_layout)
-
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addStretch()
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    layout.addLayout(button_layout)
-
-    dialog.setLayout(layout)
-    result = dialog.exec()
-
-    if not result:
+    chosen = choose_export_destination(
+        self,
+        source_root=source_root,
+        default_parent=osp.realpath(osp.join(base_dir, "..")),
+        default_name=f"ppocr_{mode}",
+    )
+    if chosen is None:
         return
-
-    save_path = path_edit.text()
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("Output Directory Exists!"))
-        msg_box.setText(self.tr("Directory already exists. Choose an action:"))
-        msg_box.setInformativeText(
-            self.tr(
-                "• Overwrite - Overwrite existing directory\n"
-                "• Cancel - Abort export"
-            )
-        )
-
-        msg_box.addButton(
-            self.tr("Overwrite"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        cancel_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
-
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == cancel_button:
-            return
-        else:
-            shutil.rmtree(save_path)
-            os.makedirs(save_path)
-    else:
-        os.makedirs(save_path)
-
-    if mode == "rec":
-        save_crop_img_path = osp.join(save_path, "crop_img")
-        if osp.exists(save_crop_img_path):
-            shutil.rmtree(save_crop_img_path)
-        os.makedirs(save_crop_img_path, exist_ok=True)
-        for fname in ("Label.txt", "rec_gt.txt"):
-            fpath = osp.join(save_path, fname)
-            if osp.exists(fpath):
-                os.remove(fpath)
-    elif mode == "kie":
-        total_class_set = set()
-        class_list_file = osp.join(save_path, "class_list.txt")
-        ppocr_kie_file = osp.join(save_path, "ppocr_kie.json")
-        if osp.exists(ppocr_kie_file):
-            os.remove(ppocr_kie_file)
+    save_path, _destination_dialog = chosen
+    if not create_export_directory(self, save_path):
+        return
 
     converter = LabelConverter()
 
@@ -1515,32 +970,15 @@ def export_pporc_annotation(self, mode):
     )
 
     try:
-        for i, image_file in enumerate(image_list):
-            db_data = annotations.get(osp.abspath(image_file))
-            if db_data is None:
-                progress_dialog.setValue(i)
-                if progress_dialog.wasCanceled():
-                    break
-                continue
-            if mode == "rec":
-                converter.custom_to_ppocr(
-                    image_file, "", save_path, mode, data=db_data
-                )
-            elif mode == "kie":
-                class_set = converter.custom_to_ppocr(
-                    image_file, "", save_path, mode, data=db_data
-                )
-                total_class_set = total_class_set.union(class_set or ())
-
-            progress_dialog.setValue(i)
-            if progress_dialog.wasCanceled():
-                break
-
-        if mode == "kie":
-            with open(class_list_file, "w") as f:
-                for c in total_class_set:
-                    f.writelines(f"{c.upper()}\n")
-
+        export_controller.run_ppocr_export(
+            converter,
+            image_list,
+            annotations,
+            save_path,
+            mode,
+            progress=progress_dialog.setValue,
+            is_cancelled=progress_dialog.wasCanceled,
+        )
         progress_dialog.close()
 
         template = self.tr(
@@ -1572,196 +1010,101 @@ def export_vlm_r1_ovd_annotation(self):
     if not _check_filename_exist(self):
         return
 
-    dialog = QtWidgets.QDialog(self)
-    dialog.setWindowTitle(self.tr("Export VLM-R1 OVD Annotation"))
-    dialog.setMinimumWidth(500)
-    dialog.setStyleSheet(get_export_option_style())
-
-    main_layout = QVBoxLayout()
-    main_layout.setContentsMargins(24, 24, 24, 24)
-    main_layout.setSpacing(16)
-
-    # --- File path selection ---
-    path_layout = QVBoxLayout()
-    path_label = QtWidgets.QLabel(self.tr("Export to"))
-    path_layout.addWidget(path_label)
-
-    path_input_layout = QHBoxLayout()
-    path_input_layout.setSpacing(8)
-
-    # Default export path and filename
     base_dir = getattr(self, "dataset_root", None) or osp.dirname(
         self.filename
     )
-    default_export_path = osp.realpath(
-        osp.join(base_dir, "..", "vlm_r1_ovd.jsonl")
+    source_root = getattr(self, "dataset_root", None) or osp.dirname(
+        self.filename
     )
-
-    path_edit = QtWidgets.QLineEdit()
-    path_edit.setText(default_export_path)
-    path_edit.setPlaceholderText(self.tr("Select Export File"))
-
-    def browse_export_file():
-        path = choose_save_file(
-            dialog,
-            self.tr("Select Export File"),
-            path_edit.text(),
-            "JSONL Files (*.jsonl)",
-        )
-        if path:
-            if not path.endswith(".jsonl"):
-                path += ".jsonl"
-            path_edit.setText(path)
-
-    path_button = QtWidgets.QPushButton(self.tr("Browse"))
-    path_button.clicked.connect(browse_export_file)
-    path_button.setStyleSheet(get_cancel_btn_style())
-
-    path_input_layout.addWidget(path_edit)
-    path_input_layout.addWidget(path_button)
-    path_layout.addLayout(path_input_layout)
-    main_layout.addLayout(path_layout)
-
-    # --- Prefix input ---
-    prefix_layout = QVBoxLayout()
-    prefix_layout.setSpacing(8)
-
-    prefix_label = QHBoxLayout()
-    prefix_label.setSpacing(2)
-
-    prefix_title_label = QtWidgets.QLabel(self.tr("Prefix:"))
-    prefix_preview_label = QtWidgets.QLabel("")
-    prefix_preview_label.setStyleSheet(
-        "color: gray; font-style: italic; padding-left: 5px;"
-    )
-
-    prefix_label.addWidget(prefix_title_label)
-    prefix_label.addWidget(prefix_preview_label)
-    prefix_label.addStretch()
-
-    prefix_edit = QtWidgets.QLineEdit()
-    prefix_edit_placeholder = self.tr(
-        "Optional prefix for image filenames (e.g., 'path/to/images/')"
-    )
-    prefix_edit.setPlaceholderText(prefix_edit_placeholder)
-
-    prefix_layout.addLayout(prefix_label)
-    prefix_layout.addWidget(prefix_edit)
-    main_layout.addLayout(prefix_layout)
-
-    def _update_preview():
-        prefix = prefix_edit.text()
-        if not prefix:
-            prefix = "demo.jpg"
-        else:
-            prefix += "demo.jpg"
-        preview_text = self.tr("{}").format(prefix)
-        prefix_preview_label.setText(preview_text)
-
-    prefix_edit.textChanged.connect(_update_preview)
-    _update_preview()
-
-    # --- Class Filtering ---
     self.classes_file = None
 
-    # --- Class Label ---
-    class_label = QtWidgets.QLabel(self.tr("Use specific classes? (Optional)"))
-    main_layout.addWidget(class_label)
-
-    # --- Class Path Layout ---
-    class_path_layout = QHBoxLayout()
-    class_path_layout.setSpacing(8)
-
-    class_path_edit = QtWidgets.QLineEdit()
-    class_path_edit.setPlaceholderText(
-        self.tr("Select a specific classes file")
-    )
-
-    def _handle_class_file_upload():
-        filter = "Classes Files (*.txt);;All Files (*)"
-        classes_file = choose_open_file(
-            self,
-            self.tr("Select a specific classes file"),
-            "",
-            filter,
+    def configure(dialog):
+        prefix_layout = QVBoxLayout()
+        prefix_layout.setSpacing(8)
+        prefix_label = QHBoxLayout()
+        prefix_label.setSpacing(2)
+        prefix_title_label = QtWidgets.QLabel(self.tr("Prefix:"))
+        prefix_preview_label = QtWidgets.QLabel("")
+        prefix_preview_label.setStyleSheet(
+            "color: gray; font-style: italic; padding-left: 5px;"
         )
-        class_path_edit.setText(classes_file)
-
-    class_path_button = QtWidgets.QPushButton(self.tr("Upload"))
-    class_path_edit.textChanged.connect(
-        lambda text: setattr(self, "classes_file", text)
-    )
-    class_path_button.clicked.connect(_handle_class_file_upload)
-    class_path_button.setStyleSheet(get_cancel_btn_style())
-
-    class_path_layout.addWidget(class_path_edit)
-    class_path_layout.addWidget(class_path_button)
-    main_layout.addLayout(class_path_layout)
-
-    # --- Hint Label ---
-    class_hint_label = QtWidgets.QLabel(
-        self.tr(
-            "Hint: If you don't upload a specific classes file, all unique labels found in one of the annotations will be used for the export."
-        )
-    )
-    class_hint_label.setStyleSheet(
-        "color: gray; font-style: italic; padding-left: 5px;"
-    )
-    class_hint_label.setWordWrap(True)
-    main_layout.addWidget(class_hint_label)
-
-    # --- Buttons layout ---
-    button_layout = QHBoxLayout()
-    button_layout.setContentsMargins(0, 16, 0, 0)
-    button_layout.setSpacing(8)
-
-    cancel_button = QtWidgets.QPushButton(self.tr("Cancel"))
-    cancel_button.clicked.connect(dialog.reject)
-    cancel_button.setStyleSheet(get_cancel_btn_style())
-
-    ok_button = QtWidgets.QPushButton(self.tr("OK"))
-    ok_button.clicked.connect(dialog.accept)
-    ok_button.setStyleSheet(get_ok_btn_style())
-
-    button_layout.addWidget(cancel_button)
-    button_layout.addWidget(ok_button)
-    main_layout.addLayout(button_layout)
-
-    dialog.setLayout(main_layout)
-    result = dialog.exec()
-
-    if not result:
-        return
-
-    save_path = path_edit.text()
-    prefix = prefix_edit.text().strip()
-
-    # --- File Exists Check ---
-    if osp.exists(save_path):
-        msg_box = QtWidgets.QMessageBox(self)
-        msg_box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle(self.tr("File Exists!"))
-        msg_box.setText(self.tr("File already exists. Choose an action:"))
-        msg_box.setInformativeText(
+        prefix_label.addWidget(prefix_title_label)
+        prefix_label.addWidget(prefix_preview_label)
+        prefix_label.addStretch()
+        prefix_edit = QtWidgets.QLineEdit()
+        prefix_edit.setPlaceholderText(
             self.tr(
-                "• Overwrite - Replace existing file\n"  # Escaped newline for informative text
-                "• Cancel - Abort export"
+                "Optional prefix for image filenames (e.g., 'path/to/images/')"
             )
         )
-        _ = msg_box.addButton(
-            self.tr("Overwrite"), QtWidgets.QMessageBox.ButtonRole.YesRole
-        )
-        cancel_msg_button = msg_box.addButton(
-            self.tr("Cancel"), QtWidgets.QMessageBox.ButtonRole.RejectRole
-        )
-        msg_box.setDefaultButton(cancel_msg_button)
+        prefix_layout.addLayout(prefix_label)
+        prefix_layout.addWidget(prefix_edit)
+        dialog.content_layout.addLayout(prefix_layout)
 
-        msg_box.setStyleSheet(get_msg_box_style())
-        msg_box.exec()
+        def _update_preview():
+            prefix = prefix_edit.text()
+            prefix = prefix + "demo.jpg" if prefix else "demo.jpg"
+            prefix_preview_label.setText(prefix)
 
-        clicked_button = msg_box.clickedButton()
-        if clicked_button == cancel_msg_button:
-            return
+        prefix_edit.textChanged.connect(_update_preview)
+        _update_preview()
+        dialog.vlm_prefix_edit = prefix_edit
+
+        dialog.content_layout.addWidget(
+            QtWidgets.QLabel(self.tr("Use specific classes? (Optional)"))
+        )
+        class_path_layout = QHBoxLayout()
+        class_path_layout.setSpacing(8)
+        class_path_edit = QtWidgets.QLineEdit()
+        class_path_edit.setPlaceholderText(
+            self.tr("Select a specific classes file")
+        )
+
+        def _handle_class_file_upload():
+            filter = "Classes Files (*.txt);;All Files (*)"
+            classes_file = choose_open_file(
+                self,
+                self.tr("Select a specific classes file"),
+                "",
+                filter,
+            )
+            class_path_edit.setText(classes_file)
+
+        class_path_button = QtWidgets.QPushButton(self.tr("Upload"))
+        class_path_edit.textChanged.connect(
+            lambda text: setattr(self, "classes_file", text)
+        )
+        class_path_button.clicked.connect(_handle_class_file_upload)
+        class_path_button.setStyleSheet(get_cancel_btn_style())
+        class_path_layout.addWidget(class_path_edit)
+        class_path_layout.addWidget(class_path_button)
+        dialog.content_layout.addLayout(class_path_layout)
+
+        class_hint_label = QtWidgets.QLabel(
+            self.tr(
+                "Hint: If you don't upload a specific classes file, all "
+                "unique labels found in one of the annotations will be used "
+                "for the export."
+            )
+        )
+        class_hint_label.setStyleSheet(
+            "color: gray; font-style: italic; padding-left: 5px;"
+        )
+        class_hint_label.setWordWrap(True)
+        dialog.content_layout.addWidget(class_hint_label)
+
+    chosen = choose_export_destination(
+        self,
+        source_root=source_root,
+        default_parent=osp.realpath(osp.join(base_dir, "..")),
+        default_name="vlm_r1_ovd.jsonl",
+        configure=configure,
+        file_mode=True,
+    )
+    if chosen is None:
+        return
+    save_path, destination_dialog = chosen
+    prefix = destination_dialog.vlm_prefix_edit.text().strip()
 
     image_list = _ordered_unique_images(self)
     annotations = _collect_dataset_annotations(self, image_list)
@@ -1845,81 +1188,6 @@ def export_vlm_r1_ovd_annotation(self):
         popup.show_popup(self, position="center")
 
 
-# ---------------------------------------------------------------------------
-# tlabel export (fork.90)
-# ---------------------------------------------------------------------------
-
-
-def _tlabel_source(host, image_file):
-    """Annotation data of one image plus its tags/extra/attribution.
-
-    Reads the dataset tables only (the authoritative store); a JSON sidecar
-    is never consulted.  ``None`` means the image is not registered or its
-    annotation cannot be read, so the caller skips it.
-    """
-
-    repository = getattr(host, "dataset_repository", None)
-    root = getattr(host, "dataset_root", None)
-    if repository is None or not root:
-        return None
-    try:
-        relative = osp.relpath(image_file, root).replace(os.sep, "/")
-        row = repository.find_image(relative)
-    except Exception as error:  # noqa: BLE001 - export must not stop here
-        logger.warning(
-            "Failed to locate %s in the dataset: %s", image_file, error
-        )
-        return None
-    if row is None:
-        logger.warning(
-            "Image is not registered in the dataset: %s", image_file
-        )
-        return None
-    try:
-        annotation = repository.load_annotation(int(row["id"]))
-    except Exception as error:  # noqa: BLE001 - export must not stop here
-        logger.warning(
-            "Failed to read the annotation of %s: %s", image_file, error
-        )
-        return None
-    return {
-        "shapes": list(annotation.shapes),
-        "tags": list(annotation.tags),
-        "extra": dict(annotation.extra),
-        "editor": annotation.editor or "",
-        "modified_at": annotation.modified_at or "",
-        "width": int(row.get("width") or 0),
-        "height": int(row.get("height") or 0),
-    }
-
-
-def _tlabel_image_size(image_file, source):
-    width = int(source.get("width") or 0)
-    height = int(source.get("height") or 0)
-    if width > 0 and height > 0:
-        return width, height
-    try:
-        from PIL import Image
-
-        with Image.open(image_file) as image:
-            return image.size
-    except Exception:  # noqa: BLE001 - reported as a per-file failure
-        return 0, 0
-
-
-def _tlabel_grade_tag_count(tags):
-    from anylabeling.services.formats import tlabel as tlabel_format
-
-    prefix = f"{tlabel_format.GRADE_DIMENSION}{tlabel_format.TAG_SEPARATOR}"
-    return sum(
-        1
-        for tag in tags
-        if isinstance(tag, str)
-        and tag.startswith(prefix)
-        and tag[len(prefix):].lstrip("-").isdigit()
-    )
-
-
 def export_tlabel_annotation(self, mode):
     """Write one ``.tlabel`` file per image, mirroring the folder layout."""
 
@@ -1981,81 +1249,29 @@ def export_tlabel_annotation(self, mode):
         get_progress_dialog_style(color="#1d1d1f", height=20)
     )
 
-    written = 0
-    objects = 0
-    skipped_empty = 0
-    skipped_missing = 0
-    ambiguous_grade = 0
-    errors = []
-    current_image = None
-
     try:
-        for index, image_file in enumerate(image_list):
-            current_image = image_file
-            if progress_dialog.wasCanceled():
-                break
-            progress_dialog.setValue(index)
-            source = _tlabel_source(self, image_file)
-            if source is None:
-                skipped_missing += 1
-                continue
-            shapes = source["shapes"]
-            if not shapes and skip_empty_files:
-                skipped_empty += 1
-                continue
-
-            width, height = _tlabel_image_size(image_file, source)
-            if width <= 0 or height <= 0:
-                errors.append(
-                    f"{osp.basename(image_file)}: cannot determine the image size"
-                )
-                continue
-            try:
-                relative = osp.relpath(image_file, source_root)
-            except ValueError:
-                relative = osp.basename(image_file)
-            if relative == osp.pardir or relative.startswith(
-                osp.pardir + osp.sep
-            ):
-                relative = osp.basename(image_file)
-            destination = osp.join(
-                save_path,
-                osp.splitext(relative)[0] + tlabel_format.FILE_SUFFIX,
-            )
-            try:
-                stored = source["extra"].get(tlabel_format.EXTRA_KEY) or {}
-                document = tlabel_format.tlabel_document(
-                    shapes,
-                    image_name=osp.basename(image_file),
-                    width=width,
-                    height=height,
-                    tags=source["tags"],
-                    extra=stored,
-                    editor=source["editor"],
-                    modified_at=source["modified_at"],
-                    image_hash=(
-                        tlabel_format.file_md5(image_file)
-                        if compute_hash
-                        else ""
-                    ),
-                    class_index=class_index,
-                )
-                os.makedirs(osp.dirname(destination), exist_ok=True)
-                tlabel_format.write_tlabel_file(destination, document)
-            except Exception as error:  # noqa: BLE001 - per file
-                errors.append(f"{osp.basename(image_file)}: {error}")
-                continue
-
-            written += 1
-            objects += len(document["bboxes"]) + len(document["segments"])
-            if _tlabel_grade_tag_count(source["tags"]) > 1:
-                ambiguous_grade += 1
-            if save_images:
-                image_destination = osp.join(save_path, relative)
-                os.makedirs(osp.dirname(image_destination), exist_ok=True)
-                shutil.copy(image_file, image_destination)
+        result = export_controller.run_tlabel_export(
+            self,
+            image_list,
+            save_path,
+            source_root=source_root,
+            class_index=class_index,
+            compute_hash=compute_hash,
+            save_images=save_images,
+            skip_empty_files=skip_empty_files,
+            progress=progress_dialog.setValue,
+            is_cancelled=progress_dialog.wasCanceled,
+        )
     finally:
         progress_dialog.close()
+
+    written = result.written
+    objects = result.objects
+    skipped_empty = result.skipped_empty
+    skipped_missing = result.skipped_missing
+    ambiguous_grade = result.ambiguous_grade
+    errors = result.errors
+    current_image = result.current_image
 
     if errors:
         logger.error("tlabel export finished with errors: %s", errors[:20])
