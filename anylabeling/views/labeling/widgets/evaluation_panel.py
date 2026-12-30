@@ -23,10 +23,10 @@ from anylabeling.services.evaluation.external_predictions import (
     is_external_run,
 )
 from anylabeling.services.evaluation.model_library import (
-    load_dataset_model_entries,
+    list_dataset_model_entries,
+    migrate_legacy_xalp_to_db,
     resolve_model_configs,
-    upsert_dataset_model_entry,
-    upsert_entry_list,
+    save_dataset_model,
 )
 from anylabeling.services.evaluation.snapshot import snapshot_hash
 from anylabeling.services.evaluation.store import EvaluationStore
@@ -69,8 +69,8 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.host = host
         self.store = None
         self._model_configs = {}
-        self._dataset_model_entries = []
-        self._dataset_root_key = None
+        # Session-only imports in a read-only viewer (never written to DB).
+        self._session_only_models = {}
         self._external_sources = {}
         self._active_run = None
         self._controller = EvaluationController(self)
@@ -436,19 +436,17 @@ class EvaluationPanel(QtWidgets.QWidget):
             if repository is not None and database is not None
             else None
         )
-        root = (
-            getattr(self.host, "dataset_root", None)
-            if self.store is not None
-            else None
-        )
-        self._dataset_root_key = (
-            osp.normcase(osp.abspath(str(root))) if root else None
-        )
-        self._dataset_model_entries = (
-            load_dataset_model_entries(root)
-            if self._dataset_root_key is not None
-            else []
-        )
+        self._session_only_models = {}
+        if self.store is not None and not self.store.db.read_only:
+            root = getattr(self.host, "dataset_root", None)
+            if root:
+                try:
+                    migrate_legacy_xalp_to_db(self.store.db, root)
+                except Exception as exc:  # noqa: BLE001 - never block dataset
+                    logger.warning(
+                        "Could not migrate legacy .xalp evaluation models: %s",
+                        exc,
+                    )
         if self.store is None:
             self._active_run = None
             self._path_to_id_cache = {}
@@ -473,7 +471,8 @@ class EvaluationPanel(QtWidgets.QWidget):
         """Refresh dataset-bound models and external CSV sources.
 
         With an open dataset database, the model list comes only from that
-        dataset's ``.xalp`` evaluation model list (persisted per dataset).
+        dataset's ``evaluation_model`` table in ``xanylabeling.db`` (plus
+        session-only entries in a read-only window).
         Without a dataset, the global custom model library is shown as a
         browsing preview; importing then does not attach models to a dataset.
         """
@@ -490,19 +489,12 @@ class EvaluationPanel(QtWidgets.QWidget):
                 and config.get("type") in TYPE_TASKS
             }
         else:
-            root = getattr(self.host, "dataset_root", None)
-            root_key = (
-                osp.normcase(osp.abspath(str(root))) if root else None
-            )
-            if root_key != self._dataset_root_key:
-                self._dataset_root_key = root_key
-                self._dataset_model_entries = (
-                    load_dataset_model_entries(root)
-                    if root_key is not None
-                    else []
-                )
+            entries = list_dataset_model_entries(self.store.db)
             self._model_configs = resolve_model_configs(
-                self._dataset_model_entries, configs, TYPE_TASKS
+                entries,
+                configs,
+                TYPE_TASKS,
+                session_models=self._session_only_models,
             )
         self._external_sources = self._load_external_sources()
         self.model_combo.blockSignals(True)
@@ -904,36 +896,56 @@ class EvaluationPanel(QtWidgets.QWidget):
     def _add_model_to_dataset_list(self, config):
         """Attach a model config to the current dataset's model list.
 
-        Persists into the dataset's ``.xalp`` manifest unless the dataset
-        window is read-only (session memory only there, never disk).
+        Persists into the dataset's ``evaluation_model`` table unless the
+        dataset window is read-only (session memory only there, never DB).
         """
 
-        root = (
-            getattr(self.host, "dataset_root", None)
-            if self.store is not None
-            else None
-        )
-        if not root:
+        if self.store is None:
             return
-        self._dataset_root_key = osp.normcase(osp.abspath(str(root)))
-        if getattr(self.host, "dataset_read_only", False):
-            # Read-only viewer: session-only visibility, no manifest write.
-            self._dataset_model_entries = upsert_entry_list(
-                self._dataset_model_entries, config
-            )
+        database = self.store.db
+        model_key = str(config.get("name") or "").strip()
+        cfg_file = config.get("config_file")
+        if cfg_file:
+            # Use ModelManager's actual loaded name (e.g. _custom_ prefix for
+            # freshly imported YAMLs) so focus/auto-labeling lookup matches.
+            provider = getattr(self.host, "auto_labeling_widget", None)
+            manager = getattr(provider, "model_manager", None)
+            avail = manager.get_model_configs() if manager is not None else []
+            target_norm = osp.normcase(osp.abspath(str(cfg_file)))
+            for item in avail:
+                item_file = item.get("config_file")
+                if (
+                    item_file
+                    and osp.normcase(osp.abspath(str(item_file))) == target_norm
+                    and item.get("name")
+                ):
+                    model_key = str(item["name"])
+                    break
+        if not model_key:
+            return
+        if (
+            database.read_only
+            or getattr(self.host, "dataset_read_only", False)
+        ):
+            # Read-only viewer: session-only visibility, never writes to DB.
+            cfg = dict(config)
+            cfg["name"] = model_key
+            self._session_only_models[model_key] = cfg
             return
         try:
-            self._dataset_model_entries = upsert_dataset_model_entry(
-                root, config
+            saved = save_dataset_model(
+                database, config, model_key=model_key
             )
+            # Ensure subsequent refresh resolves via the saved model_key.
+            self._session_only_models.pop(saved["model_key"], None)
         except Exception as exc:  # noqa: BLE001 - keep model usable
             logger.warning(
-                "Could not persist evaluation model list to .xalp: %s",
+                "Could not persist evaluation model to dataset database: %s",
                 exc,
             )
-            self._dataset_model_entries = upsert_entry_list(
-                self._dataset_model_entries, config
-            )
+            cfg = dict(config)
+            cfg["name"] = model_key
+            self._session_only_models[model_key] = cfg
 
     def _import_model(self):
         provider = getattr(self.host, "auto_labeling_widget", None)

@@ -2347,7 +2347,7 @@ def test_lineage_does_not_touch_dataset_database_or_t31_t32_state(dataset_tmp):
         connection.close()
     assert after_tables == dataset_tables
     assert "checked" not in after_tables
-    assert after_version == user_version == 5
+    assert after_version == user_version == 6
     assert after_states == image_states
     assert after_review == review_statuses
     assert built["db_path"].stat().st_mtime_ns == before_mtime

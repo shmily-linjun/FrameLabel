@@ -6,6 +6,54 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.141 — 2026-12-30
+
+按用户复审决策，把 `fork.140` 存在数据集 `.xalp` 扩展字段里的评估模型列表改为存入 **`xanylabeling.db` 的新表 `evaluation_model`**（**schema v5 → v6**），并把任务 2/3 按已确认方向登记为待办 **T39/T40**（本轮不实施 T39/T40 代码）。按《开始.md》§八.3，数据库结构契约变化与用户可观察持久化变化**升一次 fork 版本至 `4.3.2+fork.141`**，验证并提交后按 §八.8 自动普通 push。
+
+### 1. 为什么从 `.xalp` 改为数据库表（用户方案对比结论）
+`fork.140` 为了不改 schema 选了 `.xalp` 扩展键，优点是零 schema 迁移、随目录文件走；但放在本项目既有机制下有四个结构性短板：
+1. **模型清单与 `evaluation_run` 跨介质引用**：评估结果在 `xanylabeling.db`，模型条目却在库外 JSON 文件，无同事务/同库一致性。
+2. **不随备份恢复**：数据集备份（`DatasetDatabase.backup_to` / `VACUUM INTO`）只备份 `.db` 文件；设计书 T5 明确 `.xalp` 定位是“项目身份与打开便利，不是权限/备份”。从备份库恢复时 `.xalp` 里的模型列表不会一起回来。
+3. **多窗口自动刷新盲区**：T12 2A 只读副窗口靠每秒查 SQLite `PRAGMA data_version` 感知写者变更（`connection.py:data_version`）；写 `.xalp` 不改 SQLite `data_version`，只读副窗口不会自动刷出新模型。库内表则写者提交后直接触发现有 `data_version` 机制自动刷新。
+4. **只读保护层级**：库内表在 `read_only=True` 连接的事务层被硬拒绝（`DatasetError`），比 Python 代码里手动判断 `if dataset_read_only` 更底层可靠。
+用户的 `xanylabeling.db` 建表方案在这四项上均更优，故采纳并实施无损迁移。
+
+### 2. Schema v6 与迁移实现
+- **新表 `evaluation_model`（单一 DDL 来源 `schema.py:EVALUATION_MODEL_DDL`，同时注入 `SCHEMA_SQL` 供 `connection._apply_v6_migration` 复用，保证新建库与迁移库列定义完全一致）**：
+  - 12 列：`id` PK、`dataset_id`（`INTEGER NOT NULL REFERENCES dataset(id) ON DELETE CASCADE`，遵循库内分组表惯例）、`model_key`（`TEXT NOT NULL`，默认取配置 `name`）、`display_name`、`model_type`、`model_path`、`config_file`（默认 `''`）、`precision`（`TEXT NOT NULL DEFAULT 'fp32'`，**为已确认的 FP32/FP16 独立 `model_key` 对比条目预留**）、`config_json`（`TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(config_json))`，存模型参数快照）、`sort_index`（默认 0，保持列表顺序）、`created_at`、`updated_at`（默认 `strftime('%Y-%m-%dT%H:%M:%fZ','now')`）。
+  - 约束 `UNIQUE (dataset_id, model_key)`（产生 SQLite `sqlite_autoindex_*` 自动索引，不计入显式 `CREATE INDEX` 数）。
+- **规模变化**：表数 **12 → 13**、列数 **131 → 143**、视图 **3** 不变、显式索引 **21** 不变；`PRAGMA user_version` **5 → 6**、`SCHEMA_VERSION = 6`。`docs/dev/db_design_assets/schema.sql` 已同步（`test_package_schema_matches_design_asset` 比对通过）。`table_counts()` 表列表补入 `evaluation_model`。
+- **迁移入口（`connection.py`）**：新增 `_apply_v6_migration`（`EVALUATION_MODEL_DDL` 用 `CREATE TABLE IF NOT EXISTS` 幂等包装）接入 `_apply_migration(6)`，并补 `MIGRATION_DESCRIPTIONS[6]`、`SCHEMA_DESCRIPTION` 更新。沿用既有 `_migrate_dataset`：可写 `open` 时低版本自动逐级事务迁移并写 `schema_migration` 记录（`version` PK）；**只读 `open` 不迁移**（未迁移的 v5 库保持 `user_version=5` 且无新表）。纯新增表不改现有 12 张表的任何列，旧标注/类别/评估 run 数据零改动。
+- **`table_counts()`**：字典键增加 `evaluation_model`（所有既有测试均按键取值或前后字典相等比较，已验证不受影响）。
+
+### 3. 存储服务与一次性 `.xalp` 搬迁（Qt-free `services/evaluation/model_library.py` 重写）
+- 模块改为操作 `DatasetDatabase`（视图传 `panel.store.db`），仍保持 **0 PyQt / 0 `anylabeling.views`**、纯函数无新增类（440 行）：
+  - `table_exists(database)` / `list_dataset_model_entries(database)`：表不存在时（如只读打开尚未迁移的 v5 库）安全返回 `[]` 不抛异常；按 `sort_index, id` 顺序读取并解码 `config_json`。
+  - `save_dataset_model(database, config, *, model_key=None, precision="fp32")`：`read_only` 连接直接抛 `DatasetError`；表不存在抛明确 `DatasetError`；外层 `with database.transaction():` 内按 `(dataset_id, model_key)` 做更新或插入（更新保留原 `sort_index`，新建取 `MAX(sort_index)+1`），快照中 `config["name"]` 强制等于最终 `model_key`，保证 Combo `itemData`、字典键与推理 config `name` 一致。
+  - **无损 `config_json` 快照编解码**：`_encode_jsonable`/`_decode_jsonable` 用 `__int_key_dict_items__` 标记处理**纯 int 键字典**——因为 `_classes_config` 对分类与 RF-DETR 模型会生成 `classes={0: "cat", 1: "dog"}`（int 键），普通 JSON 往返会把键变成 `"0"` 导致 `_model_class_names` 取成 `"0"` 而非 `"cat"`；本编码往返后原样恢复 int 键 dict，同时仍是合法 JSON（过 `json_valid` CHECK）。非 JSON 原生值转字符串保证可序列化。
+  - `resolve_model_configs(entries, available_configs, supported_types, session_models=None)`：① `fp32` 默认精度条目优先匹配当前 `ModelManager` 已加载的自定义 config（按规范化 `config_file`），共享实时阈值等设置；② 否则用 **DB 里的 `config_json` 快照**构建 config（只要 `model_path` 在快照中且 `type` 受支持即可，**外部 YAML 被删除或移动也不影响恢复与推理**，全局 `custom_models` 淘汰同样不受影响）；③ 最后兜底才读磁盘 YAML。只读窗口的会话内存条目 `session_models` 在结果末尾合并。
+  - `migrate_legacy_xalp_to_db(database, root)`（一次性 `.xalp` 迁移）：仅在可写连接、表存在、`.xalp` 中确有非空 `evaluation_models` 数组时执行；逐条读取原 YAML 生成完整快照（缺 YAML 或缺 `model_path` 的不完整条目跳过以免伪造配置），在**一个外层 DB 事务**内按 `model_key` 幂等 upsert，提交后把 `evaluation_models` 键从 `.xalp` 原子移除（更新 `updated_at`）。这样**迁移只发生一次**——以后在数据库里清空列表也不会被旧 `.xalp` 复活；即便 `.xalp` 写失败未删成，下次也因 `UNIQUE(dataset_id, model_key)` upsert 幂等而不产生重复行。
+- **测试夹具模拟旧库时同步修正**：`_downgrade_to_v4` 与 `test_triage` 的旧库夹具原先在新库上手工降 `user_version` 但没清理 `schema_migration` 的高版本行（新建库现在自带 version=6 行），统一改为清理 `version >= 5` 或用 `isolation_level=None` 自动提交写入，真实模拟干净旧库（生产迁移 `INSERT` 严格性未放宽）。
+
+### 4. `EvaluationPanel` 接线与行为变化
+- 状态简化为 `_session_only_models`（仅存只读窗口/异常兜底的会话内条目），移除 `_dataset_model_entries`/`_dataset_root_key`；`_refresh_models` 在有数据集时直接从当前库表 `list_dataset_model_entries(self.store.db)` 解析——**数据库表成为唯一事实源**。
+- `_refresh_dataset` 在可写库上先尝试 `migrate_legacy_xalp_to_db(self.store.db, dataset_root)`（异常只记日志不阻塞数据集打开，并清空 `_session_only_models` 防跨数据集残留）。
+- `_add_model_to_dataset_list`：先在当前 `ModelManager.get_model_configs()` 按规范化 `config_file` 查出该配置在模型管理器中的真实 `name`（真实新导入 YAML 得到 `_custom_...` 前缀名，测试夹具注入的名字原样保留）作为 `model_key`；可写库调 `save_dataset_model` 落库，只读连接或 `dataset_read_only=True` 只写入 `_session_only_models`（会话可见、**完全不写 DB**）。导入后仍按规范化 `config_file` 选中刚导入模型，提示语不变（0 新 i18n 串，`.ts/.qm` 未改）。
+- **兼容性变化（相对 fork.140）**：新数据集/新打开数据集正常导入不再往 `.xalp` 写 `evaluation_models`；评估模型列表随 `.db` 备份/还原一起保存与恢复；同数据集只读副窗口可通过现有 `PRAGMA data_version` 轮询感知写者提交带来的新表变化。`project_file.write_project_file` 公开原子写接口保留（仅迁移清理 `.xalp` 时使用）。自动标注全局 `custom_models` 注册行为不变；导出、训练、标注表、评估三表结构与读写路径均不变（训练/导出测试验证不触碰新表）。
+- **同批待办登记（《开始.md》）**：登记 **T39**（标准 ONNX 契约 + 独立格式转换脚本目录 + YAML 解码元数据）与 **T40**（统一推理单元：对外一个门面、内部五个职责模块，`engines/` 下按库分目录；CPU 版 ORT CPU，NVIDIA 版路线 N1 ORT CUDA 默认 + TensorRT 可选后端；多硬件可插拔预留 OpenVINO；`模型名 [FP32]`/`模型名 [FP16]` 独立 `model_key` 条目对比）。两者均标 **待办、未授权立即改代码**。标准输入 `float32` 与 FP16 模型不冲突：IO 为 float32 的 FP16 模型直接跑，IO 声明为 float16 的模型在输入边界加显式 Cast 转 float32→模型内部 dtype、输出统一回 float32。
+
+### 5. 实际验证与未覆盖边界
+- **Schema 与迁移**：更新 `test_schema.py`（13 表/143 列、`evaluation_model` 存在、当前版本 6）并新增 `test_v5_database_migrates_to_v6_creates_evaluation_model_table`（模拟 v5 库：只读打开不迁移且表不存在 → 可写打开迁移到 v6、列定义与新建库完全一致、`schema_migration` 记 6、原图片数据保留）；同步 `test_duplicates`/`test_triage`/`test_training_lineage`/`test_check_status`/`test_checked_removed` 的版本断言与旧库夹具清理。
+- **服务单测 `test_model_library.py` 重写为真实 SQLite 表测试（12 项）**：CRUD upsert 与 `model_key` 一致、关闭重开 `.db` 恢复与跨库隔离、**int 键 `classes` 字典无损保留且外部 YAML 删除后靠快照恢复**、fp32 优先实时配置、FP32/FP16 `precision` 变体独立 `model_key` 共存（验证表结构已为 T40 备好）、只读连接拒写抛 `DatasetError`、未迁移 v5 只读库无表时返回空不写、**双连接 `PRAGMA data_version` 在写者提交模型后变化（支撑多窗口自动刷新）**、`.xalp` 一次性迁移后移除键且清空 DB 不复活、坏/缺 YAML 旧条目不阻塞其余迁移；模块 Qt-free AST 检查。
+- **面板集成**：`test_evaluation_panel.py` 原有按数据集隔离/切换不串扰测试改为查库断言，并把“重开恢复”强化为**连外部 YAML 文件也删掉后新 `EvaluationPanel` 仍靠库内快照恢复 2 个模型**；只读测试改断言库表零写入且 `.xalp` 不变、新面板不含会话模型；无数据集导入测试不变；新增 `.xalp` 遗留条目在面板刷新时自动入库且只迁一次（清空 DB 后不复活）测试。其余直接往全局库塞假模型的测试夹具继续通过 `_add_model_to_dataset_list` 显式入库（未删弱业务断言）。
+- **实跑结果（conda `x-anylabeling-cpu`，默认 addopts + `aclshim` + offscreen）**：
+  - `tests/test_dataset_db` + `tests/test_architecture`：**297 passed**（0 failed，含新 schema 同步/迁移测试、SCC 棘轮与后端 Qt-free 守卫；过程早期因旧测试夹具残留 version=6 行出现过 `schema_migration` UNIQUE 冲突，修干净夹具后该组合整组全绿）。
+  - `tests/test_evaluation` 全目录 + `test_check_status.py` + `test_checked_removed.py` + `test_i18n` + `test_app_info.py`：**163 passed**（版本 fork.141 守卫、i18n 与 schema 无新串断言全过）。
+  - 数据库迁移/合并/收件箱/血缘/多窗口只读/`.xalp` 交叉大组（含 `test_triage` 修复复验、9 文件含 `test_multi_window.py`、`test_architecture`）：**138 passed**。
+  - `test_labeling` 的 `test_json_mode_exit.py` + `test_triage_reminder_dialog.py` + `test_triage_actions.py` + `test_app_info.py`：**39 passed**。
+  - `app.py version` → `4.3.2+fork.141`（提交前确认）。
+- **未验证边界**：未做真实桌面双窗口并排导入模型目视副窗口 1s 轮询刷新（已用双 SQLite 连接 `data_version` 变化实测证明底层触发机制，且 `test_multi_window.py` 既有只读刷新用例全过）；未跑全仓无差别 pytest；未做真实 TensorRT/FP16 模型对比运行（属 T40 后续范围）；`black`/`flake8` 未运行（环境未安装）。
+
 ## 4.3.2+fork.140 — 2026-12-30
 
 评估 tab 导入的模型列表改为**随数据集持久化、按数据集隔离**（用户明确立即实施的任务 1；任务 2 标准 ONNX 格式与扩展转换脚本、任务 3 统一推理/加载/转换/引擎模块本轮仅做方案与多角色分析，**未改代码**）。按 `开始.md` §八.3 属用户可观察功能行为变化，升一次 fork 版本至 **`4.3.2+fork.140`**，提交验证后按 §八.8 自动普通 push。

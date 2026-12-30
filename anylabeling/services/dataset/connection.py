@@ -15,18 +15,23 @@ from typing import Iterator, Sequence
 from uuid import uuid4
 
 from .errors import DatasetError, DatasetNotFoundError
-from .schema import APPLICATION_ID, SCHEMA_SQL, SCHEMA_VERSION
+from .schema import (
+    APPLICATION_ID,
+    EVALUATION_MODEL_DDL,
+    SCHEMA_SQL,
+    SCHEMA_VERSION,
+)
 
 DATABASE_FILENAME = "xanylabeling.db"
 SCHEMA_DESCRIPTION = (
-    "schema v5：增加图级 triage 状态 image_file.state 与只追加审计表 "
-    "image_state_audit"
+    "schema v6：增加 evaluation_model 数据集评估模型列表（与评估结果同库）"
 )
 MIGRATION_DESCRIPTIONS = {
     2: "image_file.content_sha256：文件内容 SHA-256，用于精确去重",
     3: "category.status/updated_by：类别启用状态（替代 in_class_list）",
     4: "evaluation_run/evaluation_image/evaluation_prediction：模型评估结果（与标注对象分表）",
     5: "image_file.state + image_state_audit：图级 triage 状态机与只追加审计（旧库有内容回填 labeling）",
+    6: "evaluation_model：数据集评估模型列表（含 precision 与参数快照 config_json）",
 }
 
 # -- schema v5: image-level triage state + append-only audit -----------------
@@ -220,9 +225,22 @@ def _apply_v5_migration(connection) -> None:
         )
 
 
+def _apply_v6_migration(connection) -> None:
+    """Apply schema v6 (pure additive evaluation_model table)."""
+
+    connection.execute(
+        EVALUATION_MODEL_DDL.replace(
+            "CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1
+        )
+    )
+
+
 def _apply_migration(connection, version: int) -> None:
     if version == 5:
         _apply_v5_migration(connection)
+        return
+    if version == 6:
+        _apply_v6_migration(connection)
         return
     for statement in MIGRATIONS[version]:
         connection.execute(statement)
@@ -494,6 +512,7 @@ class DatasetDatabase:
             "evaluation_image",
             "evaluation_prediction",
             "image_state_audit",
+            "evaluation_model",
         )
         return {
             table: self.connection.execute(

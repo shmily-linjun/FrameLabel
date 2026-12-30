@@ -1,4 +1,4 @@
-"""Unit tests for per-dataset evaluation model list service (fork.140)."""
+"""Unit tests for DB-backed per-dataset evaluation model list (schema v6)."""
 
 from __future__ import annotations
 
@@ -8,60 +8,58 @@ from pathlib import Path
 import pytest
 import yaml
 
+from anylabeling.services.dataset.connection import DatasetDatabase
+from anylabeling.services.dataset.errors import DatasetError
 from anylabeling.services.dataset.project_file import (
     ensure_project_file,
     read_project_file,
 )
+from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.services.evaluation.model_library import (
     EVAL_MODELS_KEY,
-    entry_from_config,
-    load_dataset_model_entries,
+    list_dataset_model_entries,
+    migrate_legacy_xalp_to_db,
     resolve_model_configs,
-    sanitize_entries,
-    upsert_dataset_model_entry,
-    upsert_entry_list,
+    save_dataset_model,
+    table_exists,
 )
 
-SUPPORTED = {"yolo11", "yolo11_seg"}
+SUPPORTED = {"yolo11", "yolo11_seg", "rfdetr"}
 
 
-def _make_yaml_config(
-    folder: Path, stem: str, *, model_type="yolo11", raw_name=None
-) -> tuple[dict, Path, Path]:
+@pytest.fixture()
+def dataset_db(tmp_path):
+    root = tmp_path / "ds"
+    root.mkdir()
+    ensure_project_file(root)
+    db = DatasetDatabase.create(str(root / "xanylabeling.db"), name="demo")
+    DatasetRepository(db)
+    yield db, root
+    try:
+        db.close()
+    except Exception:
+        pass
+
+
+def _config_for(stem: str, folder: Path, classes=None, *, raw_name=None):
     folder.mkdir(parents=True, exist_ok=True)
     onnx = folder / f"{stem}.onnx"
-    onnx.write_bytes(b"fake-onnx-for-config-test")
-    raw_name = raw_name or f"onnx_{stem}"
+    if not onnx.exists():
+        onnx.write_bytes(b"fake-onnx-bytes")
     cfg = {
-        "type": model_type,
-        "name": raw_name,
+        "type": "yolo11",
+        "name": raw_name or f"_custom_onnx_{stem}",
         "provider": "Imported ONNX",
         "display_name": stem,
         "model_path": str(onnx),
-        "classes": ["bolt", "123"],
-        "conf_threshold": 0.25,
+        "classes": classes if classes is not None else ["bolt"],
         "input_width": 640,
         "input_height": 640,
+        "conf_threshold": 0.25,
     }
     yaml_path = folder / f"{stem}.yaml"
-    yaml_path.write_text(
-        yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False),
-        encoding="utf-8",
-    )
-    return cfg, yaml_path, onnx
-
-
-def _manager_view_of(cfg, yaml_path: Path):
-    """Shape the dict the way ModelManager.load_model_configs exposes it."""
-
-    shown = dict(cfg)
-    name = shown["name"]
-    if not name.startswith("_custom_"):
-        name = f"_custom_{name}"
-    shown["name"] = name
-    shown["config_file"] = str(yaml_path.resolve())
-    shown["is_custom_model"] = True
-    return shown
+    yaml_path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
+    return cfg, str(yaml_path), onnx
 
 
 def test_service_module_has_no_qt_or_views_imports():
@@ -78,169 +76,231 @@ def test_service_module_has_no_qt_or_views_imports():
         else:
             continue
         for n in names:
-            assert not n.startswith(
-                ("PyQt6", "PySide6", "anylabeling.views")
-            ), n
+            assert not n.startswith(("PyQt6", "PySide6", "anylabeling.views")), n
 
 
-def test_roundtrip_and_per_dataset_isolation(tmp_path):
+def test_save_and_list_roundtrip_with_dataset_key_normalization(dataset_db):
+    db, _root = dataset_db
+    assert table_exists(db)
+    cfg, y, _ = _config_for("a", _root / "models")
+
+    saved = save_dataset_model(db, {**cfg, "config_file": y, "is_custom_model": True})
+    assert saved["model_key"] == "_custom_onnx_a"
+    # Verbatim names (e.g. test fixture keys) are not forcibly renamed either.
+    save_dataset_model(
+        db, {**cfg, "config_file": y, "display_name": "Renamed", "is_custom_model": True}
+    )
+    entries = list_dataset_model_entries(db)
+    assert len(entries) == 1  # same model_key upserts, no duplicate (before plain_key)
+    assert entries[0]["display_name"] == "Renamed"
+    assert entries[0]["config"]["name"] == "_custom_onnx_a"
+    save_dataset_model(db, {**cfg, "name": "plain_key", "config_file": str(y) + ".plain"})
+    keys = {e["model_key"] for e in list_dataset_model_entries(db)}
+    assert "plain_key" in keys
+
+
+def test_persistence_across_close_and_per_dataset_isolation(tmp_path):
+    cfg_a, y_a, _ = _config_for("da", tmp_path / "ma")
+    cfg_b, y_b, _ = _config_for("db", tmp_path / "mb")
+
     root_a = tmp_path / "dsA"
     root_b = tmp_path / "dsB"
     root_a.mkdir()
     root_b.mkdir()
-    ensure_project_file(root_a)
-    ensure_project_file(root_b)
+    db_a = DatasetDatabase.create(str(root_a / "xanylabeling.db"), name="A")
+    db_b = DatasetDatabase.create(str(root_b / "xanylabeling.db"), name="B")
+    try:
+        save_dataset_model(db_a, {**cfg_a, "config_file": y_a})
+        save_dataset_model(db_b, {**cfg_b, "config_file": y_b})
+        assert len(list_dataset_model_entries(db_a)) == 1
+        assert list_dataset_model_entries(db_b)[0]["display_name"] == "db"
+        path_a = db_a.path
+        db_a.close()
+    finally:
+        try:
+            db_b.close()
+        except Exception:
+            pass
 
-    cfg_a1, y_a1, _ = _make_yaml_config(tmp_path / "models", "a1")
-    cfg_a2, y_a2, _ = _make_yaml_config(tmp_path / "models", "a2")
-    cfg_b1, y_b1, _ = _make_yaml_config(tmp_path / "models", "b1")
-
-    upsert_dataset_model_entry(
-        root_a, _manager_view_of(cfg_a1, y_a1)
-    )
-    upsert_dataset_model_entry(
-        root_a, _manager_view_of(cfg_a2, y_a2)
-    )
-    upsert_dataset_model_entry(
-        root_b, _manager_view_of(cfg_b1, y_b1)
-    )
-
-    a_entries = load_dataset_model_entries(root_a)
-    b_entries = load_dataset_model_entries(root_b)
-    assert [Path(e["config_file"]).name for e in a_entries] == [
-        "a1.yaml",
-        "a2.yaml",
-    ]
-    assert [Path(e["config_file"]).name for e in b_entries] == ["b1.yaml"]
-
-    # Raw JSON on disk contains the persisted list.
-    manifest = read_project_file(root_a / f"{root_a.name}.xalp")
-    assert len(manifest[EVAL_MODELS_KEY]) == 2
+    # Reopen after close (simulates software restart) -> list restored from DB.
+    db_a2 = DatasetDatabase.open(path_a)
+    try:
+        entries = list_dataset_model_entries(db_a2)
+        assert len(entries) == 1 and entries[0]["model_key"] == "_custom_onnx_da"
+    finally:
+        db_a2.close()
 
 
-def test_upsert_dedups_and_preserves_unknown_and_core_fields(tmp_path):
-    root = tmp_path / "ds"
-    root.mkdir()
-    path, original = ensure_project_file(root)
-    # Add custom extension key manually first.
-    raw = read_project_file(path)
-    raw["custom_note"] = "keep-me"
-    path.write_text(json.dumps(raw), encoding="utf-8")
+def test_config_snapshot_preserves_int_key_classes(dataset_db):
+    db, root = dataset_db
+    cfg, y, _ = _config_for("cls", root / "m", classes={0: "cat", 1: "dog"})
+    cfg["type"] = "rfdetr"
+    save_dataset_model(db, {**cfg, "config_file": y})
 
-    cfg, y, _ = _make_yaml_config(tmp_path / "models", "m1")
-    shown = _manager_view_of(cfg, y)
-    upsert_dataset_model_entry(root, shown)
-    # Re-upsert with forward slashes (path variation) -> same single entry.
-    alt = dict(shown)
-    alt["config_file"] = shown["config_file"].replace("\\", "/")
-    entries = upsert_dataset_model_entry(root, alt)
+    entries = list_dataset_model_entries(db)
+    loaded_classes = entries[0]["config"]["classes"]
+    assert loaded_classes == {0: "cat", 1: "dog"}
+    assert all(isinstance(k, int) for k in loaded_classes)
 
-    assert len(entries) == 1
-    on_disk = read_project_file(path)
-    assert on_disk["custom_note"] == "keep-me"
-    assert on_disk["project_uuid"] == original["project_uuid"]
-    assert on_disk["database"] == original["database"]
-    assert on_disk[EVAL_MODELS_KEY][0]["config_file"] == shown["config_file"]
-
-
-def test_ensure_project_file_repair_preserves_evaluation_models(tmp_path):
-    root = tmp_path / "ds"
-    root.mkdir()
-    cfg, y, _ = _make_yaml_config(tmp_path / "models", "keep")
-    upsert_dataset_model_entry(root, _manager_view_of(cfg, y))
-
-    # Simulate stale core field -> ensure_project_file rewrites core fields.
-    p, _ = ensure_project_file(root)
-    raw = read_project_file(p)
-    raw["name"] = "stale-old-name"
-    p.write_text(json.dumps(raw), encoding="utf-8")
-    _, repaired = ensure_project_file(root, name="repaired")
-    assert repaired[EVAL_MODELS_KEY] == load_dataset_model_entries(root)
-    assert len(repaired[EVAL_MODELS_KEY]) == 1
-
-
-def test_corrupt_manifest_or_missing_root_returns_empty_and_recovers(tmp_path):
-    missing_dir = tmp_path / "does_not_exist"
-    assert load_dataset_model_entries(missing_dir) == []
-    empty_dir = tmp_path / "empty_ds"
-    empty_dir.mkdir()
-    assert load_dataset_model_entries(empty_dir) == []
-
-    # Corrupt JSON manifest -> load returns [] without raising.
-    bad = tmp_path / "bad_json"
-    bad.mkdir()
-    (bad / "bad_json.xalp").write_text("{broken", encoding="utf-8")
-    assert load_dataset_model_entries(bad) == []
-
-    # Non-list value for key -> sanitized to [].
-    sanitize_ok = bad / "bad_json.xalp"
-    sanitize_ok.write_text(
-        json.dumps({"format_version": 1, EVAL_MODELS_KEY: "not-a-list"}),
-        encoding="utf-8",
-    )
-    assert load_dataset_model_entries(bad) == []
-    assert sanitize_entries([None, {}, {"config_file": ""}, 123]) == []
-
-
-def test_resolve_prefers_available_and_does_not_mutate_original(tmp_path):
-    cfg, y, _ = _make_yaml_config(tmp_path / "m", "pref")
-    shown = _manager_view_of(cfg, y)
-    shown["extra_marker"] = 1
-    entries = [entry_from_config(shown)]
-    resolved = resolve_model_configs(entries, [shown], SUPPORTED)
-    assert list(resolved) == [shown["name"]]
-    resolved[shown["name"]]["extra_marker"] = 2
-    assert shown["extra_marker"] == 1
-
-
-def test_resolve_falls_back_to_yaml_and_keeps_string_class_names(tmp_path):
-    cfg, y, onnx = _make_yaml_config(
-        tmp_path / "m", "evict", raw_name="custom_evict_model"
-    )
-    entry = entry_from_config({"config_file": str(y), "name": "custom_evict_model"})
-    # Simulate eviction from global ModelManager (available_configs empty).
-    resolved = resolve_model_configs([entry], [], SUPPORTED)
-    expected_name = "_custom_custom_evict_model"
-    assert list(resolved) == [expected_name]
-    got = resolved[expected_name]
-    assert got["is_custom_model"] is True
-    assert Path(got["config_file"]) == Path(str(y)).resolve()
-    assert Path(got["model_path"]) == onnx
-    assert got["input_width"] == 640 and got["input_height"] == 640
-    # load_model_config preserves numeric-looking class strings.
-    assert got["classes"] == ["bolt", "123"]
-    assert all(isinstance(c, str) for c in got["classes"])
-
-
-def test_resolve_skips_missing_bad_yaml_and_unsupported_type(tmp_path):
-    cfg_ok, y_ok, _ = _make_yaml_config(tmp_path / "m", "ok")
-    cfg_bad_type, y_bad_type, _ = _make_yaml_config(
-        tmp_path / "m", "sam_like", model_type="segment_anything"
-    )
-    y_broken = tmp_path / "m" / "broken.yaml"
-    y_broken.write_text("type: [unclosed", encoding="utf-8")
-    y_missing = tmp_path / "m" / "missing.yaml"
-
-    entries = [
-        entry_from_config({"config_file": str(y_missing)}),
-        entry_from_config({"config_file": str(y_broken)}),
-        entry_from_config({"config_file": str(y_bad_type)}),
-        entry_from_config({"config_file": str(y_ok)}),
-    ]
+    # ModelManager clears its list AND YAML deleted -> snapshot still resolves.
+    os_unlink(Path(y))
     resolved = resolve_model_configs(entries, [], SUPPORTED)
-    assert list(resolved) == ["_custom_onnx_ok"]
-    assert resolved["_custom_onnx_ok"]["display_name"] == "ok"
+    got = resolved["_custom_onnx_cls"]
+    assert got["classes"] == {0: "cat", 1: "dog"}
+    assert all(isinstance(k, int) for k in got["classes"])
 
 
-def test_entry_from_config_requires_config_file():
-    with pytest.raises(ValueError):
-        entry_from_config({"display_name": "no path"})
+def os_unlink(p: Path):
+    p.unlink()
 
 
-def test_upsert_entry_list_is_pure(tmp_path):
-    cfg, y, _ = _make_yaml_config(tmp_path / "m", "pure")
-    base = [{"config_file": str(y), "name": "old", "display_name": "Old"}]
-    merged = upsert_entry_list(base, _manager_view_of(cfg, y))
-    assert len(merged) == 1
-    assert base[0]["name"] == "old"  # input list untouched
-    assert merged[0]["display_name"] == "pure"
+def test_resolution_prefers_available_config_for_fp32(dataset_db):
+    db, root = dataset_db
+    cfg, y, _ = _config_for("pref", root / "m")
+    save_dataset_model(db, {**cfg, "config_file": y, "conf_threshold": 0.25})
+    available = {
+        **cfg,
+        "config_file": y,
+        "name": "_custom_onnx_pref",
+        "conf_threshold": 0.99,
+        "is_custom_model": True,
+    }
+    resolved = resolve_model_configs(
+        list_dataset_model_entries(db), [available], SUPPORTED
+    )
+    # Live ModelManager config wins for normal fp32 entry.
+    assert resolved["_custom_onnx_pref"]["conf_threshold"] == 0.99
+
+
+def test_precision_variants_have_independent_model_keys(dataset_db):
+    """Schema already supports FP32/FP16 variant rows side by side (T40 prep)."""
+    db, root = dataset_db
+    cfg, y, _ = _config_for("v", root / "m")
+    cfg_file = y
+    save_dataset_model(db, {**cfg, "config_file": cfg_file}, model_key="_custom_onnx_v", precision="fp32")
+    save_dataset_model(
+        db,
+        {**cfg, "config_file": cfg_file, "name": "_custom_onnx_v__fp16"},
+        model_key="_custom_onnx_v__fp16",
+        precision="fp16",
+    )
+    entries = list_dataset_model_entries(db)
+    assert {e["precision"] for e in entries} == {"fp32", "fp16"}
+    resolved = resolve_model_configs(entries, [], SUPPORTED)
+    assert set(resolved) == {"_custom_onnx_v", "_custom_onnx_v__fp16"}
+    assert resolved["_custom_onnx_v"]["precision"] == "fp32"
+    assert resolved["_custom_onnx_v__fp16"]["precision"] == "fp16"
+    assert resolved["_custom_onnx_v__fp16"]["name"] == "_custom_onnx_v__fp16"
+
+
+def test_read_only_connection_rejects_writes_at_db_layer(tmp_path):
+    root = tmp_path / "ds"
+    root.mkdir()
+    cfg, y, _ = _config_for("ro", tmp_path / "m")
+    path = root / "xanylabeling.db"
+    w = DatasetDatabase.create(str(path), name="ro-test")
+    save_dataset_model(w, {**cfg, "config_file": y})
+    w.close()
+
+    ro = DatasetDatabase.open(str(path), read_only=True)
+    try:
+        # Reads persisted rows fine...
+        assert len(list_dataset_model_entries(ro)) == 1
+        # ...but write is refused by database transaction layer.
+        with pytest.raises(DatasetError):
+            save_dataset_model(ro, {**cfg, "config_file": y})
+    finally:
+        ro.close()
+
+
+def test_unmigrated_v5_read_only_without_table_is_safe(tmp_path):
+    path = tmp_path / "old5.db"
+    db = DatasetDatabase.create(str(path), name="v5")
+    db.close()
+    import sqlite3
+
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    conn.execute("DROP TABLE evaluation_model")
+    conn.execute("PRAGMA user_version = 5")
+    conn.close()
+
+    ro = DatasetDatabase.open(str(path), read_only=True)
+    try:
+        assert not table_exists(ro)
+        assert list_dataset_model_entries(ro) == []
+        cfg, y, _ = _config_for("x", tmp_path / "m")
+        with pytest.raises(DatasetError):
+            save_dataset_model(ro, {**cfg, "config_file": y})
+    finally:
+        ro.close()
+
+
+def test_cross_connection_data_version_notices_model_commit(tmp_path):
+    """SQLite data_version changes on reader when writer saves a model.
+
+    This is what the T12 2A read-only window's 1s polling uses — JSON .xalp
+    writes could never trigger it.
+    """
+    root = tmp_path / "ds"
+    root.mkdir()
+    cfg, y, _ = _config_for("mv", tmp_path / "m")
+    db_path = root / "xanylabeling.db"
+    writer = DatasetDatabase.create(str(db_path), name="shared")
+    reader = DatasetDatabase.open(str(db_path), read_only=True)
+    try:
+        before_version = reader.data_version()
+        save_dataset_model(writer, {**cfg, "config_file": y})
+        after_version = reader.data_version()
+        assert after_version != before_version
+        assert len(list_dataset_model_entries(reader)) == 1
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_legacy_xalp_migration_runs_once_and_never_resurrects(dataset_db):
+    db, root = dataset_db
+    cfg, y, _ = _config_for("leg", root / "models")
+    legacy_entry = {
+        "config_file": y,
+        "name": "_custom_onnx_leg",
+        "display_name": "leg",
+    }
+    project_file = next(root.glob("*.xalp"))
+    manifest = read_project_file(project_file)
+    manifest[EVAL_MODELS_KEY] = [legacy_entry]
+    project_file.write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+
+    migrated = migrate_legacy_xalp_to_db(db, root)
+    assert migrated == 1
+    entries = list_dataset_model_entries(db)
+    assert len(entries) == 1 and entries[0]["model_key"] == "_custom_onnx_leg"
+    after_manifest = read_project_file(project_file)
+    assert EVAL_MODELS_KEY not in after_manifest
+
+    # Second call is a no-op; deleting DB row later is never resurrected.
+    assert migrate_legacy_xalp_to_db(db, root) == 0
+    db.execute("DELETE FROM evaluation_model")
+    assert migrate_legacy_xalp_to_db(db, root) == 0
+    assert list_dataset_model_entries(db) == []
+
+
+def test_legacy_migration_skips_entries_with_missing_yaml_without_partial_loss(
+    dataset_db,
+):
+    db, root = dataset_db
+    cfg, y, _ = _config_for("good", root / "models")
+    project_file = next(root.glob("*.xalp"))
+    manifest = read_project_file(project_file)
+    manifest[EVAL_MODELS_KEY] = [
+        {"config_file": str(root / "missing.yaml"), "name": "_custom_missing"},
+        {"config_file": y, "name": "_custom_onnx_good", "display_name": "good"},
+    ]
+    project_file.write_text(json.dumps(manifest), encoding="utf-8")
+
+    assert migrate_legacy_xalp_to_db(db, root) == 1
+    entries = list_dataset_model_entries(db)
+    assert len(entries) == 1 and entries[0]["model_key"] == "_custom_onnx_good"
+    assert EVAL_MODELS_KEY not in read_project_file(project_file)

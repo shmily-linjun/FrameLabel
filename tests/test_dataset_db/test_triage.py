@@ -967,7 +967,7 @@ def test_read_only_v4_database_reports_missing_state(dataset_tmp):
     try:
         database.execute("DROP TABLE image_state_audit")
         database.execute("ALTER TABLE image_file DROP COLUMN state")
-        database.execute("DELETE FROM schema_migration WHERE version = 5")
+        database.execute("DELETE FROM schema_migration WHERE version >= 5")
         database.execute("PRAGMA user_version = 4")
     finally:
         database.close()
@@ -992,10 +992,10 @@ def test_read_only_v4_database_reports_missing_state(dataset_tmp):
     finally:
         read_only.close()
 
-    # Opening read-write migrates to v5.
+    # Opening read-write migrates to current schema (v6).
     writable = DatasetDatabase.open(path)
     try:
-        assert writable.schema_version == 5
+        assert writable.schema_version == 6
         assert writable.has_column("image_file", "state")
     finally:
         writable.close()

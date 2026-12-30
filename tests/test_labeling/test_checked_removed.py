@@ -318,8 +318,8 @@ def test_database_schema_has_no_checked_and_triage_state(tmp_path):
     root.mkdir()
     database = DatasetDatabase.create(root / "xanylabeling.db", name="schema")
     try:
-        assert SCHEMA_VERSION == 5
-        assert database.query("PRAGMA user_version")[0]["user_version"] == 5
+        assert SCHEMA_VERSION == 6
+        assert database.query("PRAGMA user_version")[0]["user_version"] == 6
         assert not database.has_column("image_file", "checked")
         # T32 image-level triage state lives in image_file.state (schema v5);
         # it is managed by the triage service and is not a ``checked`` flag.

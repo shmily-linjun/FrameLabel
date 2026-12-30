@@ -6,6 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PIL import Image
+from pathlib import Path
 from PyQt6 import QtCore, QtGui, QtWidgets
 import yaml
 
@@ -16,7 +17,7 @@ from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.repository import DatasetRepository
 from anylabeling.services.dataset.project_file import find_project_file
-from anylabeling.services.evaluation.model_library import load_dataset_model_entries
+from anylabeling.services.evaluation.model_library import list_dataset_model_entries
 from anylabeling.views.labeling.widgets.evaluation_panel import EvaluationPanel
 from anylabeling.services.inference import session as inference_session
 from anylabeling.views.labeling.shape import Shape
@@ -291,7 +292,7 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
     # Clicking auto-labeling's "evaluate" adds this custom compatible model to
     # the current dataset's list; builtin models still cannot be added.
     assert "fake_eval" in panel._model_configs
-    assert len(load_dataset_model_entries(view.dataset_root)) == 1
+    assert len(list_dataset_model_entries(panel.store.db)) == 1
     assert panel.focus_model("fake_builtin") is False
     assert "fake_builtin" not in panel._model_configs
     assert view.right_tabs.currentWidget() is panel
@@ -340,7 +341,9 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
     ]
     manager.model_configs_changed.emit(manager.model_configs)
     app.processEvents()
-    assert "fake_eval" not in panel._model_configs
+    # fork.141: dataset model list lives in the dataset DB and does NOT get
+    # removed when the global auto-labeling library removes/evicts the model.
+    assert "fake_eval" in panel._model_configs
     assert "fake_eval" not in view.auto_labeling_widget.model_info
     assert "fake_builtin" not in panel._model_configs
     assert "fake_builtin" in view.auto_labeling_widget.model_info
@@ -483,7 +486,7 @@ def test_evaluation_models_isolated_per_dataset_and_restored_on_reopen(
     app.processEvents()
     a_names = {m1["name"], m2["name"]}
     assert set(panel._model_configs) == a_names
-    assert len(load_dataset_model_entries(view.dataset_root)) == 2
+    assert len(list_dataset_model_entries(panel.store.db)) == 2
 
     # Switch to dataset B: global custom library still has A's models in
     # manager.model_configs, but evaluation tab for B must NOT show them.
@@ -507,6 +510,8 @@ def test_evaluation_models_isolated_per_dataset_and_restored_on_reopen(
     manager.model_configs[:] = [
         c for c in manager.model_configs if c not in (m1, m2, mb)
     ]
+    Path(m1["config_file"]).unlink()
+    Path(m2["config_file"]).unlink()
     fresh = EvaluationPanel(view)
     try:
         assert set(fresh._model_configs) == a_names
@@ -516,7 +521,7 @@ def test_evaluation_models_isolated_per_dataset_and_restored_on_reopen(
     view.dirty = False
 
 
-def test_evaluation_model_import_read_only_does_not_write_xalp(
+def test_evaluation_model_import_read_only_does_not_write_db(
     window, tmp_path, monkeypatch
 ):
     app = QtWidgets.QApplication.instance()
@@ -539,8 +544,9 @@ def test_evaluation_model_import_read_only_does_not_write_xalp(
     app.processEvents()
     # Visible in the current session, but .xalp on disk is untouched.
     assert mr["name"] in panel._model_configs
+    assert list_dataset_model_entries(panel.store.db) == []
     assert xalp.read_bytes() == before_bytes
-    assert load_dataset_model_entries(view.dataset_root) == []
+    assert list_dataset_model_entries(panel.store.db) == []
 
     fresh = EvaluationPanel(view)
     try:
@@ -573,3 +579,67 @@ def test_evaluation_model_import_without_dataset_not_attached_later(
     assert mx["name"] not in panel._model_configs
     assert panel._model_configs == {}
     view.dirty = False
+def test_legacy_xalp_models_migrate_into_db_once_per_dataset(
+    window, tmp_path, monkeypatch
+):
+    import json as _json
+
+    from anylabeling.services.dataset.project_file import (
+        find_project_file,
+        read_project_file,
+    )
+
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    root_a = tmp_path / "legacy_ds_a"
+    _open_handoff_dataset(view, root_a)
+    app.processEvents()
+    panel = view.evaluation_panel
+    assert list_dataset_model_entries(panel.store.db) == []
+
+    # Write a fork.140-style legacy entry into this dataset's .xalp by hand.
+    m = _write_disk_model(tmp_path / "legacy_models", "legacy_one", "Legacy One")
+    # build raw yaml view so migration reads YAML and model_key = m["name"]
+    yaml_cfg = {
+        "type": m["type"],
+        "name": "onnx_legacy_raw",
+        "display_name": m["display_name"],
+        "model_path": m["model_path"],
+        "classes": m["classes"],
+        "input_width": 64,
+        "input_height": 64,
+    }
+    Path(m["config_file"]).write_text(_yaml_dump(yaml_cfg), encoding="utf-8")
+
+    xalp = find_project_file(view.dataset_root)
+    manifest = read_project_file(xalp)
+    manifest["evaluation_models"] = [
+        {"config_file": m["config_file"], "name": m["name"], "display_name": "Legacy One"}
+    ]
+    xalp.write_text(_json.dumps(manifest), encoding="utf-8")
+
+    # A fresh panel triggers one-time migration in _refresh_dataset.
+    fresh = EvaluationPanel(view)
+    try:
+        assert m["name"] in fresh._model_configs
+        assert len(list_dataset_model_entries(fresh.store.db)) == 1
+        after = read_project_file(xalp)
+        assert "evaluation_models" not in after
+    finally:
+        _dispose_panel(app, fresh)
+
+    # Clear DB rows -> opening fresh panel again must NOT resurrect from .xalp.
+    panel.store.db.execute("DELETE FROM evaluation_model")
+    fresh2 = EvaluationPanel(view)
+    try:
+        assert list_dataset_model_entries(fresh2.store.db) == []
+        assert m["name"] not in fresh2._model_configs
+    finally:
+        _dispose_panel(app, fresh2)
+    view.dirty = False
+
+
+def _yaml_dump(data):
+    import yaml as _y
+
+    return _y.safe_dump(data, sort_keys=False)

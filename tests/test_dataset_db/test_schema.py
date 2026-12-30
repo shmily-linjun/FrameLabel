@@ -76,9 +76,9 @@ def test_package_schema_has_expected_shape():
             len(connection.execute(f"PRAGMA table_info({table})").fetchall())
             for table in tables
         )
-        assert len(tables) == 12
+        assert len(tables) == 13
         assert len(views) == 3
-        assert columns == 131
+        assert columns == 143
         image_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(image_file)")
         }
@@ -91,6 +91,7 @@ def test_package_schema_has_expected_shape():
         } <= image_columns
         assert "checked" not in image_columns
         assert "image_state_audit" in tables
+        assert "evaluation_model" in tables
         audit_columns = {
             row[1]
             for row in connection.execute(
@@ -192,7 +193,7 @@ def test_v2_database_is_migrated_to_the_category_status(dataset_tmp):
             for row in database.query("SELECT name, status FROM category")
         }
         assert rows == {"keep": "enabled", "hidden": "disabled"}
-        assert database.schema_version == 5
+        assert database.schema_version == 6
     finally:
         database.close()
 
@@ -204,12 +205,12 @@ def test_new_database_is_v5_with_state_default_and_audit_constraints(
     from anylabeling.services.dataset.repository import DatasetRepository
     from anylabeling.services.dataset.schema import SCHEMA_VERSION
 
-    assert SCHEMA_VERSION == 5
+    assert SCHEMA_VERSION == 6
     path = dataset_tmp / "new.db"
     database = DatasetDatabase.create(path, name="demo")
     try:
-        assert database.schema_version == 5
-        assert database.query_one("PRAGMA user_version")["user_version"] == 5
+        assert database.schema_version == 6
+        assert database.query_one("PRAGMA user_version")["user_version"] == 6
         assert database.has_column("image_file", "state")
         repository = DatasetRepository(database)
         image_id = repository.add_image("images/a.png")
@@ -267,10 +268,11 @@ def _downgrade_to_v4(database_path):
 
     database = DatasetDatabase.create(database_path, name="legacy")
     try:
+        database.execute("DROP TABLE IF EXISTS evaluation_model")
         database.execute("DROP TABLE image_state_audit")
         database.execute("ALTER TABLE image_file DROP COLUMN state")
         database.execute(
-            "DELETE FROM schema_migration WHERE version = 5"
+            "DELETE FROM schema_migration WHERE version > 4"
         )
         database.execute(
             "INSERT INTO schema_migration (version, description) "
@@ -364,8 +366,8 @@ def test_v4_database_migrates_to_v5_and_backfills_content_state(
 
     database = DatasetDatabase.open(path)
     try:
-        assert database.schema_version == 5
-        assert database.query_one("PRAGMA user_version")["user_version"] == 5
+        assert database.schema_version == 6
+        assert database.query_one("PRAGMA user_version")["user_version"] == 6
         assert database.has_column("image_file", "state")
         # v5 migration is recorded and the audit table starts empty.
         versions = [
@@ -373,7 +375,8 @@ def test_v4_database_migrates_to_v5_and_backfills_content_state(
                 "SELECT version FROM schema_migration ORDER BY version"
             )
         ]
-        assert 5 in versions
+        assert 5 in versions and 6 in versions
+        assert database.has_column("evaluation_model", "model_key")
         assert database.query_one(
             "SELECT COUNT(*) AS count FROM image_state_audit"
         )["count"] == 0
@@ -443,3 +446,63 @@ def test_v4_database_migrates_to_v5_and_backfills_content_state(
         assert repository.get_image(1)["state"] == "labeling"
     finally:
         database.close()
+
+def test_v5_database_migrates_to_v6_creates_evaluation_model_table(dataset_tmp):
+    from anylabeling.services.dataset.connection import DatasetDatabase
+    from anylabeling.services.dataset.repository import DatasetRepository
+
+    path = dataset_tmp / "v5_to_v6.db"
+    fresh = DatasetDatabase.create(path, name="fresh")
+    fresh_cols = [
+        tuple(row)
+        for row in fresh.query("PRAGMA table_info(evaluation_model)")
+    ]
+    repo = DatasetRepository(fresh)
+    image_id = repo.add_image("keep.png", width=32, height=32)
+    fresh.close()
+
+    # Simulate a pre-v6 database: drop evaluation_model and roll back version.
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    conn.execute("DROP TABLE evaluation_model")
+    conn.execute("DELETE FROM schema_migration WHERE version = 6")
+    conn.execute("PRAGMA user_version = 5")
+    conn.close()
+
+    # Read-only open on v5 must NOT migrate or create the new table.
+    ro = DatasetDatabase.open(path, read_only=True)
+    try:
+        assert ro.query_one("PRAGMA user_version")["user_version"] == 5
+        tables = {
+            r["name"] for r in ro.query(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "evaluation_model" not in tables
+    finally:
+        ro.close()
+
+    # Read-write open migrates v5 -> v6 and adds exact canonical table.
+    db = DatasetDatabase.open(path)
+    try:
+        assert db.schema_version == 6
+        assert db.query_one("PRAGMA user_version")["user_version"] == 6
+        migrated_cols = [
+            tuple(row)
+            for row in db.query("PRAGMA table_info(evaluation_model)")
+        ]
+        # Compare name/type/notnull/pk columns (index positions normalized).
+        assert [(c[1], c[2], c[3], c[5]) for c in migrated_cols] == [
+            (c[1], c[2], c[3], c[5]) for c in fresh_cols
+        ]
+        versions = [
+            r["version"] for r in db.query("SELECT version FROM schema_migration ORDER BY version")
+        ]
+        assert 6 in versions
+        assert repo_add_preserved(db, image_id)
+    finally:
+        db.close()
+
+
+def repo_add_preserved(db, image_id):
+    row = db.query_one("SELECT rel_path FROM image_file WHERE id = ?", (image_id,))
+    return row is not None and row["rel_path"] == "keep.png"
