@@ -76,6 +76,15 @@ T12 第二阶段 2A：同一数据集只读副窗口 + 显式接管编辑 + 刷�
 - **验证中如实记录的非 T35 代码干扰**：首轮并行跑/逐用例新建重型 `MainWindow` 时，`test_evaluation` 同进程合跑触发既有 `_svg_renderer` LRU 缓存跨测试残留已销毁 `QSvgRenderer`（`pointcloud/icons.py:321` `RuntimeError`，§16 此前已记录该现象），并在半初始化窗口 GC 时引发原生 Qt `Fatal error: Aborted`。通过本测试夹具内共享单窗口 + 建窗前 `cache_clear()` 隔离后全套通过；产品 `icons.py` 未在本批改（属于后续可另立专项排查的既有测试隔离隐患）。
 - **未执行与已知边界**：未跑全仓 pytest、真实桌面点击评估、大库准备压测、`black`/`flake8`（环境未安装）；准备仍在 GUI 线程同步执行（T35 判据默认），大库准备耗时未减少；独立评估门面/CLI 未实施；T34、T36–T38 仅登记为待办未改代码。
 
+### 附：2026-12-30 T38 解 `triage→repository` 循环依赖与 SCC 棘轮测试（内部解耦不升版，按用户明确指令随本地批次 push）+ T34 影响方案交付
+
+- **背景与授权**：用户明确指示“T38 出小方案并实施”“T34（改继承 QWidget）的影响方案整理出来”“把本地这几个提交 push 同时做”。T38 纯后端解耦、30 天提醒用户可观察行为不变，按 §八.3 **不升 fork 版本**（仍 `4.3.2+fork.137`，`app_info.py` 未改）；推送本地提交属用户**明确指令**（符合 §八.8 “我明确要求推送时除外”及 fork.137 升版提交本身应推送规则），执行普通 `git push origin main`、禁止 force push（若凭据/网络失败如实报告本地哈希与错误，不虚报已推送）。
+- **T38 实现与文件**：仅改 1 个产品文件 `anylabeling/services/dataset/triage.py`（1021→1044 行：新增私有 frozen dataclass `_ReminderReadContext`；`inbox_reminder` 用与 `DatasetRepository.__init__` 相同的 `dataset` 行查询（空表抛 `DatasetNotFoundError("dataset table has no row")`）与 `has_column("image_file","state")` 组装轻量只读上下文，删掉函数内 `from .repository import DatasetRepository`；`triage.py` 0 处 import `repository`，保留 `repository → triage` 单向状态同步）；新增 1 个测试文件 `tests/test_architecture/test_import_cycles.py`（自包含 `graph3` 口径 AST import 图 + Tarjan SCC，`@lru_cache` 缓存：triage 0 引用断言、repository/triage 不共 SCC、SCC count≤6/max≤3/files≤15 棘轮与 `label_widget` 不入环）。未改 `repository.py` 包导入形式、未动 schema/i18n/设计书。
+- **依赖效果**：`graph3.py` 原脚本实测 `triage` 退出所有 SCC；全仓 SCC 数仍 6 个但 `sizes` 由 `[4,3,3,2,2,2]` 降为 **`[3,3,3,2,2,2]`**，SCC 总文件 **16→15**、最大 SCC **4→3**。残余 `dataset/{__init__,importer,repository}` 3 文件环是 `__init__` 聚合导出加 `from . import triage` 父包边所致，属已知边界并已记入报告 §5.34/§10.1。
+- **同步文档**：报告新增 §5.34，更新头部/§1.1/§5.11/§10.1/§10.5/§16 与文末自检；`开始.md` 将 T38 标为已完成并写落点、T34 状态注明影响方案已于 2026-12-30 交付用户审阅、剩余建议顺序更新为 T36→T37→T34；本 CHANGELOG。
+- **验证（conda `x-anylabeling-cpu` + `aclshim` + `OPENBLAS_NUM_THREADS=1` + offscreen，默认 addopts 分进程串行）**：`test_architecture + test_dataset_db` **273 passed in 27.35s**；`test_triage_actions + test_triage_reminder_dialog + test_canvas_adjustment` **33 passed / 2 subtests passed in 73.00s**；`test_i18n + test_app_info.py` **20 passed in 7.06s**；`test_architecture` 缓存图复跑 **9 passed in 6.01s**。过程记录：新测试脚本首轮曾因误写循环内 `del path_to_mod` 自报 2 项 `UnboundLocalError`（产品 271 项通过），修正后全绿。未跑全仓 pytest、真实桌面弹窗、`black`/`flake8`。
+- **T34 影响方案（本批只交付方案，不改继承代码）**：核心结论与实施步骤/风险/测试矩阵见本次回复；已核实的低风险事实包括：`LabelDialog` import 仍需保留（`label_widget.py:236` 仍创建 `self.label_dialog = LabelDialog(...)`）；`LabelingWidget` 内 0 处 `self.<41 个泄漏方法>` 调用、0 处 `self.accept/reject/done/exec/open` 调用；代码与测试里未发现直接对 `LabelingWidget` 实例调用那 41 个泄漏方法；主要真实行为风险是 `keyPressEvent` L1694 的 `super()` 将跳过 `LabelDialog.keyPressEvent`（Delete 分支原先不转发 super）直达 `QWidget.keyPressEvent`，以及去掉 `QDialog` 窗口属性/`accept/reject` 接口。实施前仍需用户对方案点头。
+
 ## 4.3.2+fork.136 — 2026-12-29
 
 排期表状态清理（纯文档；无代码/测试/schema/i18n 变更）。

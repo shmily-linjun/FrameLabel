@@ -31,11 +31,13 @@ import hashlib
 import json
 import os.path as osp
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from .codec import KNOWN_SHAPE_KEYS
 from .connection import DatasetDatabase
+from .errors import DatasetNotFoundError
 from .inbox import inbox_db_path, inbox_root
 
 STATES = ("unlabeled", "labeling", "review", "finalized", "rejected")
@@ -932,6 +934,21 @@ def reminder_summary(
     }
 
 
+@dataclass(frozen=True)
+class _ReminderReadContext:
+    """Minimal read-only context for reminder queries.
+
+    Reminder queries only need ``db``, ``dataset_id`` and ``_has_image_state``
+    (the same fields ``DatasetRepository.__init__`` sets for them).  Keeping a
+    tiny context here avoids importing ``DatasetRepository`` back into triage
+    (``repository`` already imports ``triage`` for content-save state sync).
+    """
+
+    db: Any
+    dataset_id: int
+    _has_image_state: bool
+
+
 def inbox_reminder(
     work_dir, *, days: int = 30, now: datetime | str | None = None
 ) -> dict[str, Any]:
@@ -983,9 +1000,6 @@ def inbox_reminder(
 
     database = None
     try:
-        # Imported lazily: repository imports this module for content saves.
-        from .repository import DatasetRepository
-
         # ``immutable=True`` keeps the startup check side-effect free: a
         # clean inbox is read without creating/touching -wal/-shm sidecars.
         # ``fallback_writable=False`` ensures a corrupt/empty/old inbox file
@@ -993,8 +1007,17 @@ def inbox_reminder(
         database = DatasetDatabase.open_for_reading(
             db_path, immutable=True, fallback_writable=False
         )
-        repository = DatasetRepository(database)
-        summary = reminder_summary(repository, days=days, now=now)
+        # Same row lookup and state-column check as DatasetRepository.__init__,
+        # without constructing/importing the repository module (T38).
+        row = database.query_one("SELECT id FROM dataset ORDER BY id LIMIT 1")
+        if row is None:
+            raise DatasetNotFoundError("dataset table has no row")
+        read_ctx = _ReminderReadContext(
+            db=database,
+            dataset_id=int(row["id"]),
+            _has_image_state=database.has_column("image_file", "state"),
+        )
+        summary = reminder_summary(read_ctx, days=days, now=now)
     except Exception as error:  # noqa: BLE001 - surfaced to the UI as data
         return {
             "exists": True,
