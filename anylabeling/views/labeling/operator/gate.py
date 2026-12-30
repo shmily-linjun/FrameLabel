@@ -160,6 +160,11 @@ class OperatorGate:
             label_manager = getattr(host, "label_manager_widget", None)
             if label_manager is not None:
                 label_manager.set_editing_enabled(bool(allowed))
+            controller = getattr(host, "tag_groups_controller", None)
+            if controller is not None and hasattr(
+                controller, "set_editing_enabled"
+            ):
+                controller.set_editing_enabled(allowed)
             host._refresh_browse_mode_badge()
         finally:
             self._applying = False

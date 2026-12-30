@@ -592,7 +592,7 @@ def test_right_tabs_visibility_and_guard(window):
     ] == [
         "Objects",
         "Classes",
-        "Image Attributes",
+        "Attributes & Tags",
         "Description",
         "Statistics",
         "Evaluation",
@@ -619,7 +619,7 @@ def test_right_tabs_visibility_and_guard(window):
     assert tabs.count() == 2
     widget.set_right_tab_visible("flags", False)
     assert tabs.count() == 2
-    assert tabs.tabText(0) == "Image Attributes"
+    assert tabs.tabText(0) == "Attributes & Tags"
 
 
 def test_stale_config_cannot_hide_the_attributes_tab(window):
@@ -633,7 +633,7 @@ def test_stale_config_cannot_hide_the_attributes_tab(window):
     ] == [
         "Objects",
         "Classes",
-        "Image Attributes",
+        "Attributes & Tags",
         "Description",
         "Statistics",
         "Evaluation",
@@ -1413,7 +1413,7 @@ def test_attributes_tab_hosts_the_image_tags_editor(window, tmp_path):
     attributes_page = widget.image_tags_widget.parentWidget()
     index = tabs.indexOf(attributes_page)
     assert index >= 0
-    assert tabs.tabText(index) == "Image Attributes"
+    assert tabs.tabText(index) == "Attributes & Tags"
     # Image tags and image flags share that page.
     assert widget.flag_widget.parentWidget() is attributes_page
 

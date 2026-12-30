@@ -6,6 +6,83 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.143 — 2026-12-30
+
+右侧原 **“图像属性”** 页签更名为 **“属性与标签”**，并在页内新增 **“单选图片属性”（标签组）** 功能：解决同类型标签（如拍摄日期，可能累积几十上百个值）在标签库中泛滥难挑、容易漏标或给同一张图误标多个值的问题。属性的值本身仍是普通图片标签存入 `image_tag`，因此原有标签搜索与标签库完全照常可用。按《开始.md》§八.3，本次包含用户可观察的功能与交互变化、数据库结构契约变化（schema v6 → v7），升版至 **`4.3.2+fork.143`**，验证提交后自动普通 push。
+
+### 1. 背景与方案要点（用户逐项确认）
+- **Tab 命名**：原页内可见内容只有“图片标签 chips + 标签库”（原“标志”复选框早已隐藏），用户确认与即将加入的属性功能合并考虑后，改名为 **“属性与标签”**（英文源串 `Attributes & Tags`）。内部 tab key 保持 `"flags"` 不变，因此原页仍是 `ALWAYS_VISIBLE_TABS` 不可隐藏，且不破坏用户现有 `right_tabs.hidden` 配置。
+- **值存 `image_tag`，组定义入 `tag_group` 新表**：属性值不另建列、不写 `extra_json`；某标签属于哪个属性组严格按它是否在组的候选列表 `options_json` 中判定。因此 `tags::2026-12-30` 搜索、标签库查找、导出均零额外适配。
+- **两种维护选项方式**：既可在“管理图片属性”对话框里手工挑入候选标签（支持从标签库下拉选择），也可在图片属性下拉框里直接输入新日期（如 `2026-12-30`）回车——软件自动把新值追加到该组 `options_json` 再写入当前图片标签。本期**统一单选**。
+
+### 2. 数据库 Schema v7 与迁移（`services/dataset`）
+- **`schema.py`**（403 → 420 行）：`SCHEMA_VERSION = 7`；新增单一来源常量 `TAG_GROUP_DDL` 并插入 `SCHEMA_SQL` 视图段之前：
+  - `tag_group` 7 列：`id`（PK）、`dataset_id`（`NOT NULL REFERENCES dataset(id) ON DELETE CASCADE`）、`name`（`UNIQUE(dataset_id, name)`）、`options_json`（`NOT NULL DEFAULT '[]' CHECK (json_valid(options_json))`）、`sort_index`（默认 0）、`created_at`/`updated_at`（UTC ISO-8601 默认当前时间）。
+  - 全库由 v6 的 **13 表 / 143 列 / 3 视图 / 21 显式索引**变为 **14 表 / 150 列 / 3 视图 / 21 显式索引**（`UNIQUE` 用 `sqlite_autoindex_*`，不增加显式索引）。
+- **`connection.py`**（545 → 550 行）：`MIGRATIONS[7]` 与 `MIGRATION_DESCRIPTIONS[7]` 通过 `_apply_migration` 通用分支对 `TAG_GROUP_DDL` 做 `CREATE TABLE IF NOT EXISTS` 幂等建表并写 `schema_migration(version=7)`，纯增量不改动任何旧表或既有图片标签；`SCHEMA_DESCRIPTION` 更新。
+- **兼容边界**：新建库直接为 v7；v6 及更早库以**可写**方式打开时自动逐级事务迁移；**只读** `open(read_only=True)`（只读副窗口、提醒快照）**不迁移**。未迁移 v6 只读库没有 `tag_group` 表时，`tag_groups.has_tag_group_table` 检测到缺表并令服务返回空组列表，界面正常显示空态不报错。
+- **设计资产同步**：`docs/dev/db_design_assets/schema.sql` 同步升级 v7（保持 `test_package_schema_matches_design_asset` 与 `schema.py` 的 SQLite `sqlite_master`/列定义完全一致）。`demo.db` 等 v0.13 历史快照按定稿约定不重建。
+
+### 3. Qt-free 领域服务与单选约束边界
+- **新增 `services/dataset/tag_groups.py`**（610 行，0 Qt / 0 views，过 `test_backend_is_qt_free`）：
+  - `TagGroup` frozen dataclass 与 `TagGroupError(DatasetError)`；
+  - CRUD：`list_tag_groups` / `get_tag_group` / `create_tag_group` / `rename_tag_group` / `update_tag_group_options` / `ensure_tag_group_options` / `delete_tag_group` / `move_tag_group` / `reorder_tag_groups`（名称去首尾空白、拒绝空串与换行，同库重名抛 `TagGroupError`）；
+  - 纯函数标签规则：`group_tag_matches`、`replace_group_value`（替换/清空组值、保留原插入位置、不动无关标签）、`enforce_group_replacements`（**只对传入标签所触及的组**做互斥替换）、`evaluate_image_group_status`（返回 `empty` / `single` / `conflict`）；
+  - 查漏 SQL 与批量服务：`filter_image_ids_by_group_issue`（`"missing"` = 命中组候选标签数为 0，`"conflict"` = >1；基于 `image_tag` 参数化 `IN` 聚合查询并排除回收站 `is_deleted=1`）、`set_group_value_for_images`。
+- **单选互斥覆盖范围（严格遵守用户确认边界）**：
+  - **主动写标签入口收敛**：
+    1. 属性下拉框选值/输入新值/清空（`TagGroupsController.commit_group_value`）：用 `replace_group_value` 替换本组全部旧值，改 `other_data["tags"]` 后走 `save_labels` 立即写库并盖 `editor/modified_at`（保存失败回滚内存标签）；
+    2. 标签 chips 新增与标签库双击添加（`LabelingWidget._on_image_tags_changed`、`_on_tag_library_tag_clicked`）：对本次新增且属于候选列表的标签调 `enforce_group_replacements`，替换同组旧标签；删除 chip 或添加非候选自由标签时不触发无关组的冲突清理；
+    3. 文件表右键批量设置标签（`views/labeling/utils/batch_tags.py`）：`merge_image_tags` 新增 `tag_groups` 参数，`apply_image_tags` 读取当前库组定义传入，添加/替换模式按 `enforce_group_replacements` 收敛所涉组（`MODE_DELETE_ALL` 清空全部标签行为不变）。
+  - **导入与合并不静默删标签**：`store_annotation`、导入器、合并等调 `repository.save_annotation` 的路径未加自动收敛；若源数据自带两个同组候选标签，原样入库，由属性面板状态计算标为 `conflict` 并红字显示 `冲突 (N)：A / B`（用户在下拉框中选定某个值即可一次性替换清理）。
+  - **安全删除语义**：删除分组或从候选列表移除选项只改 `tag_group` 表，绝不删除图片上的标签。
+
+### 4. 界面组件、门禁与漏填/冲突筛选（方式 A）
+- **新增 `widgets/tag_groups_panel.py`**（344 行）：`TagGroupsPanel`（标题栏“图片属性 (N)”、`管理…` 按钮、清除筛选提示按钮与最大高 168px 的滚动行区）与 `TagGroupRow`（属性名 + Qt 官方 `QComboBox` 可编辑下拉框（`QCompleter` `MatchContains` 不区分大小写模糊匹配）+ `…` 菜单按钮）。下拉框右侧/行菜单提供“仅看未填写此属性的图片”“仅看属性值冲突的图片”“清除此属性值”。未选择时占位显示“未设置”。
+- **新增 `widgets/tag_group_manager_dialog.py`**（439 行）：`TagGroupManagerDialog(BaseDialog)`，左侧分组新建/重命名/删除/上下移，右侧候选列表手输添加、从标签库下拉添加、移除与上下排序；所有修改在对话框内暂存，点 OK 校验名称唯一后统一提交落库，Cancel 零副作用。
+- **新增视图桥接 `views/labeling/tag_groups_controller.py`**（335 行）：`TagGroupsController` 承接面板信号与 `LabelingWidget` 写库、刷新缓存与文件表筛选，避免主窗口类新增方法膨胀（`LabelingWidget` 方法数仍为 334，未触碰 T37 私有 Protocol 白名单棘轮）。
+- **漏填/冲突筛选行为**：
+  - 点击某属性行 `…` 菜单的筛选动作时，先清空顶部文本搜索框（保证在整个数据集范围内查漏），用 SQL 查出匹配图片 `image_id` 集合后**重建文件表行集合**（不隐藏行、不新起数据库连接）。
+  - 筛选后文件表中只包含这些命中行，因此“上一张/下一张”翻页、全选、右键批量设置标签都只作用于筛出的子集。
+  - 点属性区标题栏出现的“筛选：… — 清除”按钮立即恢复完整数据集行列表（若原先有搜索词会恢复执行该搜索）。
+- **门禁与刷新**：
+  - `operator/gate.py`（未登录浏览模式）与 `operator/read_only.py`（只读副窗口）禁用属性下拉编辑与管理按钮，但保留筛选查看能力；`commit_group_value` 与 `open_manage_dialog` 内再经 `operator_gate.ensure_operator()` 双重门禁。
+  - 打开/切换/关闭数据集、图片加载完成、保存标注、批量标签完成、切换右侧页签及接管编辑切换读写模式时同步刷新属性行。
+- **`workspace.py` 装配**：属性 tab 布局变为 `TagGroupsPanel` → `Image Tags`（chips）→ `Tag Library`（stretch=1 自适应撑满剩余空间）。
+
+### 5. 文档、界面翻译（i18n）与顺手勘误
+- **i18n**：新增 38 个独立源串（41 个含上下文的 `<message>` 条目），`python scripts/generate_languages.py --no-resources` 抽取并重编四语言 `.ts/.qm`（`en_US` 与 `zh_CN` 均 3717 条、0 unfinished；`ja_JP`/`ko_KR` 新串未译回退英文）；二次运行生成器前后四个 `.ts` SHA-256 完全一致（幂等验证通过）。`pylupdate6 --no-obsolete` 在标准流程中同时清理了 1136 条代码已移除/不再引用的历史未使用条目（含原 `Image Attributes`），`tests/test_i18n` 18 项全部通过。未改 `resources.py`（按 fork.36 规则仅发布打包前生成）。
+- **设计书 v2.27**（`docs/dev/工业机器视觉数据平台-设计书.md`）：
+  - §4.5 更新“属性与标签”页、单选属性值/互斥/冲突/查漏规则；**勘误标签库既有描述**（原写“不含当前图已有标签、添加后从库中消失、Enter 也可添加”，与 fork.58 起 `tag_library.py` 实际行为“完整词表、已用标签变淡保留、双击添加、单击选中、Ctrl+单击搜索”不符，本次按代码实际同步修正）；
+  - §5.4 更新为 schema v7（新增 `tag_group` 表，14 表/150 列，迁移与资产时点同步）。
+- **数据库讨论稿 v1.2 增补**（`docs/dev/数据库设计-讨论稿.md`）：头部规模更新为 14 表/150 列，§4.1 分组表增 `tag_group`，新增 **§5.12** 字段级契约表、值与组成员关系、迁移与只读容错、与对象级 `attributes` 的区分。
+- **中文用户手册**（`docs/user/zh_cn/user_guide.md`）：同步“属性与标签”名称与快捷键表，勘误标签库交互说明，新增 **3.7.1 单选图片属性（标签组）** 操作指南（建组/手输日期自动入组/单选与导入冲突边界/查漏筛选与批量补标/存储位置与只读规则）。英文手册按《开始.md》§二.7 冻结不改。
+- **`开始.md`**：文档清单中设计书版本更新为 v2.27、讨论稿版本说明更新为 v1.1/v1.2（v1.2 对应 schema v7）。
+
+### 6. 改动文件与验证
+- **新增应用文件（4）**：
+  - `anylabeling/services/dataset/tag_groups.py`
+  - `anylabeling/views/labeling/tag_groups_controller.py`
+  - `anylabeling/views/labeling/widgets/tag_groups_panel.py`
+  - `anylabeling/views/labeling/widgets/tag_group_manager_dialog.py`
+- **新增测试文件（2）**：`tests/test_dataset_db/test_tag_groups.py`（9 项）、`tests/test_labeling/test_tag_groups_panel.py`（7 项）。
+- **修改代码文件**：`schema.py`、`connection.py`、`app_info.py`、`views/labeling/label_widget.py`（2275 → 2337 行，类 2230 行/334 方法，`__init__` 264 行）、`file_session.py`（3996 行）、`widgets/workspace.py`、`right_sidebar.py`、`operator/gate.py`、`operator/read_only.py`、`utils/batch_tags.py`、`docs/dev/db_design_assets/schema.sql` 及四个 `.ts/.qm`。
+- **测试调整**：`test_schema.py`（版本断言改 `SCHEMA_VERSION`、14 表/150 列、新增 v6→v7 可写迁移与 v6 只读不迁移容错测试）、`test_triage.py`/`test_duplicates.py`/`test_checked_removed.py`/`test_check_status.py`/`test_training_lineage.py`（版本常量断言）、`test_file_table.py` 与 `test_i18n/test_translations.py`（tab 名改 `Attributes & Tags` → `属性与标签`）。
+- **实际验证结果**（conda `D:\soft\miniconda3\envs\x-anylabeling-cpu`，`QT_QPA_PLATFORM=offscreen`）：
+  - `tests/test_dataset_db` 全目录：**297 passed**（含 schema 同步、v5/v6→v7 迁移与只读不迁移、标签组 CRUD/互斥/查漏 SQL、批量标签与导入保留冲突）；
+  - `tests/test_architecture`（`git add` 新文件后）：**9 passed**（`services/` 0 Qt/0 views、SCC 棘轮基线不增长）；
+  - `tests/test_labeling/test_tag_groups_panel.py`（7 项）、`test_file_table.py`、`test_labeling_widget_qwidget_base.py`、`test_check_status.py`、`test_checked_removed.py` 合并运行 **86 passed**；`test_operator_gate.py`/`test_multi_window.py`/`test_tag_library_widget.py`/`test_batch_tags.py` 合并 **50 passed**（另一次组合唯一 1 fail 为测试本身漏调 `file_search_changed()`，修正测试后单独验证通过）；
+  - `tests/test_i18n`：**18 passed**；
+  - `tests/test_labeling` 回归：① `test_file_table.py` + `test_tag_groups_panel.py` 合并 **71 passed**；② 其余 `tests/test_labeling`（排除上述两文件，以及既有基线失败文件 `test_upload_shape_attributes.py`/`test_optional_qtmultimedia.py` 共 7 项 deselected）**506 passed / 7 deselected / 43 subtests passed**，0 新增回归。
+- **未执行 / 已知边界**：
+  - 本期统一单选，暂不支持“同组可多选”配置（数据库表未加 `selection_mode` 列）；
+  - 属性值是字符串标签（如 `YYYY-MM-DD` 文本），支持精确匹配和排序，不提供日期大小范围比较语法；
+  - 属性下拉框输入的新值不限定日期格式（可输入任意非空标签文本），符合通用分组定位；
+  - 顶部文本搜索框在手动输入新搜索词并回车时仍会按原逻辑重新加载数据集完整过滤列表（即退出当前属性漏填子集视图，但属性区“清除筛选”提示仍可见，点击可恢复完整列表或手动切换页签刷新）；
+  - 未在真实桌面用鼠标手工点击下拉弹层和对话框按钮目视（offscreen 已驱动真实 Qt 控件信号、真实 SQLite 写库与保存链路）；未跑全仓 pytest 与 `black`/`flake8`（环境未安装，遵守 §六 未自行安装）。
+
+
+
 ## 4.3.2+fork.142 — 2026-12-30
 
 修复用户报告的评估缺陷：在右侧“评估”页签把图片范围选为**“当前图片”**时，先对图片 A 推理、再对图片 B 推理后，图片 A 的推理结果在界面上消失（叠加层与文件表“推理”列看不到 A 的结果）。按 §八.3 用户可观察缺陷修复升版至 **`4.3.2+fork.142`**，验证提交后自动普通 push。

@@ -992,10 +992,12 @@ def test_read_only_v4_database_reports_missing_state(dataset_tmp):
     finally:
         read_only.close()
 
-    # Opening read-write migrates to current schema (v6).
+    # Opening read-write migrates to current schema (v7).
     writable = DatasetDatabase.open(path)
     try:
-        assert writable.schema_version == 6
+        from anylabeling.services.dataset.schema import SCHEMA_VERSION
+
+        assert writable.schema_version == SCHEMA_VERSION
         assert writable.has_column("image_file", "state")
     finally:
         writable.close()

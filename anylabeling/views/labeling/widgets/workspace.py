@@ -51,6 +51,7 @@ from ..widgets.panel import HoverScrollBars, RoundedPanel
 from ..widgets.statistics_table import StatisticsTable
 from .evaluation_panel import EvaluationPanel
 from ..widgets.splitters import RightSplitter, SidebarSplitter
+from .tag_groups_panel import TagGroupsPanel
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
@@ -554,9 +555,9 @@ def build_workspace(host, scroll_area, instruction_layout):
     objects_panel_layout.setSpacing(0)
     objects_panel_layout.addWidget(host.label_list, 1)
 
-    # "Image Attributes": the only place where image-level metadata is
-    # edited.  Image tags (free text chips) sit above the tag library, which
-    # lists the vocabulary already used by the current file list.
+    # "Attributes & Tags" tab: the single place where image-level tags and
+    # single-select tag-group attributes are edited.  Tag groups sit above
+    # free-text image tags, which sit above the tag library vocabulary.
     attributes_panel = RoundedPanel()
     attributes_panel_layout = QVBoxLayout(attributes_panel)
     attributes_panel_layout.setContentsMargins(0, 0, 0, 0)
@@ -565,6 +566,19 @@ def build_workspace(host, scroll_area, instruction_layout):
         f"QLabel {{ color: {theme['text_secondary']};"
         " font-size: 11px; font-weight: 600;"
         " padding: 6px 6px 2px 6px; }"
+    )
+    host.tag_groups_panel = TagGroupsPanel()
+    host.tag_groups_panel.value_committed.connect(
+        host.tag_groups_controller.commit_group_value
+    )
+    host.tag_groups_panel.filter_requested.connect(
+        host.tag_groups_controller.apply_issue_filter
+    )
+    host.tag_groups_panel.manage_requested.connect(
+        host.tag_groups_controller.open_manage_dialog
+    )
+    host.tag_groups_panel.clear_filter_requested.connect(
+        host.tag_groups_controller.clear_issue_filter
     )
     tags_label = QLabel(host.tr("Image Tags"))
     tags_label.setStyleSheet(section_label_style)
@@ -578,6 +592,7 @@ def build_workspace(host, scroll_area, instruction_layout):
     host.tag_library_widget.status_message.connect(host.status)
     host.flag_widget.setParent(attributes_panel)
     host.flag_widget.hide()
+    attributes_panel_layout.addWidget(host.tag_groups_panel)
     attributes_panel_layout.addWidget(tags_label)
     attributes_panel_layout.addWidget(host.image_tags_widget)
     attributes_panel_layout.addWidget(host.tag_library_widget, 1)
@@ -605,7 +620,7 @@ def build_workspace(host, scroll_area, instruction_layout):
     host._tab_pages = (
         ("objects", host.tr("Objects"), objects_panel),
         ("labels", host.tr("Classes"), labels_panel),
-        ("flags", host.tr("Image Attributes"), attributes_panel),
+        ("flags", host.tr("Attributes & Tags"), attributes_panel),
         ("description", host.tr("Description"), description_panel),
         ("statistics", host.tr("Statistics"), host.statistics_table),
         ("evaluation", host.tr("Evaluation"), host.evaluation_panel),

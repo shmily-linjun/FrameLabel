@@ -24,9 +24,11 @@ from .utils.file_search import escape_query_value
 # (see docs/dev/CODE_STRUCTURE_REPORT.md).
 TR_CONTEXT = "LabelingWidget"
 
-#: Tabs that may not be hidden.  The "Image Attributes" tab is the only place
-#: where image tags and image flags are edited, so hiding it would leave that
-#: metadata without any UI.
+#: Tabs that may not be hidden.  The "Attributes & Tags" tab is the only place
+#: where image tags and single-select tag-group attributes are edited, so
+#: hiding it would leave that metadata without any UI.  Internal key stays
+#: ``"flags"`` for backward compatibility with existing ``right_tabs.hidden``
+#: user settings.
 ALWAYS_VISIBLE_TABS = ("flags",)
 
 
@@ -164,6 +166,9 @@ class RightSidebarTabs:
             page is tag_library or page.isAncestorOf(tag_library)
         ):
             self.host._refresh_tag_library()
+            controller = getattr(self.host, "tag_groups_controller", None)
+            if controller is not None and hasattr(controller, "refresh"):
+                controller.refresh()
 
     def _refresh_statistics(self):
         table = getattr(self.host, "statistics_table", None)

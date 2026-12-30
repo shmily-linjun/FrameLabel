@@ -206,7 +206,9 @@ def test_v1_database_is_migrated_on_open(tmp_path):
     connection.close()
     database = DatasetDatabase.open(db_path)
     try:
-        assert database.schema_version == 6
+        from anylabeling.services.dataset.schema import SCHEMA_VERSION
+
+        assert database.schema_version == SCHEMA_VERSION
         assert database.has_column("evaluation_model", "model_key")
         assert database.has_column("image_file", "content_sha256")
         assert database.has_column("image_file", "state")

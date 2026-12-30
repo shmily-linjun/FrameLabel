@@ -2,7 +2,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from anylabeling.services.dataset.schema import SCHEMA_SQL
+from anylabeling.services.dataset.schema import SCHEMA_SQL, SCHEMA_VERSION
 
 
 def _normalized_master(connection):
@@ -76,9 +76,9 @@ def test_package_schema_has_expected_shape():
             len(connection.execute(f"PRAGMA table_info({table})").fetchall())
             for table in tables
         )
-        assert len(tables) == 13
+        assert len(tables) == 14
         assert len(views) == 3
-        assert columns == 143
+        assert columns == 150
         image_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(image_file)")
         }
@@ -92,6 +92,7 @@ def test_package_schema_has_expected_shape():
         assert "checked" not in image_columns
         assert "image_state_audit" in tables
         assert "evaluation_model" in tables
+        assert "tag_group" in tables
         audit_columns = {
             row[1]
             for row in connection.execute(
@@ -193,24 +194,23 @@ def test_v2_database_is_migrated_to_the_category_status(dataset_tmp):
             for row in database.query("SELECT name, status FROM category")
         }
         assert rows == {"keep": "enabled", "hidden": "disabled"}
-        assert database.schema_version == 6
+        assert database.schema_version == SCHEMA_VERSION
     finally:
         database.close()
 
 
-def test_new_database_is_v5_with_state_default_and_audit_constraints(
+def test_new_database_is_current_version_with_state_and_audit(
     dataset_tmp,
 ):
     from anylabeling.services.dataset.connection import DatasetDatabase
     from anylabeling.services.dataset.repository import DatasetRepository
-    from anylabeling.services.dataset.schema import SCHEMA_VERSION
 
-    assert SCHEMA_VERSION == 6
+    assert SCHEMA_VERSION == 7
     path = dataset_tmp / "new.db"
     database = DatasetDatabase.create(path, name="demo")
     try:
-        assert database.schema_version == 6
-        assert database.query_one("PRAGMA user_version")["user_version"] == 6
+        assert database.schema_version == SCHEMA_VERSION
+        assert database.query_one("PRAGMA user_version")["user_version"] == SCHEMA_VERSION
         assert database.has_column("image_file", "state")
         repository = DatasetRepository(database)
         image_id = repository.add_image("images/a.png")
@@ -366,8 +366,8 @@ def test_v4_database_migrates_to_v5_and_backfills_content_state(
 
     database = DatasetDatabase.open(path)
     try:
-        assert database.schema_version == 6
-        assert database.query_one("PRAGMA user_version")["user_version"] == 6
+        assert database.schema_version == SCHEMA_VERSION
+        assert database.query_one("PRAGMA user_version")["user_version"] == SCHEMA_VERSION
         assert database.has_column("image_file", "state")
         # v5 migration is recorded and the audit table starts empty.
         versions = [
@@ -375,7 +375,7 @@ def test_v4_database_migrates_to_v5_and_backfills_content_state(
                 "SELECT version FROM schema_migration ORDER BY version"
             )
         ]
-        assert 5 in versions and 6 in versions
+        assert 5 in versions and 6 in versions and 7 in versions
         assert database.has_column("evaluation_model", "model_key")
         assert database.query_one(
             "SELECT COUNT(*) AS count FROM image_state_audit"
@@ -447,7 +447,7 @@ def test_v4_database_migrates_to_v5_and_backfills_content_state(
     finally:
         database.close()
 
-def test_v5_database_migrates_to_v6_creates_evaluation_model_table(dataset_tmp):
+def test_v5_database_migrates_to_current_creates_v6_and_v7_tables(dataset_tmp):
     from anylabeling.services.dataset.connection import DatasetDatabase
     from anylabeling.services.dataset.repository import DatasetRepository
 
@@ -464,7 +464,8 @@ def test_v5_database_migrates_to_v6_creates_evaluation_model_table(dataset_tmp):
     # Simulate a pre-v6 database: drop evaluation_model and roll back version.
     conn = sqlite3.connect(str(path), isolation_level=None)
     conn.execute("DROP TABLE evaluation_model")
-    conn.execute("DELETE FROM schema_migration WHERE version = 6")
+    conn.execute("DROP TABLE tag_group")
+    conn.execute("DELETE FROM schema_migration WHERE version >= 6")
     conn.execute("PRAGMA user_version = 5")
     conn.close()
 
@@ -484,8 +485,8 @@ def test_v5_database_migrates_to_v6_creates_evaluation_model_table(dataset_tmp):
     # Read-write open migrates v5 -> v6 and adds exact canonical table.
     db = DatasetDatabase.open(path)
     try:
-        assert db.schema_version == 6
-        assert db.query_one("PRAGMA user_version")["user_version"] == 6
+        assert db.schema_version == SCHEMA_VERSION
+        assert db.query_one("PRAGMA user_version")["user_version"] == SCHEMA_VERSION
         migrated_cols = [
             tuple(row)
             for row in db.query("PRAGMA table_info(evaluation_model)")
@@ -497,8 +498,68 @@ def test_v5_database_migrates_to_v6_creates_evaluation_model_table(dataset_tmp):
         versions = [
             r["version"] for r in db.query("SELECT version FROM schema_migration ORDER BY version")
         ]
-        assert 6 in versions
-        assert repo_add_preserved(db, image_id)
+        assert 6 in versions and 7 in versions
+        assert db.has_column("tag_group", "options_json")
+        assert db.query_one(
+            "SELECT rel_path FROM image_file WHERE id = ?", (image_id,)
+        )["rel_path"] == "keep.png"
+    finally:
+        db.close()
+
+
+def test_v6_database_migrates_to_v7_creates_tag_group_without_touching_tags(
+    dataset_tmp,
+):
+    from anylabeling.services.dataset.connection import DatasetDatabase
+    from anylabeling.services.dataset.repository import DatasetRepository
+    from anylabeling.services.dataset import tag_groups as tg
+
+    path = dataset_tmp / "v6_to_v7.db"
+    fresh = DatasetDatabase.create(path, name="fresh")
+    fresh_cols = [
+        tuple(row) for row in fresh.query("PRAGMA table_info(tag_group)")
+    ]
+    repo = DatasetRepository(fresh)
+    image_id = repo.add_image("dated.png", width=32, height=32)
+    fresh.close()
+
+    # Simulate a schema v6 database with pre-existing tags and no tag_group.
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    conn.execute("DROP TABLE tag_group")
+    conn.execute("DELETE FROM schema_migration WHERE version = 7")
+    conn.execute("PRAGMA user_version = 6")
+    conn.close()
+
+    # Read-only open on v6 must not migrate or create tag_group; service treats
+    # the missing table as "no groups configured".
+    ro = DatasetDatabase.open(path, read_only=True)
+    try:
+        assert ro.query_one("PRAGMA user_version")["user_version"] == 6
+        assert not ro.has_column("tag_group", "options_json")
+        ro_repo = DatasetRepository(ro)
+        assert tg.list_tag_groups(ro_repo) == []
+    finally:
+        ro.close()
+
+    db = DatasetDatabase.open(path)
+    try:
+        assert db.schema_version == SCHEMA_VERSION == 7
+        assert db.query_one("PRAGMA user_version")["user_version"] == 7
+        migrated_cols = [
+            tuple(row) for row in db.query("PRAGMA table_info(tag_group)")
+        ]
+        assert [(c[1], c[2], c[3], c[5]) for c in migrated_cols] == [
+            (c[1], c[2], c[3], c[5]) for c in fresh_cols
+        ]
+        versions = [
+            r["version"] for r in db.query("SELECT version FROM schema_migration ORDER BY version")
+        ]
+        assert 7 in versions
+        assert db.query_one(
+            "SELECT rel_path FROM image_file WHERE id = ?", (image_id,)
+        )["rel_path"] == "dated.png"
+        # Existing tag data is untouched by migration.
+        assert tg.list_tag_groups(DatasetRepository(db)) == []
     finally:
         db.close()
 

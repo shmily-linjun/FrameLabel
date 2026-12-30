@@ -17,6 +17,11 @@ from dataclasses import dataclass, field
 import os
 import os.path as osp
 
+from anylabeling.services.dataset.tag_groups import (
+    enforce_group_replacements,
+    list_tag_groups,
+)
+
 from .image_tags import normalize_image_tags
 
 MODE_ADD = "add"
@@ -42,7 +47,7 @@ class BatchTagsResult:
         return len(self.updated)
 
 
-def merge_image_tags(existing, tags, mode=MODE_ADD, old_tags=()):
+def merge_image_tags(existing, tags, mode=MODE_ADD, old_tags=(), tag_groups=()):
     """Return the tag list an image should end up with.
 
     ``mode`` is one of:
@@ -54,8 +59,11 @@ def merge_image_tags(existing, tags, mode=MODE_ADD, old_tags=()):
 
     Input order is preserved.  The ``replace`` mode deliberately does not add
     ``tags`` to images that never had the old tag: a batch replace must not
-    turn into a batch add.
+    turn into a batch add.  When ``tag_groups`` is supplied, adding/replacing
+    with tags that belong to a single-select group replaces that group's
+    previous value on images the operation applies to.
     """
+
     current = normalize_image_tags(
         list(existing) if isinstance(existing, (list, tuple)) else []
     )
@@ -73,16 +81,21 @@ def merge_image_tags(existing, tags, mode=MODE_ADD, old_tags=()):
         ):
             return current
         if set(incoming) == set(replacements):
-            return current
-        keep = set(incoming)
-        target = [
-            tag for tag in current if tag not in replacements or tag in keep
-        ]
+            target = list(current)
+        else:
+            keep = set(incoming)
+            target = [
+                tag
+                for tag in current
+                if tag not in replacements or tag in keep
+            ]
     else:
         target = list(current)
     for tag in incoming:
         if tag not in target:
             target.append(tag)
+    if tag_groups:
+        target = enforce_group_replacements(target, incoming, tag_groups)
     return target
 
 
@@ -109,6 +122,10 @@ def apply_image_tags(
     if repository is None:
         result.failed.extend(image_paths)
         return result
+    try:
+        tag_groups = list_tag_groups(repository)
+    except Exception:  # noqa: BLE001 - minimal test doubles / old schemas
+        tag_groups = []
     for image_path in image_paths:
         outcome, target = _write_database(
             repository,
@@ -119,6 +136,7 @@ def apply_image_tags(
             dataset_root=dataset_root,
             author=author,
             modified_at=modified_at,
+            tag_groups=tag_groups,
         )
         if outcome == "updated":
             result.updated.append(image_path)
@@ -141,6 +159,7 @@ def _write_database(
     dataset_root,
     author,
     modified_at,
+    tag_groups=(),
 ):
     image = _find_image(repository, path, dataset_root)
     if image is None:
@@ -148,7 +167,7 @@ def _write_database(
     try:
         annotation = repository.load_annotation(image["id"])
         current = normalize_image_tags(list(annotation.tags or []))
-        target = merge_image_tags(current, tags, mode, old_tags)
+        target = merge_image_tags(current, tags, mode, old_tags, tag_groups)
         if target == current:
             return "unchanged", target
         annotation.tags = target

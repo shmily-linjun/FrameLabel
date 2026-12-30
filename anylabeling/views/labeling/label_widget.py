@@ -368,7 +368,11 @@ class LabelingWidget(QtWidgets.QWidget):
         self.tools = self.toolbar("Tools")
         instruction_layout = build_instruction_bar(self)
         build_operator_bar(self)
+        from .tag_groups_controller import TagGroupsController
+
+        self.tag_groups_controller = TagGroupsController(self)
         build_workspace(self, scroll_area, instruction_layout)
+        self.tag_groups_controller.refresh()
         restore_session_state(
             self, filename, output_file, output_dir, config
         )
@@ -497,8 +501,38 @@ class LabelingWidget(QtWidgets.QWidget):
     def _on_image_tags_changed(self, tags):
         if not self.image_path:
             return
-        self.other_data[IMAGE_TAGS_FIELD] = list(tags)
+        repository = getattr(self, "dataset_repository", None)
+        normalized = normalize_image_tags(list(tags or []))
+        if repository is not None:
+            # Active tag-chip additions/edits honour single-select groups
+            # only for the groups touched by the added tags.  Deleting a chip
+            # never rewrites other tags (and never silently resolves imported
+            # conflicts the user did not ask to change).
+            current = normalize_image_tags(
+                list(self.other_data.get(IMAGE_TAGS_FIELD) or [])
+            )
+            added = [t for t in normalized if t not in current]
+            if added:
+                from anylabeling.services.dataset.tag_groups import (
+                    enforce_group_replacements,
+                    list_tag_groups,
+                )
+
+                try:
+                    groups = list_tag_groups(repository)
+                    if groups:
+                        normalized = enforce_group_replacements(
+                            normalized, added, groups
+                        )
+                except Exception:  # noqa: BLE001 - minimal repo doubles
+                    pass
+            if list(tags or []) != normalized:
+                self.image_tags_widget.set_tags(normalized)
+        self.other_data[IMAGE_TAGS_FIELD] = normalized
         self.set_dirty()
+        controller = getattr(self, "tag_groups_controller", None)
+        if controller is not None:
+            controller.refresh()
 
     # -- tag library -----------------------------------------------------
     # The "Image Attributes" tab lists the tags already used by the current
@@ -552,10 +586,16 @@ class LabelingWidget(QtWidgets.QWidget):
         """Update the library cache after a successful annotation save."""
         self._tag_library_dirty = True
         self._refresh_tag_library_if_visible()
+        controller = getattr(self, "tag_groups_controller", None)
+        if controller is not None:
+            controller.refresh()
 
     def _on_batch_tags_persisted(self, _tags_by_path):
         self._tag_library_dirty = True
         self._refresh_tag_library_if_visible()
+        controller = getattr(self, "tag_groups_controller", None)
+        if controller is not None:
+            controller.refresh()
 
     def _search_tag_from_library(self, tag):
         """Turn a tag-library lookup into ``tags::`` in the search box."""
@@ -576,7 +616,20 @@ class LabelingWidget(QtWidgets.QWidget):
         )
         if tag in current:
             return
+        repository = getattr(self, "dataset_repository", None)
         tags = current + [tag]
+        if repository is not None:
+            from anylabeling.services.dataset.tag_groups import (
+                enforce_group_replacements,
+                list_tag_groups,
+            )
+
+            try:
+                groups = list_tag_groups(repository)
+                if groups:
+                    tags = enforce_group_replacements(tags, [tag], groups)
+            except Exception:  # noqa: BLE001 - minimal repo doubles
+                pass
         self.other_data[IMAGE_TAGS_FIELD] = tags
         self.image_tags_widget.set_tags(tags)
         label_file = self.files.label_file_for(self.image_path)
@@ -587,6 +640,9 @@ class LabelingWidget(QtWidgets.QWidget):
         else:
             self.status(self.tr("Failed to save the new tag"))
             self._refresh_tag_library_if_visible()
+        controller = getattr(self, "tag_groups_controller", None)
+        if controller is not None:
+            controller.refresh()
 
     # -- operator identity ---------------------------------------------------
     # The browse-mode policy and the attribution baseline live in
@@ -717,6 +773,9 @@ class LabelingWidget(QtWidgets.QWidget):
         if hasattr(self, "image_tags_widget"):
             self.image_tags_widget.set_interactions_enabled(False)
             self.image_tags_widget.set_tags([])
+        controller = getattr(self, "tag_groups_controller", None)
+        if controller is not None:
+            controller.refresh()
         self.canvas.reset_state()
         self.canvas.relations = []
         self.actions.create_relation.setEnabled(False)
@@ -2142,6 +2201,9 @@ class LabelingWidget(QtWidgets.QWidget):
         self._apply_operator_gate()
         self.update_progress_title()
         self.dataset_changed.emit()
+        controller = getattr(self, "tag_groups_controller", None)
+        if controller is not None:
+            controller.refresh()
 
     @property
     def image_list(self):

@@ -11,7 +11,21 @@ the project does not configure package data for non-Python files.
 """
 
 APPLICATION_ID = 1480674370  # 0x58414C42 ("XALB")
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
+
+# Single-source DDL for dataset-level single-select tag groups (schema v7).
+# A group's value is stored in ``image_tag`` like any other tag; this table only
+# stores the group name and its ordered candidate tag vocabulary.
+TAG_GROUP_DDL = """CREATE TABLE tag_group (
+    id           INTEGER PRIMARY KEY,
+    dataset_id   INTEGER NOT NULL REFERENCES dataset(id) ON DELETE CASCADE,
+    name         TEXT    NOT NULL,
+    options_json TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(options_json)),
+    sort_index   INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (dataset_id, name)
+);"""
 
 # Single-source DDL for the per-dataset evaluation model list (schema v6).
 # Also used by connection._apply_v6_migration so fresh and migrated DBs
@@ -34,14 +48,15 @@ EVALUATION_MODEL_DDL = """CREATE TABLE evaluation_model (
 
 SCHEMA_SQL = """
 -- ============================================================================
--- X-AnyLabeling 数据集数据库 schema v6（图级 triage 状态与审计 + 评估模型列表）
+-- X-AnyLabeling 数据集数据库 schema v7（图级 triage 状态与审计 + 评估模型 + 标签组）
 -- 文件：<数据集根目录>/xanylabeling.db
--- 版本：PRAGMA user_version = 6（v2 增加 image_file.content_sha256；
+-- 版本：PRAGMA user_version = 7（v2 增加 image_file.content_sha256；
 --       v3 用 category.status/updated_by 取代 in_class_list，见 fork.85；
 --       v4 增加 evaluation_run/evaluation_image/evaluation_prediction；
 --       v5 增加 image_file.state 与只追加审计表 image_state_audit；
---       v6 增加 evaluation_model 数据集评估模型列表）
--- 规模：13 表 / 143 列 / 3 视图
+--       v6 增加 evaluation_model 数据集评估模型列表；
+--       v7 增加 tag_group 单选图片属性（标签组）定义表）
+-- 规模：14 表 / 150 列 / 3 视图
 -- 本轮变更（见 ../数据库设计-讨论稿.md §2.6）：
 --   * D1  dataset.task（主任务提示，不限制数据用途）
 --   * D6  image_file.editor / modified_at（归属过渡列；JSON author → DB editor）
@@ -58,6 +73,8 @@ SCHEMA_SQL = """
 --         review_status 保留，不建 checked（旧 JSON checked 忽略）
 --   * v6  evaluation_model：数据集自己的评估模型列表（随库备份/隔离/迁移），
 --         含 precision 与 config_json 参数快照，按 (dataset_id, model_key) 唯一
+--   * v7  tag_group：数据集级单选图片属性（标签组）定义；属性值仍存 image_tag，
+--         本表只存组名与有序候选标签 options_json，不另建图片标签值列
 -- 维护：本文件是讨论稿的 DDL 源，与 ../数据库设计-讨论稿.md §5 字段表及
 --       本目录 demo.db / queries.sql / report.txt 同步维护。
 -- 说明：
@@ -69,7 +86,7 @@ SCHEMA_SQL = """
 --   * 几何格式版本随 schema 版本走（PRAGMA user_version），不另设几何版本列。
 -- ============================================================================
 
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 -- 文件类型标识（'XALB' = 0x58414C42），防止把非本程序数据库当数据集打开
 PRAGMA application_id = 1480674370;
 
@@ -388,8 +405,8 @@ GROUP BY c.id, f.split;
 
 """
 
-# Insert the single-source evaluation_model DDL right before the view section
-# so SCHEMA_SQL and connection._apply_v6_migration share one definition.
+# Insert the single-source evaluation_model / tag_group DDL right before the
+# view section so SCHEMA_SQL and connection migrations share one definition.
 _VIEW_SECTION_MARKER = (
     "-- ----------------------------------------------------------------------------\n"
     "-- 10. 视图（口径封装，不是性能手段）\n"
@@ -398,6 +415,6 @@ _VIEW_SECTION_MARKER = (
 assert _VIEW_SECTION_MARKER in SCHEMA_SQL
 SCHEMA_SQL = SCHEMA_SQL.replace(
     _VIEW_SECTION_MARKER,
-    EVALUATION_MODEL_DDL + "\n\n" + _VIEW_SECTION_MARKER,
+    EVALUATION_MODEL_DDL + "\n\n" + TAG_GROUP_DDL + "\n\n" + _VIEW_SECTION_MARKER,
     1,
 )

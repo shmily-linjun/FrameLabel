@@ -236,7 +236,7 @@ def test_right_sidebar_widgets_are_translated():
             for text in (
                 "Objects",
                 "Classes",
-                "Image Attributes",
+                "Attributes & Tags",
                 "Description",
                 "Statistics",
             )
@@ -244,7 +244,7 @@ def test_right_sidebar_widgets_are_translated():
         assert translated == {
             "Objects": "对象",
             "Classes": "类别",
-            "Image Attributes": "图像属性",
+            "Attributes & Tags": "属性与标签",
             "Description": "描述",
             "Statistics": "统计",
         }

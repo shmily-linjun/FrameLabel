@@ -314,6 +314,11 @@ class FileSession:
         self.host.dataset_image_id = None
         self.host.output_dir = None
         self.host.dataset_read_only = read_only
+        tg_controller = getattr(self.host, "tag_groups_controller", None)
+        if tg_controller is not None and hasattr(
+            tg_controller, "reset_for_dataset_change"
+        ):
+            tg_controller.reset_for_dataset_change()
         if manager is not None:
             if read_only:
                 manager.add_reader(window, self.host.dataset_root)
@@ -366,6 +371,12 @@ class FileSession:
         self.host.dataset_root = None
         self.host.dataset_image_id = None
         self.host.dataset_read_only = False
+        tg_controller = getattr(self.host, "tag_groups_controller", None)
+        if tg_controller is not None and hasattr(
+            tg_controller, "reset_for_dataset_change"
+        ):
+            tg_controller.reset_for_dataset_change()
+            tg_controller.refresh()
         self._emit_dataset_changed()
         # A widget from the previous dataset must not stay visible in the
         # "Classes" tab or the object-edit dialog (fork.92).
@@ -2466,6 +2477,9 @@ class FileSession:
             # config file's leftover labels (fork.67).
             sync_categories()
         self.host.status(self.host.tr("Dataset database: %s") % str(root))
+        tg_controller = getattr(self.host, "tag_groups_controller", None)
+        if tg_controller is not None and hasattr(tg_controller, "refresh"):
+            tg_controller.refresh()
         self.host._refresh_statistics_if_visible()
         invalidate_tags = getattr(
             self.host, "_invalidate_tag_library", None
@@ -2711,6 +2725,9 @@ class FileSession:
         )
         if refresh_tags is not None:
             refresh_tags()
+        tg_controller = getattr(self.host, "tag_groups_controller", None)
+        if tg_controller is not None and hasattr(tg_controller, "refresh"):
+            tg_controller.refresh()
 
         if (
             hasattr(self.host, "navigator_dialog")

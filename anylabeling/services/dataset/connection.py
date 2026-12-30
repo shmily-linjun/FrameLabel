@@ -20,11 +20,12 @@ from .schema import (
     EVALUATION_MODEL_DDL,
     SCHEMA_SQL,
     SCHEMA_VERSION,
+    TAG_GROUP_DDL,
 )
 
 DATABASE_FILENAME = "xanylabeling.db"
 SCHEMA_DESCRIPTION = (
-    "schema v6：增加 evaluation_model 数据集评估模型列表（与评估结果同库）"
+    "schema v7：增加 tag_group 单选图片属性（标签组）定义表"
 )
 MIGRATION_DESCRIPTIONS = {
     2: "image_file.content_sha256：文件内容 SHA-256，用于精确去重",
@@ -32,6 +33,7 @@ MIGRATION_DESCRIPTIONS = {
     4: "evaluation_run/evaluation_image/evaluation_prediction：模型评估结果（与标注对象分表）",
     5: "image_file.state + image_state_audit：图级 triage 状态机与只追加审计（旧库有内容回填 labeling）",
     6: "evaluation_model：数据集评估模型列表（含 precision 与参数快照 config_json）",
+    7: "tag_group：单选图片属性（标签组）定义（属性值仍存 image_tag）",
 }
 
 # -- schema v5: image-level triage state + append-only audit -----------------
@@ -126,6 +128,9 @@ MIGRATIONS = {
         _V5_BACKFILL_STATE,
         _V5_AUDIT_TABLE,
         *_V5_AUDIT_INDEXES,
+    ),
+    7: (
+        TAG_GROUP_DDL.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1),
     ),
 }
 

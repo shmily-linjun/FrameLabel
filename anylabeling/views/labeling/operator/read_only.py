@@ -120,6 +120,7 @@ class ReadOnlyGate:
             ("image_tags_widget", "set_interactions_enabled"),
             ("label_manager_widget", "set_editing_enabled"),
             ("tag_library_widget", "set_editing_enabled"),
+            ("tag_groups_panel", "set_editing_enabled"),
         ):
             widget = getattr(host, attr, None)
             callback = getattr(widget, method, None)

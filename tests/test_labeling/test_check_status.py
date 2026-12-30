@@ -151,7 +151,7 @@ def test_legacy_checked_is_ignored_and_review_ui_is_removed(window, tmp_path):
     assert "checked" not in widget.other_data
     assert not widget.dataset_database.has_column("image_file", "checked")
     # T32 adds image_file.state (schema v5); ``checked`` stays absent.
-    assert SCHEMA_VERSION == 6
+    assert SCHEMA_VERSION == 7
     assert widget.dataset_database.has_column("image_file", "state")
 
     # 2. The old checked actions, menu, status helpers and shortcuts are gone.
