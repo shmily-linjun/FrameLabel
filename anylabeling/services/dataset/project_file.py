@@ -281,6 +281,12 @@ def _write_project_file(path: Path, manifest: dict[str, Any]) -> None:
         ) from error
 
 
+def write_project_file(path: Any, manifest: dict[str, Any]) -> None:
+    """Public atomic manifest write for per-dataset extension modules."""
+
+    _write_project_file(Path(str(path)), manifest)
+
+
 def resolve_project_directory(path: Any) -> Path:
     """Return the dataset folder for a project file/directory argument.
 

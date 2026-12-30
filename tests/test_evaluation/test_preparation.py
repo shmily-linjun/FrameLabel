@@ -408,6 +408,7 @@ def _open_panel_dataset(window, tmp_path):
     manager.model_configs.append(model_cfg)
     view.import_image_folder(str(root))
     app.processEvents()
+    panel._add_model_to_dataset_list(model_cfg)
     panel._refresh_models()
     panel.model_combo.setCurrentIndex(
         panel.model_combo.findData("fake_prep_model")

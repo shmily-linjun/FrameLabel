@@ -7,6 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PIL import Image
 from PyQt6 import QtCore, QtGui, QtWidgets
+import yaml
 
 from anylabeling import config as app_config
 from anylabeling.resources import resources  # noqa: F401
@@ -14,6 +15,9 @@ from anylabeling.services.auto_labeling.types import AutoLabelingResult
 from anylabeling.services.dataset.codec import ImageAnnotation
 from anylabeling.services.dataset.connection import DatasetDatabase
 from anylabeling.services.dataset.repository import DatasetRepository
+from anylabeling.services.dataset.project_file import find_project_file
+from anylabeling.services.evaluation.model_library import load_dataset_model_entries
+from anylabeling.views.labeling.widgets.evaluation_panel import EvaluationPanel
 from anylabeling.services.inference import session as inference_session
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.settings.schema import load_template_config
@@ -153,23 +157,23 @@ def test_evaluation_panel_runs_and_displays_read_only_results(window, tmp_path, 
     view.import_image_folder(str(root))
     app.processEvents()
     manager = view.auto_labeling_widget.model_manager
-    manager.model_configs.append(
-        {
-            "name": "fake_eval",
-            "type": "yolo11",
-            "is_custom_model": True,
-            "display_name": "Fake Eval",
-            "model_path": "fake.onnx",
-            "input_width": 640,
-            "input_height": 640,
-            "classes": ["bolt"],
-            "config_file": "fake.yaml",
-        }
-    )
+    model_cfg = {
+        "name": "fake_eval",
+        "type": "yolo11",
+        "is_custom_model": True,
+        "display_name": "Fake Eval",
+        "model_path": "fake.onnx",
+        "input_width": 640,
+        "input_height": 640,
+        "classes": ["bolt"],
+        "config_file": "fake.yaml",
+    }
+    manager.model_configs.append(model_cfg)
     monkeypatch.setattr(
         inference_session, "get_model_class", lambda model_type: _DummyModel
     )
     panel = view.evaluation_panel
+    panel._add_model_to_dataset_list(model_cfg)
     panel._refresh_models()
     panel.model_combo.setCurrentIndex(panel.model_combo.findData("fake_eval"))
     panel.scope_combo.setCurrentIndex(panel.scope_combo.findData("current"))
@@ -265,7 +269,9 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
 
     panel = view.evaluation_panel
     assert not hasattr(panel, "title_label")
-    assert "fake_eval" in panel._model_configs
+    # fork.140: with a dataset open, global library changes alone do NOT inject
+    # models into the dataset's evaluation list until explicitly added.
+    assert "fake_eval" not in panel._model_configs
     assert "fake_builtin" not in panel._model_configs
     assert "fake_sam" not in panel._model_configs
     assert "fake_eval" in view.auto_labeling_widget.model_info
@@ -282,6 +288,12 @@ def test_model_library_changes_refresh_both_views_and_open_evaluation(
 
     item.evaluate_button.click()
     app.processEvents()
+    # Clicking auto-labeling's "evaluate" adds this custom compatible model to
+    # the current dataset's list; builtin models still cannot be added.
+    assert "fake_eval" in panel._model_configs
+    assert len(load_dataset_model_entries(view.dataset_root)) == 1
+    assert panel.focus_model("fake_builtin") is False
+    assert "fake_builtin" not in panel._model_configs
     assert view.right_tabs.currentWidget() is panel
     assert panel.model_combo.currentData() == "fake_eval"
     assert panel.scroll_area.widget() is panel.scroll_content
@@ -381,7 +393,9 @@ def test_use_for_auto_labeling_selects_without_running_inference(
         lambda provider, name: selected.append((provider, name)),
     )
     panel = view.evaluation_panel
-    panel.model_combo.setCurrentIndex(panel.model_combo.findData("fake_eval"))
+    fake_eval_cfg = next(c for c in manager.model_configs if c["name"] == "fake_eval")
+    panel._add_model_to_dataset_list(fake_eval_cfg)
+    panel._refresh_models()
     panel.use_for_auto_labeling()
     app.processEvents()
 
@@ -395,3 +409,167 @@ def test_use_for_auto_labeling_selects_without_running_inference(
     assert view.auto_labeling_widget.isVisible()
     assert panel._worker is None
     assert panel.store.latest_completed_run("fake_eval") is None
+def _write_disk_model(folder, stem, display=None):
+    import yaml as _yaml
+
+    folder.mkdir(parents=True, exist_ok=True)
+    onnx = folder / f"{stem}.onnx"
+    onnx.write_bytes(b"placeholder-onnx")
+    raw_name = f"onnx_{stem}_test"
+    cfg = {
+        "type": "yolo11",
+        "name": raw_name,
+        "provider": "Imported ONNX",
+        "display_name": display or stem,
+        "model_path": str(onnx),
+        "classes": ["bolt"],
+        "conf_threshold": 0.25,
+        "input_width": 64,
+        "input_height": 64,
+    }
+    yaml_path = folder / f"{stem}.yaml"
+    yaml_path.write_text(
+        _yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8"
+    )
+    shown = dict(cfg)
+    shown["name"] = f"_custom_{raw_name}"
+    shown["config_file"] = str(yaml_path.resolve())
+    shown["is_custom_model"] = True
+    return shown
+
+
+def _install_queue_import(monkeypatch, provider, manager, queue):
+    def fake_import(path=None, load=True):
+        item = queue.pop(0)
+        if item not in manager.model_configs:
+            manager.model_configs.insert(0, item)
+        return dict(item)
+
+    monkeypatch.setattr(
+        provider, "import_custom_model_file", fake_import, raising=False
+    )
+
+
+def _dispose_panel(app, panel):
+    panel.close()
+    panel.deleteLater()
+    app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
+
+def test_evaluation_models_isolated_per_dataset_and_restored_on_reopen(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    root_a = tmp_path / "eval_ds_a"
+    root_b = tmp_path / "eval_ds_b"
+    _open_handoff_dataset(view, root_a)
+    app.processEvents()
+    panel = view.evaluation_panel
+    assert panel.store is not None
+    assert panel._model_configs == {}
+
+    provider = view.auto_labeling_widget
+    manager = provider.model_manager
+    m1 = _write_disk_model(tmp_path / "models", "alpha_1", "Alpha One")
+    m2 = _write_disk_model(tmp_path / "models", "alpha_2", "Alpha Two")
+    mb = _write_disk_model(tmp_path / "models", "beta_1", "Beta One")
+    _install_queue_import(
+        monkeypatch, provider, manager, [m1, m2, mb]
+    )
+
+    panel._import_model()
+    panel._import_model()
+    app.processEvents()
+    a_names = {m1["name"], m2["name"]}
+    assert set(panel._model_configs) == a_names
+    assert len(load_dataset_model_entries(view.dataset_root)) == 2
+
+    # Switch to dataset B: global custom library still has A's models in
+    # manager.model_configs, but evaluation tab for B must NOT show them.
+    _open_handoff_dataset(view, root_b)
+    app.processEvents()
+    assert panel.store is not None
+    assert panel._model_configs == {}
+    assert panel.model_combo.count() == 0
+
+    panel._import_model()  # imports mb into B
+    app.processEvents()
+    assert set(panel._model_configs) == {mb["name"]}
+
+    # Switch back to dataset A -> only A's two models come back.
+    view.import_image_folder(str(root_a))
+    app.processEvents()
+    assert set(panel._model_configs) == a_names
+
+    # Simulate app restart / new panel + eviction from global ModelManager:
+    # a brand-new panel resolves models purely from .xalp + YAML on disk.
+    manager.model_configs[:] = [
+        c for c in manager.model_configs if c not in (m1, m2, mb)
+    ]
+    fresh = EvaluationPanel(view)
+    try:
+        assert set(fresh._model_configs) == a_names
+        assert fresh.model_combo.count() == 2
+    finally:
+        _dispose_panel(app, fresh)
+    view.dirty = False
+
+
+def test_evaluation_model_import_read_only_does_not_write_xalp(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    root_a = tmp_path / "eval_ro_ds"
+    _open_handoff_dataset(view, root_a)
+    app.processEvents()
+    panel = view.evaluation_panel
+    xalp = find_project_file(view.dataset_root)
+    assert xalp is not None
+    before_bytes = xalp.read_bytes()
+
+    provider = view.auto_labeling_widget
+    manager = provider.model_manager
+    mr = _write_disk_model(tmp_path / "models_ro", "ro_model", "ReadOnly M")
+    _install_queue_import(monkeypatch, provider, manager, [mr])
+
+    monkeypatch.setattr(view, "dataset_read_only", True)
+    panel._import_model()
+    app.processEvents()
+    # Visible in the current session, but .xalp on disk is untouched.
+    assert mr["name"] in panel._model_configs
+    assert xalp.read_bytes() == before_bytes
+    assert load_dataset_model_entries(view.dataset_root) == []
+
+    fresh = EvaluationPanel(view)
+    try:
+        assert mr["name"] not in fresh._model_configs
+    finally:
+        _dispose_panel(app, fresh)
+    view.dirty = False
+
+
+def test_evaluation_model_import_without_dataset_not_attached_later(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    panel = view.evaluation_panel
+    assert panel.store is None
+
+    provider = view.auto_labeling_widget
+    manager = provider.model_manager
+    mx = _write_disk_model(tmp_path / "models_pre", "pre_ds", "Pre DS")
+    _install_queue_import(monkeypatch, provider, manager, [mx])
+
+    panel._import_model()
+    app.processEvents()
+    assert mx["name"] in panel._model_configs  # global browsing preview
+
+    root_a = tmp_path / "eval_late_ds"
+    _open_handoff_dataset(view, root_a)
+    app.processEvents()
+    assert mx["name"] not in panel._model_configs
+    assert panel._model_configs == {}
+    view.dirty = False

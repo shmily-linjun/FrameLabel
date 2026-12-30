@@ -6,6 +6,55 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.140 — 2026-12-30
+
+评估 tab 导入的模型列表改为**随数据集持久化、按数据集隔离**（用户明确立即实施的任务 1；任务 2 标准 ONNX 格式与扩展转换脚本、任务 3 统一推理/加载/转换/引擎模块本轮仅做方案与多角色分析，**未改代码**）。按 `开始.md` §八.3 属用户可观察功能行为变化，升一次 fork 版本至 **`4.3.2+fork.140`**，提交验证后按 §八.8 自动普通 push。
+
+### 1. 背景与根因
+- 原 `EvaluationPanel._refresh_models()` 直接读取 `ModelManager.get_model_configs()` 中所有 `is_custom_model=True` 且类型属于 `TYPE_TASKS` 的配置（存于应用级全局 `custom_models` 配置，跨所有数据集共享），因此切换数据集时评估下拉里仍是同一批全局模型；只有外部 CSV 来源（`evaluation_run`）本来就是按数据集隔离的。
+- 同时全局 `ModelManager` 对 `custom_models` 有数量上限（`MAX_NUM_CUSTOM_MODELS`，满员淘汰 `last_used` 最旧项，`model_manager.py:328-333`），若只在数据集里存“模型名字”再去全局列表查，模型被淘汰后重开数据集就会丢。
+
+### 2. 实现与文件
+- **存储载体选择：数据集 `.xalp` 项目清单（扩展顶层键 `evaluation_models`）**，而非 SQLite 新表或全局 `config.yaml`：
+  - `.xalp` 本身就在数据集目录内并随数据集文件夹移动/重命名/拷贝走；`ensure_project_file` 明确保留所有未知扩展键（`project_file.py` 原有契约），跨版本兼容（清单 `format_version` 仍为 1，旧版读取/修复不剥除未知键）。
+  - **不改数据库 schema**：`xanylabeling.db` 仍是 v5（12 表/131 列/3 视图/21 索引），无迁移成本与风险，也不要求可写 SQLite 连接。
+  - `project_file.py` 新增公开原子写入口 `write_project_file(path, manifest)`（内部仍调原 `_write_project_file` 临时文件 + `os.replace`，原私有名未动）。
+- **新增 Qt-free 服务 `anylabeling/services/evaluation/model_library.py`（259 行，0 PyQt/PySide、0 `anylabeling.views`，纯函数无新增类）**：
+  - 每个条目记录 `config_file`（规范绝对路径）、`name`、`display_name`（后两者供可读性与诊断）；`sanitize_entries`/`upsert_entry_list` 按 `normcase(abspath(config_file))` 去重合并。
+  - `load_dataset_model_entries(root)`：无 `.xalp`、损坏 JSON 或键值非 list 时返回 `[]`，绝不向 UI 抛异常。
+  - `upsert_dataset_model_entry(root, config)`：先读已有 `app_version`（避免被 `ensure_project_file` 默认空串覆盖），调用 `ensure_project_file` 后保留全部核心字段与未知扩展键，更新 `evaluation_models` 与 `updated_at` 后原子写回。
+  - `resolve_model_configs(entries, available_configs, supported_types)` 两步解析：
+    1. 优先按规范化 `config_file` 匹配当前 `ModelManager` 已加载的自定义模型（且 `type` 在支持范围内），保证与模型管理器配置一致；
+    2. 匹配不到（例如全局 `custom_models` 满员淘汰或已被清理）但磁盘上 YAML `config_file` 仍存在时，用与 `ModelManager` 完全相同的 `load_model_config`（保留数字类名如 `"123"` 为字符串）读 YAML，并执行相同的 `_custom_` 名称前缀规范化、`config_file` 与 `is_custom_model=True` 补齐——**全局缓存淘汰也不影响重开恢复与推理**。
+    对磁盘文件缺失、类型不支持或 YAML 损坏的条目本轮跳过显示（不抛异常），**不自动从 `.xalp` 删除记录**（文件恢复后自动再现）。
+- **`EvaluationPanel`（`widgets/evaluation_panel.py`）**：
+  - 新增 `_dataset_model_entries` 与 `_dataset_root_key` 记录当前数据集列表来源；`_refresh_dataset` 与 `_refresh_models`（发现 `dataset_root` 变化时）从当前数据集 `.xalp` 重新加载，保证切换数据集不残留上一个数据集条目。
+  - **有数据集时** `_model_configs` 只由本数据集 `.xalp` 持久化列表解析生成；外部 CSV 来源、分隔线、按最近完成 run 选中模型的既有逻辑原样保留。
+  - **点 `+` 导入（`_import_model`）**：仍先调原有 `provider.import_custom_model_file(load=False)`（ONNX 检查、`OnnxImportDialog` 确认、生成 YAML、注册全局自定义模型库全部复用不变），成功后调用新方法 `_add_model_to_dataset_list(result)` 写入当前数据集 `.xalp`，再刷新并按规范化 `config_file` 选中刚导入的项；提示文案仍是原有 `self.tr("Model imported.")`（**0 新增文案，`.ts/.qm` 未改**）。
+  - **自动标注模型列表的“评估”按钮（`focus_model`）**：若该自定义兼容模型尚不在当前数据集评估列表中，点击显式跳转时把它加入本数据集评估列表（持久化）并选中，跨模块入口继续可用；非自定义模型（内置/SAM）仍不能借此加入。
+  - **只读数据集窗口**（`dataset_read_only=True`）：`_add_model_to_dataset_list` 只把条目写进内存 `_dataset_model_entries`（当前会话立即可见），**完全不写 `.xalp` 文件**，不写数据集库。
+  - **未打开数据集时**（`self.store is None`）：保持原行为显示全局自定义兼容模型作为浏览预览；此时导入的模型只进全局库、不写任何 `.xalp`，随后打开某个数据集只显示该数据集自己的模型列表。
+
+### 3. 行为、接口与兼容性影响
+- **行为变化（升版原因）**：评估模型列表从“全局共享”变为“按数据集各自保存”。升级后第一次打开既有数据集时，因其 `.xalp` 还没有 `evaluation_models` 键，评估模型列表初始为空（**不会**把所有全局自定义模型自动塞进每个数据集）；在评估 tab 导入一次（或在自动标注里点该模型“评估”按钮加入）后，关闭软件再开同一数据集即自动恢复，切换数据集互不串扰。
+- **兼容性**：导入模型仍同时注册到全局自定义模型库（自动标注仍可共用）；外部 CSV 源行为不变；数据库 schema、导出/训练格式、`xanylabeling.db` 三评估表结构均不变；`.xalp` 仅增加可选顶层扩展键。
+- **接口变化**：新增公开函数 `project_file.write_project_file` 与 `services/evaluation/model_library` 模块；`EvaluationPanel` 新增私有方法 `_add_model_to_dataset_list` 与两个私有属性；既有公开方法签名不变。
+
+### 4. 实际验证
+- 新增 Qt-free 单测 `tests/test_evaluation/test_model_library.py`（**10 passed**，无 Qt）：跨数据集隔离、重开读取恢复、去重（正反斜杠路径归一）、核心字段与未知扩展键保留、`ensure_project_file` 修复后 `evaluation_models` 仍在、损坏 `.xalp` 读为空且不抛且可恢复重写、全局缓存清空后 YAML 回退恢复且数字类名保持字符串、缺失 YAML/坏 YAML/不支持类型跳过、服务 Qt-free AST 检查。
+- 面板集成测试（`test_evaluation_panel.py` 新增 3 项 + 更新 1 项 + 3 处测试夹具入场改为显式加入数据集列表）：
+  - 新增覆盖：数据集 A 导入 2 个模型 → 切到 B 为空（尽管全局 `manager.model_configs` 里仍有 A 的模型）→ B 导入 1 个 → 切回 A 恢复 A 的 2 个；清空全局 `manager.model_configs` 后**新建一个全新 `EvaluationPanel` 实例**仍从 `.xalp`+YAML 恢复 A 的 2 个模型。
+  - 只读窗口导入：当前面板会话可见，但 `.xalp` **字节内容完全未变**、`load_dataset_model_entries` 为空、新面板实例也不含该模型。
+  - 无数据集导入：只进全局浏览预览，之后打开数据集 A 不把该模型自动绑定给 A。
+  - 旧 `test_model_library_changes...` 更新：验证有数据集时全局库变更不再直接塞入列表，自动标注 `evaluate_button` 点击把 `fake_eval` 加入本数据集列表并选中、布局尺寸断言全保留、`focus_model` 拒绝非自定义模型、全局库移除该假模型文件后列表刷新移除。
+- 实跑结果（conda `x-anylabeling-cpu`，`aclshim`+offscreen，默认 addopts）：
+  - `test_model_library.py` **10 passed**（9.38s）。
+  - `tests/test_evaluation` 全目录 + `tests/test_architecture` + `tests/test_app_info.py`：**144 passed**（0 failed）。
+  - 新文件 `git add` 纳入 `git ls-files` 后跑守卫组合（`test_architecture` 含 SCC 棘轮与后端 Qt-free、`test_i18n`、`test_app_info.py`、`test_project_file.py`、`test_schema.py`、`test_multi_window.py`、`test_xalp_project.py`）：**59 passed**。
+  - 过程记录：夹具尚未更新前一次跑全 `test_evaluation` 曾在多个旧断言失败的同时以原生异常码 `0xE06D7363` 退出（本仓 T35 已知跨测试原生 Qt 异常现象）；修正夹具后连续完整运行上述分组均正常退出、全绿。
+- **未验证边界**：未做真实桌面鼠标点击 ONNX 文件并走完 `OnnxImportDialog` 弹窗的端到端目视（`_import_model` 中调用的原导入流程代码未改，测试用桩返回真实落盘 YAML config 走通面板持久化/恢复全链路）；全仓无差别 pytest；`black`/`flake8`（环境未安装，未自行安装）。
+- **后续未实施项**：① 评估 tab 当前 UI 没有“从列表移除模型”按钮，本批未新增删除入口（需要时可另提需求）；② 任务 2（本体标准 ONNX 格式 + 其他格式转换器独立脚本目录）与任务 3（统一模型加载/转换/推理引擎单元，ONNX Runtime/OpenVINO/TensorRT）按要求**仅完成方案与多角色分析**，待用户拍板后再排期。
+
 ## 4.3.2+fork.139 — 2026-12-30
 
 本批包含用户报告的多边形绘制崩溃修复（触发升版，升至 `4.3.2+fork.139`）以及随后执行的已授权待办 T36（数据集维护用例服务化）、T37（`host` Protocol + 固定 `FileSession` 实例）。按 `开始.md` §八.4 同一批次最多升一次 fork 版本号：T36/T37 若为纯内部同行为重构则不另升版（其补充记录追加在本版本节内）；bug 修复提交验证后按 §八.8 自动普通 push，非升版的 T36/T37 后续提交默认本地提交不自动 push（§八.8）。

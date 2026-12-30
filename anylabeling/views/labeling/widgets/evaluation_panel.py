@@ -22,6 +22,12 @@ from anylabeling.services.evaluation.external_predictions import (
     external_csv_key,
     is_external_run,
 )
+from anylabeling.services.evaluation.model_library import (
+    load_dataset_model_entries,
+    resolve_model_configs,
+    upsert_dataset_model_entry,
+    upsert_entry_list,
+)
 from anylabeling.services.evaluation.snapshot import snapshot_hash
 from anylabeling.services.evaluation.store import EvaluationStore
 from anylabeling.views.file_dialogs import choose_open_file
@@ -31,6 +37,7 @@ from anylabeling.views.labeling.evaluation_controller import (
 from anylabeling.views.labeling.external_prediction_controller import (
     ExternalPredictionController,
 )
+from anylabeling.views.labeling.logger import logger
 from anylabeling.views.labeling.shape import Shape
 from anylabeling.views.labeling.utils.qt import new_icon
 
@@ -62,6 +69,8 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.host = host
         self.store = None
         self._model_configs = {}
+        self._dataset_model_entries = []
+        self._dataset_root_key = None
         self._external_sources = {}
         self._active_run = None
         self._controller = EvaluationController(self)
@@ -427,6 +436,19 @@ class EvaluationPanel(QtWidgets.QWidget):
             if repository is not None and database is not None
             else None
         )
+        root = (
+            getattr(self.host, "dataset_root", None)
+            if self.store is not None
+            else None
+        )
+        self._dataset_root_key = (
+            osp.normcase(osp.abspath(str(root))) if root else None
+        )
+        self._dataset_model_entries = (
+            load_dataset_model_entries(root)
+            if self._dataset_root_key is not None
+            else []
+        )
         if self.store is None:
             self._active_run = None
             self._path_to_id_cache = {}
@@ -448,18 +470,40 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._sync_controls()
 
     def _refresh_models(self):
-        """Refresh the model library and the dataset's external CSV sources."""
+        """Refresh dataset-bound models and external CSV sources.
+
+        With an open dataset database, the model list comes only from that
+        dataset's ``.xalp`` evaluation model list (persisted per dataset).
+        Without a dataset, the global custom model library is shown as a
+        browsing preview; importing then does not attach models to a dataset.
+        """
 
         provider = getattr(self.host, "auto_labeling_widget", None)
         manager = getattr(provider, "model_manager", None)
         configs = manager.get_model_configs() if manager is not None else []
         current = self.model_combo.currentData()
-        self._model_configs = {
-            config["name"]: config
-            for config in configs
-            if config.get("is_custom_model", False)
-            and config.get("type") in TYPE_TASKS
-        }
+        if self.store is None:
+            self._model_configs = {
+                config["name"]: config
+                for config in configs
+                if config.get("is_custom_model", False)
+                and config.get("type") in TYPE_TASKS
+            }
+        else:
+            root = getattr(self.host, "dataset_root", None)
+            root_key = (
+                osp.normcase(osp.abspath(str(root))) if root else None
+            )
+            if root_key != self._dataset_root_key:
+                self._dataset_root_key = root_key
+                self._dataset_model_entries = (
+                    load_dataset_model_entries(root)
+                    if root_key is not None
+                    else []
+                )
+            self._model_configs = resolve_model_configs(
+                self._dataset_model_entries, configs, TYPE_TASKS
+            )
         self._external_sources = self._load_external_sources()
         self.model_combo.blockSignals(True)
         self.model_combo.clear()
@@ -857,6 +901,40 @@ class EvaluationPanel(QtWidgets.QWidget):
         )
 
     # -- actions -----------------------------------------------------------
+    def _add_model_to_dataset_list(self, config):
+        """Attach a model config to the current dataset's model list.
+
+        Persists into the dataset's ``.xalp`` manifest unless the dataset
+        window is read-only (session memory only there, never disk).
+        """
+
+        root = (
+            getattr(self.host, "dataset_root", None)
+            if self.store is not None
+            else None
+        )
+        if not root:
+            return
+        self._dataset_root_key = osp.normcase(osp.abspath(str(root)))
+        if getattr(self.host, "dataset_read_only", False):
+            # Read-only viewer: session-only visibility, no manifest write.
+            self._dataset_model_entries = upsert_entry_list(
+                self._dataset_model_entries, config
+            )
+            return
+        try:
+            self._dataset_model_entries = upsert_dataset_model_entry(
+                root, config
+            )
+        except Exception as exc:  # noqa: BLE001 - keep model usable
+            logger.warning(
+                "Could not persist evaluation model list to .xalp: %s",
+                exc,
+            )
+            self._dataset_model_entries = upsert_entry_list(
+                self._dataset_model_entries, config
+            )
+
     def _import_model(self):
         provider = getattr(self.host, "auto_labeling_widget", None)
         if provider is None or not hasattr(
@@ -866,10 +944,22 @@ class EvaluationPanel(QtWidgets.QWidget):
         result = provider.import_custom_model_file(load=False)
         if not result:
             return
+        self._add_model_to_dataset_list(result)
         self._refresh_models()
         config_file = result.get("config_file")
+        target_cfg_key = (
+            osp.normcase(osp.abspath(str(config_file)))
+            if config_file
+            else None
+        )
         for name, config in self._model_configs.items():
-            if config.get("config_file") == config_file:
+            cfg_path = config.get("config_file")
+            if (
+                cfg_path
+                and target_cfg_key
+                and osp.normcase(osp.abspath(str(cfg_path)))
+                == target_cfg_key
+            ):
                 index = self.model_combo.findData(name)
                 if index >= 0:
                     self.model_combo.setCurrentIndex(index)
@@ -877,7 +967,12 @@ class EvaluationPanel(QtWidgets.QWidget):
         self.status_label.setText(self.tr("Model imported."))
 
     def focus_model(self, model_name):
-        """Select a library model and reveal the evaluation tab."""
+        """Select a model and reveal the evaluation tab.
+
+        Clicking a model's "evaluate" button in auto labeling on an open
+        dataset explicitly adds that custom compatible model to this
+        dataset's evaluation list (persisted unless the window is read-only).
+        """
 
         show_tab = getattr(self.host, "show_right_tab", None)
         if show_tab is not None:
@@ -888,6 +983,25 @@ class EvaluationPanel(QtWidgets.QWidget):
             )
             return False
         if model_name not in self._model_configs:
+            provider = getattr(self.host, "auto_labeling_widget", None)
+            manager = getattr(provider, "model_manager", None)
+            configs = (
+                manager.get_model_configs() if manager is not None else []
+            )
+            candidate = next(
+                (
+                    config
+                    for config in configs
+                    if config.get("name") == model_name
+                    and config.get("is_custom_model", False)
+                    and config.get("type") in TYPE_TASKS
+                    and config.get("config_file")
+                ),
+                None,
+            )
+            root = getattr(self.host, "dataset_root", None)
+            if candidate is not None and root:
+                self._add_model_to_dataset_list(candidate)
             self._refresh_models()
         if model_name not in self._model_configs:
             return False

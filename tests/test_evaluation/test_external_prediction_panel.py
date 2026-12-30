@@ -230,17 +230,17 @@ def _click_csv_import(app, panel):
 
 def _add_model(view, name="fake_eval", display_name="Fake Eval"):
     manager = view.auto_labeling_widget.model_manager
-    manager.model_configs.append(
-        {
-            "name": name,
-            "type": "yolo11",
-            "is_custom_model": True,
-            "display_name": display_name,
-            "model_path": "fake.onnx",
-            "classes": ["bolt"],
-            "config_file": f"{name}.yaml",
-        }
-    )
+    cfg = {
+        "name": name,
+        "type": "yolo11",
+        "is_custom_model": True,
+        "display_name": display_name,
+        "model_path": "fake.onnx",
+        "classes": ["bolt"],
+        "config_file": f"{name}.yaml",
+    }
+    manager.model_configs.append(cfg)
+    view.evaluation_panel._add_model_to_dataset_list(cfg)
     manager.model_configs_changed.emit(manager.model_configs)
 
 
