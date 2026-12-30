@@ -16,6 +16,7 @@ from PyQt6 import QtCore, QtWidgets
 from anylabeling.services.auto_labeling.onnx_import import TYPE_TASKS
 from anylabeling.services.evaluation.preparation import (
     NoMatchingEvaluationImagesError,
+    build_latest_model_summary,
     prepare_model_run,
 )
 from anylabeling.services.evaluation.external_predictions import (
@@ -73,6 +74,8 @@ class EvaluationPanel(QtWidgets.QWidget):
         self._session_only_models = {}
         self._external_sources = {}
         self._active_run = None
+        self._latest_summary = None
+        self._last_counts_by_image = {}
         self._controller = EvaluationController(self)
         self._external_controller = ExternalPredictionController(self)
         self._external_plan = None
@@ -594,10 +597,25 @@ class EvaluationPanel(QtWidgets.QWidget):
 
     def _load_latest_run(self):
         model_key = self.model_combo.currentData()
+        self._latest_summary = None
         if self.store is None or not model_key:
             self._active_run = None
-        else:
+            self._last_counts_by_image = {}
+        elif self._is_external_selected():
+            # External CSV imports keep their per-run scope semantics.
             self._active_run = self.store.latest_completed_run(model_key)
+        else:
+            repository = getattr(self.host, "dataset_repository", None)
+            summary = (
+                build_latest_model_summary(repository, self.store, model_key)
+                if repository is not None
+                else None
+            )
+            if summary is not None:
+                self._latest_summary = summary
+                self._active_run = summary.run
+            else:
+                self._active_run = self.store.latest_completed_run(model_key)
         self._update_summary()
         self._update_overlay()
         self._update_counts()
@@ -860,9 +878,14 @@ class EvaluationPanel(QtWidgets.QWidget):
         if self.store is None or not run or image_id is None:
             canvas.clear_evaluation_shapes()
             return
-        payloads = self.store.predictions_for_image(
-            int(run["id"]), int(image_id)
-        )
+        if self._latest_summary is not None:
+            payloads = self._latest_summary.predictions_by_image.get(
+                int(image_id), []
+            )
+        else:
+            payloads = self.store.predictions_for_image(
+                int(run["id"]), int(image_id)
+            )
         shapes = []
         for payload in payloads:
             try:
@@ -881,9 +904,16 @@ class EvaluationPanel(QtWidgets.QWidget):
         run = self._active_run
         if self.store is None or not run:
             files.clear_inference_counts()
+            self._last_counts_by_image = {}
             return
         id_to_path = self._id_to_path
-        counts = self.store.counts_for_run(int(run["id"]))
+        if self._latest_summary is not None:
+            counts = self._latest_summary.counts_by_image
+        else:
+            counts = self.store.counts_for_run(int(run["id"]))
+        self._last_counts_by_image = {
+            int(image_id): int(value) for image_id, value in counts.items()
+        }
         files.apply_inference_counts(
             {
                 id_to_path[image_id]: count
@@ -1197,13 +1227,17 @@ class EvaluationPanel(QtWidgets.QWidget):
             counts = self.store.counts_for_run(run_id)
         except Exception:  # noqa: BLE001 - slot must not abort Qt
             return
+        # Keep already-evaluated images' counts visible while a later
+        # current-image run writes its own partial results.
+        merged = dict(self._last_counts_by_image)
+        merged.update(counts)
         id_to_path = self._id_to_path
         files = getattr(self.host, "files", None)
         if files is not None:
             files.apply_inference_counts(
                 {
                     id_to_path[image_id]: count
-                    for image_id, count in counts.items()
+                    for image_id, count in merged.items()
                     if image_id in id_to_path
                 }
             )

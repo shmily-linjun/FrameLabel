@@ -6,6 +6,45 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.142 — 2026-12-30
+
+修复用户报告的评估缺陷：在右侧“评估”页签把图片范围选为**“当前图片”**时，先对图片 A 推理、再对图片 B 推理后，图片 A 的推理结果在界面上消失（叠加层与文件表“推理”列看不到 A 的结果）。按 §八.3 用户可观察缺陷修复升版至 **`4.3.2+fork.142`**，验证提交后自动普通 push。
+
+### 1. 根因核查
+- **数据库里 A 的旧预测并没有被 DELETE 掉**：每次运行都会新建一行 `evaluation_run`（新 `run_id`），`add_image_result` 只按 `(run_id, image_id)` 写入/替换本 run 行，不同 run 之间不互相删数据。
+- **但界面所有取数都只认“最近一轮 run_id”**：`_load_latest_run()` 设 `self._active_run = self.store.latest_completed_run(model_key)`（`status='completed'` 且 `id` 最大的一行）；画布叠加 `_update_overlay` 用 `predictions_for_image(run['id'], image_id)`、文件表“推理”列 `_update_counts` 用 `counts_for_run(run['id'])`、指标区 `_update_summary` 显示该 run 的 `image_count` 与 `metrics`。
+- 结果：跑 B（run 2 只含图片 B）后，`_active_run` 变成只含 B 的 run 2——切回 A 时按 run 2 查 A 的预测为空，文件表 A 的推理计数也被刷成 `—`，而没有任何 UI 路径再去读 run 1（对比窗口同样只取 `latest_completed_runs_by_model`）。对用户来说就是 A 的结果被覆盖/丢失了。
+
+### 2. 修复方案与边界
+- **模型推理源改为“按图片取最新一次已完成结果”的合并显示视图**：
+  - 对某个 `model_key`，每张图片独立取它在所有 **`status='completed'` run** 中出现过的最大 `run_id` 对应的那条 `evaluation_image` 结果与该源 run 下该图的预测。跑 A 得 `(run1, A)`、再跑 B 得 `(run2, B)` → 合并视图里 A 指向 run1 的预测、B 指向 run2 的预测；之后重新跑 A 只会更新 A 指向的最新 run，不影响 B。**失败或取消的 run 不覆盖图片已有的完成结果**（SQL 过滤 `status='completed'`）。
+  - 对“选中图片/全部图片”只重跑列表子集的场景同样受益：未在本轮重跑的其他已评图片，其推理列数字与画布结果不会被抹成 `—`。
+  - **三个显示口径完全统一**：
+    - 画布叠加层 `_update_overlay`：从合并视图 `predictions_by_image[image_id]` 取当前打开图片所属源 run 的预测（未评估过的图片返回空列表并清空叠加层，不会把 A 的框画到没评过的图 C 上）；
+    - 文件表“推理”列 `_update_counts`：使用合并后的 `counts_by_image`（A、B 都保留各自计数，未评估图片 `—`）；
+    - 面板指标区：用合并后的各图预测与**只读**真值（`repository.load_annotation`）组装 `records`，调用与单次 run **同一个 `compute_metrics`**（同一 `task`/`match_iou`/`input_width`/`input_height`/`model_load_ms`）**精确重算指标**——**绝不对多轮 mAP 做算术平均**；输出的 `metrics` schema（2）结构与原单轮 run 完全一致，因此 `metrics_labels`、`image_count`（改为合并覆盖的图片数）与“复制 TSV”逻辑无需改格式。
+- **外部 CSV 源保持原单轮 run 语义不变**：外部 CSV 导入有明确“按导入 scope 忽略范围外 CSV 行、非范围图片推理列回退 `—`”的既定契约与测试（如 `test_scope_subset_shows_zero_and_dash_in_inference_column` 的“当前图片”重导断言），因此 `_is_external_selected()` 为 True 时仍走 `latest_completed_run` + `counts_for_run` + 原 run `metrics`，本批不改外部 CSV 行为。
+- **运行过程中的计数不闪烁**：模型逐图保存回调 `_on_image_result_saved` 改为把当前运行 run 的计数**叠加到已缓存的按图最新计数之上**再下发文件表，避免评 B 时 A 的推理列数字中途短暂跳成 `—`；run 完成后 `_load_latest_run` 仍统一走合并视图精确收口。
+- **兼容与数据保留**：不删历史 `evaluation_run` 行（各轮 run 历史仍在库中）；schema 仍为 v6（13 表/143 列/3 视图/21 显式索引）零迁移；GT 只读不写标注表；i18n 0 新串。`EvaluationStore.latest_completed_run` 与 `latest_completed_runs_by_model` 签名和语义未改（仅新增只读查询方法）。
+- **已知未改边界（如实说明）**：“评估对比”窗口（`evaluation_window.py`）仍调用 `latest_completed_runs_by_model()` 按每个 `model_key` 最近一次 run 汇总显示（外部 CSV 与模型行共用该查询）；本批聚焦修复主界面叠加层/推理列/指标区“当前图片”丢前图问题，未改对比窗口取数以免动到 CSV 对比契约——如希望对比窗口中模型行也展示按图合并结果，可作为后续小项单独确认。合并视图按各图片“最近一次运行时的结果”呈现，若不同轮使用了不同置信度阈值，各图反映各自运行轮次的阈值结果。
+
+### 3. 改动文件
+- `services/evaluation/store.py`（315 行）：新增 `latest_image_results_for_model(model_key)`（子查询按 `image_id` 分组取完成 run 的 `MAX(run_id)` 关联本图行并联 `image_file` 宽高；预测按源 `run_id` 分组、以每批最多 500 个 `IN` 参数分块查询组装，避免旧 SQLite 变量数上限）。
+- `services/evaluation/preparation.py`（234 行）：新增只读 dataclass `LatestModelSummary`（`run`/`counts_by_image`/`predictions_by_image`/`run_id_by_image`）与 Qt-free 函数 `build_latest_model_summary(repository, store, model_key)`，更新 `__all__`。
+- `views/labeling/widgets/evaluation_panel.py`（1496 行 / 类 1432 行 / 67 方法，方法数不变）：新增缓存字段 `_latest_summary`、`_last_counts_by_image`，接线 `_load_latest_run`（区分外部 CSV 单轮与模型合并分支）、`_update_overlay`、`_update_counts`、`_on_image_result_saved`。
+- `anylabeling/app_info.py`：`__version__ = "4.3.2+fork.142"`。
+- 测试：`tests/test_evaluation/test_store.py` +1 项、`test_evaluation_panel.py` +1 项。
+
+### 4. 实际验证与未覆盖边界
+- **Store 单测**：`test_latest_image_results_for_model_merges_per_image_completed_runs` 验证 A run1 与 B run2 同时返回且预测来自各自源 run、A 上失败的更新 run 不覆盖 A 的完成结果、A 再来新的完成 run 只更新 A 不动 B、另一图无记录不出现，并断言 `counts_for_run(最新run)` 确实只含单图（复现旧视图丢图根源）。
+- **端到端面板回归 `test_current_image_scope_runs_keep_previous_images_results`**（真实 Qt worker + 模型推理，像素亮度让模型在暗图 A 返回 1 个匹配 GT 的框、亮图 B 返回 2 个匹配 GT 的框，`scope="current"`）：
+  1. 先评当前图 A → A 推理列 `"1"`；
+  2. 再评当前图 B → **A 推理列仍为 `"1"`、B 为 `"2"`、未评图 C 为 `"—"`**，`images` 标签 `"2"`，合并 `counts` 标签精确为 `"3 / 0 / 0 / 0"`（TP=3 来自 `compute_metrics` 实算）；
+  3. 切回 A → 画布 `evaluation_shapes` 为 **1**（修复前为 0），切到 B 为 **2**，切到从未评过的 C 为 **0** 且 C 推理列仍 `—`（互不污染）；
+  4. 新建一个全新 `EvaluationPanel` 实例读库 → 合并视图仍生效，A/B 计数与 A 的叠加框均保留（重启恢复有效）。
+- **全量评估与守卫实测**（conda `x-anylabeling-cpu`，默认 addopts + `aclshim`+offscreen）：`tests/test_evaluation` 全目录 + `tests/test_architecture` + `test_app_info.py` + `tests/test_i18n` + `test_multi_window.py` 共 **176 passed**（含外部 CSV“当前图片”重导后非范围行 `—` 的原断言、对比窗口测试、SCC 棘轮、版本 fork.142 守卫与多窗口只读全过）。
+- **未验证边界**：未做真实桌面手工选图点“运行”鼠标操作（离屏已驱动真实 worker/模型推理链与画布属性）；未改“评估对比”窗口的取数口径（见第 2 节边界）；未跑全仓 pytest 与 `black`/`flake8`（环境未安装）。
+
 ## 4.3.2+fork.141 — 2026-12-30
 
 按用户复审决策，把 `fork.140` 存在数据集 `.xalp` 扩展字段里的评估模型列表改为存入 **`xanylabeling.db` 的新表 `evaluation_model`**（**schema v5 → v6**），并把任务 2/3 按已确认方向登记为待办 **T39/T40**（本轮不实施 T39/T40 代码）。按《开始.md》§八.3，数据库结构契约变化与用户可观察持久化变化**升一次 fork 版本至 `4.3.2+fork.141`**，验证并提交后按 §八.8 自动普通 push。

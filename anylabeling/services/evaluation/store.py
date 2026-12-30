@@ -222,6 +222,77 @@ class EvaluationStore:
         )
         return {int(row["image_id"]): int(row["object_count"]) for row in rows}
 
+    def latest_image_results_for_model(
+        self, model_key: str
+    ) -> list[dict[str, Any]]:
+        """Per-image latest result from completed runs of ``model_key``.
+
+        Running a model with scope="current" on image A then image B creates
+        two separate runs.  This query returns one row per image using the
+        highest ``run_id`` among completed runs that contain that image, so
+        evaluating B does not hide/lose A's persisted result.  Cancelled or
+        failed runs do not override earlier completed image results.  Each
+        item includes that source run's predictions for the image.
+        """
+
+        rows = self.db.query(
+            "SELECT ei.image_id, ei.run_id, ei.status, ei.object_count, "
+            "ei.duration_ms, ei.result_json, f.width AS image_width, "
+            "f.height AS image_height "
+            "FROM evaluation_image ei "
+            "JOIN evaluation_run r ON r.id = ei.run_id "
+            "JOIN (SELECT ei2.image_id, MAX(ei2.run_id) AS max_run_id "
+            "      FROM evaluation_image ei2 "
+            "      JOIN evaluation_run r2 ON r2.id = ei2.run_id "
+            "      WHERE r2.model_key = ? AND r2.status = 'completed' "
+            "      GROUP BY ei2.image_id) latest "
+            "  ON latest.image_id = ei.image_id AND latest.max_run_id = ei.run_id "
+            "LEFT JOIN image_file f ON f.id = ei.image_id "
+            "WHERE r.model_key = ? AND r.status = 'completed' "
+            "ORDER BY ei.image_id ASC",
+            (str(model_key), str(model_key)),
+        )
+        by_run: dict[int, list[int]] = {}
+        for row in rows:
+            by_run.setdefault(int(row["run_id"]), []).append(
+                int(row["image_id"])
+            )
+        predictions_map: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        for run_id, image_ids in by_run.items():
+            for start in range(0, len(image_ids), 500):
+                chunk = image_ids[start : start + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                pred_rows = self.db.query(
+                    f"SELECT image_id, payload_json FROM evaluation_prediction "
+                    f"WHERE run_id = ? AND image_id IN ({placeholders}) "
+                    f"ORDER BY image_id, sort_index",
+                    (int(run_id), *[int(i) for i in chunk]),
+                )
+                for pred_row in pred_rows:
+                    key = (int(run_id), int(pred_row["image_id"]))
+                    predictions_map.setdefault(key, []).append(
+                        _load(pred_row["payload_json"], {})
+                    )
+
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            run_id = int(row["run_id"])
+            image_id = int(row["image_id"])
+            result.append(
+                {
+                    "image_id": image_id,
+                    "run_id": run_id,
+                    "status": str(row["status"]),
+                    "object_count": int(row["object_count"]),
+                    "duration_ms": float(row["duration_ms"] or 0.0),
+                    "result": _load(row["result_json"], {}),
+                    "image_width": row["image_width"],
+                    "image_height": row["image_height"],
+                    "predictions": predictions_map.get((run_id, image_id), []),
+                }
+            )
+        return result
+
     def image_result(self, run_id: int, image_id: int) -> dict[str, Any] | None:
         row = self.db.query_one(
             "SELECT * FROM evaluation_image WHERE run_id = ? AND image_id = ?",

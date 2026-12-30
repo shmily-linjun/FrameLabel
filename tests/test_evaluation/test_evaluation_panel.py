@@ -643,3 +643,143 @@ def _yaml_dump(data):
     import yaml as _y
 
     return _y.safe_dump(data, sort_keys=False)
+
+
+class _PixelCountDummyModel:
+    """Returns 1 box on dark images, 2 boxes on bright images (path-independent)."""
+
+    def __init__(self, config, on_message=None):
+        self.config = config
+
+    def _shape(self, x0):
+        s = Shape(label="bolt", shape_type="rectangle", score=0.9)
+        s.points = [
+            QtCore.QPointF(x0, 4),
+            QtCore.QPointF(x0 + 20, 4),
+            QtCore.QPointF(x0 + 20, 24),
+            QtCore.QPointF(x0, 24),
+        ]
+        s.close()
+        return s
+
+    def predict_shapes(self, image, image_path=None):
+        mean_val = float(image.mean()) if image is not None else 0.0
+        shapes = [self._shape(4)] if mean_val < 120 else [self._shape(4), self._shape(28)]
+        return AutoLabelingResult(shapes, replace=False)
+
+    def unload(self):
+        pass
+
+
+def test_current_image_scope_runs_keep_previous_images_results(
+    window, tmp_path, monkeypatch
+):
+    app = QtWidgets.QApplication.instance()
+    view = window.labeling_widget.view
+    root = tmp_path / "accum_dataset"
+    root.mkdir()
+    img_a = root / "a.png"
+    img_b = root / "b.png"
+    img_c = root / "c.png"
+    Image.new("RGB", (64, 64), (20, 20, 20)).save(str(img_a))
+    Image.new("RGB", (64, 64), (230, 230, 230)).save(str(img_b))
+    Image.new("RGB", (64, 64), (100, 100, 100)).save(str(img_c))
+
+    database = DatasetDatabase.create(root / "xanylabeling.db", name="accum")
+    repository = DatasetRepository(database)
+    id_a = repository.add_image("a.png", width=64, height=64)
+    id_b = repository.add_image("b.png", width=64, height=64)
+    id_c = repository.add_image("c.png", width=64, height=64)
+    repository.save_annotation(
+        id_a, ImageAnnotation(shapes=[_rect_shape(score=None).to_dict()], flags={})
+    )
+    box2 = _rect_shape(score=None).to_dict()
+    box2["points"] = [[28, 4], [48, 4], [48, 24], [28, 24]]
+    repository.save_annotation(
+        id_b, ImageAnnotation(shapes=[_rect_shape(score=None).to_dict(), box2], flags={})
+    )
+    repository.save_annotation(
+        id_c, ImageAnnotation(shapes=[_rect_shape(score=None).to_dict()], flags={})
+    )
+    database.close()
+
+    view.import_image_folder(str(root))
+    app.processEvents()
+    manager = view.auto_labeling_widget.model_manager
+    model_cfg = {
+        "name": "accum_model",
+        "type": "yolo11",
+        "is_custom_model": True,
+        "display_name": "Accum Model",
+        "model_path": "fake.onnx",
+        "input_width": 64,
+        "input_height": 64,
+        "classes": ["bolt"],
+        "config_file": "accum_model.yaml",
+    }
+    manager.model_configs.append(model_cfg)
+    panel = view.evaluation_panel
+    panel._add_model_to_dataset_list(model_cfg)
+    panel._refresh_models()
+    monkeypatch.setattr(
+        inference_session, "get_model_class", lambda model_type: _PixelCountDummyModel
+    )
+    panel.model_combo.setCurrentIndex(panel.model_combo.findData("accum_model"))
+    panel.scope_combo.setCurrentIndex(panel.scope_combo.findData("current"))
+
+    def cell_text(path):
+        for r in range(view.files.table.rowCount()):
+            if view.files.path_at(r) == str(path):
+                return view.files.table.item(r, FILE_COL_INFERENCE).text()
+        raise AssertionError(f"row not found for {path}")
+
+    def run_and_wait():
+        panel.run_evaluation()
+        deadline = time.time() + 15
+        while (
+            (panel._pending_run_id is not None or panel._worker is not None)
+            and time.time() < deadline
+        ):
+            app.processEvents()
+            time.sleep(0.02)
+        app.processEvents()
+        assert panel._worker is None and panel._pending_run_id is None
+
+    # 1) Evaluate current image A -> A has 1 prediction.
+    view.load_file(str(img_a))
+    app.processEvents()
+    run_and_wait()
+    assert cell_text(img_a) == "1"
+
+    # 2) Evaluate current image B -> A's inference must NOT be lost; B has 2.
+    view.load_file(str(img_b))
+    app.processEvents()
+    run_and_wait()
+    assert cell_text(img_a) == "1", "image A inference count lost after running B"
+    assert cell_text(img_b) == "2"
+    assert cell_text(img_c) == "—"
+    assert len(view.canvas.evaluation_shapes) == 2
+    assert panel.metrics_labels["images"].text() == "2"
+    assert panel.metrics_labels["counts"].text() == "3 / 0 / 0 / 0"
+
+    # 3) Switching back to A shows A's own overlay predictions again; C (never
+    #    evaluated) shows neither A nor B's predictions.
+    view.load_file(str(img_a))
+    app.processEvents()
+    assert len(view.canvas.evaluation_shapes) == 1
+    view.load_file(str(img_c))
+    app.processEvents()
+    assert len(view.canvas.evaluation_shapes) == 0
+    assert cell_text(img_c) == "—"
+
+    # 4) A brand-new panel instance also restores the merged per-image state.
+    view.load_file(str(img_a))
+    app.processEvents()
+    fresh = EvaluationPanel(view)
+    try:
+        assert fresh._latest_summary is not None
+        assert len(view.canvas.evaluation_shapes) == 1
+        assert cell_text(img_a) == "1" and cell_text(img_b) == "2"
+    finally:
+        _dispose_panel(app, fresh)
+    view.dirty = False

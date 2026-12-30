@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from .snapshot import snapshot_hash
+from .metrics import compute_metrics
 
 if TYPE_CHECKING:
     from .store import EvaluationStore
@@ -27,6 +28,8 @@ if TYPE_CHECKING:
 __all__ = [
     "NoMatchingEvaluationImagesError",
     "PreparedModelRun",
+    "LatestModelSummary",
+    "build_latest_model_summary",
     "prepare_model_run",
 ]
 
@@ -54,6 +57,95 @@ class PreparedModelRun:
     @property
     def image_count(self) -> int:
         return len(self.tasks)
+
+
+@dataclass
+class LatestModelSummary:
+    """Read-only merged per-image latest view for one model (not persisted).
+
+    ``run`` keeps the latest completed run's metadata shape but carries
+    ``image_count`` = number of images covered by the merged view and freshly
+    computed merged ``metrics`` (recomputed via ``compute_metrics`` on merged
+    predictions, never an average of run mAP values).  ``counts_by_image`` and
+    ``predictions_by_image`` drive the file table's Inference column and the
+    canvas evaluation overlay respectively.
+    """
+
+    run: dict[str, Any]
+    counts_by_image: dict[int, int]
+    predictions_by_image: dict[int, list[dict[str, Any]]]
+    run_id_by_image: dict[int, int]
+
+
+def build_latest_model_summary(
+    repository: Any,
+    store: "EvaluationStore",
+    model_key: str,
+) -> LatestModelSummary | None:
+    """Assemble per-image latest results across completed runs of a model.
+
+    Ground truth is read read-only via ``repository.load_annotation``; images
+    whose GT cannot be loaded still contribute overlay/counts but are skipped
+    in metric records (same policy as ``prepare_model_run``).
+    """
+
+    latest_run = store.latest_completed_run(model_key)
+    if latest_run is None:
+        return None
+    rows = store.latest_image_results_for_model(model_key)
+    if not rows:
+        return None
+
+    counts_by_image: dict[int, int] = {}
+    predictions_by_image: dict[int, list[dict[str, Any]]] = {}
+    run_id_by_image: dict[int, int] = {}
+    records: list[dict[str, Any]] = []
+    for row in rows:
+        image_id = int(row["image_id"])
+        counts_by_image[image_id] = int(row["object_count"])
+        predictions_by_image[image_id] = list(row["predictions"])
+        run_id_by_image[image_id] = int(row["run_id"])
+        try:
+            annotation = repository.load_annotation(image_id)
+        except Exception:  # noqa: BLE001 - skip unreadable GT in metrics only
+            continue
+        records.append(
+            {
+                "image_id": image_id,
+                "duration_ms": float(row["duration_ms"] or 0.0),
+                "image_width": row["image_width"],
+                "image_height": row["image_height"],
+                "predictions": list(row["predictions"]),
+                "result": row["result"] or {},
+                "ground_truth": annotation.shapes or [],
+                "ground_truth_flags": annotation.flags or {},
+            }
+        )
+
+    meta = latest_run.get("metrics") or {}
+    timing = meta.get("timing") or {}
+    params_match = (latest_run.get("match_params") or {}).get("match_iou")
+    match_iou = meta.get("match_iou") or params_match or 0.5
+    metrics = compute_metrics(
+        records,
+        str(meta.get("task") or "detect"),
+        model_load_ms=float(
+            timing.get("model_load_ms") or latest_run.get("model_load_ms") or 0.0
+        ),
+        match_iou=float(match_iou),
+        input_width=meta.get("input_width"),
+        input_height=meta.get("input_height"),
+    )
+    view_run = dict(latest_run)
+    view_run["metrics"] = metrics
+    view_run["image_count"] = len(counts_by_image)
+    view_run["_merged_latest_per_image"] = True
+    return LatestModelSummary(
+        run=view_run,
+        counts_by_image=counts_by_image,
+        predictions_by_image=predictions_by_image,
+        run_id_by_image=run_id_by_image,
+    )
 
 
 def prepare_model_run(
