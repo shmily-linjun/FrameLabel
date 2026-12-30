@@ -264,6 +264,48 @@ def test_unlogged_and_read_only_gating(window, tmp_path, monkeypatch):
     assert not combo.isEnabled()
 
 
+def test_panel_layout_not_clipped_at_scaled_font_and_title_is_attributes(
+    window, tmp_path, monkeypatch
+):
+    """Regression: QLineEdit had fixed height:24px/padding:5px/border:3px focus.
+
+    At enlarged UI font sizes that left ~8px content height so text was cut in
+    half (and re-scrolling on focus clipped neighbouring rows).  Also the panel
+    title must say '属性' (Attributes), not the old '图像属性' tab name.
+    """
+
+    view = _open_dataset(window, tmp_path, monkeypatch)
+    repo = view.dataset_repository
+    g1 = tg.create_tag_group(repo, "时间", ["261130"])
+    g2 = tg.create_tag_group(repo, "专案", ["MA105"])
+    view.tag_groups_controller.refresh()
+    panel = view.tag_groups_panel
+    assert panel.title_label.text() != "Image Attributes"
+    assert panel.title_label.text() != "图像属性"
+
+    # Simulate an enlarged application font (UI scale 1.5) and re-apply scale.
+    big_font = panel.font()
+    big_font.setPointSizeF(big_font.pointSizeF() + 6)
+    panel.setFont(big_font)
+    app = QtWidgets.QApplication.instance()
+    old_scale = getattr(app, "_xanylabeling_ui_scale", 1.0)
+    app._xanylabeling_ui_scale = 1.5
+    try:
+        panel.apply_ui_scale()
+        for gid, label_text in ((g1.id, "时间"), (g2.id, "专案")):
+            row = panel._rows[gid]
+            assert row.height() >= row.fontMetrics().height() + 10
+            line_edit = row.combo.lineEdit()
+            assert line_edit.height() >= line_edit.fontMetrics().height() + 4
+            assert "height: 24px" not in line_edit.styleSheet()
+            assert "border: 3px" not in line_edit.styleSheet()
+            # Row label style should not contain an oversized fixed px font
+            # that exceeds row height.
+            assert "border: 3px" not in row.combo.styleSheet()
+    finally:
+        app._xanylabeling_ui_scale = old_scale
+
+
 def test_manage_dialog_staged_commit_and_cancel(
     window, tmp_path, monkeypatch
 ):

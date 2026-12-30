@@ -16520,32 +16520,32 @@ You can download the models again in the new directory.</source>
 </context><context>
     <name>TagGroupRow</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="86" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="180" />
         <source>Only show images missing this attribute</source>
         <translation>仅看未填写此属性的图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="92" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="186" />
         <source>Only show images with conflicting values</source>
         <translation>仅看属性值冲突的图片</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="99" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="193" />
         <source>Clear this attribute value</source>
         <translation>清除此属性值</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="131" />
-        <source>Unset</source>
-        <translation>未设置</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="143" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="242" />
         <source>Multiple values belong to this attribute: %s</source>
         <translation>同一属性存在多个值：%s</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="163" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="271" />
+        <source>Unset</source>
+        <translation>未设置</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="283" />
         <source>Conflict (%d): </source>
         <translation>冲突 (%d)：</translation>
     </message>
@@ -16596,28 +16596,28 @@ You can download the models again in the new directory.</source>
 </context><context>
     <name>TagGroupsPanel</name>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="229" />
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="228" />
-        <source>Image Attributes</source>
-        <translation>图像属性</translation>
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="350" />
+        <source>Attributes</source>
+        <translation>属性</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="244" />
-        <source>Manage…</source>
-        <translation>管理…</translation>
-    </message>
-    <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="247" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="371" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="352" />
         <source>Manage image attribute groups</source>
         <translation>管理图片属性分组</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="274" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="368" />
+        <source>Manage…</source>
+        <translation>管理…</translation>
+    </message>
+    <message>
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="404" />
         <source>No image attributes yet. Click Manage… to add one.</source>
         <translation>尚未配置图片属性，点击管理按钮新建。</translation>
     </message>
     <message>
-        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="313" />
+        <location filename="..\..\views\labeling\widgets\tag_groups_panel.py" line="477" />
         <source>(%d)</source>
         <translation>(%d)</translation>
     </message>

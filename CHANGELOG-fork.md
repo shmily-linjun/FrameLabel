@@ -6,6 +6,37 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.144 — 2026-12-30
+
+修复用户截图报告的 **“属性与标签”页编辑“图片属性”时下拉框文字显示不全/被裁切、聚焦后相邻行错位截断、小标题仍显示旧名“图像属性”** 的问题。按 §八.3 用户可观察缺陷修复升版至 **`4.3.2+fork.144`**。
+
+### 1. 根因核查（对照截图与样式代码）
+1. **内部输入框硬编码 24px 高度 + 聚焦 3px 粗边框挤压内容区**：`TagGroupRow` 给可编辑 `QComboBox` 内部的 `lineEdit` 直接套了通用 `get_lineedit_style()`，其中包含：
+   - `height: 24px; padding: 5px 8px; font-size: 13px;`；
+   - `QLineEdit:focus { border: 3px solid ... }`。
+   主界面在窗口放大时会按界面缩放比例放大全局字体（截图中聚焦态字体已明显大于未聚焦态），但内部 `QLineEdit` 仍锁死 24px 总高度，扣掉上下各 5px 内边距和聚焦态上下各 3px 边框后，**文本可用高度仅剩约 8px**，导致未聚焦时字符下半截被裁掉（截图 1 第一行 `261130` 只露上半截），点击聚焦后 `QScrollArea` 为保证焦点控件可见自动纵向滚动，使该行展开而把第二行（`专案 MA105`）挤到可视区外截断（截图 1 第二行被切）。
+2. **内外双层边框与默认下拉样式冲突**：外层 `QComboBox` 是 Qt 原生默认样式（无自定义边框/箭头），内层 `QLineEdit` 又单独画了一个带 8px 圆角的浅色底框和独立边框，造成双层框叠套、右侧箭头重叠。
+3. **小标题误复用旧词条 `Image Attributes`**：`TagGroupsPanel` 顶部小标题调用了 `self.tr("Image Attributes")`，在中文翻译里命中了旧 tab 的译文“图像属性”，导致 tab 已改名“属性与标签”后，页内第一行小标题仍显示“图像属性”。
+
+### 2. 修复实现（纯 Qt 官方控件 + 项目排版令牌，无自研控件）
+改动集中在 `anylabeling/views/labeling/widgets/tag_groups_panel.py`：
+- **单层框样式（`_combo_style`）**：边框只画在外层 `QComboBox` 上（`1px solid` 边框、6px 圆角、`QComboBox:focus` 保持 `1px` 细高亮边框而非 3px 粗框）；内部 `QComboBox QLineEdit` 明确设为 `border: none; background: transparent; padding: 0px; margin: 0px`，文字居中左对齐，不再自带高度或边框。下拉箭头改用项目统一的 `caret-down` SVG 图标（`new_icon_path`）。冲突态时仅外层边框和文字变红，内部输入框不再叠加第二层红框。
+- **字体自适应行高（`_row_height_for_font`）**：行与下拉框高度改为按当前 `fontMetrics().height()` 动态计算（行高 `max(scaled_px(30), 字体像素高 + scaled_px(12))`，下拉框高随行高），行与下拉框垂直尺寸策略均为 `Fixed` 并设 `minimumHeight`/`maximumHeight`，不再依赖可能被压缩的 `sizeHint`；容器新增 `apply_ui_scale()` 重算行高、滚动区视口高度（最多显示 4 行，超出才出滚动条）与各控件样式，消除聚焦时 `QScrollArea` 被迫滚动的情况。
+- **排版令牌统一**：小标题、属性名、输入框、菜单按钮、空态提示统一使用项目排版令牌 `qss_font(FONT_BODY)` / `qss_font(FONT_SMALL)` 与 `scaled_px()`，随窗口缩放比例同步缩放字号和尺寸（替代原先写死的 `font-size: 11px`）；移除 `_rows_layout` 末尾多余的 `addStretch` 防拉伸。
+- **小标题改为 `Attributes`**：源串改为 `self.tr("Attributes")`（tooltip 提示管理分组），按 i18n 规则进入 `.ts` 并在 `TagGroupsPanel` 上下文中配中文译文 **“属性”**，重编 `.qm`（与 tab 名“属性与标签”层次分明）。
+
+### 3. 文档与测试
+- 新增防回归测试 `tests/test_labeling/test_tag_groups_panel.py::test_panel_layout_not_clipped_at_scaled_font_and_title_is_attributes`：验证放大字体与 `ui_scale=1.5` 下各行高度 ≥ 字体高度+内边距、内部 `lineEdit` 高度充足且样式不含 `height: 24px` / `border: 3px`，小标题不含旧名“图像属性”。
+- i18n：跑通 `generate_languages.py --no-resources`（幂等二次生成 `.ts` SHA-256 一致），`tests/test_i18n` 通过（`zh_CN` 仍为 3717 条全翻译、0 unfinished）。
+- 文档：同步 `CODE_STRUCTURE_REPORT.md`（版本、`tag_groups_panel.py` 布局说明与验证条目）与本 CHANGELOG。
+
+### 4. 实际验证与未覆盖边界
+- **离屏真实字体渲染目视验证**：挂载 `C:/Windows/Fonts/msyh.ttc`（Microsoft YaHei）在深色主题、放大字体（`ui_scale=1.25`）下渲染“时间=261130 / 专案=MA105”两行面板，并截取**未聚焦**与**第一行输入框点击聚焦**两张 PNG 图像逐张目视核对：
+  - 两张图均完整显示小标题“属性 (2)”、“时间 261130”与“专案 MA105”，行高充足、间距均匀、下方“图片标签”标题位置正常不被遮挡；
+  - 聚焦图与未聚焦图行位置完全一致（无滚动跳动），聚焦行仅显示外框细蓝高亮边框，文字无偏移或裁切。
+- **定向测试结果（实测）**：`tests/test_labeling/test_tag_groups_panel.py`（8 项，含新增放大字体防裁切回归用例）+ `tests/test_i18n`（18 项）+ `tests/test_app_info.py` + `tests/test_architecture` 合并 **37 passed**；`git diff --check` 通过，无临时文件入库。
+- 未覆盖：未在用户桌面真实窗口手动鼠标点击下拉手输（需用户重启软件后确认，修复直接消除了锁死高度与 3px 边框根因）；未改下拉选择/手输新值/查漏筛选逻辑。
+
 ## 4.3.2+fork.143 — 2026-12-30
 
 右侧原 **“图像属性”** 页签更名为 **“属性与标签”**，并在页内新增 **“单选图片属性”（标签组）** 功能：解决同类型标签（如拍摄日期，可能累积几十上百个值）在标签库中泛滥难挑、容易漏标或给同一张图误标多个值的问题。属性的值本身仍是普通图片标签存入 `image_tag`，因此原有标签搜索与标签库完全照常可用。按《开始.md》§八.3，本次包含用户可观察的功能与交互变化、数据库结构契约变化（schema v6 → v7），升版至 **`4.3.2+fork.143`**，验证提交后自动普通 push。

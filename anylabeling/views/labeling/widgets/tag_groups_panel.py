@@ -8,15 +8,94 @@ Membership is strictly ``tag in group.options``; values live in ``image_tag``
 and are written by ``LabelingWidget`` when ``value_requested`` fires.
 """
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from ..utils.style import (
+    FONT_BODY,
+    FONT_SMALL,
     get_compact_button_style,
-    get_lineedit_style,
+    new_icon_path,
+    qss_font,
+    scaled_px,
 )
 from ..utils.theme import get_theme
 
 TR_CONTEXT = "LabelingWidget"
+
+
+def _row_height_for_font(font: QtGui.QFont) -> int:
+    """Compute a row height that fits the current (possibly scaled) font."""
+
+    metrics = QtGui.QFontMetrics(font)
+    return max(scaled_px(30), metrics.height() + scaled_px(12))
+
+
+def _combo_style(*, conflict=False, border_color=None) -> str:
+    """Single-frame combo style: border on QComboBox only, borderless line edit."""
+
+    down_arrow = new_icon_path("caret-down", "svg")
+    t = get_theme()
+    border = border_color or t.get("border_light", t.get("border", "#d2d2d7"))
+    bg = t.get("surface", "#2c2c2e")
+    bg_hover = t.get("surface_hover", "#3a3a3c")
+    text = t.get("error", "#dc2626") if conflict else t.get("text", "#f5f5f7")
+    highlight = t.get("highlight", "#409CFF")
+    selection = t.get("selection", highlight)
+    sel_text = t.get("selection_text", "#ffffff")
+    disabled_text = t.get("text_secondary", "#888888")
+    return f"""
+        QComboBox {{
+            background-color: {bg};
+            color: {text};
+            border: 1px solid {border};
+            border-radius: {scaled_px(6)}px;
+            padding: 0 {scaled_px(8)}px;
+            font-size: {scaled_px(FONT_BODY)}px;
+        }}
+        QComboBox:hover {{
+            background-color: {bg_hover};
+        }}
+        QComboBox:focus {{
+            border: 1px solid {highlight};
+        }}
+        QComboBox:disabled {{
+            color: {disabled_text};
+        }}
+        QComboBox::drop-down {{
+            border: none;
+            width: {scaled_px(22)}px;
+            subcontrol-origin: padding;
+            subcontrol-position: center right;
+        }}
+        QComboBox::down-arrow {{
+            image: url({down_arrow});
+            width: {scaled_px(12)}px;
+            height: {scaled_px(12)}px;
+            margin-right: {scaled_px(5)}px;
+        }}
+        QComboBox QLineEdit {{
+            border: none;
+            background: transparent;
+            color: {text};
+            padding: 0px;
+            margin: 0px;
+            font-size: {scaled_px(FONT_BODY)}px;
+            selection-background-color: {selection};
+            selection-color: {sel_text};
+        }}
+        QComboBox QAbstractItemView {{
+            background-color: {bg};
+            color: {t.get("text", "#f5f5f7")};
+            border: 1px solid {border};
+            selection-background-color: {selection};
+            selection-color: {sel_text};
+            outline: none;
+        }}
+        QComboBox QAbstractItemView::item {{
+            min-height: {_row_height_for_font(QtWidgets.QApplication.font())}px;
+            padding: 0 {scaled_px(8)}px;
+        }}
+    """
 
 
 class TagGroupRow(QtWidgets.QWidget):
@@ -35,13 +114,18 @@ class TagGroupRow(QtWidgets.QWidget):
         self._editing_enabled = True
 
         layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(6, 2, 6, 2)
-        layout.setSpacing(4)
+        layout.setContentsMargins(
+            scaled_px(6), scaled_px(3), scaled_px(6), scaled_px(3)
+        )
+        layout.setSpacing(scaled_px(4))
 
         self.name_label = QtWidgets.QLabel(self)
-        self.name_label.setMinimumWidth(64)
-        self.name_label.setMaximumWidth(140)
+        self.name_label.setMinimumWidth(scaled_px(56))
+        self.name_label.setMaximumWidth(scaled_px(140))
         self.name_label.setWordWrap(False)
+        self.name_label.setAlignment(
+            QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter
+        )
 
         self.combo = QtWidgets.QComboBox(self)
         self.combo.setEditable(True)
@@ -64,13 +148,21 @@ class TagGroupRow(QtWidgets.QWidget):
         if line_edit is not None:
             line_edit.setClearButtonEnabled(True)
             line_edit.setMaxLength(256)
+            line_edit.setAlignment(
+                QtCore.Qt.AlignmentFlag.AlignLeft
+                | QtCore.Qt.AlignmentFlag.AlignVCenter
+            )
             line_edit.editingFinished.connect(self._on_editing_finished)
         self.combo.activated.connect(self._on_activated)
 
         self.menu_button = QtWidgets.QToolButton(self)
         self.menu_button.setAutoRaise(True)
         self.menu_button.setText("…")
-        self.menu_button.setFixedWidth(22)
+        self.menu_button.setFixedWidth(scaled_px(22))
+        self.menu_button.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Fixed,
+            QtWidgets.QSizePolicy.Policy.Fixed,
+        )
         self.menu_button.setPopupMode(
             QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup
         )
@@ -79,6 +171,7 @@ class TagGroupRow(QtWidgets.QWidget):
         layout.addWidget(self.name_label, 0)
         layout.addWidget(self.combo, 1)
         layout.addWidget(self.menu_button, 0)
+        self.apply_ui_scale()
 
     def _build_menu(self):
         menu = QtWidgets.QMenu(self)
@@ -103,14 +196,60 @@ class TagGroupRow(QtWidgets.QWidget):
         )
         return menu
 
+    def apply_ui_scale(self):
+        """Recompute row height and font-aware QSS (called on UI scale changes)."""
+
+        row_h = _row_height_for_font(self.font())
+        combo_h = max(scaled_px(28), row_h - scaled_px(8))
+        self.setMinimumHeight(row_h)
+        self.setMaximumHeight(row_h)
+        self.combo.setMinimumHeight(combo_h)
+        self.combo.setMaximumHeight(combo_h)
+        self.menu_button.setFixedSize(
+            max(scaled_px(22), self.menu_button.fontMetrics().height() + 4),
+            combo_h,
+        )
+        self.name_label.setMinimumWidth(scaled_px(56))
+        self.name_label.setMaximumWidth(scaled_px(140))
+        self._apply_style()
+
+    def _apply_style(self):
+        t = get_theme()
+        font_frag = qss_font(FONT_BODY)
+        label_style = (
+            f"QLabel {{ color: {t.get('text', '#f5f5f7')}; {font_frag} }}"
+            if self.state != "conflict"
+            else f"QLabel {{ color: {t.get('error', '#dc2626')}; {font_frag} font-weight: 600; }}"
+        )
+        self.name_label.setStyleSheet(label_style)
+        self.menu_button.setStyleSheet(
+            f"QToolButton {{ color: {t.get('text_secondary', '#a0a0a5')};"
+            f" {qss_font(FONT_BODY)} border: none;"
+            f" background: transparent; padding: 0; }}"
+            f"QToolButton:hover {{ color: {t.get('text', '#ffffff')};"
+            f" background-color: {t.get('surface_hover', '#3a3a3c')};"
+            f" border-radius: {scaled_px(4)}px; }}"
+        )
+        border_color = t.get("error", "#dc2626") if self.state == "conflict" else None
+        self.combo.setStyleSheet(
+            _combo_style(conflict=self.state == "conflict", border_color=border_color)
+        )
+        if self.state != "conflict":
+            self.combo.setToolTip(self.name_label.text())
+        else:
+            self.combo.setToolTip(
+                self.tr("Multiple values belong to this attribute: %s")
+                % ", ".join(self.current_tags)
+            )
+
     def set_editing_enabled(self, enabled):
         self._editing_enabled = bool(enabled)
         self.combo.setEnabled(self._editing_enabled)
+        self.menu_button.setEnabled(True)
 
     def set_row(self, group, status, editing_enabled=True):
         """Bind ``group`` (TagGroup-like with .id/.name/.options) and status."""
 
-        theme = get_theme()
         self.group_id = int(group.id)
         self.options = list(group.options)
         self.state = str(status.get("state") or "empty")
@@ -129,33 +268,13 @@ class TagGroupRow(QtWidgets.QWidget):
             self._last_text = "" if self.state == "conflict" else (status.get("value") or "")
             if line_edit := combo.lineEdit():
                 line_edit.setPlaceholderText(self.tr("Unset"))
+                line_edit.setToolTip("")
         finally:
             combo.blockSignals(False)
 
         self.name_label.setText(str(group.name))
         self.name_label.setToolTip(str(group.name))
-
-        error_color = theme.get("error", "#dc2626")
-        text_secondary = theme.get("text_secondary", "#6b7280")
-        if self.state == "conflict":
-            self.name_label.setStyleSheet(f"color: {error_color}; font-weight: 600;")
-            self.combo.setToolTip(
-                self.tr("Multiple values belong to this attribute: %s")
-                % ", ".join(self.current_tags)
-            )
-            if combo.lineEdit() is not None:
-                combo.lineEdit().setStyleSheet(
-                    f"color: {error_color}; font-weight: 600;"
-                    f" border: 1px solid {error_color};"
-                )
-        else:
-            self.name_label.setStyleSheet(
-                f"color: {theme.get('text', '#222222')};"
-            )
-            self.combo.setToolTip(str(group.name))
-            if combo.lineEdit() is not None:
-                combo.lineEdit().setStyleSheet(get_lineedit_style())
-
+        self.apply_ui_scale()
         self.set_editing_enabled(editing_enabled)
 
     def _conflict_text(self):
@@ -223,17 +342,21 @@ class TagGroupsPanel(QtWidgets.QWidget):
         layout.setSpacing(0)
 
         header = QtWidgets.QHBoxLayout()
-        header.setContentsMargins(6, 4, 6, 2)
-        header.setSpacing(4)
-        self.title_label = QtWidgets.QLabel(self.tr("Image Attributes"))
-        self.title_label.setToolTip(self.tr("Image Attributes"))
+        header.setContentsMargins(
+            scaled_px(6), scaled_px(4), scaled_px(6), scaled_px(2)
+        )
+        header.setSpacing(scaled_px(4))
+        self.title_label = QtWidgets.QLabel(self.tr("Attributes"))
+        self.title_label.setToolTip(
+            self.tr("Manage image attribute groups")
+        )
         self.title_label.setStyleSheet(
             f"QLabel {{ color: {theme['text_secondary']};"
-            " font-size: 11px; font-weight: 600; }"
+            f" {qss_font(FONT_SMALL, 600)} }}"
         )
         self.count_label = QtWidgets.QLabel("")
         self.count_label.setStyleSheet(
-            f"color: {theme['text_secondary']}; font-size: 11px;"
+            f"color: {theme['text_secondary']}; {qss_font(FONT_SMALL)}"
         )
         self.clear_filter_button = QtWidgets.QToolButton(self)
         self.clear_filter_button.setAutoRaise(True)
@@ -256,9 +379,8 @@ class TagGroupsPanel(QtWidgets.QWidget):
 
         self._body = QtWidgets.QWidget(self)
         self._rows_layout = QtWidgets.QVBoxLayout(self._body)
-        self._rows_layout.setContentsMargins(0, 0, 0, 2)
-        self._rows_layout.setSpacing(0)
-        self._rows_layout.addStretch(1)
+        self._rows_layout.setContentsMargins(0, 0, 0, 0)
+        self._rows_layout.setSpacing(scaled_px(2))
 
         self.scroll_area = QtWidgets.QScrollArea(self)
         self.scroll_area.setWidgetResizable(True)
@@ -267,22 +389,63 @@ class TagGroupsPanel(QtWidgets.QWidget):
         self.scroll_area.setHorizontalScrollBarPolicy(
             QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
-        self.scroll_area.setMaximumHeight(168)
+        self.scroll_area.setVerticalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self.scroll_area.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Fixed,
+        )
+        self.scroll_area.setMaximumHeight(scaled_px(168))
         layout.addWidget(self.scroll_area)
 
         self.empty_label = QtWidgets.QLabel(
             self.tr("No image attributes yet. Click Manage… to add one.")
         )
         self.empty_label.setWordWrap(True)
-        self.empty_label.setContentsMargins(8, 0, 8, 4)
+        self.empty_label.setContentsMargins(
+            scaled_px(8), 0, scaled_px(8), scaled_px(4)
+        )
         self.empty_label.setStyleSheet(
-            f"color: {theme['text_secondary']}; font-size: 11px;"
+            f"color: {theme['text_secondary']}; {qss_font(FONT_SMALL)}"
         )
         layout.addWidget(self.empty_label)
 
         self._rows = {}
         self._editing_enabled = False
         self.set_editing_enabled(False)
+
+    def apply_ui_scale(self):
+        """Refresh row heights and scroll viewport to fit exact row count."""
+
+        row_height = _row_height_for_font(self.font())
+        visible_rows = sum(
+            1 for row in self._rows.values() if not row.isHidden()
+        )
+        if visible_rows:
+            max_rows = 4
+            shown = min(visible_rows, max_rows)
+            viewport_h = shown * row_height + scaled_px(6)
+            self.scroll_area.setMinimumHeight(viewport_h)
+            self.scroll_area.setMaximumHeight(
+                max(viewport_h, scaled_px(40))
+            )
+        else:
+            self.scroll_area.setMinimumHeight(0)
+            self.scroll_area.setMaximumHeight(scaled_px(168))
+        for row in self._rows.values():
+            row.apply_ui_scale()
+        self.title_label.setStyleSheet(
+            f"QLabel {{ color: {get_theme()['text_secondary']};"
+            f" {qss_font(FONT_SMALL, 600)} }}"
+        )
+        self.count_label.setStyleSheet(
+            f"color: {get_theme()['text_secondary']}; {qss_font(FONT_SMALL)}"
+        )
+        self.empty_label.setStyleSheet(
+            f"color: {get_theme()['text_secondary']}; {qss_font(FONT_SMALL)}"
+        )
+        self.manage_button.setStyleSheet(get_compact_button_style())
 
     def set_editing_enabled(self, enabled):
         self._editing_enabled = bool(enabled)
@@ -325,7 +488,8 @@ class TagGroupsPanel(QtWidgets.QWidget):
                 row.value_committed.connect(self.value_committed)
                 row.filter_requested.connect(self.filter_requested)
                 self._rows[int(group.id)] = row
-        # Lay out the visible rows in group order above the trailing stretch.
+        # Lay out the visible rows in group order (no trailing stretch so
+        # Fixed-height rows are never squeezed or stretched inside scroll_area).
         for group_id, row in self._rows.items():
             self._rows_layout.removeWidget(row)
             row.setVisible(group_id in keep_ids)
@@ -338,6 +502,7 @@ class TagGroupsPanel(QtWidgets.QWidget):
                 or {"state": "empty", "tags": [], "value": None},
                 self._editing_enabled,
             )
+        self.apply_ui_scale()
 
     def combo_for_group(self, group_id):
         row = self._rows.get(int(group_id))
