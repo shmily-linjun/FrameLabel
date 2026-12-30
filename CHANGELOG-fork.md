@@ -6,6 +6,47 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.138 — 2026-12-30
+
+T34：`LabelingWidget` 基类由 `LabelDialog` 改为 `QtWidgets.QWidget`（单独立项实施；用户确认 `super().__init__(parent)` 方案 ①）。按 `开始.md` §八.3，继承基类与实例公开方法面属于调用方接口/契约变化，**升一次 fork 版本至 `4.3.2+fork.138`**；验证通过并提交后按 §八.8 **自动普通 push** 到 `origin/main`（禁 force push）。
+
+### 1. 背景与原因
+
+- `LabelingWidget` 原先 `class LabelingWidget(LabelDialog)` 并在 `__init__` 用 `super(LabelDialog, self).__init__()` 跳过 `LabelDialog.__init__`（329 行），继承链为 `LabelingWidget → LabelDialog → QDialog → QWidget`。
+- 这带来两类隐患：① 接口泄漏——`LabelDialog` 43 个方法中 41 个未覆写方法（`pop_up`、`validate` 等）连同 `QDialog` 的 `exec/accept/reject` 暴露在主标注窗口实例上；② `super()` 行为隐式耦合——`keyPressEvent` 的 `super(LabelingWidget, self).keyPressEvent` 走的是 `LabelDialog.keyPressEvent`，其 `Delete` 分支检查不存在的 `linking_list` 且不调 `super()`，会把落到 `keyPressEvent` 的 Delete 静默吞掉。
+
+### 2. 实现与文件
+
+- `anylabeling/views/labeling/label_widget.py`（仅 3 行改动，文件规模仍 2271 行/类 2164 行/334 方法）：
+  - `:108` `class LabelingWidget(QtWidgets.QWidget):`（`QtWidgets` 已在 `:7` 导入）。
+  - `:221` `super().__init__(parent)`（标准 `QWidget` 初始化，Qt 父对象在构造函数内即设置）。
+  - `:1694` `super().keyPressEvent(event)`（新式 `super()`，基类切换后直达 `QWidget.keyPressEvent`）；`:1606` 原本已是 `return super().eventFilter(obj, event)`，自动解析到 `QWidget.eventFilter` 无需改字面值。
+  - `LabelDialog` import 保留给 `self.label_dialog = LabelDialog(...)` 子对话框（`:236`）；`self.parent = parent`（`:125`）实例属性保持不变，兼容 `LW.menu()`（`:446`）`self.parent.parent.menuBar()` 既有装配约定。
+- `anylabeling/app_info.py`：`__version__` 由 `4.3.2+fork.137` 改为 `4.3.2+fork.138`（`pyproject.toml` 的 `dynamic = ["version"]` 与 `version = {attr = "anylabeling.app_info.__version__"}` 自动读取同一值）。
+- 新增 `tests/test_labeling/test_labeling_widget_qwidget_base.py`（5 项）：MRO 断言（基类 `QWidget`、非 `LabelDialog`/`QDialog`）、41 类泄漏方法与 `exec`/`accept` 不再存在于 `LW` 而 `lw.label_dialog` 子对话框能力完好且 `parentWidget() is wrapper`、直接构造下 `super().__init__(parent)` 立即设置 `parentWidget()`（未经 layout）、Esc 取消笔刷/非 Esc 与 Delete 的 `super` 转发（Delete 由 `QWidget` 正常 `ignore` 而不再被 `LabelDialog` 分支吞掉）、`LabelingWrapper` 关闭转发生命周期。
+- 文档：`CODE_STRUCTURE_REPORT.md`（版本元数据、§5.11、新增 §5.35、§8.1、§9.2 Mermaid、§10.5、§16、文末自检）、`docs/开始.md`（T34 标为已完成并写落点、剩余待办更新为 T36/T37）、本 CHANGELOG；无 schema/i18n/设计书改动。
+
+### 3. 行为、接口与兼容性影响
+
+- **接口不兼容点（升版依据）**：`LabelingWidget` 不再是 `LabelDialog`/`QDialog` 子类；原先继承来的 41 个 `LabelDialog` 方法与 `QDialog` 接口（如 `exec`/`accept`）不再可直接在 `LabelingWidget` 实例上调用，`isinstance(lw, QDialog)` 为 False。调用方若需标签对话框应使用 `lw.label_dialog`（全仓实施前 AST/grep 已核实无生产代码或测试依赖 `LabelingWidget` 实例上的这些泄漏方法；`label_categories.py` 的 `getattr(dialog, ...)` 指向子对话框参数而非 `LW`）。
+- **行为保持**：键盘 Esc 取消笔刷/标签模式逻辑不变；Delete 快捷键仍由 T26 `QAction` 焦点作用域处理（`test_delete_shortcuts` 通过）；非 Escape 键正常走 `QWidget.keyPressEvent`（未处理键 `ignore()`）。UI 文案、快捷键默认值、`.ts/.qm`、数据库 schema、导出/训练/评估格式不变。
+
+### 4. 实际验证
+
+- 环境：conda `x-anylabeling-cpu`，`PYTHONPATH=temporary/aclshim`、`OPENBLAS_NUM_THREADS=1`、`QT_QPA_PLATFORM=offscreen`，限时子进程运行防离屏模态挂死。
+- 新测试：默认 addopts 下 **5 passed**。
+- 定向分组：基类+Delete 快捷键+主窗口状态 **18 passed**；门禁+撤销 **19 passed**；笔刷模式 **11 passed**；训练会话 **30 passed**；多窗口+`.xalp` **14 passed**；架构+i18n+app_info+schema **34 passed**。
+- 全量 `tests/test_labeling`（58 文件按 `i%4` 分 4 块）合计 **571 passed / 4 failed / 54 subtests passed**：与 fork.137 既有基线 `566 passed / 4 failed / 54 subtests` 相比恰好多 5 个新增通过用例，失败集合完全仍是 `test_upload_shape_attributes`（1 用例+2 子测试计 3，单独复跑同样 3 failed/4 passed）与 `test_optional_qtmultimedia`（1 failed/1 passed）两个既有基线文件，**0 新增回归**。
+- 任务外既有问题复证：`test_auto_labeling/test_layout.py` 在 `HEAD`（`4992521`）基线 worktree 单独跑同样 `test_amg_requires_confirmation_once_per_session` 失败（1 failed/5 passed），`initial_show` 在基线同样超时挂起，且收集后 `sys.modules` 无 `label_widget`，与 T34 无关。
+- 测试编写过程记录：新测试首轮漏 `import resources`（Qt SVG 资源未注册）与误传裸 `QWidget`/`None` 父对象导致夹具 setup 报错，属测试夹具搭建问题，修正后全过。
+- 未执行：全仓 pytest、真实桌面鼠标键盘/对话框交互目视、`black`/`flake8`（本环境未安装，未自行安装）。
+
+### 5. 已知边界与后续
+
+- `LabelingWidget` 行数与 `host` 隐式耦合未因本批减少（`host` `Protocol` 与固定 `FileSession` 实例属 T37，数据集维护用例服务化属 T36，均仍为待办）。
+- `self.parent = parent` 实例属性遮蔽 Qt `parent()` 方法的旧有写法按方案保留未动（外部可能读 `.parent`）。
+- 剩余待办 T36/T37 建议顺序 T36 → T37（仅为建议，需用户授权后实施）。
+
 ## 4.3.2+fork.137 — 2026-12-29
 
 T12 第二阶段 2A：同一数据集只读副窗口 + 显式接管编辑 + 刷新（用户确认“先 A 再 B”）。

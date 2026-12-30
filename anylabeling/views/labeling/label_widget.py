@@ -105,7 +105,7 @@ def _training_window_candidates(host):
 
 
 
-class LabelingWidget(LabelDialog):
+class LabelingWidget(QtWidgets.QWidget):
     """The main widget for labeling images"""
 
     FIT_WINDOW, FIT_WIDTH, MANUAL_ZOOM = 0, 1, 2
@@ -218,7 +218,7 @@ class LabelingWidget(LabelDialog):
         # Set line width from config file
         Shape.line_width = self._config["shape"]["line_width"]
 
-        super(LabelDialog, self).__init__()
+        super().__init__(parent)
 
         # Whether we need to save or not.
         self.dirty = False
@@ -1691,7 +1691,7 @@ class LabelingWidget(LabelDialog):
                 self.actions.edit_brush_mode.setChecked(False)
             event.accept()
             return
-        super(LabelingWidget, self).keyPressEvent(event)
+        super().keyPressEvent(event)
 
     def _remember_sidebar_width(self, position, index):
         available = (
