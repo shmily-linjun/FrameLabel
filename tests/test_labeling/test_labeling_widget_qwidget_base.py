@@ -172,3 +172,135 @@ def test_labeling_wrapper_close_and_qwidget_lifecycle(wrapper):
     assert wrapper.close() is True
     app = QtWidgets.QApplication.instance()
     app.processEvents()
+
+# -- T37: fixed FileSession instance + host Protocol contracts ----------------
+
+FS_PRIVATE_WHITELIST = frozenset({'_should_restore_navigator', '_refresh_statistics_if_visible', '_ensure_operator', '_no_selection_slot', '_invalidate_tag_library', '_restore_shape_locks', '_apply_dataset_access_mode', '_refresh_attribution_display', '_operator_edit_allowed', '_refresh_tag_library_if_visible', '_file_path_at', '_config', '_content_signature_now', '_clear_file_list', '_position_canvas_adjustment', '_cursor_position', '_dataset_center_window'})
+FLC_PRIVATE_WHITELIST = frozenset({'_refresh_statistics_if_visible', '_tag_library_entries', '_no_selection_slot', '_ensure_operator', '_invalidate_tag_library', '_refresh_tag_library', '_on_batch_tags_persisted', '_ui_scale', '_config'})
+AE_PRIVATE_WHITELIST = frozenset({'_refresh_shape_filters', '_relation_data_for_shapes', '_refresh_statistics_if_visible', '_no_selection_slot', '_on_tags_persisted', '_get_rgb_by_label', '_config', '_runtime_shape_color_shift', '_update_file_row_after_save', '_prepare_attribution', '_update_shape_color'})
+
+
+def test_file_session_is_single_stable_instance_and_delegates_reuse_it(
+    wrapper, monkeypatch
+):
+    from anylabeling.views.labeling.file_session import FileSession
+
+    view = wrapper.view
+    session = view.file_session
+    assert isinstance(session, FileSession)
+    assert session.host is view
+    assert view.file_session is session
+
+    # Instance-level patch on the shared session object proves delegates use
+    # this exact instance rather than constructing temporary FileSession(self).
+    calls = []
+    sentinel = object()
+
+    def fake_load_file(filename):
+        calls.append(("load_file", filename))
+        return sentinel
+
+    def fake_register(directory):
+        calls.append(("register", directory))
+        return sentinel
+
+    monkeypatch.setattr(session, "load_file", fake_load_file)
+    monkeypatch.setattr(session, "_register_dataset", fake_register)
+    assert view.load_file("some/image.png") is sentinel
+    assert view.register_dataset("some/dir") is sentinel
+    assert calls == [
+        ("load_file", "some/image.png"),
+        ("register", "some/dir"),
+    ]
+
+    # Property delegate (`image_list`) must also read from the same instance.
+    property_owners = []
+
+    def fake_image_list(self):
+        property_owners.append(self)
+        return ["img1", "img2"]
+
+    monkeypatch.setattr(
+        FileSession, "image_list", property(fake_image_list)
+    )
+    assert view.image_list == ["img1", "img2"]
+    assert property_owners == [session]
+
+    # Persistent session field state stays on the same object across accesses.
+    marker = object()
+    view.file_session._import_runner = marker
+    assert session._import_runner is marker
+    view.file_session._import_runner = None
+
+
+def test_host_protocols_public_and_internal_contracts_match_real_host(wrapper):
+    import inspect
+    from typing import Protocol, get_type_hints
+
+    from anylabeling.views.labeling import host_protocols as hp
+    from anylabeling.views.labeling.annotation_editor import AnnotationEditor
+    from anylabeling.views.labeling.file_session import FileSession
+    from anylabeling.views.labeling.file_list.controller import FileListController
+
+    lw = wrapper.view
+    dir_names = set(dir(lw))
+    triples = [
+        (
+            hp.FileSessionHostProtocol,
+            hp.FileSessionInternalHostProtocol,
+            FS_PRIVATE_WHITELIST,
+            76,
+            FileSession,
+            "FileSessionInternalHostProtocol",
+        ),
+        (
+            hp.FileListControllerHostProtocol,
+            hp.FileListControllerInternalHostProtocol,
+            FLC_PRIVATE_WHITELIST,
+            29,
+            FileListController,
+            "FileListControllerInternalHostProtocol",
+        ),
+        (
+            hp.AnnotationEditorHostProtocol,
+            hp.AnnotationEditorInternalHostProtocol,
+            AE_PRIVATE_WHITELIST,
+            23,
+            AnnotationEditor,
+            "AnnotationEditorInternalHostProtocol",
+        ),
+    ]
+    for pub_p, int_p, whitelist, min_pub, ctrl_cls, expected_ann in triples:
+        pub_keys = set(get_type_hints(pub_p))
+        int_keys = set(get_type_hints(int_p))
+        priv_keys = int_keys - pub_keys
+
+        # Public protocols expose zero private members.
+        assert all(not k.startswith("_") for k in pub_keys)
+        assert len(pub_keys) >= min_pub
+        assert pub_keys.issubset(int_keys)
+        assert priv_keys and all(k.startswith("_") for k in priv_keys)
+        # Ratchet: private whitelist may only shrink, never grow.
+        assert priv_keys <= whitelist, (
+            f"new private host dependency not allowed: {priv_keys - whitelist}"
+        )
+        # Every non-lazy protocol member exists on a fresh LabelingWidget;
+        # only documented lazy/injected attributes may be absent before use.
+        missing = {k for k in int_keys if k not in dir_names}
+        lazy_injected = {
+            "_dataset_center_window",
+            "_should_restore_navigator",
+            "dataset_registry",
+            "training_lineage_dialog",
+            "triage_reminder_dialog",
+        }
+        assert missing <= lazy_injected, (
+            f"host protocol members missing on LW: {sorted(missing)}"
+        )
+
+        param = inspect.signature(ctrl_cls.__init__).parameters["host"]
+        assert param.annotation == expected_ann
+
+    # LabelingWidget itself is still a QWidget (not a Protocol subclass).
+    assert LabelingWidget.__bases__ == (QtWidgets.QWidget,)
+    assert Protocol not in LabelingWidget.__mro__

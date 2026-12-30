@@ -8,7 +8,7 @@ the file lifecycle readable on its own.
 
 The host (``LabelingWidget``) owns the state (``filename``, ``image_path``,
 ``label_file``, ``dirty``, the file table controller and the action registry);
-this class is stateless and only reads/mutates the host.
+the labeling window owns a single `FileSession` instance (`LabelingWidget.file_session`) so instance-level import runner state (`_import_runner`) persists across delegates; other operations read/mutate the host.
 """
 
 import os
@@ -16,6 +16,7 @@ import os.path as osp
 import re
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -40,6 +41,9 @@ from .utils.file_search import (
 )
 from ..window_manager import get_window_manager
 from anylabeling.views.file_dialogs import choose_directory, choose_open_file, choose_open_files
+
+if TYPE_CHECKING:
+    from .host_protocols import FileSessionInternalHostProtocol
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
@@ -97,7 +101,7 @@ class DatabaseLabelFile:
 class FileSession:
     """File lifecycle commands of the labeling window."""
 
-    def __init__(self, host):
+    def __init__(self, host: "FileSessionInternalHostProtocol"):
         self.host = host
         self._import_runner = None
 

@@ -73,6 +73,35 @@
 - 合并验证（`test_maintenance.py` 已 `git add` 后跑，`git ls-files` 包含新模块）：`tests/test_dataset_db + tests/test_architecture + tests/test_app_info.py + test_trash_dialog + test_trash_view_adapter` 共 **306 passed**（SCC 棘轮、后端 0 Qt/0 views、`label_widget` 不入环全过）。
 - 已知未覆盖/边界：数据集中心删除的 `QMessageBox` 三按钮 modal 端到端鼠标点击未在离屏自动测（删除逻辑已在服务层用真实 SQLite/`RegistryStore` 测透）；其他未纳入 `open_dataset_roots` 的窗口若持有目标库写连接，跨窗口枚举仍依赖传入的根列表；`move_rows_to_folder` 移出当前文件后仍沿用原有跳第 0 行逻辑（未改动）；未跑全仓 pytest 与 `black/flake8`，未做真实桌面删除/回收站鼠标目视。移出进回收站无法恢复的历史语义问题见 2.3 遗留项，建议后续单独确认修复方案。
 
+### 3. T37：核心控制器 host Protocol 与固定 FileSession 实例（随 fork.139 批次，本身不另升版）
+
+#### 3.1 背景
+- `LabelingWidget` 中 **49 处 `FileSession(self)`** 每次委托都新建临时实例；`FileSession.__init__` 只设 `self.host` 与 `self._import_runner = None`，导入任务运行时把 `ImportJobRunner` 写到该临时实例的 `_import_runner`（原 `file_session.py:3344`），外部无法通过稳定宿主对象追踪该状态；实例靠 Qt parent（`ImportJobRunner(self.host)`）与进度/终态闭包保活。
+- `views/labeling` 多个控制器持 `self.host` 访问大量宿主属性（含 `_config` 等私有成员），模块 docstring 声明隐式契约但无 `Protocol`；`FileSession` 文件 docstring 还自称 `stateless`（与实际实例字段不符）。
+
+#### 3.2 实现与文件
+- **新增 `anylabeling/views/labeling/host_protocols.py`（238 行）**：位于视图层而非 services，纯标准库 `typing`（`Protocol`/`Any`/`Callable`/`from __future__ import annotations`），**0 个 `anylabeling` import**（连 `TYPE_CHECKING` 内部模块 import 也没有），因此不会给 SCC/导入环图新增任何边。采用 `typing.Protocol` 官方结构类型机制（Python ≥3.11 标准库，仓库 `services/formats/contract.py` 已有 Protocol 先例；不加 `@runtime_checkable` 以免引入运行时类型检查开销）。
+  - 三个公共 Protocol（**0 个 `_` 私有成员**）：`FileSessionHostProtocol`（76 项）、`FileListControllerHostProtocol`（29 项）、`AnnotationEditorHostProtocol`（23 项）。
+  - 三个过渡子 Protocol（私有白名单冻结）：`FileSessionInternalHostProtocol`（另含 **17** 个私有成员）、`FileListControllerInternalHostProtocol`（**9** 个）、`AnnotationEditorInternalHostProtocol`（**11** 个），docstring 明确“禁止新增私有成员、逐步收敛到公开接口”。成员集合用带词法作用域的 AST 提取（合并 `self.host.x`、局部别名 `host = self.host` 及 `getattr/hasattr/setattr` 字面量，排除嵌套函数参数 `host` 遮蔽）。
+  - 成员类型：纯被调用方法为 `Callable[..., Any]`，其余状态/信号/可写或兼作调用的属性为 `Any`。docstring 单独记录 5 个懒初始化/外部注入宿主属性（`_dataset_center_window`/`training_lineage_dialog`/`triage_reminder_dialog`/`_should_restore_navigator` 由控制器运行期写入，`dataset_registry` 由 `MainWindow` 注入），它们不在空 `LabelingWidget` 初始 `dir()` 中。
+- **三个控制器类型注解**：`FileSession.__init__`、`FileListController.__init__`、`AnnotationEditor.__init__` 参数 `host` 标注为对应的 `"*InternalHostProtocol"` 字符串，经 `if TYPE_CHECKING:` import（运行期零额外 import、不需要 `from __future__ import annotations`）。
+- **`label_widget.py` 固定 `FileSession` 实例**：
+  - `:308`（紧随 `self.files = FileListController(self)` 后）`self.file_session = FileSession(self)`；因 `FileSession.__init__` 无任何 Qt 信号连接/定时器/DB 副作用，单实例不会累积连接或资源。
+  - 48 个方法/属性薄委托改走 `self.file_session`（46 个单语句方法调用 + `image_list` 属性共 **47** 处直接 `self.file_session.xxx` 访问，`may_continue` 以及 `closeEvent` 中的 `_close_dataset` 因存在以 `SimpleNamespace` 假宿主未绑定调用的测试——`test_pointcloud/test_integration.py` 的 `may_continue` 与 `closeEvent`、`test_training_sessions.py` 的 `closeEvent`——写为 `session = getattr(self, "file_session", None) or FileSession(self)` 兼容回退；在真实 widget 实例上同样复用 `self.file_session`，仅对无该属性的测试假宿主回退临时实例）。全文 `FileSession(self)` 共 3 处（1 处初始化 + 2 处回退），`FileSession(self).` 直接调用为 0。
+  - 保留 `from .file_session import FileSession`（`:25`），`label_widget.FileSession` 模块属性与 import 路径不变；所有薄委托保留原显式参数签名（未引入 `*args, **kwargs` 转发或 `__getattr__` 兜底）与 `@property`（`test_json_mode_exit.py` 的签名/`auto_db` 拒绝守卫通过）。`FileSession` docstring 中过时的 `stateless` 描述已同步修正。
+- **导入 runner 生命周期归属**：归属链明确为 `LabelingWidget`（持有 `self.file_session`）→ `FileSession._import_runner`（稳定会话实例字段）→ `ImportJobRunner`（Qt parent 仍为 `self.host`；`close_progress` 闭包仍按 `self._import_runner is runner` 判断后才清引用并 `runner.deleteLater()`，`progress.canceled` 断开与异常清理逻辑完全未改）。原代码该逻辑本就在同一个实例 `self` 上闭环，固定实例后外部现在也能通过 `widget.file_session._import_runner` 一致观察该引用；未在 `closeEvent` 新增取消 runner 行为以保持纯内部同行为。
+
+#### 3.3 行为、接口与兼容性影响
+- **无用户可见行为变化**：按钮/快捷键/导入流程/进度框/光标/DB 与文件写入语义均与 T36 后一致；`FileSession` 原有公开/私有方法签名未改。符合 T37 判据③“纯内部同行为迁移不升 fork 版本”（沿用本批已升的 `4.3.2+fork.139`，不另递增）。
+- **类型契约新增**：新增视图层模块 `host_protocols.py` 提供 6 个 Protocol 类型；三个控制器 `__init__` 增加字符串注解（`inspect.signature` 参数名/默认值不变）。`LabelingWidget` 结构满足公共 Protocol 而**不继承**它们（基类保持 T34 的 `QtWidgets.QWidget`）。
+- **monkeypatch 兼容实测**：全仓 0 处 monkeypatch `label_widget.FileSession` 类名；11 处 `monkeypatch.setattr(FileSession, "<方法>", ...)` 类方法补丁在实例调用下继续命中（相关测试文件实测通过）；测试自行 `FileSession(widget)` 建独立实例继续可用。判据④的“调整受影响测试桩”落点：把 `test_file_table.py` 图像导入测试中的一处 `session = FileSession(widget); session.import_images_dialog()` 改为 `session = widget.file_session; widget.import_images_dialog()`，直接验证薄委托复用固定实例且导入完成后 `session._import_runner is None`（**保留全部原 `_import_runner`、DB 行、当前文件不变断言，未删弱任何断言**）。
+
+#### 3.4 验证与已知边界
+- 新增测试：`test_labeling_widget_qwidget_base.py` 由 5 增至 **7 passed**（新增 2 项：①固定实例身份 + 实例级 monkeypatch 证明薄委托调用同一实例 + `image_list` 属性委托 owner 断言 + `_import_runner` 字段跨访问保持；②3 组公共 Protocol 0 私有成员、`priv_keys <= 冻结白名单` 只减不增棘轮、非懒加载 Protocol 成员在真实 `LabelingWidget` 的 `dir()` 中存在、5 个懒加载/注入成员白名单核对、三个 `__init__` 注解字符串断言）。
+- 定向回归：修 `may_continue` 假宿主回退后，`test_pointcloud/test_integration.py + test_training_sessions.py` **40 passed / 4 subtests passed**；三组并行定向（修回退前）`test_file_table + test_labeling_widget_qwidget_base` **71 passed**（修回退仅影响 `may_continue` 两行局部变量，另跑 `test_pointcloud` 已覆盖；全量串行亦含全部相关用例）、14 个含 `FileSession` monkeypatch/实例化/签名守卫/`import_job`/`test_operator_gate` 的文件组修回退前 **196 passed / 4 subtests + 2 failed**（2 个失败即随后补回退并复验通过的 `test_pointcloud` 两项）、`test_architecture + test_i18n + test_app_info + test_multi_window` **39 passed**（`host_protocols.py` 已 `git add` 纳入 `git ls-files` 后 SCC 棘轮仍通过、`label_widget` 不入环、i18n 0 变化）。
+- 全量 `tests/test_labeling`（59 个 `test_*.py` 按 `i%4` 分 4 块**串行**逐块跑）合计：**575 passed / 4 failed / 54 subtests passed**。四块分别为 135 passed/0 failed/8 subtests、206 passed/3 failed/28 subtests、108 passed/0 failed/4 subtests、126 passed/1 failed/14 subtests。4 个失败仍为既有基线文件 `test_upload_shape_attributes.py`（3 计：1 用例+2 子测试）与 `test_optional_qtmultimedia.py`（1 计）——两文件单独复跑亦精确复现 **4 failed / 5 passed**（见提交前核验）。首次尝试 4 块并发时本机提交内存/页面文件不足，出现 `compile()` `MemoryError` 与 protobuf descriptor pool `out of memory` 的基础设施报错，改为串行逐块后真实跑完且 0 新增回归。
+- 已知边界：环境未安装 mypy/pyright，未跑静态类型检查器（`host_protocols.py` 由 AST 与运行时 `dir()` 测试交叉验证）；三个目标控制器对私有 `host` 成员的访问仍存在（隔离在 Internal 白名单并禁止新增，而非本批强行改业务访问路径）；其余控制器（如 `AnnotationEditor(self)` 11 处、`CanvasNavigation(self)` 等）未在本次范围内改为固定实例；未做真实桌面目视与 `black/flake8`（环境未安装）。
+
 ## 4.3.2+fork.138 — 2026-12-30
 
 T34：`LabelingWidget` 基类由 `LabelDialog` 改为 `QtWidgets.QWidget`（单独立项实施；用户确认 `super().__init__(parent)` 方案 ①）。按 `开始.md` §八.3，继承基类与实例公开方法面属于调用方接口/契约变化，**升一次 fork 版本至 `4.3.2+fork.138`**；验证通过并提交后按 §八.8 **自动普通 push** 到 `origin/main`（禁 force push）。

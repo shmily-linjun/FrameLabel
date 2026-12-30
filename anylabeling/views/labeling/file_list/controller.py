@@ -41,6 +41,7 @@ import os
 import os.path as osp
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
@@ -86,6 +87,9 @@ from .table import (
     FileTableItem,
     FileTableWidget,
 )
+if TYPE_CHECKING:
+    from ..host_protocols import FileListControllerInternalHostProtocol
+
 from anylabeling.services.dataset import maintenance
 from anylabeling.services.dataset.maintenance import MaintenanceGuard
 from anylabeling.views.file_dialogs import choose_directory
@@ -113,7 +117,7 @@ def _imported_at_timestamp(value):
 class FileListController:
     """Own the file table and every row/column/selection rule around it."""
 
-    def __init__(self, host):
+    def __init__(self, host: "FileListControllerInternalHostProtocol"):
         self.host = host
         self.fn_to_index = {}
         self._sort_column = None

@@ -2099,8 +2099,9 @@ def test_image_import_menu_and_copy_flow(window, tmp_path, monkeypatch):
     )
     current = widget.filename
 
-    session = FileSession(widget)
-    session.import_images_dialog()
+    # T37: reuse the host's single FileSession via LabelingWidget delegate.
+    session = widget.file_session
+    widget.import_images_dialog()
     assert _wait_until(
         lambda: widget.file_list_widget.count() == 2
         and session._import_runner is None

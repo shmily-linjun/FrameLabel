@@ -304,6 +304,8 @@ class LabelingWidget(QtWidgets.QWidget):
         self.settings_button.setAccessibleName(self.settings_button.toolTip())
         self.settings_button.clicked.connect(self.open_settings_dialog)
         self.files = FileListController(self)
+        # T37: stable session object shared by all FileSession delegates.
+        self.file_session = FileSession(self)
         self.file_list_widget = self.files.table
         self._hidden_tabs = set()
         self._file_column_actions = {}
@@ -1677,7 +1679,7 @@ class LabelingWidget(QtWidgets.QWidget):
         return box.exec() == QtWidgets.QMessageBox.StandardButton.Yes
 
     def load_file(self, filename=None):
-        return FileSession(self).load_file(filename)
+        return self.file_session.load_file(filename)
 
     # QT Overload
     def keyPressEvent(self, event):
@@ -1894,7 +1896,8 @@ class LabelingWidget(QtWidgets.QWidget):
         # Close the dataset connection on a clean exit so SQLite can
         # checkpoint/truncate the WAL and release its -shm handle.
         try:
-            FileSession(self)._close_dataset()
+            session = getattr(self, "file_session", None) or FileSession(self)
+            session._close_dataset()
         except Exception:  # noqa: BLE001 - never block window close
             logger.exception("Failed to close dataset database")
 
@@ -1923,32 +1926,32 @@ class LabelingWidget(QtWidgets.QWidget):
         self.import_dropped_image_files(items)
 
     def load_recent(self, filename):
-        return FileSession(self).load_recent(filename)
+        return self.file_session.load_recent(filename)
 
     def load_recent_dir(self, dirpath):
-        return FileSession(self).load_recent_dir(dirpath)
+        return self.file_session.load_recent_dir(dirpath)
 
     def open_prev_image(self, _value=False):
-        return FileSession(self).open_prev_image(_value)
+        return self.file_session.open_prev_image(_value)
 
     def open_next_image(self, _value=False, load=True):
-        return FileSession(self).open_next_image(_value, load)
+        return self.file_session.open_next_image(_value, load)
 
     # File
     def open_file(self, _value=False):
-        return FileSession(self).open_file(_value)
+        return self.file_session.open_file(_value)
 
     def open_external_file(self, filename):
-        return FileSession(self).open_external_file(filename)
+        return self.file_session.open_external_file(filename)
 
     def save_file(self, _value=False):
-        return FileSession(self).save_file(_value)
+        return self.file_session.save_file(_value)
 
     def _save_file(self, filename):
-        return FileSession(self)._save_file(filename)
+        return self.file_session._save_file(filename)
 
     def close_file(self, _value=False):
-        return FileSession(self).close_file(_value)
+        return self.file_session.close_file(_value)
 
     def toggle_compare_view(self):
         """Toggle the compare view on or off."""
@@ -1994,32 +1997,33 @@ class LabelingWidget(QtWidgets.QWidget):
         self.compare_view_slider.hide_slider()
 
     def get_label_file(self):
-        return FileSession(self).get_label_file()
+        return self.file_session.get_label_file()
 
     def get_image_file(self):
-        return FileSession(self).get_image_file()
+        return self.file_session.get_image_file()
 
     def delete_file(self):
-        return FileSession(self).delete_file()
+        return self.file_session.delete_file()
 
     def delete_image_file(self):
-        return FileSession(self).delete_image_file()
+        return self.file_session.delete_image_file()
 
     # Message Dialogs. #
     def has_labels(self):
-        return FileSession(self).has_labels()
+        return self.file_session.has_labels()
 
     def has_label_file(self):
-        return FileSession(self).has_label_file()
+        return self.file_session.has_label_file()
 
     def may_continue(self):
-        return FileSession(self).may_continue()
+        session = getattr(self, "file_session", None) or FileSession(self)
+        return session.may_continue()
 
     def error_message(self, title, message):
-        return FileSession(self).error_message(title, message)
+        return self.file_session.error_message(title, message)
 
     def current_path(self):
-        return FileSession(self).current_path()
+        return self.file_session.current_path()
 
     def toggle_visibility_shapes(self, value):
         return ShapeCommands(self).toggle_visibility_shapes(value)
@@ -2048,53 +2052,53 @@ class LabelingWidget(QtWidgets.QWidget):
         self.set_dirty()
 
     def import_files_dialog(self):
-        return FileSession(self).import_files_dialog()
+        return self.file_session.import_files_dialog()
 
     def import_external_files(self, files, *, check_continue=True):
-        return FileSession(self).import_external_files(
+        return self.file_session.import_external_files(
             files, check_continue=check_continue
         )
 
     def import_images_dialog(self):
-        return FileSession(self).import_images_dialog()
+        return self.file_session.import_images_dialog()
 
     def import_folder_to_dataset_dialog(self):
-        return FileSession(self).import_folder_to_dataset_dialog()
+        return self.file_session.import_folder_to_dataset_dialog()
 
     def new_empty_dataset_dialog(self):
-        return FileSession(self).new_empty_dataset_dialog()
+        return self.file_session.new_empty_dataset_dialog()
 
     def open_folder_dialog(self, _value=False, dirpath=None):
-        return FileSession(self).open_folder_dialog(_value, dirpath)
+        return self.file_session.open_folder_dialog(_value, dirpath)
 
     def open_yolo_dataset(self):
-        return FileSession(self).open_yolo_dataset()
+        return self.file_session.open_yolo_dataset()
 
     def open_dataset_center(self):
-        return FileSession(self).open_dataset_center()
+        return self.file_session.open_dataset_center()
 
     def open_inbox(self):
-        return FileSession(self).open_inbox()
+        return self.file_session.open_inbox()
 
     def open_inbox_ledger(self):
-        return FileSession(self).open_inbox_ledger()
+        return self.file_session.open_inbox_ledger()
 
     # -- T33 read-only training lineage ------------------------------------
     def show_training_lineage(self, image_path=""):
-        return FileSession(self).show_training_lineage(image_path)
+        return self.file_session.show_training_lineage(image_path)
 
     # -- T32 image-level triage / 30-day reminder --------------------------
     def apply_triage_action(self, action, paths=None):
-        return FileSession(self).apply_triage_action(action, paths)
+        return self.file_session.apply_triage_action(action, paths)
 
     def current_triage_state(self):
-        return FileSession(self).current_triage_state()
+        return self.file_session.current_triage_state()
 
     def sync_review_controls(self):
-        return FileSession(self).sync_review_controls()
+        return self.file_session.sync_review_controls()
 
     def on_review_action_requested(self, action):
-        return FileSession(self).apply_current_review_action(action)
+        return self.file_session.apply_current_review_action(action)
 
     def triage_submit(self):
         return self.apply_triage_action("submit")
@@ -2109,28 +2113,28 @@ class LabelingWidget(QtWidgets.QWidget):
         return self.apply_triage_action("reopen")
 
     def show_triage_reminder(self):
-        return FileSession(self).check_triage_reminder(show_if_none=True)
+        return self.file_session.check_triage_reminder(show_if_none=True)
 
     def check_triage_reminder(self, show_if_none=False):
-        return FileSession(self).check_triage_reminder(
+        return self.file_session.check_triage_reminder(
             show_if_none=show_if_none
         )
 
     def transfer_inbox_images(self, paths):
-        return FileSession(self).transfer_inbox_images(paths)
+        return self.file_session.transfer_inbox_images(paths)
 
     def close_dataset(self):
-        return FileSession(self).close_dataset()
+        return self.file_session.close_dataset()
 
     # -- T12 phase 2A (fork.137): read-only viewers / explicit takeover ----
     def refresh_dataset(self, automatic=False):
-        return FileSession(self).refresh_dataset(automatic=automatic)
+        return self.file_session.refresh_dataset(automatic=automatic)
 
     def take_over_editing(self):
-        return FileSession(self).take_over_editing()
+        return self.file_session.take_over_editing()
 
     def _reopen_dataset_access(self, read_only):
-        return FileSession(self)._reopen_dataset(read_only=read_only)
+        return self.file_session._reopen_dataset(read_only=read_only)
 
     def _apply_dataset_access_mode(self):
         """Recompute action/canvas gates and chrome after a mode change."""
@@ -2141,14 +2145,14 @@ class LabelingWidget(QtWidgets.QWidget):
 
     @property
     def image_list(self):
-        return FileSession(self).image_list
+        return self.file_session.image_list
 
     def _clear_file_list(self):
         self.files.clear()
 
 
     def import_dropped_image_files(self, image_files):
-        return FileSession(self).import_dropped_image_files(image_files)
+        return self.file_session.import_dropped_image_files(image_files)
 
     def import_image_folder(
         self,
@@ -2157,21 +2161,21 @@ class LabelingWidget(QtWidgets.QWidget):
         load=True,
         select_first=True,
     ):
-        return FileSession(self).import_image_folder(
+        return self.file_session.import_image_folder(
             dirpath, pattern, load, select_first
         )
 
     def import_project_dialog(self):
-        return FileSession(self).import_project_dialog()
+        return self.file_session.import_project_dialog()
 
     def show_trash_dialog(self):
-        return FileSession(self).show_trash_dialog()
+        return self.file_session.show_trash_dialog()
 
     def move_images_to_trash(self, paths):
-        return FileSession(self).move_images_to_trash(paths)
+        return self.file_session.move_images_to_trash(paths)
 
     def register_dataset(self, directory):
-        return FileSession(self)._register_dataset(directory)
+        return self.file_session._register_dataset(directory)
 
     # -- auto labeling handoff -------------------------------------------
     # The merge/finish rules live in ``auto_labeling_handoff.py``; the widget

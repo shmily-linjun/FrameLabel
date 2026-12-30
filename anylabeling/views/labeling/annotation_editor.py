@@ -10,6 +10,8 @@ The host (``LabelingWidget``) owns the lists, the canvas, the label dialog and
 the file paths; this class is stateless and only reads/mutates the host.
 """
 
+from typing import TYPE_CHECKING
+
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
@@ -26,6 +28,9 @@ from .widgets.label_list_widget import (
     set_item_locked,
 )
 
+if TYPE_CHECKING:
+    from .host_protocols import AnnotationEditorInternalHostProtocol
+
 # pylupdate6 only records `tr()` calls inside class bodies.  These
 # modules also translate text through `host.tr`/`self.tr` in free
 # functions and helpers, where the receiver is the LabelingWidget; the
@@ -36,7 +41,7 @@ TR_CONTEXT = "LabelingWidget"
 class AnnotationEditor:
     """Shape/label document operations and colour bookkeeping."""
 
-    def __init__(self, host):
+    def __init__(self, host: "AnnotationEditorInternalHostProtocol"):
         self.host = host
 
     def _invalidate_label_manager(self):
