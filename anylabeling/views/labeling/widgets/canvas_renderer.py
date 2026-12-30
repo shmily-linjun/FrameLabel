@@ -6,6 +6,7 @@ monkeypatches keep working.  The painting order is intentionally identical to
 the former ``Canvas._paint_canvas`` implementation.
 """
 
+import copy
 import math
 
 import cv2

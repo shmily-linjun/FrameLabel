@@ -6,6 +6,32 @@
 采用 `+` 形式是 PEP 440 唯一合法写法；`4.3.2-fork.1` 等写法会被 `packaging.version` 判为非法，
 进而影响 `python -m build` 与 `update_checker` 的版本比较。
 
+## 4.3.2+fork.139 — 2026-12-30
+
+本批包含用户报告的多边形绘制崩溃修复（触发升版，升至 `4.3.2+fork.139`）以及随后执行的已授权待办 T36（数据集维护用例服务化）、T37（`host` Protocol + 固定 `FileSession` 实例）。按 `开始.md` §八.4 同一批次最多升一次 fork 版本号：T36/T37 若为纯内部同行为重构则不另升版（其补充记录追加在本版本节内）；bug 修复提交验证后按 §八.8 自动普通 push，非升版的 T36/T37 后续提交默认本地提交不自动 push（§八.8）。
+
+### 1. 多边形绘制 `NameError: name 'copy' is not defined` 崩溃修复（本批升版依据）
+
+#### 背景与根因
+- 用户实测反馈：多边形绘制过程中 `paintEvent` 报错崩溃，堆栈为 `canvas.py:3484 paintEvent → :3517 _paint_canvas → canvas_renderer.py:195 paint_canvas: drawing_shape = copy.copy(self.current)`，报 `NameError: name 'copy' is not defined`。
+- 根因：fork.112 阶段 4（提交 `66d9773`）把绘制管线从 `canvas.py` 拆入 `canvas_renderer.py` 时漏带 `import copy`（原 `canvas.py` 第 3 行有 `import copy`）。`CanvasRenderer.__getattr__` 只把属性访问转发到 `self.host`（Canvas 实例），无法解析模块级全局变量 `copy`；当开启填充绘制（`fill_drawing()` 为 True）且 `create_mode == "polygon"`、`current` 顶点数 `>= 2` 时每次 `paintEvent` 都会触发崩溃，`:206` 四边形（3 顶点）填充预览同理。
+- 同源 AST 全局名扫描：对 `widgets/canvas*.py` 全部模块做未绑定全局名检查，另发现同一拆分批次遗漏的 `canvas_brush.py:998` `Qt.PenStyle.DashLine` 缺少 `from PyQt6.QtCore import Qt`（当笔刷编辑对象的 `difficult=True` 时画轮廓虚线会同样抛 `NameError`）。复扫所有 `canvas*.py` 无其他未绑定模块全局名。
+
+#### 实现与文件
+- `anylabeling/views/labeling/widgets/canvas_renderer.py`：顶部补 `import copy`（标准库，位于 `import math` 前）。
+- `anylabeling/views/labeling/widgets/canvas_brush.py`：顶部补 `from PyQt6.QtCore import Qt`。
+- 新增 `tests/test_canvas/test_paint_missing_imports.py`（3 项）：真实 `Canvas`（`pixmap` 非空、离屏渲染）走 `_paint_canvas(QPaintEvent)` 验证多边形填充预览确实绘制了浅拷贝副本（含 `line[1]` 光标顶点、原 `current.points` 未被污染）、四边形 3+1 顶点预览闭合填充、以及 `difficult=True` 笔刷掩膜轮廓 `painter.pen().style() == Qt.PenStyle.DashLine`。
+- `anylabeling/app_info.py`：`__version__` → `4.3.2+fork.139`；`CODE_STRUCTURE_REPORT.md`（版本/基线元数据、新增 §5.36、§16 验证记录、tests `.py` 计数 266、文末自检）与本文档同步；无 UI 文案/翻译/schema/设计书契约变化。
+
+#### 行为、接口与兼容性影响
+- 只恢复 fork.112 拆分前 `canvas.py` 已有的正常绘制行为：开启填充绘制时画多边形/四边形不再抛 `NameError` 崩溃，笔刷编辑 `difficult=True` 掩膜虚线轮廓不再抛 `NameError`。
+- 不改公开方法签名、绘制顺序、颜色/透明度计算或 DB/文件格式；`copy` 仅浅拷贝预览用临时 `Shape` 对象（原实现本意，副本修改 `points`/`fill` 不影响 `self.current`）。
+
+#### 实际验证
+- 修复前（仅加测试不改代码）：3 项新测试 **3 failed**，堆栈依次精确命中 `canvas_renderer.py:195`（`name 'copy' is not defined`）、`canvas_renderer.py:206`（`name 'copy' is not defined`）、`canvas_brush.py:998`（`name 'Qt' is not defined`）。
+- 修复后（默认 addopts + `temporary/aclshim` + `OPENBLAS_NUM_THREADS=1` + offscreen）：新测试 **3 passed**；全量 `tests/test_canvas` **349 passed / 1 failed / 92 subtests passed**。唯一失败 `test_groups.py::test_shape_label_keeps_fixed_screen_size_while_zooming`（`181 != 141`）经排除本批新测试（346 passed/1 failed）与 `HEAD`（`3bac4d3`）干净 worktree 单独跑（1 failed/20 passed，同 `181 != 141`）证实为既有基线（报告 §17 亦已记载），与本批无关。
+- 未验证边界：真实桌面鼠标逐点手绘目视（已在离屏环境调用完整真实 painter 绘制链验证）；`black`/`flake8` 未运行（本环境未安装，未自行安装）。
+
 ## 4.3.2+fork.138 — 2026-12-30
 
 T34：`LabelingWidget` 基类由 `LabelDialog` 改为 `QtWidgets.QWidget`（单独立项实施；用户确认 `super().__init__(parent)` 方案 ①）。按 `开始.md` §八.3，继承基类与实例公开方法面属于调用方接口/契约变化，**升一次 fork 版本至 `4.3.2+fork.138`**；验证通过并提交后按 §八.8 **自动普通 push** 到 `origin/main`（禁 force push）。

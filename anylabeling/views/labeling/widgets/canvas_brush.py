@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import numpy as np
 from PyQt6 import QtCore, QtGui
+from PyQt6.QtCore import Qt
 
 from ..shape import Shape
 
