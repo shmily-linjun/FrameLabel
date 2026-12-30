@@ -14,7 +14,6 @@ this class is stateless and only reads/mutates the host.
 import os
 import os.path as osp
 import re
-import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -22,6 +21,8 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from ...app_info import __appname__, __version__
+from ...services.dataset import maintenance
+from ...services.dataset.maintenance import MaintenanceError, MaintenanceGuard
 from ...services.dataset.project_file import (
     ensure_project_file,
     is_project_file,
@@ -2122,49 +2123,29 @@ class FileSession:
             if getattr(self.host, "filename", None)
             else None
         )
-        moved = 0
-        errors = []
-        seen = set()
-        for raw_path in paths:
-            image_path = Path(str(raw_path))
-            key = osp.normcase(osp.abspath(str(image_path)))
-            if key in seen:
-                continue
-            seen.add(key)
-            try:
-                relative = osp.relpath(
-                    image_path, root_path
-                ).replace(os.sep, "/")
-            except ValueError:
-                errors.append(f"{image_path.name}: outside the dataset")
-                continue
-            image = repository.find_image(relative)
-            if image is None:
-                errors.append(f"{image_path.name}: not in the dataset")
-                continue
-            source = root_path / image["rel_path"]
-            target = (
-                root_path
-                / ".trash"
-                / str(image["id"])
-                / source.name
+        guard = MaintenanceGuard(
+            read_only=bool(getattr(self.host, "dataset_read_only", False))
+        )
+        try:
+            batch = maintenance.move_images_to_trash_fs(
+                repository, root_path, paths, guard=guard
             )
-            if not source.is_file():
-                errors.append(f"{source.name}: file is missing")
-                continue
-            if target.exists():
-                errors.append(f"{source.name}: already in the recycle bin")
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                shutil.move(str(source), str(target))
-                repository.delete_image(image["id"])
-            except Exception as exc:  # noqa: BLE001 - roll back this image
-                if target.exists() and not source.exists():
-                    shutil.move(str(target), str(source))
-                errors.append(f"{source.name}: {exc}")
-                continue
-            moved += 1
+        except MaintenanceError:
+            return 0, []
+        moved = batch.moved_count
+        errors = []
+        for item in batch.failed:
+            name = Path(item.source_path or str(item.key)).name
+            if item.code == "outside_dataset":
+                errors.append(f"{name}: outside the dataset")
+            elif item.code == "not_in_dataset":
+                errors.append(f"{name}: not in the dataset")
+            elif item.code == "file_missing":
+                errors.append(f"{name}: file is missing")
+            elif item.code == "already_in_trash":
+                errors.append(f"{name}: already in the recycle bin")
+            else:
+                errors.append(f"{name}: {item.detail}")
 
         if moved:
             self.host.dataset_image_id = None
@@ -2172,13 +2153,16 @@ class FileSession:
             # above it shift it up, and when the open image itself goes to the
             # bin the file that took its place (or the previous one) is opened
             # instead of jumping back to the first row (fork.93).
+            moved_keys = {
+                osp.normcase(osp.abspath(p)) for p in batch.moved_paths
+            }
             old_row = self.host.file_list_widget.currentRow()
             removed_before = 0
             for row in range(max(old_row, 0)):
                 candidate = self.host._file_path_at(row)
                 if candidate and osp.normcase(
                     osp.abspath(str(candidate))
-                ) in seen:
+                ) in moved_keys:
                     removed_before += 1
             self._load_database_folder(
                 root,
@@ -2218,6 +2202,8 @@ class FileSession:
         return moved, errors
 
     def _trash_current_image(self):
+        if self._read_only_blocked():
+            return False
         repository = getattr(self.host, "dataset_repository", None)
         image_id = getattr(self.host, "dataset_image_id", None)
         if repository is None or image_id is None:
@@ -2226,37 +2212,40 @@ class FileSession:
         image = repository.get_image(image_id)
         if image is None:
             return False
-        root = Path(self.host.dataset_root)
-        source = root / image["rel_path"]
-        trash_dir = root / ".trash" / str(image_id)
-        target = trash_dir / source.name
-        if not source.is_file():
-            self.host.error_message(
-                self.host.tr("Error deleting image"),
-                self.host.tr("<b>%s</b> does not exist.") % source,
-            )
-            return False
-        if target.exists():
-            self.host.error_message(
-                self.host.tr("Error deleting image"),
-                self.host.tr("<b>%s</b> already exists.") % target,
-            )
-            return False
-        trash_dir.mkdir(parents=True, exist_ok=True)
         # Remember the cursor before the list is rebuilt: the trashed image is
         # the current one, so the list must open its neighbour (the file that
         # slid into this slot, else the previous one) instead of row 0
         # (fork.93).
         old_row = self.host.file_list_widget.currentRow()
+        root = Path(self.host.dataset_root)
+        guard = MaintenanceGuard(
+            read_only=bool(getattr(self.host, "dataset_read_only", False))
+        )
         try:
-            shutil.move(str(source), str(target))
-            repository.delete_image(image_id)
-        except Exception as exc:  # noqa: BLE001 - restore the file on failure
-            if target.exists() and not source.exists():
-                shutil.move(str(target), str(source))
+            item = maintenance.move_one_image_to_trash_fs(
+                repository, root, int(image_id), guard=guard
+            )
+        except MaintenanceError as exc:
             self.host.error_message(
                 self.host.tr("Error deleting image"),
-                self.host.tr("<b>%s</b>") % exc,
+                self.host.tr("<b>%s</b>") % str(exc),
+            )
+            return False
+        if not item.ok:
+            if item.code == "file_missing":
+                message = self.host.tr("<b>%s</b> does not exist.") % (
+                    item.source_path
+                )
+            elif item.code == "already_in_trash":
+                message = self.host.tr("<b>%s</b> already exists.") % (
+                    item.target_path
+                )
+            elif item.code == "not_found":
+                return False
+            else:
+                message = self.host.tr("<b>%s</b>") % item.detail
+            self.host.error_message(
+                self.host.tr("Error deleting image"), message
             )
             return False
         self.host.dataset_image_id = None

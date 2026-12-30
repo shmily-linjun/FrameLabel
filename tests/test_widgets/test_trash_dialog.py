@@ -109,3 +109,135 @@ def test_trash_dialog_without_selection_clears_the_preview(trash):
         assert "Select an image" in dialog.preview.text()
     finally:
         dialog.close()
+
+
+def _logged_service():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        session=SimpleNamespace(
+            operator=SimpleNamespace(id=1, name="tester")
+        )
+    )
+
+
+def _anon_service():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(session=SimpleNamespace(operator=None))
+
+
+def test_trash_dialog_write_actions_blocked_without_login(
+    trash, monkeypatch
+):
+    repository, root, image_id = trash
+    warnings = []
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "warning",
+        staticmethod(lambda *args, **kwargs: warnings.append(args)),
+    )
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "question",
+        staticmethod(
+            lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes
+        ),
+    )
+    dialog = TrashDialog(
+        repository=repository,
+        root=root,
+        operator_service=_anon_service(),
+    )
+    try:
+        dialog.table.selectRow(0)
+        dialog._restore()
+        dialog._purge()
+        dialog._empty()
+        assert len(warnings) == 3
+        assert dialog.changed is False
+        assert (root / ".trash" / str(image_id) / "a.png").is_file()
+        assert (
+            repository.get_image(image_id, include_deleted=True) is not None
+        )
+    finally:
+        dialog.close()
+
+
+def test_trash_dialog_write_actions_blocked_when_read_only(
+    trash, monkeypatch
+):
+    repository, root, image_id = trash
+    warnings = []
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "warning",
+        staticmethod(lambda *args, **kwargs: warnings.append(args)),
+    )
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "question",
+        staticmethod(
+            lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes
+        ),
+    )
+    dialog = TrashDialog(
+        repository=repository,
+        root=root,
+        operator_service=_logged_service(),
+        read_only=True,
+    )
+    try:
+        dialog.table.selectRow(0)
+        dialog._restore()
+        dialog._purge()
+        dialog._empty()
+        assert len(warnings) == 3
+        assert dialog.changed is False
+        assert (root / ".trash" / str(image_id) / "a.png").is_file()
+        assert (
+            repository.get_image(image_id, include_deleted=True) is not None
+        )
+    finally:
+        dialog.close()
+
+
+def test_trash_dialog_restore_and_purge_with_login_use_service(
+    trash, monkeypatch
+):
+    repository, root, image_id = trash
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox,
+        "question",
+        staticmethod(
+            lambda *args, **kwargs: QtWidgets.QMessageBox.StandardButton.Yes
+        ),
+    )
+    dialog = TrashDialog(
+        repository=repository,
+        root=root,
+        operator_service=_logged_service(),
+    )
+    try:
+        dialog.table.selectRow(0)
+        dialog._restore()
+        assert dialog.changed is True
+        assert (root / "images" / "a.png").is_file()
+        assert repository.find_image("images/a.png") is not None
+
+        # Trash it again through repository, then purge from dialog.
+        import shutil
+
+        trash_dir = root / ".trash" / str(image_id)
+        trash_dir.mkdir(parents=True, exist_ok=True)
+        shutil.move(
+            str(root / "images" / "a.png"), str(trash_dir / "a.png")
+        )
+        repository.delete_image(image_id)
+        dialog.refresh()
+        dialog.table.selectRow(0)
+        dialog._purge()
+        assert repository.get_image(image_id, include_deleted=True) is None
+        assert not trash_dir.exists()
+    finally:
+        dialog.close()

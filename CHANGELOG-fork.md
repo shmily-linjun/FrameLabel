@@ -32,6 +32,47 @@
 - 修复后（默认 addopts + `temporary/aclshim` + `OPENBLAS_NUM_THREADS=1` + offscreen）：新测试 **3 passed**；全量 `tests/test_canvas` **349 passed / 1 failed / 92 subtests passed**。唯一失败 `test_groups.py::test_shape_label_keeps_fixed_screen_size_while_zooming`（`181 != 141`）经排除本批新测试（346 passed/1 failed）与 `HEAD`（`3bac4d3`）干净 worktree 单独跑（1 failed/20 passed，同 `181 != 141`）证实为既有基线（报告 §17 亦已记载），与本批无关。
 - 未验证边界：真实桌面鼠标逐点手绘目视（已在离屏环境调用完整真实 painter 绘制链验证）；`black`/`flake8` 未运行（本环境未安装，未自行安装）。
 
+### 2. T36：数据集维护用例服务化（本批内随 fork.139 一次升版，不另跳号）
+
+按 `开始.md` §八.4，本批版本号保持 `4.3.2+fork.139`（升版依据除绘制崩溃修复外，还包括本节修复的用户可观察一致性缺陷）；按 §八.3 非升版内部重构说明也合并记录于当前版本节。
+
+#### 2.1 背景与发现的问题
+原回收站恢复/彻底删除/清空（`TrashDialog`）、移动/移出（`FileListController._move_one_file`）、移入回收站（`FileSession.move_images_to_trash`/`_trash_current_image`）和数据集中心删除（`DatasetCenterWindow._delete_selected`/`_delete_files`）各自手写 FS+DB 多步操作与回滚，存在多处已核实的风险/缺陷：
+1. **连库+图删除把备份一起删掉**：备份写到 `<root>/.backup/`，随后 `_delete_files` 执行 `shutil.rmtree(root)` 把备份一并删除，却仍把不存在的 `backup_path` 写进注册表；且 `mark_deleted` 在 try 外，文件已删后若注册表抛错，出现“数据没了、注册表仍 active”的不一致。备份文件名仅秒级时间戳，同秒重试会因目标已存在失败。
+2. **回收站守卫缺口与 purge 不一致**：`TrashDialog` 本体 0 守卫，从数据集中心 `_open_trash` 进入时未登录即可恢复/彻底删除/清空；`_purge`/`_empty` 先 `purge_image` 硬删 DB 行（级联删标注/标签）再 `shutil.rmtree(..., ignore_errors=True)`，目录删除失败会被静默吞掉留下无主孤儿文件；`_restore` 的 `mkdir` 在 try 外且忽略 `restore_image()` 返回值。
+3. **批量移入回收站异常与光标计数偏差**：`find_image` 在 try 外，传入同盘 `../` 越界路径会抛未捕获 `DatasetFormatError` 中断整个批次；`mkdir` 也在 try 外；忽略 `delete_image()` 返回值；光标 `removed_before` 用包含失败项的请求集合 `seen` 统计，上方有移动失败项时光标回落错位。直接调用 `_trash_current_image` 也绕过 `_read_only_blocked()`。
+
+#### 2.2 实现与文件
+- **新增 Qt-free `anylabeling/services/dataset/maintenance.py`（999 行）**：
+  - 纯 Python 守卫 `MaintenanceGuard`（`read_only`/`operator_id`/`operator_name`/`require_login`/`reauthenticated`/`require_reauth`/`open_dataset_roots`）在**每个服务入口第一件事强制执行**（抛 `MaintenanceError(code=...)`），直接调用服务也不能绕过；不接收任何 QWidget 或 host 对象。
+  - 结果 dataclass `MaintenanceItemResult`（`key/code/detail/source_path/target_path/rollback_errors` 等）与 `MaintenanceBatchResult`（保持输入顺序的 `items`、`succeeded`/`failed`/`moved_count`/`changed`/`moved_paths` 属性）。
+  - 用例函数：`move_images_to_trash_fs`（批量，含去重、越界/`..` 安全预检、mkdir 入 try、FS 移动 + `db.transaction()` 软删检查返回值 + 失败补偿移回与新建空目录清理）、`move_one_image_to_trash_fs`（单图核心）、`restore_trash_items`（mkdir 入 try、检查 `restore_image` 返回值、失败移回、成功后 `rmdir` 清理空的 `.trash/<id>`）、`purge_trash_items`（先把 `.trash/<id>` 同盘暂存到 `.trash/.purge-staging-<uuid>` → 单条 `db.transaction()` 内 `purge_image`，失败/False 即回滚并移回暂存目录 → 提交后清理暂存副本，彻底消除 DB 行没了而目录残留的双失窗口；可选 `backup=True` 在备份失败时零写入中止）、`move_dataset_images`（支持 `label_path_for` 回调与 `keep_in_dataset`、legacy sidecar 随图移动与双向回滚、DB 返回值检查）、`backup_dataset_db`（带短 uuid 文件名）与 `delete_dataset`（`mark_deleted` 前暂存 DB 或整根，`mark_deleted` 失败完整回滚暂存文件/目录并抛带 `backup_path` 的 `MaintenanceError`，提交后清理暂存；审计由 `RegistryStore.mark_deleted` 写 `dataset_registry_event` 和应用日志承担）。
+  - 导入纪律：只用显式 `from .connection import ...`/`from .errors import ...`，不用 `from . import`，不改 `services/dataset/__init__.py` → T38 SCC 棘轮（6 个 SCC、最大 3、15 文件）实测不变。
+- **视图四文件改为薄适配**（确认弹窗、登录/只读交互提示、调用服务、按结果刷新与错误映射）：
+  - `widgets/trash_dialog.py`：新增可选参数 `operator_service=None, read_only=False`（兼容原有 `host=None` 预览测试）；写操作前视图做登录提示/登录框与只读提示，服务再次硬校验；失败提示映射回原 `TrashDialog` context 字面量，只读与登录文案用显式 `QCoreApplication.translate("LabelingWidget"/"DatasetCenterWindow", ...)` 复用 `.ts` 已有译文（**i18n 测试通过，0 `.ts/.qm` 修改**）。
+  - `views/dataset_center.py`：`_delete_selected` 保留 `_require_login`、当前数据集提示、`_confirm_password` 二次密码框与三按钮选择（文案/顺序全不变），后端改为一次 `maintenance.delete_dataset(...)`，失败按 `code` 映射回原 `"Backup failed"`/`"Delete failed"` 模板；`_backup_dataset`/`_delete_files` 保留为服务薄委托；`_open_trash` 给对话框传 `operator_service=self.operator_service`。
+  - `file_session.py`：`move_images_to_trash` 保留 `_read_only_blocked()` 前置状态提示与 `(int, list[str])` 二元组返回（保护 `shape_dialog` 与 `trash_rows` 鸭子解包）及原英文错误文案格式，调服务后用 `batch.moved_paths`（真实成功移动集）替代 `seen` 计算 `removed_before`，fork.93 回落其余部分不变；`_trash_current_image` 调 `move_one_image_to_trash_fs` 并把 code 映射回原 `<b>%s</b>` 错误文案与状态文案，补 `_read_only_blocked()` 直调守卫；三视图文件中随下沉而不再使用的 `import shutil` 已移除。
+  - `file_list/controller.py`：`_move_one_file` 的 FS+DB 事务下沉为调 `maintenance.move_dataset_images(..., label_path_for=self.label_file_for)`（完整保留 `host.output_dir` 下 legacy `.json` 路径规则与随图移动行为），视图只按结果做 `_update_row_path` 或 `remove_rows(confirm=False, advance=False)` 表格刷新；外层 `move_rows_to_folder` 的 `may_continue`、`_ensure_operator` 登录框、`choose_directory` 和两次确认弹窗原样保留。
+- **审计边界取舍**：未向 `image_state_audit` 写伪维护审计（该表 `from_state`/`to_state` 有 triage 状态 CHECK 约束，且 `test_triage.py` 明确测试 repository 直接删除/恢复/purge 的审计保留语义）；不改 `repository.py` 既有四个回收站方法签名与语义。
+- **测试**：新增 `tests/test_dataset_db/test_maintenance.py`（23 项 Qt-free 单测，含中间失败回滚、备份失败零写入、权限拒绝逐项隔离、守卫直调服务不可绕过、真实 `RegistryStore` 事件审计与备份 SQLite 可打开验证）、新增 `tests/test_labeling/test_trash_view_adapter.py`（2 项 MainWindow 视图适配与部分失败光标回落测试），扩充 `tests/test_widgets/test_trash_dialog.py`（+3 项视图壳未登录/只读/登录后写测试）。设计书升至 v2.23（§4.7 删除与备份落点规则更新）。
+
+#### 2.3 行为、接口与兼容性影响（升版或明确保留的边界）
+- **用户可观察的一致性修复（属本批 fork.139 升版依据之一）**：
+  - `database_and_images` 删除后备份**真实保留**在 `<根目录父目录>/<根名>-backup/xanylabeling-delete-<时间戳>-<uuid6>.db`，注册表记录的 `backup_path` 存在且可打开恢复（此前备份被一起删掉）；`database` 模式备份仍在 `<root>/.backup/`。删除前如二次登录后目标根已在 `open_dataset_roots` 中会被服务拒绝。
+  - 数据集中心回收站的恢复/彻底删除/清空现在要求**已登录且非只读**（修复未登录绕过；预览不受影响），`FileSession.show_trash_dialog` 原只读守卫保留。
+  - 回收站单条/批量移入遇到 `../` 或越界路径不再抛未捕获异常中断批次；部分移动失败时光标回落不再把失败项算作已移除行。
+- **严格保留的既有行为**（未擅改）：
+  - 文件表移动/移出目录仍移动 legacy `.json` sidecar；回收站移入/恢复仍不动源 `.json`（fork.118）。
+  - **移出数据集（`keep_in_dataset=False`）仍调用 `repository.delete_image` 软删入回收站记录**（原设计书/代码历史语义，会导致回收站出现“源文件不在 `.trash` 无法恢复”的条目）。T36 判据②要求保持既有语义，故本批保留该行为并在此明确登记为已知历史问题，是否改为彻底移除库记录或改记外部路径待用户后续确认。
+  - `FileSession.move_images_to_trash`（文件列表批量移入回收站）仍不强制弹登录（保持浏览模式既有行为）；文件表移动目录仍先走 `_ensure_operator`。
+  - `purge` 的例行删除默认不额外生成整库备份（避免无上限积累备份文件），一致性靠“暂存目录+DB 事务”回滚保证；服务提供 `backup=True` 可选参数供显式调用。
+
+#### 2.4 实际验证与已知未覆盖
+- 新增测试：服务单测 **23 passed**（修复过程中仅测试脚本自身的索引/变量笔误调整过，最终 23 全绿）；`test_trash_dialog.py` **6 passed**（3 旧预览 + 3 新守卫/写路径）；`test_trash_view_adapter.py` **2 passed**。
+- 既有定向回归（写服务测试前）：`test_trash_dialog + test_dataset_center + test_file_table + test_delete_shortcuts + test_json_mode_exit + test_multi_window + test_tools_db + test_operator_gate + test_architecture + test_i18n` 合计 **162 passed**（含 i18n 上下文与 `.ts/.qm` 同步守卫、后端 Qt-free 守卫）。
+- 合并验证（`test_maintenance.py` 已 `git add` 后跑，`git ls-files` 包含新模块）：`tests/test_dataset_db + tests/test_architecture + tests/test_app_info.py + test_trash_dialog + test_trash_view_adapter` 共 **306 passed**（SCC 棘轮、后端 0 Qt/0 views、`label_widget` 不入环全过）。
+- 已知未覆盖/边界：数据集中心删除的 `QMessageBox` 三按钮 modal 端到端鼠标点击未在离屏自动测（删除逻辑已在服务层用真实 SQLite/`RegistryStore` 测透）；其他未纳入 `open_dataset_roots` 的窗口若持有目标库写连接，跨窗口枚举仍依赖传入的根列表；`move_rows_to_folder` 移出当前文件后仍沿用原有跳第 0 行逻辑（未改动）；未跑全仓 pytest 与 `black/flake8`，未做真实桌面删除/回收站鼠标目视。移出进回收站无法恢复的历史语义问题见 2.3 遗留项，建议后续单独确认修复方案。
+
 ## 4.3.2+fork.138 — 2026-12-30
 
 T34：`LabelingWidget` 基类由 `LabelDialog` 改为 `QtWidgets.QWidget`（单独立项实施；用户确认 `super().__init__(parent)` 方案 ①）。按 `开始.md` §八.3，继承基类与实例公开方法面属于调用方接口/契约变化，**升一次 fork 版本至 `4.3.2+fork.138`**；验证通过并提交后按 §八.8 **自动普通 push** 到 `origin/main`（禁 force push）。

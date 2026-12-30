@@ -39,7 +39,6 @@ reports an extending press through ``selection_only_gesture()`` and
 
 import os
 import os.path as osp
-import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -87,6 +86,8 @@ from .table import (
     FileTableItem,
     FileTableWidget,
 )
+from anylabeling.services.dataset import maintenance
+from anylabeling.services.dataset.maintenance import MaintenanceGuard
 from anylabeling.views.file_dialogs import choose_directory
 
 # pylupdate6 only records `tr()` calls inside class bodies.  These
@@ -1758,48 +1759,28 @@ class FileListController:
         self, row, path, destination, keep_in_dataset=True
     ):
         host = self.host
-        new_path = osp.join(destination, osp.basename(path))
-        if osp.normcase(osp.abspath(path)) == osp.normcase(
-            osp.abspath(new_path)
-        ):
+        repository = getattr(host, "dataset_repository", None)
+        root = getattr(host, "dataset_root", None)
+        batch = maintenance.move_dataset_images(
+            repository,
+            root,
+            [(path, keep_in_dataset)],
+            destination=destination,
+            guard=MaintenanceGuard(
+                read_only=bool(getattr(host, "dataset_read_only", False))
+            ),
+            label_path_for=self.label_file_for,
+        )
+        item = batch.items[0]
+        if not item.ok:
+            if item.code == "target_exists":
+                raise FileExistsError(item.detail or item.target_path)
+            if item.code == "read_only":
+                raise PermissionError(item.detail or item.code)
+            raise RuntimeError(item.detail or item.code)
+        if item.code == "same_path":
             return
-        if osp.exists(new_path):
-            raise FileExistsError(new_path)
-        old_label = self.label_file_for(path)
-        new_label = self.label_file_for(new_path)
-        if (
-            old_label != new_label
-            and osp.exists(old_label)
-            and osp.exists(new_label)
-        ):
-            raise FileExistsError(new_label)
-        shutil.move(path, new_path)
-        label_moved = False
-        try:
-            if old_label != new_label and osp.exists(old_label):
-                shutil.move(old_label, new_label)
-                label_moved = True
-            repository = getattr(host, "dataset_repository", None)
-            root = getattr(host, "dataset_root", None)
-            if repository is not None and root:
-                old_rel = osp.relpath(
-                    path, root
-                ).replace(os.sep, "/")
-                image = repository.find_image(old_rel)
-                if image is None:
-                    raise FileNotFoundError(old_rel)
-                if keep_in_dataset:
-                    new_rel = osp.relpath(
-                        new_path, root
-                    ).replace(os.sep, "/")
-                    repository.move_image(image["id"], new_rel)
-                else:
-                    repository.delete_image(image["id"])
-        except Exception:
-            if label_moved:
-                shutil.move(new_label, old_label)
-            shutil.move(new_path, path)
-            raise
+        new_path = item.target_path
         if keep_in_dataset:
             self._update_row_path(row, path, new_path)
         else:

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import os
 import os.path as osp
-import shutil
 import threading
 from pathlib import Path
 
@@ -24,6 +23,13 @@ from PyQt6 import QtCore, QtWidgets
 
 from ..services.dataset.connection import DatasetDatabase
 from ..services.dataset.errors import DatasetError
+from ..services.dataset.maintenance import (
+    MaintenanceError,
+    MaintenanceGuard,
+    backup_dataset_db,
+    delete_dataset,
+    delete_dataset_files_now,
+)
 from ..services.dataset.registry import (
     STATE_ACTIVE,
     STATE_DELETED,
@@ -1032,7 +1038,10 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             return
         try:
             dialog = TrashDialog(
-                repository=repository, root=root, parent=self
+                repository=repository,
+                root=root,
+                parent=self,
+                operator_service=self.operator_service,
             )
             dialog.exec()
             changed = dialog.changed
@@ -1224,63 +1233,59 @@ class DatasetCenterWindow(QtWidgets.QDialog):
             mode = "database_and_images"
         else:
             return
-        backup_path = ""
-        try:
-            backup_path = str(self._backup_dataset(entry))
-        except Exception as error:  # noqa: BLE001 - shown to the operator
-            QtWidgets.QMessageBox.warning(
-                self,
-                self.tr("Backup failed"),
-                self.tr("The dataset was not deleted.\n\n%s") % error,
-            )
-            return
-        try:
-            self._delete_files(entry, mode)
-        except Exception as error:  # noqa: BLE001 - shown to the operator
-            QtWidgets.QMessageBox.warning(
-                self,
-                self.tr("Delete failed"),
-                self.tr("Backup: %s\n\n%s") % (backup_path, error),
-            )
-            return
-        self.registry.mark_deleted(
-            entry.uuid,
+        root_value = entry.root_path or osp.dirname(entry.db_path)
+        open_roots = tuple(
+            str(p) for p in (current_root, root_value) if p
+        )
+        guard = MaintenanceGuard(
             operator_id=operator.id,
-            delete_mode=mode,
-            backup_path=backup_path,
+            operator_name=operator.name or "",
+            require_login=True,
+            reauthenticated=True,
+            require_reauth=True,
+            open_dataset_roots=open_roots,
         )
-        logger.info(
-            "Deleted dataset %s (%s) by %s; backup=%s",
-            entry.uuid,
-            mode,
-            operator.name,
-            backup_path,
-        )
+        try:
+            delete_dataset(
+                entry.db_path,
+                root_value,
+                self.registry,
+                entry.uuid,
+                mode,
+                operator_id=operator.id,
+                operator_name=operator.name or "",
+                guard=guard,
+            )
+        except MaintenanceError as error:  # noqa: BLE001 - shown to the operator
+            if error.code == "backup_failed":
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    self.tr("Backup failed"),
+                    self.tr("The dataset was not deleted.\n\n%s")
+                    % (error.detail or str(error)),
+                )
+            else:
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    self.tr("Delete failed"),
+                    self.tr("Backup: %s\n\n%s")
+                    % (
+                        error.backup_path,
+                        error.detail or str(error),
+                    ),
+                )
+            return
         self.refresh()
 
     def _backup_dataset(self, entry) -> Path:
-        backup_dir = Path(entry.root_path or osp.dirname(entry.db_path)) / ".backup"
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        stamp = QtCore.QDateTime.currentDateTime().toString(
-            "yyyyMMdd-HHmmss"
+        root = Path(entry.root_path or osp.dirname(entry.db_path))
+        return backup_dataset_db(
+            entry.db_path, root, backup_dir=root / ".backup"
         )
-        target = backup_dir / f"xanylabeling-{stamp}.db"
-        database = DatasetDatabase.open(entry.db_path)
-        try:
-            return database.backup_to(target)
-        finally:
-            database.close()
 
     def _delete_files(self, entry, mode: str) -> None:
-        db_path = Path(entry.db_path)
-        for suffix in ("", "-wal", "-shm"):
-            candidate = Path(str(db_path) + suffix)
-            if candidate.exists():
-                candidate.unlink()
-        if mode == "database_and_images":
-            root = Path(entry.root_path or db_path.parent)
-            if root.exists():
-                shutil.rmtree(root)
+        root = Path(entry.root_path or osp.dirname(entry.db_path))
+        delete_dataset_files_now(entry.db_path, root, mode)
 
     def _remove_selected(self) -> None:
         operator = self._require_login()

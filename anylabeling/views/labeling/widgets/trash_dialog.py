@@ -6,18 +6,32 @@ restore / permanent delete / empty.  It deliberately only touches DB mode;
 JSON mode keeps the legacy ``_delete_`` folder behavior.
 """
 
-import os
-import shutil
 from pathlib import Path
 
 from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6.QtCore import QCoreApplication
+
+from anylabeling.services.dataset.maintenance import (
+    MaintenanceError,
+    MaintenanceGuard,
+    purge_trash_items,
+    restore_trash_items,
+)
+from anylabeling.services.identity.session import get_operator_service
 
 TRANSLATION_CONTEXT = "TrashDialog"
 
 
 class TrashDialog(QtWidgets.QDialog):
     def __init__(
-        self, host=None, parent=None, *, repository=None, root=None
+        self,
+        host=None,
+        parent=None,
+        *,
+        repository=None,
+        root=None,
+        operator_service=None,
+        read_only: bool = False,
     ):
         super().__init__(parent)
         self.host = host
@@ -27,6 +41,10 @@ class TrashDialog(QtWidgets.QDialog):
             else getattr(host, "dataset_repository", None)
         )
         self.root = Path(root if root is not None else host.dataset_root)
+        self.operator_service = operator_service or getattr(
+            host, "operator_service", None
+        )
+        self.read_only = bool(read_only)
         self.changed = False
         self._preview_path = None
         self.setWindowTitle(self._tr("Recycle Bin"))
@@ -219,41 +237,92 @@ class TrashDialog(QtWidgets.QDialog):
     def _trash_file(self, image_id, image):
         return self.root / ".trash" / str(image_id) / Path(image["rel_path"]).name
 
+    def _maintenance_guard(self) -> MaintenanceGuard:
+        service = self.operator_service or get_operator_service()
+        session = getattr(service, "session", None)
+        operator = getattr(session, "operator", None) if session else None
+        return MaintenanceGuard(
+            read_only=bool(
+                self.read_only
+                or getattr(self.host, "dataset_read_only", False)
+            ),
+            operator_id=getattr(operator, "id", None),
+            operator_name=getattr(operator, "name", "") or "",
+            require_login=True,
+        )
+
+    def _write_guard_blocked(self, kind_title) -> bool:
+        """Run interactive UI guard checks before calling the service."""
+
+        guard = self._maintenance_guard()
+        if guard.read_only:
+            QtWidgets.QMessageBox.warning(
+                self,
+                self._tr(kind_title),
+                QCoreApplication.translate(
+                    "LabelingWidget",
+                    "Read-only window: take over editing first.",
+                ),
+            )
+            return True
+        if guard.operator_id is None:
+            ensure = getattr(self.host, "_ensure_operator", None)
+            if ensure is not None:
+                if not ensure():
+                    return True
+                guard = self._maintenance_guard()
+            if guard.operator_id is None:
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    QCoreApplication.translate(
+                        "DatasetCenterWindow", "Login required"
+                    ),
+                    QCoreApplication.translate(
+                        "DatasetCenterWindow",
+                        "Please log in before changing a dataset.",
+                    ),
+                )
+                return True
+        return False
+
     def _restore(self):
         image_id = self._selected()
         if image_id is None:
+            return
+        if self._write_guard_blocked("Restore failed"):
             return
         image = self._image(image_id)
         if image is None:
             self.refresh()
             return
-        source = self._trash_file(image_id, image)
-        target = self.root / image["rel_path"]
-        if not source.is_file():
-            QtWidgets.QMessageBox.warning(
-                self,
-                self._tr("Restore failed"),
-                self._tr("The trashed file is missing: %s") % source,
-            )
-            return
-        if target.exists():
-            QtWidgets.QMessageBox.warning(
-                self,
-                self._tr("Restore failed"),
-                self._tr("The original path already exists: %s") % target,
-            )
-            return
-        target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            shutil.move(str(source), str(target))
-            self.repository.restore_image(image_id)
-        except Exception as exc:  # noqa: BLE001 - restore the file on failure
-            if target.exists() and not source.exists():
-                shutil.move(str(target), str(source))
+            result = restore_trash_items(
+                self.repository,
+                self.root,
+                [image_id],
+                guard=self._maintenance_guard(),
+            )
+        except MaintenanceError as exc:
             QtWidgets.QMessageBox.warning(
                 self,
                 self._tr("Restore failed"),
-                str(exc),
+                exc.detail or str(exc),
+            )
+            return
+        item = result.items[0]
+        if not item.ok:
+            if item.code == "trash_file_missing":
+                message = self._tr("The trashed file is missing: %s") % (
+                    item.source_path
+                )
+            elif item.code == "target_exists":
+                message = self._tr("The original path already exists: %s") % (
+                    item.target_path
+                )
+            else:
+                message = item.detail
+            QtWidgets.QMessageBox.warning(
+                self, self._tr("Restore failed"), message
             )
             return
         self.changed = True
@@ -272,14 +341,36 @@ class TrashDialog(QtWidgets.QDialog):
         )
         if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
-        if not self.repository.purge_image(image_id):
+        if self._write_guard_blocked("Delete Permanently"):
+            return
+        try:
+            result = purge_trash_items(
+                self.repository,
+                self.root,
+                [image_id],
+                guard=self._maintenance_guard(),
+            )
+        except MaintenanceError as exc:
+            if exc.code in ("read_only", "login_required"):
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    self._tr("Delete Permanently"),
+                    exc.detail or str(exc),
+                )
+                return
             QtWidgets.QMessageBox.warning(
                 self,
                 self._tr("Delete Permanently"),
                 self._tr("The database row could not be deleted."),
             )
             return
-        shutil.rmtree(self.root / ".trash" / str(image_id), ignore_errors=True)
+        if result.failed:
+            QtWidgets.QMessageBox.warning(
+                self,
+                self._tr("Delete Permanently"),
+                self._tr("The database row could not be deleted."),
+            )
+            return
         self.changed = True
         self.refresh()
 
@@ -295,14 +386,26 @@ class TrashDialog(QtWidgets.QDialog):
         )
         if answer != QtWidgets.QMessageBox.StandardButton.Yes:
             return
-        failed = False
-        for row in self._rows():
-            if not self.repository.purge_image(row["id"]):
-                failed = True
-                continue
-            shutil.rmtree(
-                self.root / ".trash" / str(row["id"]), ignore_errors=True
+        if self._write_guard_blocked("Empty Recycle Bin"):
+            return
+        rows = self._rows()
+        try:
+            result = purge_trash_items(
+                self.repository,
+                self.root,
+                [row["id"] for row in rows],
+                guard=self._maintenance_guard(),
             )
+            failed = bool(result.failed)
+        except MaintenanceError as exc:
+            if exc.code in ("read_only", "login_required"):
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    self._tr("Empty Recycle Bin"),
+                    exc.detail or str(exc),
+                )
+                return
+            failed = True
         self.changed = True
         self.refresh()
         if failed:
